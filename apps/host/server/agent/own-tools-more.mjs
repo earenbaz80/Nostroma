@@ -11,6 +11,8 @@ import { parseQuestions } from './user-questions.mjs';
 import { parseSkillFile } from '../skill-files.mjs';
 import { isWithin } from './deliverables.mjs';
 
+import { MAX_STEPS, planView } from './plan.mjs';
+
 export const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const PRESENT_MAX_FILES = 8;
 const STATUSES = ['pending', 'in_progress', 'completed'];
@@ -162,6 +164,7 @@ export function createMoreTools({
   skillsDir = null,
   tools = () => undefined,
   askUser = null,
+  plans = null,
   maxFiles = PRESENT_MAX_FILES,
 } = {}) {
   const viewOf = context => {
@@ -355,5 +358,90 @@ export function createMoreTools({
     },
   };
 
-  return [todoWrite, askQuestion, present, skill];
+  const planWrite = {
+    name: 'plan_write',
+    description: 'Create or update the structured plan for this chat and show its progress. Use it for multi-step work when a plan helps. Send the complete list of steps every time; keep each step short, mark the one in progress as running, and mark each step done as soon as it is finished. Skip it for trivial single-step tasks.',
+    available: context => viewOf(context)?.structuredPlan === true,
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'A short name for the plan (two to five words).' },
+        steps: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_STEPS,
+          description: 'The COMPLETE list of plan steps, replacing the previous list.',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'Optional stable step id from the previous plan, such as s1.' },
+              text: { type: 'string', description: 'One short imperative line for the step.' },
+              detail: { type: 'string', description: 'Optional detail or reason for the step.' },
+              state: { type: 'string', enum: ['pending', 'running', 'done', 'failed', 'skipped'], description: 'pending | running | done | failed | skipped.' },
+            },
+            required: ['text'],
+          },
+        },
+      },
+      required: ['steps'],
+    },
+    execute: async (args, context) => {
+      const store = context?.plans ?? plans;
+      const chatId = String(context?.chatId ?? '').trim();
+      if (!store || typeof store.get !== 'function' || !chatId) {
+        return fail('NO_PLAN_STORE', 'The structured plan cannot be used in this chat right now.');
+      }
+      const rawSteps = Array.isArray(args.steps) ? args.steps : [];
+      if (rawSteps.length < 1 || rawSteps.length > MAX_STEPS) {
+        return fail('invalid_arguments', `a structured plan needs 1 to ${MAX_STEPS} steps`);
+      }
+      const clip = (value, max) => {
+        const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+        return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+      };
+      const existing = store.get(chatId);
+      const steps = [];
+      const seen = new Set();
+      for (let i = 0; i < rawSteps.length; i += 1) {
+        const raw = rawSteps[i] && typeof rawSteps[i] === 'object' ? rawSteps[i] : {};
+        const text = clip(raw.text, 140);
+        if (!text) return fail('invalid_arguments', `invalid plan: step ${i + 1} needs text`);
+        const prev = raw.id && typeof raw.id === 'string'
+          ? existing?.steps?.find(step => step.id === raw.id.trim()) ?? null : null;
+        let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : (prev?.id ?? `s${i + 1}`);
+        if (seen.has(id)) id = `s${i + 1}`;
+        while (seen.has(id)) id = `${id}_`;
+        seen.add(id);
+        const allowed = ['pending', 'running', 'done', 'failed', 'skipped'];
+        const state = allowed.includes(raw.state) ? raw.state : (prev?.state ?? 'pending');
+        steps.push({ id, text, detail: clip(raw.detail, 220), state, summary: prev?.summary ?? null });
+      }
+      const title = clip(args.title, 80) || existing?.title || 'Plan';
+      const allDone = steps.every(step => step.state === 'done' || step.state === 'skipped');
+      const done = steps.filter(step => step.state === 'done').length;
+      const running = steps.filter(step => step.state === 'running').length;
+      let plan;
+      let created = false;
+      if (existing && typeof store.update === 'function') {
+        plan = store.update(chatId, current => {
+          current.title = title;
+          current.steps = steps;
+          current.state = allDone ? 'done' : 'running';
+        });
+      } else {
+        plan = store.create(chatId, {
+          title, steps, request: '', source: 'plan', state: allDone ? 'done' : 'running',
+        });
+        created = true;
+      }
+      for (let i = 0; i < plan.steps.length; i += 1) context?.emitPlanStep?.(plan, i);
+      context?.emitPlanFrame?.(created ? 'proposed' : allDone ? 'done' : 'step', plan);
+      return {
+        ok: true, created, plan: planView(plan), steps: plan.steps.length, state: plan.state,
+        output: `${created ? 'Created' : 'Updated'} the structured plan: ${plan.steps.length} steps, ${done} done, ${running} running.`,
+      };
+    },
+  };
+
+  return [todoWrite, planWrite, askQuestion, present, skill];
 }

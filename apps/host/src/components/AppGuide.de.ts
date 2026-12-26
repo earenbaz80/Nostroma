@@ -523,6 +523,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Projektprüfungen',
         text: 'Nachdem der Assistent eine Datei geändert hat, führt er die Prüfungen aus, die dein Projekt bereits definiert, und liest das Ergebnis. Standardmäßig aktiviert; schalte es in Einstellungen → Tools aus. Ein Turn, der Code ändert, kann nicht als geprüft enden, ohne eine frische bestandene Prüfung.',
       },
+      'Structured plans': {
+        name: "Strukturierte Pläne",
+        text: "Erlaubt dem Assistenten, während der Arbeit einen Plan im gemeinsamen Planbereich zu schreiben und zu aktualisieren. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Manual fragt vor Änderungen am Plan, und der Plan-Modus lehnt es ab.",
+      },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: Client-ID der OAuth-App',
         text: 'Die Client-ID der für Nostroma registrierten OAuth-App. Aktiviere in dieser App den Device Flow; das Client-Secret wird nicht verwendet und nie gespeichert. Jedes Profil behält seine eigene Anmeldung.',

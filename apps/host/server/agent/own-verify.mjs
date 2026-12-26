@@ -9,7 +9,7 @@
  * missing command, cancellation or any other exit code is never reported as a pass.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { shellEnvironment } from './safe-env.mjs';
 import { prepareSandbox, sandboxableScript, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
@@ -82,7 +82,24 @@ function pythonPytestConfigured(root) {
     && [pyproject, setup, readProjectFile(root, 'setup.py')].some(value => value != null);
 }
 
-/** Safe non-Node recipes: Go, Rust, Python pytest and Make, each with a real exit code. */
+/** True when tests/ holds standard-library Python test files. */
+function hasPythonTestFiles(root) {
+  const start = join(root, 'tests');
+  if (!existsSync(start)) return false;
+  const stack = [start];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      if (entry.isDirectory()) { stack.push(join(dir, entry.name)); continue; }
+      if (entry.isFile() && /^(?:test_.+|.+_test)\.py$/i.test(entry.name)) return true;
+    }
+  }
+  return false;
+}
+
+/** Safe non-Node recipes: Go, Rust, Python pytest/unittest and Make, each with a real exit code. */
 function discoverNonNodeChecks(root) {
   if (existsSync(join(root, 'go.mod'))) {
     return [{ name: 'test', script: 'go test ./...', command: 'go test ./...' }];
@@ -95,6 +112,11 @@ function discoverNonNodeChecks(root) {
       : existsSync(join(root, 'poetry.lock')) ? 'poetry run pytest'
         : process.platform === 'win32' ? 'python -m pytest' : 'python3 -m pytest';
     return [{ name: 'test', script: 'pytest', command }];
+  }
+  if (hasPythonTestFiles(root)) {
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    const command = `${python} -m unittest discover -s tests`;
+    return [{ name: 'test', script: command, command }];
   }
   const makefile = readProjectFile(root, 'Makefile');
   if (makefile != null) {
@@ -131,7 +153,7 @@ export function discoverProjectCheck(workspace) {
           const trimmed = script.trim();
           if (seenScripts.has(trimmed)) continue;
           seenScripts.add(trimmed);
-          checks.push({ name, script: trimmed, command: manager.run(name) });
+          checks.push({ name, script: trimmed, command: manager.run(name), package: true });
         }
       };
       addScripts(PROJECT_CHECK_SCRIPTS);
@@ -230,17 +252,17 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
       });
       return;
     }
-    if (!sandboxableScript(check.script)) {
+    if (!sandboxableScript(check.script, { packageScript: check.package === true })) {
       resolve({
         ...base, exitCode: null, passed: false, signal: null,
         error: SANDBOX_UNSUPPORTED, timedOut: false, cancelled: false,
         durationMs: Date.now() - started, failureLines: [],
-        output: `The check script is not a Node command, so the automatic check cannot run it in the Node permission sandbox: ${check.script}`,
+        output: `The check script has no real sandbox on this platform or uses an unsupported ecosystem, so the automatic check did not run it: ${check.script}`,
       });
       return;
     }
     const cleanEnv = shellEnvironment(process.env);
-    const prepared = prepareSandbox(workspace, { command: check.script, env: cleanEnv, platform });
+    const prepared = prepareSandbox(workspace, { command: check.script, env: cleanEnv, platform, packageScript: check.package === true });
     if (!prepared.ok) {
       resolve({
         ...base, exitCode: null, passed: false, signal: null,

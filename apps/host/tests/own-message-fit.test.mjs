@@ -2,7 +2,8 @@
  * P3.1: the own loop checks a message before it is sent with the engine's own token count.
  * It sends the message, summarizes the earlier conversation first, or refuses it as too large
  * with the error the page already turns into "Attach as a file" / "Send a shortened preview".
- * An API route, a short message or an engine that cannot count never blocks the message.
+ * An API route with a known window uses a supplied count or a character estimate; a short message
+ * or a local engine that cannot count never blocks the message.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +63,7 @@ test('own fit: send, summarize and too-large follow the shared fit arithmetic', 
   assert.equal(summarize.pressure, 45000);
 });
 
-test('own fit: carried history can fail while the message alone fits; count failures and non-local routes pass through', async () => {
+test('own fit: carried history can fail while the message alone fits; count failures and remote routes follow the window', async () => {
   const seen = [];
   const carried = await checkOwnFit({
     target: localTarget(32768), message: longText(4000), carried: `Earlier:\n${longText(8000)}`, fresh: true,
@@ -84,12 +85,19 @@ test('own fit: carried history can fail while the message alone fits; count fail
   assert.equal(short, null);
   assert.equal(shortCalls, 0, 'a short message is not counted');
 
+  let apiCalls = 0;
   const api = await checkOwnFit({
-    target: { kind: 'api', baseUrl: 'https://api.example/v1', modelId: 'm', contextMax: 32768 },
-    message: longText(4000), count: async () => { shortCalls += 1; return 25000; },
+    target: { kind: 'api', provider: 'openai-chat', baseUrl: 'https://api.example/v1', modelId: 'm', contextMax: 32768 },
+    message: longText(4000), count: async () => { apiCalls += 1; return 25000; },
   });
-  assert.equal(api, null);
-  assert.equal(shortCalls, 0, 'an API route is not counted or blocked here');
+  assert.equal(api.action, 'too-large');
+  assert.equal(api.tokens, 25000);
+  assert.equal(apiCalls, 1, 'an API route uses the supplied count and follows its known window');
+  const apiEstimated = await checkOwnFit({
+    target: { kind: 'api', provider: 'openai-chat', baseUrl: 'https://api.example/v1', modelId: 'm', contextMax: 32768 },
+    message: longText(110000),
+  });
+  assert.equal(apiEstimated.action, 'too-large', 'an API route without a count endpoint still estimates its message');
 
   const noWindow = await checkOwnFit({ target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1' }, message: longText(4000), count: async () => 25000 });
   assert.equal(noWindow, null);

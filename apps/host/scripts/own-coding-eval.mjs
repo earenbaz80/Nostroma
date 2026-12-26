@@ -61,7 +61,7 @@ Options:
   --runtime NAME          Agent runtime to evaluate: own (default) or harness
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
-  --suite NAME            Task suite: fixed (default, 5 single-file tasks) or hard (5 multi-file, 3-step tasks)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks) or extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -554,12 +554,14 @@ async function main() {
     : join(REPO_ROOT, 'docs', `coding-eval-${stampOf(startedAt)}.json`);
   const report = {
     schema: 1,
-    task: options.suite === 'hard' ? 'P5.2-hard' : 'P5.2',
+    task: options.suite === 'hard' ? 'P5.2-hard' : options.suite === 'extended' ? 'P5.2-extended' : 'P5.2',
     result: allTasksPassed ? 'pass' : 'fail',
     allTasksPassed,
     note: options.suite === 'hard'
       ? 'Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
-      : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
+      : options.suite === 'extended'
+        ? 'Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+        : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,
     command,
@@ -574,6 +576,8 @@ async function main() {
       maxOutputTokens: options.maxOutputTokens,
       checksAfterEdit: options.checksAfterEdit === true,
       runtime: options.runtime,
+      followUp: options.suite === 'extended' ? 'none' : 'check-output',
+      promptHints: options.suite === 'extended' ? 'none' : 'suite-defined',
       turnTimeoutSec: options.turnTimeoutSec,
       ...(options.runtime === 'harness' ? { runtimeNote: HARNESS_NOTE } : {}),
       mode: 'bypass',

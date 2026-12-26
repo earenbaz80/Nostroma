@@ -528,6 +528,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Verificações do projeto',
         text: 'Depois que o assistente altera um arquivo, ele executa as verificações que o seu projeto já define e lê o resultado. Ativado por padrão; desative em Configurações → Ferramentas. Um turno que altera código não pode terminar como verificado sem uma verificação recente aprovada.',
       },
+      'Structured plans': {
+        name: "Planos estruturados",
+        text: "Permite ao assistente escrever e atualizar um plano no painel de planos compartilhado enquanto trabalha. Desativado por padrão; ative em Configurações → Ferramentas. Manual pergunta antes de alterar o plano e o modo Plano recusa.",
+      },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: client ID do OAuth App',
         text: 'O client ID do OAuth App registrado para o Nostroma. Ative o Device Flow nesse aplicativo; o client secret não é usado e nunca é guardado. Cada perfil mantém o próprio login.',

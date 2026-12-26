@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareSandbox, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, prepareSandbox, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
@@ -131,11 +131,18 @@ test('own verification runs the real check inside the sandbox and blocks an atta
   writeFiles(nonNode, {
     'package.json': JSON.stringify({ name: 'nonnode', scripts: { test: 'echo ok' } }),
   });
-  const unsupported = await runProjectVerification({ workspace: nonNode });
-  assert.equal(unsupported.passed, false);
-  assert.equal(unsupported.exitCode, null);
-  assert.equal(unsupported.ran, false, 'a non-Node check is not run outside the sandbox');
-  assert.match(unsupported.output, /sandbox_unsupported/);
+  const shellCheck = await runProjectVerification({ workspace: nonNode });
+  if (kernelSandboxBackend().ok) {
+    assert.equal(shellCheck.ran, true);
+    assert.equal(shellCheck.passed, true);
+    assert.equal(shellCheck.exitCode, 0);
+    assert.equal(shellCheck.checks[0].sandboxed, true, 'a shell package check runs in the kernel sandbox');
+  } else {
+    assert.equal(shellCheck.passed, false);
+    assert.equal(shellCheck.exitCode, null);
+    assert.equal(shellCheck.ran, false, 'without a real kernel sandbox the shell check is not run');
+    assert.match(shellCheck.output, /sandbox_unsupported/);
+  }
 });
 
 test('own shell: direct Node scripts run in the sandbox and cannot touch the real workspace', async t => {

@@ -806,6 +806,10 @@ export function manualDecision(exec, options = {}) {
     return { kind: 'ask', reason: change ? `${verb} ${name}\n${change}` : `${verb} ${name}` };
   }
   if (tool === 'job_kill') return { kind: 'ask', reason: 'Stop a background task' };
+  if (tool === 'plan_write') {
+    const count = Array.isArray(args.steps) ? args.steps.length : 0;
+    return { kind: 'ask', reason: `Update the structured plan${args.title ? `: ${clip(args.title, 80)}` : ''} (${count} step${count === 1 ? '' : 's'})` };
+  }
   if (tool === 'mcp__nostroma-agent__remember') return { kind: 'ask', reason: `Remember this note: ${clip(args.text, 240)}` };
   if (tool === 'mcp__nostroma-agent__forget') return { kind: 'ask', reason: `Forget the note ${clip(args.id ?? args.text, 180)}` };
   if (tool === 'mcp__nostroma-agent__save_skill') {

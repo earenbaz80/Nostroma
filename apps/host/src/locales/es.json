@@ -3977,5 +3977,9 @@
   "s9953": "Hay una versión nueva ({0}).",
   "s9954": "Ya tenés la última versión.",
   "s9955": "Todavía no hay una versión publicada en GitHub.",
-  "s9956": "No se pudo comprobar la última versión."
+  "s9956": "No se pudo comprobar la última versión.",
+  "s9957": "Planes estructurados",
+  "s9958": "Escribir y actualizar un plan estructurado",
+  "s9959": "El asistente puede crear un plan y marcar sus pasos mientras trabaja. Está desactivado salvo que lo actives. Manual pregunta antes de cambiar el plan; el modo Plan lo rechaza.",
+  "s9960": "Después de que el asistente cambie un archivo, ejecuta las comprobaciones que tu proyecto ya define. Activado salvo que lo desactives."
 }

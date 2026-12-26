@@ -228,7 +228,7 @@ test('own verify: the diff summary lists changed files and uses git diff --stat 
   assert.match(withGit.gitStat, /src\/a\.js/);
 });
 
-function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: true }, respond = null } = {}) {
+function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: true }, respond = null, localInstances = LOCAL } = {}) {
   const dataDir = tempDir(t, 'nostroma-own-verify-data-');
   const requests = [];
   const toolLists = [];
@@ -259,6 +259,7 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
       return {
         content, finishReason: 'tool_calls', incompleteToolCalls: 0,
         toolCalls: [{ id, name: step.tool, arguments: JSON.stringify(step.args ?? {}) }],
+        ...(step.usage ? { usage: step.usage } : {}),
       };
     }
     const content = step.content ?? 'Done.';
@@ -268,12 +269,13 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
       finishReason: step.finishReason ?? 'stop',
       incompleteToolCalls: step.incompleteToolCalls ?? 0,
       toolCalls: step.toolCalls ?? [],
+      ...(step.usage ? { usage: step.usage } : {}),
       ...(step.markupMarkers ? { markupMarkers: step.markupMarkers } : {}),
       ...(step.runaway ? { runaway: step.runaway } : {}),
     };
   };
   const runtime = createOwnRuntime({
-    dataDir, localInstances: () => LOCAL, connections: () => [], stream, tools: () => toolsView,
+    dataDir, localInstances: () => localInstances, connections: () => [], stream, tools: () => toolsView,
   });
   t.after(async () => { await runtime.close().catch(() => {}); });
   const run = async ({ chatId, mode = 'bypass', workspacePath = workspace, onFrame = frame => frames.push(frame), signal = undefined } = {}) => {
@@ -676,6 +678,114 @@ test('own verify: cancelling a turn after an edit rolls the edit back automatica
   assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'a cancelled unverified edit is rolled back');
   const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
   assert.match(visible, /Automatic rollback: restored 1 changed file/);
+});
+
+const assertBlockedAfterUnverifiedEdit = ({ result, frames, workspace }) => {
+  assert.equal(result.error, undefined);
+  assert.equal(result.finishReason, 'verification-blocked');
+  const dones = frames.filter(frame => frame.type === 'done');
+  assert.equal(dones.length, 1);
+  assert.equal(dones[0].finishReason, 'verification-blocked');
+  assert.equal(frames.some(frame => frame.type === 'done' && frame.finishReason === 'stop'), false, 'an unverified close is never a normal stop');
+  assert.equal(frames.some(frame => frame.type === 'error'), false, 'the blocked close replaces the plain error');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.match(visible, /Automatic rollback: restored 1 changed file/);
+  assert.match(visible, /I stopped this turn because code changed/);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'the unverified edit is not left behind');
+};
+
+test('own verify: repeat-stop after an unverified edit rolls it back and closes verification-blocked', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-repeat-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } },
+    ...Array.from({ length: 4 }, () => ({ tool: 'read', args: { file_path: 'src/value.js' } })),
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-repeat-unverified' });
+  assertBlockedAfterUnverifiedEdit({ result, frames, workspace });
+});
+
+test('own verify: guardStopped after an unverified edit rolls it back and closes verification-blocked', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-guard-');
+  checkProject(workspace);
+  const smallContext = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 100000 }];
+  const rig = makeRig(t, { workspace, localInstances: smallContext });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' }, usage: { prompt_tokens: 100, completion_tokens: 5 } },
+    { content: 'Done without a check.', usage: { prompt_tokens: 94000, completion_tokens: 5000 } },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-guard-unverified' });
+  assertBlockedAfterUnverifiedEdit({ result, frames, workspace });
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.equal(visible.includes('Done without a check.'), false, 'the unverified draft stays off the page');
+});
+
+test('own verify: a loop error after an unverified edit rolls it back and closes verification-blocked', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-loop-');
+  checkProject(workspace);
+  let calls = 0;
+  const respond = async ({ isHelper }) => {
+    assert.equal(isHelper, false);
+    calls += 1;
+    if (calls === 1) return { tool: 'read', args: { file_path: 'src/value.js' } };
+    if (calls === 2) return { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } };
+    return { content: '', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [], runaway: { markers: 4, chars: 80 } };
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-loop-unverified' });
+  assertBlockedAfterUnverifiedEdit({ result, frames, workspace });
+  assert.equal(calls, 6, 'the read, the edit and four looping replies before the cap');
+});
+
+test('own verify: tool limit after an unverified edit rolls it back and closes verification-blocked', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-limit-');
+  checkProject(workspace);
+  let calls = 0;
+  const respond = async () => {
+    calls += 1;
+    if (calls === 1) return { tool: 'read', args: { file_path: 'src/value.js' } };
+    if (calls === 2) return { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } };
+    return { tool: 'read', args: { file_path: `missing-${calls}.txt` } };
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-limit-unverified' });
+  assertBlockedAfterUnverifiedEdit({ result, frames, workspace });
+  assert.equal(calls, 65, '64 tool rounds and the grace call that still tried to call a tool');
+});
+
+test('own verify: an incomplete tool call after an unverified edit rolls it back and closes verification-blocked', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-incomplete-');
+  checkProject(workspace);
+  let calls = 0;
+  const respond = async () => {
+    calls += 1;
+    if (calls === 1) return { tool: 'read', args: { file_path: 'src/value.js' } };
+    if (calls === 2) return { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } };
+    return { content: '', finishReason: 'stop', incompleteToolCalls: 1, toolCalls: [] };
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-incomplete-unverified' });
+  assertBlockedAfterUnverifiedEdit({ result, frames, workspace });
+  assert.equal(calls, 3, 'the read, the edit and the incomplete reply');
+});
+
+test('own verify: unexpected model error after an unverified edit rolls it back and closes verification-blocked', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-error-');
+  checkProject(workspace);
+  let calls = 0;
+  const respond = async () => {
+    calls += 1;
+    if (calls === 1) return { tool: 'read', args: { file_path: 'src/value.js' } };
+    if (calls === 2) return { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } };
+    throw Object.assign(new Error('auditor test failure'), { status: 400 });
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-error-unverified' });
+  assertBlockedAfterUnverifiedEdit({ result, frames, workspace });
+  assert.equal(calls, 3, 'the permanent model failure is not retried');
 });
 
 test('own verify: the stop gate does not stack rejected final answers on the page', async t => {

@@ -523,6 +523,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Vérifications du projet",
         text: "Après que l’assistant a modifié un fichier, il exécute les vérifications déjà définies par votre projet et lit le résultat. Activé par défaut ; désactivez-le dans Paramètres → Outils. Un tour qui modifie du code ne peut pas se terminer comme vérifié sans une vérification récente réussie.",
       },
+      'Structured plans': {
+        name: "Plans structurés",
+        text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",
+      },
       'GitHub: OAuth App client ID': {
         name: "GitHub : ID client de l’application OAuth",
         text: "L’ID client de l’application OAuth enregistrée pour Nostroma. Activez Device Flow dans cette application ; le secret client n’est pas utilisé et n’est jamais stocké. Chaque profil garde sa propre connexion.",

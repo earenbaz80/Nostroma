@@ -523,6 +523,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "项目检查",
         text: "助手更改文件后，会运行项目已定义的检查并读取结果。默认开启；可在设置 → 工具中关闭。更改代码的回合没有新的通过检查就不能以已验证结束。",
       },
+      'Structured plans': {
+        name: "结构化计划",
+        text: "允许助手在工作时在共享计划面板中编写和更新计划。默认关闭；请在设置 → 工具中开启。手动模式会在更改计划前询问，计划模式会拒绝。",
+      },
       "GitHub: OAuth App client ID": {
         name: "GitHub：OAuth 应用客户端 ID",
         text: "为 Nostroma 注册的 OAuth 应用的客户端 ID。在该应用中启用设备流；客户端密钥不使用，也绝不会存储。每个用户保留自己的登录。",

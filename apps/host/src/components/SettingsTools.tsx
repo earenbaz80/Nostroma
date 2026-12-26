@@ -61,6 +61,8 @@ export interface ToolsState {
   checksAfterEdit: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
+  /** Let the assistant create and update a structured plan with a tool. Off unless the person turned it on. */
+  structuredPlan: boolean;
   browser: { enabled: boolean; found: boolean; name: string | null; onlyIn: string | null; missing?: 'component' };
   custom: CustomTool[];
 }
@@ -431,6 +433,14 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <Collapse id="project-checks" title="Project checks" summary={tr(state.checksAfterEdit ? 'On' : 'Off')}>
         <Field label={tr('Run the project’s checks after an edit')} hint={tr('After the assistant changes a file, run the checks your project already defines. On unless you turn it off.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.checksAfterEdit} aria-label={tr('Run the project’s checks after an edit')} disabled={busy} onClick={() => void save({ checksAfterEdit: !state.checksAfterEdit })} />
+        </Field>
+      </Collapse>
+    </section>
+
+    <section className="settings-section">
+      <Collapse id="structured-plans" title={tr('Structured plans')} summary={tr(state.structuredPlan ? 'On' : 'Off')}>
+        <Field label={tr('Write and update a structured plan')} hint={tr('The assistant can create a plan and mark its steps as it works. Off unless you turn it on. Manual asks before the plan changes; Plan mode refuses it.')}>
+          <button className="ns-toggle" role="switch" aria-checked={state.structuredPlan} aria-label={tr('Write and update a structured plan')} disabled={busy} onClick={() => void save({ structuredPlan: !state.structuredPlan })} />
         </Field>
       </Collapse>
     </section>

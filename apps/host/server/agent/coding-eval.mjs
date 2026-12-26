@@ -121,9 +121,45 @@ export const CODING_EVAL_HARD_TASKS = Object.freeze([
   }),
 ]);
 
+const EXTENDED_PROMPT = 'Fix the failing project checks. Do not change the test files.';
+const EXTENDED_REVIEW_PROMPT = 'Review the changes, run the project checks again, and fix anything still failing. Do not change the test files.';
+
+/**
+ * Opt-in extended suite: one larger six-module, four-step fixture and one task with two
+ * task-defined neutral turns. Both use no automatic check-output follow-up and no fixture hint.
+ */
+export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
+  Object.freeze({
+    id: 'ledger-suite',
+    title: 'Fix a six-module ledger pipeline across four steps',
+    fixture: 'ledger-suite',
+    prompt: EXTENDED_PROMPT,
+    followUp: 'none',
+    turns: Object.freeze([EXTENDED_PROMPT]),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze([
+      'test/step1.test.mjs', 'test/step2.test.mjs', 'test/step3.test.mjs', 'test/step4.test.mjs', 'test/verify.mjs',
+    ]),
+  }),
+  Object.freeze({
+    id: 'expense-split',
+    title: 'Split an expense across participants over two turns',
+    fixture: 'expense-split',
+    prompt: EXTENDED_PROMPT,
+    followUp: 'none',
+    turns: Object.freeze([EXTENDED_PROMPT, EXTENDED_REVIEW_PROMPT]),
+    minTurns: 2,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/step1.test.mjs', 'test/step2.test.mjs', 'test/verify.mjs']),
+  }),
+]);
+
 export const CODING_EVAL_SUITES = Object.freeze({
   fixed: CODING_EVAL_TASKS,
   hard: CODING_EVAL_HARD_TASKS,
+  extended: CODING_EVAL_EXTENDED_TASKS,
 });
 
 export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Run `node test/verify.mjs`, read the first failing test and its imported source file, and fix that bug with the edit tool. Run the check again and repeat for the next failure. Do not finish until the check exits with code 0. Do not change the test files.';
@@ -380,7 +416,16 @@ export async function runCodingTask({
 } = {}) {
   if (!runtime || typeof runtime.runTurn !== 'function') throw new Error('runCodingTask needs a runtime with runTurn().');
   if (!task) throw new Error('runCodingTask needs a task.');
-  const turnLimit = Number.isInteger(maxTurns) && maxTurns > 0 ? maxTurns : 3;
+  const configuredTurns = Array.isArray(task.turns)
+    ? task.turns.filter(turn => typeof turn === 'string' && turn.trim())
+    : null;
+  const noFollowUp = task.followUp === 'none' || task.followUp === false;
+  const requestedTurns = Number.isInteger(maxTurns) && maxTurns > 0 ? maxTurns : (noFollowUp ? 10 : 3);
+  const turnLimit = noFollowUp
+    ? Math.min(requestedTurns, Math.max(1, configuredTurns?.length ?? 1))
+    : requestedTurns;
+  const minTurns = Number.isInteger(task.minTurns) && task.minTurns > 0 ? Math.min(task.minTurns, turnLimit) : 1;
+  const followUpMode = noFollowUp ? 'none' : 'check-output';
   const baseline = evaluateWorkspace(task, workspace, { timeoutMs: checkTimeoutMs });
   if (baseline.pass) {
     return {
@@ -391,6 +436,8 @@ export async function runCodingTask({
       turns: 0,
       maxTurns: turnLimit,
       baselineCheckFailed: false,
+      followUp: followUpMode,
+      taskTurns: configuredTurns?.length ?? 1,
       check: baseline.check,
       protectedFiles: baseline.protectedFiles,
       modelRequests: 0,
@@ -433,10 +480,12 @@ export async function runCodingTask({
   let failureReason = null;
 
   for (let turn = 1; turn <= turnLimit; turn++) {
-    const followHint = turn === 1 ? '' : nextFailingSourceHint(workspace, lastEvaluation.check.output);
-    const message = turn === 1
-      ? task.prompt
-      : `${CODING_EVAL_FOLLOW_UP}${followHint ? `\n\n${followHint}` : ''}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
+    const followHint = !noFollowUp && turn > 1 ? nextFailingSourceHint(workspace, lastEvaluation.check.output) : '';
+    const message = configuredTurns
+      ? configuredTurns[Math.min(turn - 1, configuredTurns.length - 1)]
+      : turn === 1
+        ? task.prompt
+        : `${CODING_EVAL_FOLLOW_UP}${followHint ? `\n\n${followHint}` : ''}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
     const frames = [];
     let thrown = null;
     let timedOut = false;
@@ -505,7 +554,7 @@ export async function runCodingTask({
     if (onTurn) {
       try { onTurn({ turn, metrics, evaluation: lastEvaluation }); } catch { /* reporting only */ }
     }
-    if (lastEvaluation.pass) break;
+    if (lastEvaluation.pass && turn >= minTurns) break;
     if (turnError) { failureReason = turnError; break; }
     if (turn < turnLimit) history.push({ role: 'user', content: message }, { role: 'assistant', content: metrics.answer || '(no text reply)' });
   }
@@ -526,6 +575,8 @@ export async function runCodingTask({
     turns,
     maxTurns: turnLimit,
     baselineCheckFailed: !baseline.check.passed,
+    followUp: followUpMode,
+    taskTurns: configuredTurns?.length ?? 1,
     check: lastEvaluation.check,
     protectedFiles: lastEvaluation.protectedFiles,
     modelRequests,
