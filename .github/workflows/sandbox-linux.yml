@@ -5,7 +5,7 @@ name: Linux sandbox
 # runs the same tests on Windows through WSL2; this job measures the Linux branch directly.
 on:
   push:
-    branches: [main]
+    branches: [main, 'pr/**']
     paths:
       - '.github/workflows/sandbox-linux.yml'
       - 'apps/host/server/agent/own-sandbox.mjs'
