@@ -357,6 +357,34 @@ test('own sandbox: the Node permission fallback fails closed for every direct No
   assert.equal(packageRun.output.trim(), 'checked');
 });
 
+test('own sandbox: macOS and native Windows run direct Node through the permission fallback when --allow-net exists, while kernel-only commands fail closed', t => {
+  const workspace = tempDir(t);
+  writeFiles(workspace, {
+    'check.cjs': "console.log('checked');\n",
+    'package.json': JSON.stringify({ name: 'platform-scope', private: true, type: 'module', scripts: { check: 'node check.cjs', test: 'echo shell-check' } }),
+  });
+  // win32 may use WSL2 + bubblewrap on a host that has it; a native Windows host without it falls to the same branch as darwin.
+  const platforms = kernelSandboxBackend('win32').ok ? ['darwin'] : ['darwin', 'win32'];
+  for (const platform of platforms) {
+    const nodeCheck = prepareSandbox(workspace, { command: 'node check.cjs', platform });
+    assert.equal(nodeCheck.ok, true, `${platform}: ${JSON.stringify(nodeCheck)}`);
+    assert.equal(nodeCheck.backend, undefined, `${platform} has no kernel backend`);
+    assert.ok(nodeCheck.launch.args.includes('--permission'), `${platform} uses the Node permission model`);
+    assert.match(nodeCheck.launch.file, /node/i);
+    nodeCheck.cleanup();
+    const nodeRun = runSandboxedSync(workspace, 'node check.cjs', { platform });
+    assert.equal(nodeRun.ok, true, `${platform}: ${JSON.stringify(nodeRun)}`);
+    assert.equal(nodeRun.output.trim(), 'checked');
+    const canonical = prepareSandbox(workspace, { command: 'npm run check', platform });
+    assert.equal(canonical.ok, true, `${platform}: ${JSON.stringify(canonical)}`);
+    assert.equal(canonical.backend, undefined);
+    canonical.cleanup();
+    const kernelOnly = prepareSandbox(workspace, { command: 'npm test', platform });
+    assert.equal(kernelOnly.ok, false, `${platform}: a non-Node canonical check needs the kernel sandbox`);
+    assert.equal(kernelOnly.error, SANDBOX_UNSUPPORTED);
+  }
+});
+
 test('own sandbox: the Node permission fallback refuses shell syntax and preserves quoted eval code', t => {
   const workspace = tempDir(t);
   writeFiles(workspace, {
