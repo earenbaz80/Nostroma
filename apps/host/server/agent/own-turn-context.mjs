@@ -6,9 +6,13 @@
 import { memoryPrompt } from '../memory.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
-import { applyCompactionState, markerOf, summaryMessage, SUMMARY_PREFIX } from './own-compaction.mjs';
+import {
+  applyCompactionState, extractPinnedConstraints, isPinnedConstraintMessage, markerOf,
+  pinnedConstraintsMessage, summaryMessage, SUMMARY_PREFIX,
+} from './own-compaction.mjs';
 import { checkOwnFit, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, fill, grouped } from './context-fit.mjs';
+import { syntheticUser } from './own-loop-support.mjs';
 
 export async function prepareTurnContext({
   chatId, workspace, currentText, images, history, provider, target, turn, jobs, prompts, compactions,
@@ -45,10 +49,17 @@ export async function prepareTurnContext({
       if (cleanedHistory.length > 13) cleanedHistory.splice(1, cleanedHistory.length - 13);
     }
   }
-  const historyText = cleanedHistory
+  const savedPinned = pinnedConstraintsMessage(savedCompaction?.constraints);
+  const pinnedCleaned = savedPinned
+    ? [
+        savedPinned,
+        ...cleanedHistory.filter(item => !isPinnedConstraintMessage(item)),
+      ]
+    : cleanedHistory;
+  const historyText = pinnedCleaned
     .map(item => (typeof item.content === 'string' ? item.content : Array.isArray(item.content) ? item.content.map(part => part?.text ?? '').join(' ') : ''))
     .filter(Boolean).join('\n');
-  const carriedText = cleanedHistory.length
+  const carriedText = pinnedCleaned.length
     ? `Earlier in this conversation:\n${historyText}\n\nCurrent message:\n${currentText}`
     : currentText;
   const pressure = contextByChat.get(chatId) ?? 0;
@@ -59,13 +70,15 @@ export async function prepareTurnContext({
     emit({ type: 'error', message: text, key: FIT_TEXT.tooLarge, values, code: 'CONTEXT_MESSAGE_TOO_LARGE', tokens: fit.tokens, window: fit.window });
     return { error: text };
   }
-  let historyMessages = cleanedHistory;
+  let historyMessages = pinnedCleaned;
   if (fit?.action === 'summarize') {
-    const summary = await summarizeOwnHistory({ target, history: cleanedHistory, stream, signal: turn.controller.signal }).catch(() => null);
+    const constraints = extractPinnedConstraints(pinnedCleaned);
+    const summary = await summarizeOwnHistory({ target, history: pinnedCleaned, stream, signal: turn.controller.signal }).catch(() => null);
     if (summary) {
-      historyMessages = [summaryMessage(summary)];
+      const pinned = pinnedConstraintsMessage(constraints);
+      historyMessages = [...(pinned ? [pinned] : []), summaryMessage(summary)];
       const lastOld = cleanedHistory[cleanedHistory.length - 1];
-      if (lastOld) compactions.set(chatId, { summary, marker: markerOf(lastOld), count: cleanedHistory.length });
+      if (lastOld) compactions.set(chatId, { summary, marker: markerOf(lastOld), count: cleanedHistory.length, constraints });
       emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
     }
   }
@@ -75,6 +88,6 @@ export async function prepareTurnContext({
     ...(turn.goalRun ? [] : [{ role: 'user', content: userContent(currentText, images, target) }]),
   ];
   const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
-  if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
+  if (idleJobNotices.length) messages.push(syntheticUser(idleJobNotices.join('\n\n')));
   return { prompt, projectInstructionsOn, checksAfterEditOn, messages };
 }

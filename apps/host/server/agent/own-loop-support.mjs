@@ -14,6 +14,11 @@ import { PLAN_REFUSAL, WEB_REFUSAL } from './gate-policy.mjs';
 const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers', 'goals', 'jobs']);
 export const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 
+/** Marks a loop-injected user note; JSON.stringify ignores symbol keys, so APIs never see it. */
+const SYNTHETIC_USER = Symbol.for('nostroma.own.syntheticUser');
+export const syntheticUser = content => ({ role: 'user', content, [SYNTHETIC_USER]: true });
+export const isSyntheticUser = message => message?.[SYNTHETIC_USER] === true;
+
 const CARD_RESULT_LIMIT = 4000;
 
 export const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };

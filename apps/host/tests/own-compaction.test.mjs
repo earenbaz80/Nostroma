@@ -14,9 +14,10 @@ import { join } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import {
-  applyCompactionState, compactOwnMessages, deterministicSummary,
-  markerOf, summaryMessage,
+  applyCompactionState, compactOwnMessages, deterministicSummary, extractPinnedConstraints,
+  markerOf, PINNED_CONSTRAINTS_PREFIX, summaryMessage,
 } from '../server/agent/own-compaction.mjs';
+import { syntheticUser } from '../server/agent/own-loop-support.mjs';
 import { FIT_TEXT } from '../server/agent/context-fit.mjs';
 import { SUMMARY_LANGUAGE_RULE } from '../server/agent/context-budget.mjs';
 
@@ -364,6 +365,67 @@ test('own compaction state: summarized history is rebuilt on the next turn and a
   });
   assert.equal(second.changed, false, 'the summary itself is not summarized again');
   assert.equal(calls, 0);
+});
+
+test('own compaction: explicit user constraints are pinned outside the summary and survive two compactions', async () => {
+  const target = { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 };
+  const messages = [
+    { role: 'system', content: 'system prompt' },
+    { role: 'user', content: 'Fix the code. Do not change the test files. Never edit package.json. Only the outer loop runs.' },
+    { role: 'assistant', content: 'working' },
+    { role: 'assistant', content: 'older answer' },
+    { role: 'user', content: 'newer question' },
+  ];
+  const seen = [];
+  const stream = async payload => {
+    seen.push(payload.messages);
+    return { content: 'Short summary that omits the restriction.' };
+  };
+  const first = await compactOwnMessages({ messages, target, window: 32768, stream, count: async () => 100 });
+  assert.equal(first.changed, true);
+  assert.match(seen[0][0].content, /every explicit user constraint/, 'the summary request asks to keep constraints');
+  const firstPins = first.messages.filter(message => message.role === 'user' && message.content.startsWith(PINNED_CONSTRAINTS_PREFIX));
+  assert.equal(firstPins.length, 1, 'constraints are pinned outside the summarized body');
+  assert.match(firstPins[0].content, /Do not change the test files\./);
+  assert.match(firstPins[0].content, /Never edit package\.json\./);
+  assert.deepEqual(first.pinned, ['Do not change the test files.', 'Never edit package.json.']);
+  assert.equal(first.messages.indexOf(firstPins[0]), 1, 'the pinned message follows the system prompt');
+  assert.equal(first.messages[2].role, 'assistant');
+  assert.match(first.messages[2].content, /^Summary of the earlier conversation:/);
+
+  const grown = [...first.messages, { role: 'assistant', content: 'done' }, { role: 'user', content: 'Now do another task.' }];
+  const second = await compactOwnMessages({ messages: grown, target, window: 32768, stream, count: async () => 100 });
+  assert.equal(second.changed, true);
+  const secondPins = second.messages.filter(message => message.role === 'user' && message.content.startsWith(PINNED_CONSTRAINTS_PREFIX));
+  assert.equal(secondPins.length, 1, 'a second compaction keeps one pinned copy, not duplicates');
+  assert.match(secondPins[0].content, /Do not change the test files\./);
+  assert.match(secondPins[0].content, /Never edit package\.json\./);
+  assert.ok(second.messages.some(message => message.role === 'assistant' && message.content.startsWith('Summary of the earlier conversation:')));
+
+  const applied = applyCompactionState(
+    [
+      { role: 'user', content: 'old instruction' },
+      { role: 'assistant', content: 'old answer' },
+      { role: 'user', content: 'latest question' },
+    ],
+    { summary: 'Short.', marker: markerOf({ role: 'assistant', content: 'old answer' }), constraints: second.pinned },
+  );
+  assert.equal(applied[0].role, 'user');
+  assert.match(applied[0].content, /Do not change the test files\./);
+  assert.equal(applied[1].role, 'assistant');
+});
+
+test('own compaction: loop-injected user notes are not pinned as user constraints', () => {
+  const notes = [
+    syntheticUser('Do not call it again.'),
+    syntheticUser('Project verification after your edit: do not claim a check passed.'),
+    syntheticUser('You have only inspected files for 4 rounds. Do not read the same files again.'),
+  ];
+  assert.deepEqual(extractPinnedConstraints(notes), []);
+  assert.deepEqual(
+    extractPinnedConstraints([...notes, { role: 'user', content: 'Do not change the test files.' }]),
+    ['Do not change the test files.'],
+  );
 });
 
 test('own runtime "/compact" reports measured before/after figures and reuses the summary on the next turn', async t => {

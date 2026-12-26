@@ -116,7 +116,7 @@ export async function summarizeOwnHistory({ target, history = [], stream, signal
   const messages = withSummaryLanguage([
     {
       role: 'system',
-      content: 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Write it in the language the person used.',
+      content: 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands, open tasks and every explicit user constraint, requirement, refusal or forbidden action unchanged. Write it in the language the person used.',
     },
     { role: 'user', content: `Summarize this earlier conversation:\n\n${transcript}` },
   ]);

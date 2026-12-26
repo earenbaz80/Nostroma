@@ -59,7 +59,7 @@ import { runModelLoop } from './own-turn-model-loop.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import {
   parseObject, workspaceFileList,
-  unportedGroupNames, buildDoneFrame,
+  unportedGroupNames, buildDoneFrame, syntheticUser,
 } from './own-loop-support.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
@@ -483,7 +483,7 @@ export function createOwnRuntime({
       messages = preparedMessages;
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: provider.local };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
-      if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
+      if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, syntheticUser(catalogMessage));
       if (Array.isArray(resumeState?.messages) && resumeState.messages.length) {
         messages = resumeState.messages.map(item => (item && typeof item === 'object' ? { ...item } : item));
         const savedRound = resumeState.pendingRound;
@@ -567,7 +567,7 @@ export function createOwnRuntime({
         checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
         cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
         quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
-        hasUnverifiedEdit, getGuardStopped, getMessages: () => messages,
+        hasUnverifiedEdit, getGuardStopped, getMessages: () => messages, hasCodeEdit: () => hadCodeEdit,
         setPendingRound: value => { pendingRound = value; }, persistTurn, notePendingResult,
         markHadCodeEdit: () => { hadCodeEdit = true; }, getRound: () => toolRounds,
         incrementRound: () => { toolRounds += 1; },
@@ -1009,7 +1009,7 @@ export function createOwnRuntime({
     const after = await measureOwnTranscript({ target, messages: compacted.messages }).catch(() => 0) || compacted.after || 0;
     const afterPct = window > 0 ? Math.max(0, Math.min(100, Math.round(100 * after / window))) : 0;
     if (compacted.summarized && compacted.summary) {
-      compactions.set(chatId, { summary: compacted.summary, marker: compacted.marker, count: compacted.covered });
+      compactions.set(chatId, { summary: compacted.summary, marker: compacted.marker, count: compacted.covered, constraints: compacted.pinned ?? [] });
       contextByChat.set(chatId, Math.max(1, Math.round(after)));
     }
     if (window > 0 && before > 0 && after > 0 && before > after) return say(FIT_TEXT.summarized, [beforePct, afterPct]);

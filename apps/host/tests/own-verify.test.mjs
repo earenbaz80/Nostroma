@@ -349,6 +349,31 @@ test('own verify: a failing project check reaches the model after an edit and th
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
 });
 
+test('own verify: a local model that only reads is steered to edit before it can pass', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-steer-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'glob', args: { pattern: 'src/*.js' } },
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'grep', args: { pattern: 'value', path: 'src' } },
+    { tool: 'glob', args: { pattern: 'test/*.mjs' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+    { content: 'Fixed value to 2 and the check passed.' },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-read-steer' });
+  assert.equal(result.error, undefined);
+  assert.equal(rig.requests.length, 6, 'four reads, one edit, one final answer');
+  assert.match(lastUser(rig.requests[4]), /only inspected files for 4 rounds/);
+  assert.match(lastUser(rig.requests[4]), /Apply the smallest fix .* with edit or write now/);
+  assert.equal(lastUser(rig.requests[3]).includes('only inspected files'), false, 'the steer starts after four inspected rounds');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  const cards = checkCards(frames);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].projectCheckPassed, true);
+  assert.equal(cards[0].projectCheckExitCode, 0);
+});
+
 test('own verify: after a passing check the model cannot edit again or repeat calls and the turn closes', async t => {
   const workspace = tempDir(t, 'nostroma-own-verify-close-');
   checkProject(workspace);

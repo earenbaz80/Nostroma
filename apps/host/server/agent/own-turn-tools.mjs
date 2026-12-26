@@ -10,25 +10,29 @@ import { repairToolArguments } from './own-local.mjs';
 import { pruneTurnResults } from './own-budget.mjs';
 import { redact } from './redact.mjs';
 import {
-  gateErrorCode, gateErrorJson, parseObject, runPool, workspaceFileHint,
+  gateErrorCode, gateErrorJson, parseObject, runPool, syntheticUser, workspaceFileHint,
 } from './own-loop-support.mjs';
 import {
   classifyVerificationCommand, invalidateVerification, isCodePath, noteCodeEditPaths,
   noteDirectVerification, noteVerificationCommand,
 } from './own-verification-evidence.mjs';
 
+const READ_ONLY_INSPECTION_TOOLS = new Set(['read', 'glob', 'grep']);
+
 export function createTurnTools({
   provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
-  checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
+  checksAfterEditOn, chatId, turn, webAllowed, emit, withLocalFileHint,
   cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
   quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
-  hasUnverifiedEdit, getGuardStopped, getMessages, setPendingRound, persistTurn, notePendingResult,
+  hasUnverifiedEdit, getGuardStopped, getMessages, hasCodeEdit, setPendingRound, persistTurn, notePendingResult,
   markHadCodeEdit, getRound, incrementRound, setCreatedGoalThisTurn, setVerifyBlocked, setVerifiedAnswerOnly,
   verifyEditPaths, nextFailingSourceHint, parallelLimit, verifiedAnswerPrompt, cancelledText, deniedText,
 } = {}) {
   const { showRunning, showApproved, showDenied, showFinished, finalizeResult } = cards;
   let turnResults = [];
   let folderFileHint = null;
+  let localReadRounds = 0;
+  let localReadSteers = 0;
 
   const cancelledResult = async () => ({ action: 'return', value: await finishCancelled() });
   const unverifiedResult = async reason => ({ action: 'return', value: await finishUnverified(reason) });
@@ -119,10 +123,9 @@ export function createTurnTools({
           .filter(call => steered.has(call.id))
           .map(call => call.name === 'read' ? `read ${call.prepared?.args?.file_path ?? ''}`.trim() : call.name)
           .join(', ');
-        getMessages().push({
-          role: 'user',
-          content: `You already called ${repeated || 'the same tool'} and the result is above. Do not call it again. Take the next step now: read a different file or change the buggy source file with edit, then run the check.`,
-        });
+        getMessages().push(syntheticUser(
+          `You already called ${repeated || 'the same tool'} and the result is above. Do not call it again. Take the next step now: read a different file or change the buggy source file with edit, then run the check.`,
+        ));
       }
       incrementRound();
       return { action: 'continue' };
@@ -307,6 +310,23 @@ export function createTurnTools({
     loopGuard.commitRound();
     appendRound();
     incrementRound();
+    if (provider.local && checksAfterEditOn) {
+      const inspectedOnly = calls.length > 0
+        && calls.every(call => call.lookOnly && READ_ONLY_INSPECTION_TOOLS.has(call.name));
+      if (hasCodeEdit?.()) {
+        localReadRounds = 0;
+      } else if (inspectedOnly) {
+        localReadRounds += 1;
+        if ((localReadRounds === 4 || localReadRounds === 8) && localReadSteers < 2) {
+          localReadSteers += 1;
+          getMessages().push(syntheticUser(
+            `You have only inspected files for ${localReadRounds} rounds without changing anything. Stop exploring. Apply the smallest fix to the source file with edit or write now, then run the project check. Do not read the same files again.`,
+          ));
+        }
+      } else if (calls.length) {
+        localReadRounds = 0;
+      }
+    }
     const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
     if (checksAfterEditOn && changedByTool) {
       // A helper or background job still running could change files after the check, so
@@ -329,12 +349,12 @@ export function createTurnTools({
       const passedCheck = verification?.ran === true && verification?.passed === true && verification?.exitCode === 0;
       if (passedCheck) {
         setVerifiedAnswerOnly(true);
-        getMessages().push({ role: 'user', content: `Project verification after your edit:\n${verification.output}\n\n${verifiedAnswerPrompt}` });
+        getMessages().push(syntheticUser(`Project verification after your edit:\n${verification.output}\n\n${verifiedAnswerPrompt}`));
       } else if (verification?.message) {
         const nextHint = provider.local && verification.output
           ? nextFailingSourceHint(toolContext.workspace, verification.output)
           : '';
-        getMessages().push({ role: 'user', content: nextHint ? `${verification.message}\n\n${nextHint}` : verification.message });
+        getMessages().push(syntheticUser(nextHint ? `${verification.message}\n\n${nextHint}` : verification.message));
       }
     }
     return { action: 'done' };

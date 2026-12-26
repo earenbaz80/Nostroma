@@ -18,14 +18,21 @@ import { createHash } from 'node:crypto';
 import { SUMMARY_LANGUAGE_RULE, withSummaryLanguage } from './context-budget.mjs';
 import { countTokens } from './context-fit.mjs';
 import { localOutputBudget } from './profile.mjs';
+import { isSyntheticUser } from './own-loop-support.mjs';
 
 export const TOOL_PRUNE_PLACEHOLDER = '[older tool output removed to make room]';
 export const SUMMARY_PREFIX = 'Summary of the earlier conversation:\n';
+export const PINNED_CONSTRAINTS_PREFIX = 'Pinned user constraints (keep every one unless a newer user message overrides it):\n';
+const CONSTRAINT_LIMIT = 24;
+const CONSTRAINT_LINE_LIMIT = 500;
+const CONSTRAINT_TEXT_LIMIT = 4000;
+// Directive wording only: broad words such as "only" or "keep" would pin ordinary text.
+const CONSTRAINT_PATTERN = /\b(?:must(?: not)?|mustn't|never|do not|don't|shall not|cannot|can't|without changing|do not change|don't change|forbid(?:den)?|prohibit(?:ed)?|constraint|restriction)\b|\bonly\s+(?:edit|change|modify|touch|use|read|write|run|check|inspect|create|delete|remove)\b|\b(?:no|nunca|jamás)\s+(?:cambies|modifiques|borres|toques|agregues|elimines|uses|ejecutes)\b|\b(?:debes|deberás|tienes que|prohibido|requisito|restricción|sin cambiar|sin modificar)\b/i;
 export const DEFAULT_SUMMARY_TIMEOUT_MS = 30_000;
 export const SUMMARY_COOLDOWN_MS = 5 * 60 * 1000;
 export const SUMMARY_FAILURE_PAUSE_AT = 2;
 const SUMMARY_TEXT_LIMIT = 6000;
-const SUMMARY_SYSTEM_PROMPT = 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Write it in the language the person used.';
+const SUMMARY_SYSTEM_PROMPT = 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands, open tasks and every explicit user constraint, requirement, refusal or forbidden action unchanged. Write it in the language the person used.';
 
 const textOf = content => (typeof content === 'string'
   ? content
@@ -33,6 +40,61 @@ const textOf = content => (typeof content === 'string'
     ? content.map(part => (part?.type === 'text' ? String(part.text ?? '') : part?.text ? String(part.text) : '')).join(' ')
     : '');
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+function addPinned(out, seen, state, raw) {
+  let text = String(raw ?? '').replace(/^\s*[-*]\s*/, '').replace(/\s+/g, ' ').trim();
+  if (!text) return;
+  text = text.replace(/^["']+|["']+$/g, '').trim();
+  if (!text) return;
+  text = clip(text, CONSTRAINT_LINE_LIMIT);
+  const key = text.toLowerCase();
+  if (seen.has(key) || out.length >= CONSTRAINT_LIMIT) return;
+  const separator = out.length ? 1 : 0;
+  const room = CONSTRAINT_TEXT_LIMIT - state.chars - separator;
+  if (room <= 0) return;
+  if (text.length > room) text = clip(text, room);
+  if (!text) return;
+  seen.add(key);
+  out.push(text);
+  state.chars += separator + text.length;
+}
+
+/**
+ * Collect explicit user constraints from the old messages that a summary would replace. The
+ * result is kept outside the summary and never compacted, so a restriction cannot be lost when
+ * the auxiliary model drops a detail. Lines are selected by conservative requirement wording.
+ */
+export function extractPinnedConstraints(messages = []) {
+  const out = [];
+  const seen = new Set();
+  const state = { chars: 0 };
+  for (const message of Array.isArray(messages) ? messages : []) {
+    if (message?.role !== 'user') continue;
+    const text = messageText(message);
+    if (text.startsWith(PINNED_CONSTRAINTS_PREFIX)) {
+      for (const line of text.slice(PINNED_CONSTRAINTS_PREFIX.length).split(/\r?\n/)) {
+        if (line.trim()) addPinned(out, seen, state, line);
+      }
+      continue;
+    }
+    if (isSyntheticUser(message)) continue;
+    for (const line of text.replace(/\r/g, '').split(/\n+/)) {
+      for (const part of line.split(/(?<=[.!?;])\s+/)) {
+        if (part.trim() && CONSTRAINT_PATTERN.test(part)) addPinned(out, seen, state, part);
+      }
+    }
+  }
+  return out;
+}
+
+/** The one synthetic user message that carries pinned constraints outside the compacted body. */
+export function pinnedConstraintsMessage(constraints = []) {
+  const list = Array.isArray(constraints) ? constraints.filter(item => typeof item === 'string' && item.trim()) : [];
+  if (!list.length) return null;
+  return { role: 'user', content: `${PINNED_CONSTRAINTS_PREFIX}${list.map(item => `- ${item}`).join('\n')}` };
+}
+
+export const isPinnedConstraintMessage = message => message?.role === 'user' && messageText(message).startsWith(PINNED_CONSTRAINTS_PREFIX);
 
 /** Plain text of one message content (strings or text parts). */
 export function messageText(message) {
@@ -256,11 +318,13 @@ export async function compactOwnMessages({
 } = {}) {
   const list = Array.isArray(messages) ? messages : [];
   if (!list.length) {
-    return { changed: false, messages: list, summary: null, fallback: false, pruned: 0, summarized: false, marker: null, covered: 0, before: 0, after: 0 };
+    return { changed: false, messages: list, summary: null, fallback: false, pruned: 0, summarized: false, marker: null, covered: 0, before: 0, after: 0, pinned: [] };
   }
   const hasSystem = list[0]?.role === 'system';
   const system = hasSystem ? list[0] : null;
-  const body = hasSystem ? list.slice(1) : list;
+  const rawBody = hasSystem ? list.slice(1) : list;
+  const existingPinned = rawBody.filter(isPinnedConstraintMessage);
+  const body = rawBody.filter(message => !isPinnedConstraintMessage(message));
   let lastUser = -1;
   for (let i = body.length - 1; i >= 0; i--) {
     if (body[i]?.role === 'user') { lastUser = i; break; }
@@ -313,6 +377,12 @@ export async function compactOwnMessages({
     return { ...message, content: toolResultStub({ toolName: info.name, args: info.args, rawContent: raw }) };
   });
   const before = estimateOwnTokens(list);
+  const pinned = extractPinnedConstraints([
+    ...existingPinned,
+    ...(tailStart > 0 ? body.slice(0, tailStart) : []),
+  ]);
+  const pinnedMessage = pinnedConstraintsMessage(pinned);
+  const pinnedPart = pinnedMessage ? [pinnedMessage] : [];
 
   if (tailStart > 0) {
     const originalPrefix = body.slice(0, tailStart);
@@ -321,13 +391,13 @@ export async function compactOwnMessages({
     const hasOlder = prefix.some(message => !(message?.role === 'assistant' && messageText(message).startsWith(SUMMARY_PREFIX)));
     if (!hasOlder) {
       if (pruned > 0) {
-        const next = [...(system ? [system] : []), ...prunedBody];
+        const next = [...(system ? [system] : []), ...pinnedPart, ...prunedBody];
         return {
           changed: true, messages: next, summary: null, fallback: false, pruned, summarized: false,
-          marker: null, covered: 0, before, after: estimateOwnTokens(next),
+          marker: null, covered: 0, before, after: estimateOwnTokens(next), pinned,
         };
       }
-      return { changed: false, messages: list, summary: null, fallback: false, pruned: 0, summarized: false, marker: null, covered: 0, before, after: before };
+      return { changed: false, messages: list, summary: null, fallback: false, pruned: 0, summarized: false, marker: null, covered: 0, before, after: before, pinned: [] };
     }
     const transcript = transcriptForSummary(prefix);
     const request = withSummaryLanguage([
@@ -383,22 +453,22 @@ export async function compactOwnMessages({
       fallback = true;
     }
     summary = clip(summary, SUMMARY_TEXT_LIMIT);
-    const next = [...(system ? [system] : []), summaryMessage(summary), ...tail];
+    const next = [...(system ? [system] : []), ...pinnedPart, summaryMessage(summary), ...tail];
     return {
       changed: true, messages: next, summary, fallback, pruned, summarized: true,
       marker: markerOf(originalPrefix[originalPrefix.length - 1]), covered: tailStart,
-      before, after: estimateOwnTokens(next),
+      before, after: estimateOwnTokens(next), pinned,
     };
   }
 
   if (pruned > 0) {
-    const next = [...(system ? [system] : []), ...prunedBody];
+    const next = [...(system ? [system] : []), ...pinnedPart, ...prunedBody];
     return {
       changed: true, messages: next, summary: null, fallback: false, pruned, summarized: false,
-      marker: null, covered: 0, before, after: estimateOwnTokens(next),
+      marker: null, covered: 0, before, after: estimateOwnTokens(next), pinned,
     };
   }
-  return { changed: false, messages: list, summary: null, fallback: false, pruned: 0, summarized: false, marker: null, covered: 0, before, after: before };
+  return { changed: false, messages: list, summary: null, fallback: false, pruned: 0, summarized: false, marker: null, covered: 0, before, after: before, pinned: [] };
 }
 
 /** Replace the summarized prefix in a new host history with its summary, keeping later messages. */
@@ -410,7 +480,8 @@ export function applyCompactionState(history, state) {
     if (markerOf(list[i]) === state.marker) { at = i; break; }
   }
   if (at < 0) return list;
-  return [summaryMessage(state.summary), ...list.slice(at + 1)];
+  const pinned = pinnedConstraintsMessage(state.constraints);
+  return [...(pinned ? [pinned] : []), summaryMessage(state.summary), ...list.slice(at + 1)];
 }
 
 /** Measured size of a history (engine count for a local route, estimate otherwise or on count failure). */

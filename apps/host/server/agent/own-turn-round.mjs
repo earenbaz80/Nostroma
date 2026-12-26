@@ -7,6 +7,7 @@ import { fitThreshold } from './own-fit.mjs';
 import { FIT_TEXT, countTokens } from './context-fit.mjs';
 import { compactOwnMessages, estimateOwnTokens } from './own-compaction.mjs';
 import { hasFreshPass } from './own-verification-evidence.mjs';
+import { syntheticUser } from './own-loop-support.mjs';
 
 /** Tools offered to a local model after a loop so a retry stays on the files. */
 const FILE_RECOVERY_TOOLS = new Set(['read', 'glob', 'grep', 'write', 'edit']);
@@ -37,7 +38,7 @@ export async function prepareModelRound({
     }
   }
   const allowTools = !verifiedAnswerOnly && toolRounds < maxToolRounds;
-  if (!allowTools && !verifiedAnswerOnly) messages.push({ role: 'user', content: toolLimitNote });
+  if (!allowTools && !verifiedAnswerOnly) messages.push(syntheticUser(toolLimitNote));
   if (allowTools) await refreshDynamicTools(toolContext);
   if (stopNow()) return { cancelled: true };
   const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];

@@ -4,6 +4,7 @@
  */
 import { goalEnding, goalRoundPrompt, GOAL_DEFAULT_ROUNDS } from './own-goals.mjs';
 import { planView, stepLine } from './plan.mjs';
+import { syntheticUser } from './own-loop-support.mjs';
 
 export function createTurnGoals({
   chatId, toolContext, planStore, goals, emit, onPlan, onGoal,
@@ -43,7 +44,7 @@ export function createTurnGoals({
       args: { round: current.roundsStarted, ...(max ? { max } : {}) }, elapsedMs: 0,
     });
     turn.goalStatusShown = true;
-    getMessages().push({ role: 'user', content: goalRoundPrompt(current.objective, current.roundsStarted, max) });
+    getMessages().push(syntheticUser(goalRoundPrompt(current.objective, current.roundsStarted, max)));
     return true;
   };
 
