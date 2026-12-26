@@ -4,8 +4,11 @@
  * The tool name follows the configured platform: `pwsh` on Windows (powershell.exe with
  * -NoProfile -NonInteractive) and `bash` elsewhere (bash -lc when present, else /bin/sh -c). The
  * command always runs in the chat workspace, with the cleaned allow-list environment from
- * safe-env.mjs. Direct Node scripts run in the permission sandbox (own-sandbox.mjs); unsupported
- * commands fail closed. Foreground output is capped; a timeout or an abort signal kills the whole
+ * safe-env.mjs. Direct Node scripts run in Node's permission sandbox; direct Python scripts and
+ * canonical project checks run in the real kernel sandbox (bubblewrap on Linux, WSL2 + bubblewrap
+ * on Windows). Unsupported ecosystems (Go, Rust, Make and similar) fail closed with
+ * sandbox_unsupported. Other shell commands are governed by the workspace shell policy. Foreground output is capped;
+ * a timeout or an abort signal kills the whole
  * child tree, and a timed-out foreground command never moves to a background job. A background
  * command returns a job id immediately, streams stdout and stderr into the job registry, has no
  * time limit, and is killed with its whole child tree by job_kill, Stop or session end.
@@ -14,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import { shellEnvironment } from './safe-env.mjs';
 import { secretShellReference } from './secret-paths.mjs';
-import { prepareSandbox, isNodeCommand, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
+import { prepareSandbox, isSandboxedCommand, isUnsupportedEcosystemCommand, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
 
 export const SHELL_OUTPUT_LIMIT = 64_000;
 export const SHELL_DEFAULT_TIMEOUT_MS = 120_000;
@@ -128,15 +131,21 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   }
   const shell = shellFor(platform, command, clean);
   const backgroundEnabled = () => !!(jobs && jobsEnabled());
-  const nodeCommand = isNodeCommand(command);
+  if (isUnsupportedEcosystemCommand(command)) {
+    return {
+      ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
+      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (Go, Rust, Make or similar). Nothing ran.' },
+    };
+  }
+  const sandboxCommand = isSandboxedCommand(command);
   let sandbox = null;
-  if (nodeCommand) {
+  if (sandboxCommand) {
     sandbox = prepareSandbox(workspace.cwd, { command, env: clean, platform });
     if (!sandbox.ok) {
       const code = sandbox.error === SANDBOX_UNSUPPORTED ? SANDBOX_UNSUPPORTED : 'sandbox_failed';
       return {
         ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
-        error: { code, message: `The Node command could not start in the sandbox (${sandbox.error}). Nothing ran.` },
+        error: { code, message: `The command could not start in the sandbox (${sandbox.error}). Nothing ran.` },
       };
     }
   }
@@ -150,6 +159,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   const timeoutMs = Math.min(SHELL_MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, requested));
   const signal = context?.signal;
   if (signal?.aborted) {
+    try { sandbox?.cleanup?.(); } catch { /* best effort */ }
     return { ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: true, error: { code: 'cancelled', message: 'The command was stopped.' } };
   }
 
