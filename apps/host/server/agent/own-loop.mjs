@@ -15,7 +15,6 @@ import { createOwnGoals, createGoalTools, describeGoal, plainGoalError } from '.
 import { PlanStore, planView } from './plan.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
 import { createReviewTools } from './own-review.mjs';
-import { memoryPrompt } from '../memory.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -43,13 +42,11 @@ import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
-import { cleanOwnHistory, userContent } from './own-request.mjs';
 import { providerFor } from './own-providers.mjs';
-import { checkOwnFit, fitThreshold, summarizeOwnHistory } from './own-fit.mjs';
-import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
+import { fitThreshold } from './own-fit.mjs';
+import { FIT_TEXT, countTokens, fill } from './context-fit.mjs';
 import {
-  applyCompactionState, compactOwnMessages, estimateOwnTokens, markerOf, measureOwnTranscript,
-  summaryMessage, SUMMARY_PREFIX,
+  applyCompactionState, compactOwnMessages, estimateOwnTokens, measureOwnTranscript,
 } from './own-compaction.mjs';
 import { createHooks } from './hooks.mjs';
 import { createTurnCards } from './own-turn-cards.mjs';
@@ -58,6 +55,7 @@ import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
 import { createTurnStream } from './own-turn-stream.mjs';
+import { prepareTurnContext } from './own-turn-context.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
@@ -580,68 +578,14 @@ export function createOwnRuntime({
         if (deliverable) changed.set(deliverable.path, deliverable);
         return deliverable;
       };
-      let prompt = prompts.get(chatId);
-      const projectInstructionsOn = currentToolsView()?.projectInstructions === true;
-      checksAfterEditOn = currentToolsView()?.checksAfterEdit === true;
-      if (prompt === undefined) {
-        const view = currentToolsView();
-        const codingGuideOn = view?.codingGuide === true;
-        let snapshot = '';
-        if (codingGuideOn && workspace) {
-          try { snapshot = await workspaceSnapshot(workspace) || ''; } catch { snapshot = ''; }
-        }
-        prompt = systemPrompt(workspace, {
-          projectInstructions: view?.projectInstructions === true,
-          reviewTurn: view?.reviewTurn === true,
-          checksAfterEdit: view?.checksAfterEdit === true,
-          smallSteps: provider.suggestsSmallSteps && view?.checksAfterEdit === true,
-          codingGuide: codingGuideOn,
-          snapshot,
-          memory: memoryPrompt(memoryPath),
-        });
-        prompts.set(chatId, prompt);
-      }
-      const savedCompaction = compactions.get(chatId) ?? null;
-      const resolvedHistory = savedCompaction ? applyCompactionState(history, savedCompaction) : history;
-      const cleanedHistory = cleanOwnHistory(resolvedHistory, target);
-      if (savedCompaction && !cleanedHistory.some(item => item.role === 'assistant' && typeof item.content === 'string' && item.content.startsWith(SUMMARY_PREFIX))) {
-        const keptSummary = summaryMessage(savedCompaction.summary);
-        if (Array.isArray(resolvedHistory) && resolvedHistory.some(item => item && item.role === 'assistant' && item.content === keptSummary.content)) {
-          cleanedHistory.unshift(keptSummary);
-          if (cleanedHistory.length > 13) cleanedHistory.splice(1, cleanedHistory.length - 13);
-        }
-      }
-      const historyText = cleanedHistory
-        .map(item => (typeof item.content === 'string' ? item.content : Array.isArray(item.content) ? item.content.map(part => part?.text ?? '').join(' ') : ''))
-        .filter(Boolean).join('\n');
-      const carriedText = cleanedHistory.length
-        ? `Earlier in this conversation:\n${historyText}\n\nCurrent message:\n${currentText}`
-        : currentText;
-      const pressure = contextByChat.get(chatId) ?? 0;
-      const fit = await checkOwnFit({ target, message: currentText, carried: carriedText, pressure, fresh: pressure === 0 }).catch(() => null);
-      if (fit?.action === 'too-large') {
-        const values = [grouped(fit.tokens), grouped(fit.window)];
-        const text = fill(FIT_TEXT.tooLarge, values);
-        emit({ type: 'error', message: text, key: FIT_TEXT.tooLarge, values, code: 'CONTEXT_MESSAGE_TOO_LARGE', tokens: fit.tokens, window: fit.window });
-        return { error: text };
-      }
-      let historyMessages = cleanedHistory;
-      if (fit?.action === 'summarize') {
-        const summary = await summarizeOwnHistory({ target, history: cleanedHistory, stream, signal: turn.controller.signal }).catch(() => null);
-        if (summary) {
-          historyMessages = [summaryMessage(summary)];
-          const lastOld = cleanedHistory[cleanedHistory.length - 1];
-          if (lastOld) compactions.set(chatId, { summary, marker: markerOf(lastOld), count: cleanedHistory.length });
-          emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
-        }
-      }
-      messages = [
-        { role: 'system', content: prompt },
-        ...historyMessages,
-        ...(turn.goalRun ? [] : [{ role: 'user', content: userContent(currentText, images, target) }]),
-      ];
-      const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
-      if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
+      const context = await prepareTurnContext({
+        chatId, workspace, currentText, images, history, provider, target, turn, jobs, prompts, compactions,
+        currentToolsView, memoryPath, workspaceSnapshot, stream, emit, contextByChat,
+      });
+      if (context.error) return { error: context.error };
+      const { prompt, projectInstructionsOn, messages: preparedMessages } = context;
+      checksAfterEditOn = context.checksAfterEditOn;
+      messages = preparedMessages;
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: provider.local };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
