@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
-  kernelSandboxBackend, kernelRustToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
+  kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
   isUnsupportedEcosystemCommand, isSandboxedCommand, sandboxableScript, SANDBOX_UNSUPPORTED,
 } from '../server/agent/own-sandbox.mjs';
 import { discoverProjectCheck, runProjectVerification } from '../server/agent/own-verify.mjs';
@@ -275,28 +275,36 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(isPythonCommand('python -c "print(1)"'), true);
   assert.equal(isPythonCommand('go test ./...'), false);
   const rust = kernelRustToolchain();
-  assert.equal(isUnsupportedEcosystemCommand('go test ./...'), true);
+  const go = kernelGoToolchain();
+  assert.equal(isUnsupportedEcosystemCommand('go test ./...'), !go.ok, 'Go checks need a Linux Go toolchain');
+  assert.equal(isUnsupportedEcosystemCommand('go fmt ./...'), true, 'only canonical Go checks are allowed');
   assert.equal(isUnsupportedEcosystemCommand('cargo test'), !rust.ok, 'Rust checks need a Linux Rust toolchain');
   assert.equal(isUnsupportedEcosystemCommand('cargo fmt'), true, 'only canonical cargo checks are allowed');
   assert.equal(isUnsupportedEcosystemCommand('make test'), false, 'Make checks run in the kernel sandbox');
   assert.equal(isUnsupportedEcosystemCommand('npm test'), false);
   assert.equal(isCanonicalCheckCommand('npm test'), true);
   assert.equal(isCanonicalCheckCommand('make test'), true);
-  assert.equal(isCanonicalCheckCommand('go test ./...'), false);
+  assert.equal(isCanonicalCheckCommand('go test ./...'), go.ok);
   assert.equal(isSandboxedCommand('node check.mjs'), true);
   assert.equal(isSandboxedCommand('python test.py'), true);
   assert.equal(isSandboxedCommand('python -c "print(1)"'), true);
   assert.equal(isSandboxedCommand('make test'), true);
   assert.equal(isSandboxedCommand('npm test'), true, 'canonical package checks go to the kernel sandbox');
-  assert.equal(isSandboxedCommand('go test ./...'), false);
+  assert.equal(isSandboxedCommand('go test ./...'), go.ok);
   assert.equal(sandboxableScript('python -m unittest discover -s tests'), true);
   assert.equal(sandboxableScript('python -c "print(1)"'), true);
   assert.equal(sandboxableScript('make test'), true);
-  assert.equal(sandboxableScript('go test ./...'), false);
+  assert.equal(sandboxableScript('go test ./...'), go.ok);
   assert.equal(sandboxableScript('cargo test'), rust.ok);
   assert.equal(sandboxableScript('echo ok'), false);
   assert.equal(sandboxableScript('echo ok', { packageScript: true }), true);
-  assert.equal(prepareSandbox(workspace, { command: 'go test ./...' }).error, SANDBOX_UNSUPPORTED);
+  const goCheck = prepareSandbox(workspace, { command: 'go test ./...' });
+  if (go.ok && kernelSandboxBackend().ok) {
+    assert.equal(goCheck.ok, true, JSON.stringify(goCheck));
+    goCheck.cleanup();
+  } else {
+    assert.equal(goCheck.error, SANDBOX_UNSUPPORTED);
+  }
   const cargoCheck = prepareSandbox(workspace, { command: 'cargo test' });
   if (rust.ok && kernelSandboxBackend().ok) {
     assert.equal(cargoCheck.ok, true, JSON.stringify(cargoCheck));

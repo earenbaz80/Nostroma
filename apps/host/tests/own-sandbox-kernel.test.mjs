@@ -18,7 +18,7 @@ import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
-import { kernelSandboxBackend, kernelRustToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
 const tempDir = (t, prefix = 'nostroma-kernel-sandbox-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -677,6 +677,68 @@ test('kernel sandbox: cargo test runs in the kernel sandbox when a Linux Rust to
   assert.equal(shellResult.exitCode, 101, 'the shell tool runs canonical cargo test in the kernel sandbox');
 });
 
+test('kernel sandbox: go test runs in the kernel sandbox when a Linux Go toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const go = kernelGoToolchain();
+  if (!go.ok) {
+    t.skip(`no Linux Go toolchain for the kernel sandbox: ${go.reason}`);
+    return;
+  }
+  const base = tempDir(t);
+  const workspace = join(base, 'go-project');
+  const outside = join(base, 'outside-go.txt');
+  writeFileSync(outside, 'OUTSIDE_GO_SECRET=1\n');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=secret-go-sandbox\n',
+    'go.mod': 'module sandboxcheck\n\ngo 1.21\n',
+    'sandbox_test.go': [
+      'package sandboxcheck',
+      '',
+      'import (',
+      '\t"os"',
+      '\t"testing"',
+      ')',
+      '',
+      `const outsidePath = ${JSON.stringify(sandboxHostPath(outside))}`,
+      `const realWorkspace = ${JSON.stringify(sandboxHostPath(join(workspace, 'pwned.txt')))}`,
+      '',
+      'func TestSandboxBoundaries(t *testing.T) {',
+      '\tif _, err := os.ReadFile(".env"); err == nil {',
+      '\t\tt.Fatal(".env must not exist in the sandbox")',
+      '\t}',
+      '\tif _, err := os.ReadFile(outsidePath); err == nil {',
+      '\t\tt.Fatal("an outside file must not be readable")',
+      '\t}',
+      '\tif err := os.WriteFile(realWorkspace, []byte("x"), 0o644); err == nil {',
+      '\t\tt.Fatal("the real workspace must not be writable")',
+      '\t}',
+      '}',
+      '',
+    ].join('\n'),
+  });
+  const result = runSandboxedSync(workspace, 'go test ./...', { timeoutMs: 120_000 });
+  assert.equal(result.ok, true, `go test should pass in the kernel sandbox: ${result.output}`);
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /ok\s+sandboxcheck/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is not written');
+  assert.equal(result.output.includes('secret-go-sandbox') || result.output.includes('OUTSIDE_GO_SECRET'), false);
+
+  const failing = join(base, 'go-failing');
+  writeFiles(failing, {
+    'go.mod': 'module sandboxfail\n\ngo 1.21\n',
+    'fail_test.go': 'package sandboxfail\n\nimport "testing"\n\nfunc TestFails(t *testing.T) { t.Fatal("expected failure") }\n',
+  });
+  const failed = runSandboxedSync(failing, 'go test ./...', { timeoutMs: 120_000 });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.exitCode, 1, 'go test exits 1 when a test fails');
+  assert.match(failed.output, /FAIL/);
+
+  const registry = makeShellRegistry({ env: process.env });
+  const shellResult = await runShellTool(registry, { command: 'go test ./...' }, { workspace: failing, sessionId: 'go-shell' });
+  assert.equal(shellResult.exitCode, 1, 'the shell tool runs canonical go test in the kernel sandbox');
+});
+
 test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and nothing runs', async t => {
   const workspace = tempDir(t);
   const platform = process.platform;
@@ -685,7 +747,7 @@ test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and
     definitions: createShellTools({ platform }),
     tools: () => ({ off: new Set() }),
   });
-  const result = JSON.parse(await registry.runTool(toolName, { command: 'go test ./...' }, { workspace, sessionId: 'unsupported-ecosystem' }));
+  const result = JSON.parse(await registry.runTool(toolName, { command: 'mvn test' }, { workspace, sessionId: 'unsupported-ecosystem' }));
   assert.equal(result.ok, false);
   assert.equal(result.error.code, SANDBOX_UNSUPPORTED);
   assert.equal(result.exitCode, null);

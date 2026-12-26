@@ -12,9 +12,10 @@
  * processes. Direct Node scripts use Node's permission model as a fallback only when no Linux Node
  * runtime is available inside the kernel sandbox. Rust canonical checks (`cargo test`, `check`,
  * `clippy`, `build`) run in the kernel sandbox when a Linux Rust toolchain with cargo and rustc is
- * available; that toolchain directory is mounted read-only. Go, Maven/Gradle, uv/poetry/pipenv run
- * and Rust without a Linux toolchain fail closed: runProjectVerification and the shell tool return
- * sandbox_unsupported instead of running them without a sandbox. The mirror is removed after the run.
+ * available, and Go canonical checks (`go test`, `vet`, `build`) when a Linux Go toolchain is
+ * available; each toolchain directory is mounted read-only. Maven/Gradle, uv/poetry/pipenv run
+ * and Rust or Go without a Linux toolchain fail closed: runProjectVerification and the shell tool
+ * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed after the run.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -30,11 +31,12 @@ export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
 const SKIP_TOP = new Set(['.git', 'node_modules']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
-const UNSUPPORTED_ECOSYSTEM = /^(?:go|mvn|gradle|gradlew)\b/i;
+const UNSUPPORTED_ECOSYSTEM = /^(?:mvn|gradle|gradlew)\b/i;
 const UNSUPPORTED_RUNNER = /^(?:uv|poetry|pipenv)\s+run\b/i;
 let kernelProbe = null;
 let kernelNodeProbe = null;
 let kernelRustProbe = null;
+let kernelGoProbe = null;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
 
@@ -96,6 +98,9 @@ export function isUnsupportedEcosystemCommand(command, platform = process.platfo
   if (/^cargo(?:\s|$)/i.test(raw) || /^cargo\s/.test(canonical)) {
     return !(info && kernelRustToolchain(platform).ok);
   }
+  if (/^go(?:\s|$)/i.test(raw) || /^go\s/.test(canonical)) {
+    return !(info && kernelGoToolchain(platform).ok);
+  }
   return false;
 }
 
@@ -105,6 +110,7 @@ export function isCanonicalCheckCommand(command, platform = process.platform) {
   if (!info) return false;
   if (UNSUPPORTED_ECOSYSTEM.test(info.canonical)) return false;
   if (/^cargo\s/.test(info.canonical)) return kernelRustToolchain(platform).ok;
+  if (/^go\s/.test(info.canonical)) return kernelGoToolchain(platform).ok;
   return true;
 }
 
@@ -122,7 +128,8 @@ export function isPnpmWorkspaceScript(script) {
 /**
  * Check whether a package script can run under a supported sandbox. Direct Node, Python and
  * canonical checks can. Package scripts run in the kernel shell sandbox when requested by the
- * automatic check; unsupported ecosystems (Go, Rust, Maven/Gradle, uv/poetry/pipenv run and similar) always fail closed.
+ * automatic check; unsupported ecosystems (Maven/Gradle, uv/poetry/pipenv run, Rust or Go without a
+ * Linux toolchain and similar) always fail closed.
  */
 export function sandboxableScript(script, { packageScript = false } = {}) {
   const raw = String(script ?? '').trim();
@@ -228,6 +235,32 @@ export function kernelRustToolchain(platform = process.platform) {
   return toolchain;
 }
 
+/**
+ * Linux Go toolchain that a kernel sandbox can mount read-only, or a reason it cannot.
+ * On Windows it probes the WSL2 user's Go install; on Linux, the host Go. Cached.
+ */
+export function kernelGoToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelGoProbe?.platform === platform) return kernelGoProbe.toolchain;
+  const probeCommand = 'command -v go >/dev/null 2>&1 && goroot=$(go env GOROOT 2>/dev/null) && test -x "$goroot/bin/go" && printf %s "$goroot"';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const root = cleanOutput(probe.stdout);
+    toolchain = !probe.error && probe.status === 0 && root.startsWith('/')
+      ? { ok: true, root }
+      : { ok: false, reason: 'no Linux Go toolchain is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'Go toolchain probe failed' };
+  }
+  kernelGoProbe = { platform, toolchain };
+  return toolchain;
+}
+
 function toLinuxPath(value, platform) {
   const absolute = resolve(String(value ?? ''));
   if (platform !== 'win32') return absolute.replace(/\\/g, '/');
@@ -236,9 +269,9 @@ function toLinuxPath(value, platform) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
 }
 
-function kernelEnvArgs(rust = null) {
+function kernelEnvArgs(rust = null, go = null) {
   const env = {
-    PATH: `${rust?.ok ? '/toolchain/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
+    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
     HOME: '/tmp',
     TMPDIR: '/tmp',
     TMP: '/tmp',
@@ -257,12 +290,21 @@ function kernelEnvArgs(rust = null) {
     CI: '1',
   };
   if (rust?.ok) env.CARGO_HOME = '/tmp/.cargo';
+  if (go?.ok) {
+    env.GOCACHE = '/tmp/.gocache';
+    env.GOPATH = '/tmp/go';
+    env.GOMODCACHE = '/tmp/go/pkg/mod';
+    env.GOPROXY = 'off';
+    env.GOSUMDB = 'off';
+    env.GOTOOLCHAIN = 'local';
+    env.CGO_ENABLED = '0';
+  }
   const args = [];
   for (const [name, value] of Object.entries(env)) args.push('--setenv', name, value);
   return args;
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -284,9 +326,11 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null }) 
     '--tmpfs', '/tmp',
     '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
-  if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain');
+  if (rust?.ok || go?.ok) args.push('--dir', '/toolchain');
+  if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
+  if (go?.ok) args.push('--ro-bind', go.root, '/toolchain/go');
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
-  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust), ...inner);
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go), ...inner);
   return args;
 }
 
@@ -443,7 +487,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
       : ['/bin/bash', '-lc', String(command)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust: kernelRustToolchain(platform) });
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust: kernelRustToolchain(platform), go: kernelGoToolchain(platform) });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };
