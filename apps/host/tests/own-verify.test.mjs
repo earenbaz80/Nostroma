@@ -17,6 +17,7 @@ import {
   VERIFIED_ANSWER_PROMPT, VERIFIED_ANSWER_RETRY_TEXT,
 } from '../server/agent/own-loop.mjs';
 import { baseSystemPrompt, CHECKS_AFTER_EDIT_PROMPT, systemPrompt } from '../server/agent/own-prompt.mjs';
+import { shouldSteerLocalEdits, syntheticUser } from '../server/agent/own-loop-support.mjs';
 import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 
 simulateNodeNetworkGate();
@@ -282,10 +283,10 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
     dataDir, localInstances: () => localInstances, connections: () => [], stream, tools: () => toolsView,
   });
   t.after(async () => { await runtime.close().catch(() => {}); });
-  const run = async ({ chatId, mode = 'bypass', workspacePath = workspace, onFrame = frame => frames.push(frame), signal = undefined } = {}) => {
+  const run = async ({ chatId, message = 'go', mode = 'bypass', workspacePath = workspace, onFrame = frame => frames.push(frame), signal = undefined } = {}) => {
     const out = [];
     const result = await runtime.runTurn({
-      chatId, message: 'go', workspacePath, mode,
+      chatId, message, workspacePath, mode,
       ...(signal ? { signal } : {}),
       onFrame: frame => { out.push(frame); if (onFrame) onFrame(frame); },
     });
@@ -347,6 +348,67 @@ test('own verify: a failing project check reaches the model after an edit and th
   assert.match(cards[1].result, /Project check passed \(exit code 0\)/);
   assert.ok(frames.some(frame => frame.type === 'done'));
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: a local model that only reads is steered to edit before it can pass', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-steer-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'glob', args: { pattern: 'src/*.js' } },
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'grep', args: { pattern: 'value', path: 'src' } },
+    { tool: 'glob', args: { pattern: 'test/*.mjs' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+    { content: 'Fixed value to 2 and the check passed.' },
+  );
+  const { result, frames } = await rig.run({
+    chatId: 'chat-read-steer',
+    message: 'Fix the failing project check. You may change only src/value.js; do not change test/check.mjs or package.json.',
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(rig.requests.length, 6, 'four reads, one edit, one final answer');
+  assert.match(lastUser(rig.requests[4]), /only inspected files for 4 rounds/);
+  assert.match(lastUser(rig.requests[4]), /Apply the smallest fix .* with edit or write now/);
+  assert.equal(lastUser(rig.requests[3]).includes('only inspected files'), false, 'the steer starts after four inspected rounds');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  const cards = checkCards(frames);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].projectCheckPassed, true);
+  assert.equal(cards[0].projectCheckExitCode, 0);
+});
+
+test('own verify: a local read-only request is not steered to edit', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-readonly-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'glob', args: { pattern: '**/*' } },
+    { tool: 'read', args: { file_path: 'package.json' } },
+    { tool: 'read', args: { file_path: 'test/check.mjs' } },
+    { tool: 'grep', args: { pattern: 'value', path: 'src' } },
+    { content: 'The test expects value 2 but src/value.js exports 1.' },
+  );
+  const { result, frames } = await rig.run({
+    chatId: 'chat-read-only',
+    message: 'Read-only review. Do not edit, write, or delete any file. Only inspect the project and explain the bug.',
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(rig.requests.length, 5, 'four reads and the final answer');
+  assert.equal(rig.requests.every(messages => !lastUser(messages).includes('only inspected files')), true, 'a read-only request never gets the edit steer');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'the read-only request leaves the source untouched');
+  assert.deepEqual(checkCards(frames), [], 'no automatic check runs because nothing changed');
+});
+
+test('own loop: edit steer requires an edit request and excludes read-only wording', () => {
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Fix the failing test.' }]), true);
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Arreglá el test que falla.' }]), true);
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Fix it. You may change only src/value.js; do not change test/check.mjs or package.json.' }]), true);
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Read-only review. Do not edit, write, or delete any file.' }]), false);
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Solo lectura: explicá el bug sin cambiar nada.' }]), false);
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Review the diff and explain it.' }]), false);
+  assert.equal(shouldSteerLocalEdits([{ role: 'user', content: 'Fix it.' }, syntheticUser('Do not edit anything.')]), true, 'loop notes do not replace the user request');
+  assert.equal(shouldSteerLocalEdits([syntheticUser('Fix it.')]), false, 'a synthetic note alone never starts the steer');
 });
 
 test('own verify: after a passing check the model cannot edit again or repeat calls and the turn closes', async t => {

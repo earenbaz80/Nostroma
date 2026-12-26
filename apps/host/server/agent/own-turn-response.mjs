@@ -5,6 +5,7 @@
  */
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { buildVerifyStopNudge, hasFreshPass, invalidateVerification } from './own-verification-evidence.mjs';
+import { syntheticUser } from './own-loop-support.mjs';
 
 export async function processTurnResponse({
   streamed, callUsage, provider, turn, chatId, jobs, messages, allowTools,
@@ -50,9 +51,9 @@ export async function processTurnResponse({
         const note = cutNotice({ tokens: cutTokens, calls: [], retrying: true });
         emit({ type: 'delta', own: true, text: `\n\n${note.text}\n\n`, key: note.key, values: note.values, noteReason: 'cut' });
         if (typeof streamed?.content === 'string' && streamed.content) messages.push({ role: 'assistant', content: streamed.content });
-        messages.push({ role: 'user', content: texts.verifiedAnswerCutText });
+        messages.push(syntheticUser(texts.verifiedAnswerCutText));
       } else {
-        messages.push({ role: 'user', content: texts.verifiedAnswerRetryText });
+        messages.push(syntheticUser(texts.verifiedAnswerRetryText));
       }
       if (stopNow()) return { action: 'return', value: await finishCancelled() };
       return { action: 'continue' };
@@ -86,7 +87,7 @@ export async function processTurnResponse({
     setLoopRetries(retries);
     setNarrowLocalTools(true);
     log(`own · local reply cut (${loopHit.kind ?? 'loop'}, ${loopHit.markers ?? 0} markers); retry ${retries}/${limits.maxLoopRetries}`);
-    messages.push({ role: 'user', content: texts.loopNudgeText });
+    messages.push(syntheticUser(texts.loopNudgeText));
     if (stopNow()) return { action: 'return', value: await finishCancelled() };
     return { action: 'continue' };
   }
@@ -111,7 +112,7 @@ export async function processTurnResponse({
       const note = cutNotice({ ...cut, retrying: true });
       emit({ type: 'delta', own: true, text: `\n\n${note.text}\n\n`, key: note.key, values: note.values, noteReason: 'cut' });
       if (typeof streamed?.content === 'string' && streamed.content) messages.push({ role: 'assistant', content: streamed.content });
-      messages.push({ role: 'user', content: cutNudge(cut) });
+      messages.push(syntheticUser(cutNudge(cut)));
       if (stopNow()) return { action: 'return', value: await finishCancelled() };
       return { action: 'continue' };
     }
@@ -160,7 +161,7 @@ export async function processTurnResponse({
       flushHeldText();
       const answered = typeof streamed?.content === 'string' ? streamed.content : '';
       if (answered) messages.push({ role: 'assistant', content: answered });
-      messages.push({ role: 'user', content: reportText });
+      messages.push(syntheticUser(reportText));
       return { action: 'continue' };
     }
     const jobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean).join('\n\n');
@@ -168,7 +169,7 @@ export async function processTurnResponse({
       flushHeldText();
       const answered = typeof streamed?.content === 'string' ? streamed.content : '';
       if (answered) messages.push({ role: 'assistant', content: answered });
-      messages.push({ role: 'user', content: jobNotices });
+      messages.push(syntheticUser(jobNotices));
       return { action: 'continue' };
     }
     const goalFlow = goalsFlow.handleRoundFinished({ streamed, createdGoalThisTurn, flushHeldText });
@@ -195,13 +196,10 @@ export async function processTurnResponse({
         return { action: 'break', finalReason: 'verification-blocked', finalCut };
       }
       setVerifyNudges(getVerifyNudges() + 1);
-      messages.push({
-        role: 'user',
-        content: buildVerifyStopNudge({
-          changedPaths: [...verifyEditPaths],
-          commands: stopGateChecks.checks.map(check => check.command),
-        }),
-      });
+      messages.push(syntheticUser(buildVerifyStopNudge({
+        changedPaths: [...verifyEditPaths],
+        commands: stopGateChecks.checks.map(check => check.command),
+      })));
       return { action: 'continue' };
     }
     flushHeldText();

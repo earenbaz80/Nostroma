@@ -14,6 +14,33 @@ import { PLAN_REFUSAL, WEB_REFUSAL } from './gate-policy.mjs';
 const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers', 'goals', 'jobs']);
 export const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 
+/** Marks a loop-injected user note; JSON.stringify ignores symbol keys, so APIs never see it. */
+const SYNTHETIC_USER = Symbol.for('nostroma.own.syntheticUser');
+export const syntheticUser = content => ({ role: 'user', content, [SYNTHETIC_USER]: true });
+export const isSyntheticUser = message => message?.[SYNTHETIC_USER] === true;
+
+// Explicit read-only wording, including a list such as "edit, write, or delete any file".
+const READ_ONLY_REQUEST = /\bread[- ]only\b|\breview only\b|\bonly\s+(?:read|inspect|review|analy[sz]e|explain|report)\b|\b(?:do not|don't|never)\s+(?:edit|modify|change|write|delete|touch|create)\s+(?:anything|any\s+file|any\s+files|a\s+file|the\s+files?|any\s+code)\b|\b(?:do not|don't|never)\s+(?:edit|modify|change|write|delete|touch|create)\b[^.!?\n]{0,60}\b(?:or|nor)\b[^.!?\n]{0,40}\b(?:edit|modify|change|write|delete|touch|create)\b|\bwithout\s+(?:editing|modifying|changing|writing|deleting|touching|creating)\s+(?:anything|any\s+file|a\s+file)\b|\bsolo\s+(?:lectura|leer|mirar|revisar|inspeccionar|analizar|explicar)\b|\bsin\s+(?:editar|modificar|cambiar|escribir|borrar|tocar|crear)\s+(?:nada|ning[uú]n\s+archivo)\b|\bno\s+(?:edites|modifiques|cambies|escribas|borres|toques|crees)\s+(?:nada|ning[uú]n\s+archivo)\b/i;
+const EDIT_REQUEST = /\b(?:fix|repair|solve|resolve|patch|edit|change|modify|implement|add|remove|delete|update|refactor|write|create)\b|\bmake\b[^.!?\n]{0,40}\b(?:pass|work|green)\b|\b(?:arregl[aá]|correg[ií]|solucion[aá]|resolv[eé]|parche[aá]|edit[aá]|cambi[aá]|modific[aá]|implement[aá]|agreg[aá]|a[nñ]ad[ií]|quit[aá]|elimin[aá]|actualiz[aá]|refactoriz[aá]|escrib[ií]|cre[aá]|hac[eé]\s+que\b)/i;
+const messageText = message => (typeof message?.content === 'string'
+  ? message.content
+  : Array.isArray(message?.content)
+    ? message.content.map(part => (typeof part?.text === 'string' ? part.text : '')).join(' ')
+    : '');
+
+/** True when the newest real user message asks for an edit and does not ask to stay read-only. */
+export function shouldSteerLocalEdits(messages = []) {
+  const list = Array.isArray(messages) ? messages : [];
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const message = list[i];
+    if (message?.role !== 'user' || isSyntheticUser(message)) continue;
+    const text = messageText(message);
+    if (text.startsWith('Pinned user constraints')) continue;
+    return EDIT_REQUEST.test(text) && !READ_ONLY_REQUEST.test(text);
+  }
+  return false;
+}
+
 const CARD_RESULT_LIMIT = 4000;
 
 export const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
