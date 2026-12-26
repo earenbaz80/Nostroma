@@ -49,6 +49,7 @@ import { createTurnHelpers } from './own-turn-helpers.mjs';
 import { prepareModelRound } from './own-turn-round.mjs';
 import { createTurnFrames } from './own-turn-frames.mjs';
 import { startTurn } from './own-turn-start.mjs';
+import { createTurnPersist } from './own-turn-persist.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -352,21 +353,10 @@ export function createOwnRuntime({
     if (started.error) return { error: started.error };
     const { record, turn, turnNumber, clearGoalStatus } = started;
 
-    const journalBase = () => ({
-      requestId, sessionId: record.sessionId, chatId, message: currentText,
-      workspacePath: workspacePath ?? record.cwd ?? null, choice: choice ?? null, mode: turn.mode,
-      startedAt, turnNumber, model: turn.model ?? '', contextMax: turn.contextMax ?? 0,
-      tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null,
+    const { persistTurn, notePendingResult } = createTurnPersist({
+      journal, chatId, requestId, record, message: currentText, workspacePath, choice, startedAt, turnNumber,
+      getTurn: () => turn, getMessages: () => messages, getPendingRound: () => pendingRound,
     });
-    const persistTurn = (status = 'running', extra = {}) => {
-      if (!record?.sessionId || !Array.isArray(messages)) return;
-      journal.save(chatId, { status, ...journalBase(), messages, pendingRound, ...extra });
-    };
-    const notePendingResult = call => {
-      if (!pendingRound || !call?.id || typeof call.result !== 'string') return;
-      pendingRound.results[call.id] = call.result;
-      persistTurn('running');
-    };
     let target = null;
     let turnSecrets = [];
     let claimsWorkspace = null;
