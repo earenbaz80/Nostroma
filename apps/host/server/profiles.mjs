@@ -13,8 +13,9 @@
  * or who opens the folders directly.
  */
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeFileAtomicSync } from './atomic-write.mjs';
 
 const DEFAULT_ID = 'default';
 /** The id a profile made here has (randomUUID); the default's is a word, and only a folder under profiles/ may be deleted. */
@@ -95,9 +96,7 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
 
   /* Written only when something changes, so a start never rewrites the file. */
   function save() {
-    const temporary = `${file}.tmp`;
-    writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-    renameSync(temporary, file);
+    writeFileAtomicSync(file, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
   }
 
   const current = () => state.profiles.find(p => p.id === state.active) ?? state.profiles[0];
