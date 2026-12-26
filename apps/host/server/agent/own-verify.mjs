@@ -13,6 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { shellEnvironment } from './safe-env.mjs';
 import { prepareSandbox, sandboxableScript, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
+import { watchProcess } from './own-process.mjs';
 
 /** Next source file to fix after a failed check, derived from the failing test's import. */
 export function nextFailingSourceHint(workspace, output) {
@@ -224,18 +225,6 @@ function shellFor(platform, check) {
   return { file: 'bash', args: ['-lc', command], display };
 }
 
-/** Kill the shell and its children, like the own shell tool. */
-function killTree(child, platform) {
-  if (!child?.pid) return;
-  if (platform === 'win32') {
-    try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 5_000 }); } catch { /* fall through */ }
-    try { child.kill(); } catch { /* already gone */ }
-  } else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* no group or already gone */ }
-    try { child.kill('SIGKILL'); } catch { /* already gone */ }
-  }
-}
-
 /** Run one project script inside a disposable OS sandbox and return its real exit code and bounded output. */
 function runScript(workspace, check, { platform = process.platform, timeoutMs = PROJECT_CHECK_TIMEOUT_MS, signal = null } = {}) {
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.trunc(timeoutMs) : PROJECT_CHECK_TIMEOUT_MS;
@@ -274,19 +263,18 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
     }
     let child = null;
     let settled = false;
-    let timedOut = false;
-    let cancelled = false;
     let spawnFailed = false;
     let output = '';
     let truncated = false;
-    let timer = null;
+    let watcher = null;
     const finish = (code, closeSignal = null) => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
-      signal?.removeEventListener?.('abort', onAbort);
+      watcher?.stop();
       prepared.cleanup();
       const exitCode = Number.isInteger(code) ? code : null;
+      const cancelled = watcher?.cancelled ?? false;
+      const timedOut = watcher?.timedOut ?? false;
       const passed = !spawnFailed && !timedOut && !cancelled && exitCode === 0;
       const mirrorForward = prepared.mirror.replace(/\\/g, '/');
       const workspaceForward = String(workspace).replace(/\\/g, '/');
@@ -307,12 +295,13 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
         output: passed ? '' : clip(text, OUTPUT_LIMIT),
       });
     };
-    const onAbort = () => {
-      if (settled || cancelled) return;
-      cancelled = true;
-      killTree(child, platform);
-      finish(null);
-    };
+    watcher = watchProcess({
+      signal,
+      timeoutMs: limit,
+      platform,
+      onAbort: () => finish(null),
+      onTimeout: () => finish(null),
+    });
     const collect = chunk => {
       if (truncated) return;
       const text = String(chunk);
@@ -341,14 +330,7 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
     child.stderr?.on('data', collect);
     child.on('error', () => { spawnFailed = true; finish(null); });
     child.on('close', (code, closeSignal) => finish(code, closeSignal));
-    if (signal) signal.addEventListener('abort', onAbort, { once: true });
-    timer = setTimeout(() => {
-      if (settled) return;
-      timedOut = true;
-      killTree(child, platform);
-      finish(null);
-    }, limit);
-    timer.unref?.();
+    watcher.attach(child);
   });
 }
 

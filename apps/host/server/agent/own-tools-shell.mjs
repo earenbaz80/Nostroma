@@ -18,6 +18,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { shellEnvironment } from './safe-env.mjs';
 import { secretShellReference } from './secret-paths.mjs';
 import { prepareSandbox, isSandboxedCommand, isUnsupportedEcosystemCommand, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
+import { killTree, watchProcess } from './own-process.mjs';
 
 export const SHELL_OUTPUT_LIMIT = 64_000;
 export const SHELL_DEFAULT_TIMEOUT_MS = 120_000;
@@ -46,18 +47,6 @@ function shellFor(platform, command, env) {
   }
   if (bashPresent(env)) return { name: 'bash', file: 'bash', args: ['-lc', command] };
   return { name: 'bash', file: '/bin/sh', args: ['-c', command] };
-}
-
-/** Kill the shell and every child process it started. */
-function killTree(child) {
-  if (!child?.pid) return;
-  if (process.platform === 'win32') {
-    try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 5000 }); } catch { /* fall through */ }
-    try { child.kill(); } catch { /* already gone */ }
-  } else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* no group or already gone */ }
-    try { child.kill('SIGKILL'); } catch { /* already gone */ }
-  }
 }
 
 const toText = chunk => (typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
@@ -168,27 +157,22 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   return await new Promise(resolve => {
     let child = null;
     let settled = false;
-    let timedOut = false;
-    let cancelled = false;
     let spawnFailed = null;
     let output = '';
     let chars = 0;
     let truncated = false;
-    let timer = null;
-
-    const cleanup = () => {
-      if (timer) clearTimeout(timer);
-      signal?.removeEventListener?.('abort', onAbort);
-      try { sandbox?.cleanup?.(); } catch { /* best effort */ }
-    };
+    let watcher = null;
 
     function finish(code) {
       if (settled) return;
       settled = true;
-      cleanup();
+      watcher?.stop();
+      try { sandbox?.cleanup?.(); } catch { /* best effort */ }
       let text = output;
       if (truncated) text = `${text.slice(0, Math.max(0, SHELL_OUTPUT_LIMIT - TRUNCATION_MARKER.length))}${TRUNCATION_MARKER}`;
       const base = { exitCode: code ?? null, output: text, truncated, durationMs: Date.now() - started };
+      const cancelled = watcher?.cancelled ?? false;
+      const timedOut = watcher?.timedOut ?? false;
       if (spawnFailed) {
         resolve({ ok: false, error: { code: 'shell_unavailable', message: 'The shell could not be started.' }, ...base, timedOut: false, cancelled: false });
       } else if (cancelled) {
@@ -200,12 +184,12 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
       }
     }
 
-    function onAbort() {
-      if (settled || cancelled) return;
-      cancelled = true;
-      killTree(child);
-      finish(null);
-    }
+    watcher = watchProcess({
+      signal,
+      timeoutMs,
+      onAbort: () => finish(null),
+      onTimeout: () => finish(null),
+    });
 
     const collect = text => {
       if (truncated || chars >= SHELL_OUTPUT_LIMIT) return;
@@ -245,17 +229,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
       finish(code);
     });
 
-    if (signal) {
-      if (signal.aborted) onAbort();
-      else signal.addEventListener('abort', onAbort, { once: true });
-    }
-    timer = setTimeout(() => {
-      if (settled) return;
-      timedOut = true;
-      killTree(child);
-      finish(null);
-    }, timeoutMs);
-    timer.unref?.();
+    watcher.attach(child);
   });
 }
 
