@@ -13,9 +13,14 @@
  * runtime is available inside the kernel sandbox. Rust canonical checks (`cargo test`, `check`,
  * `clippy`, `build`) run in the kernel sandbox when a Linux Rust toolchain with cargo and rustc is
  * available, and Go canonical checks (`go test`, `vet`, `build`) when a Linux Go toolchain is
- * available; each toolchain directory is mounted read-only. Maven/Gradle, uv/poetry/pipenv run
- * and Rust or Go without a Linux toolchain fail closed: runProjectVerification and the shell tool
- * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed after the run.
+ * available, Maven canonical checks (`mvn test`, `verify`, `package`, `build`, `compile`) when a
+ * Linux Maven toolchain with mvn and java is available, and Gradle canonical checks (`gradle` or
+ * `gradlew` with test, verify, package, build or compile) when a Linux Gradle toolchain with
+ * gradle and java is available; each toolchain directory is mounted read-only and Maven/Gradle
+ * run offline with caches under /tmp. The cached Maven repository is copied into /tmp/.m2.
+ * uv/poetry/pipenv run and Go, Rust, Maven or Gradle without a Linux toolchain fail closed:
+ * runProjectVerification and the shell tool return sandbox_unsupported instead of running them
+ * without a sandbox. The mirror is removed after the run.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -37,6 +42,8 @@ let kernelProbe = null;
 let kernelNodeProbe = null;
 let kernelRustProbe = null;
 let kernelGoProbe = null;
+let kernelMavenProbe = null;
+let kernelGradleProbe = null;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
 
@@ -94,7 +101,11 @@ export function isUnsupportedEcosystemCommand(command, platform = process.platfo
   if (UNSUPPORTED_RUNNER.test(raw)) return true;
   const info = classifyVerificationCommand(raw);
   const canonical = info?.canonical ?? raw;
-  if (UNSUPPORTED_ECOSYSTEM.test(canonical)) return true;
+  if (UNSUPPORTED_ECOSYSTEM.test(canonical)) {
+    if (!info) return true;
+    if (/^mvn\b/i.test(canonical)) return !kernelMavenToolchain(platform).ok;
+    return !kernelGradleToolchain(platform).ok;
+  }
   if (/^cargo(?:\s|$)/i.test(raw) || /^cargo\s/.test(canonical)) {
     return !(info && kernelRustToolchain(platform).ok);
   }
@@ -108,7 +119,8 @@ export function isUnsupportedEcosystemCommand(command, platform = process.platfo
 export function isCanonicalCheckCommand(command, platform = process.platform) {
   const info = classifyVerificationCommand(String(command ?? '').trim());
   if (!info) return false;
-  if (UNSUPPORTED_ECOSYSTEM.test(info.canonical)) return false;
+  if (/^mvn\b/i.test(info.canonical)) return kernelMavenToolchain(platform).ok;
+  if (/^(?:gradle|gradlew)\b/i.test(info.canonical)) return kernelGradleToolchain(platform).ok;
   if (/^cargo\s/.test(info.canonical)) return kernelRustToolchain(platform).ok;
   if (/^go\s/.test(info.canonical)) return kernelGoToolchain(platform).ok;
   return true;
@@ -128,8 +140,8 @@ export function isPnpmWorkspaceScript(script) {
 /**
  * Check whether a package script can run under a supported sandbox. Direct Node, Python and
  * canonical checks can. Package scripts run in the kernel shell sandbox when requested by the
- * automatic check; unsupported ecosystems (Maven/Gradle, uv/poetry/pipenv run, Rust or Go without a
- * Linux toolchain and similar) always fail closed.
+ * automatic check; unsupported ecosystems (uv/poetry/pipenv run, or Go, Rust, Maven or Gradle
+ * without a Linux toolchain, and similar) always fail closed.
  */
 export function sandboxableScript(script, { packageScript = false } = {}) {
   const raw = String(script ?? '').trim();
@@ -261,6 +273,64 @@ export function kernelGoToolchain(platform = process.platform) {
   return toolchain;
 }
 
+/**
+ * Linux Maven toolchain that a kernel sandbox can use, or a reason it cannot. Requires mvn and
+ * java on the Linux side; a home outside /usr and the local repository (when it exists) are
+ * mounted read-only. Cached.
+ */
+export function kernelMavenToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelMavenProbe?.platform === platform) return kernelMavenProbe.toolchain;
+  const probeCommand = 'java_conf() { jh=$(dirname "$(dirname "$(readlink -f "$(command -v java)")")"); f=$(readlink -f "$jh/conf/security/java.security" 2>/dev/null || true); case "$f" in /etc/*) dirname "$(dirname "$f")";; esac; }; command -v java >/dev/null 2>&1 && bin=$(command -v mvn) && real=$(readlink -f "$bin") && home=$(dirname "$(dirname "$real")") && test -x "$home/bin/mvn" && { printf "%s\\n" "$home"; printf "repo=%s\\n" "${HOME:-/root}/.m2/repository"; printf "conf=%s\\n" "$(java_conf)"; }';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const lines = String(probe.stdout ?? '').replace(/\r/g, '').trim().split('\n').filter(Boolean);
+    const home = lines[0] ?? '';
+    const repo = (lines.find(line => line.startsWith('repo=')) ?? '').slice(5);
+    const javaConf = (lines.find(line => line.startsWith('conf=')) ?? '').slice(5);
+    toolchain = !probe.error && probe.status === 0 && home.startsWith('/')
+      ? { ok: true, home, repo: repo.startsWith('/') ? repo : '', javaConf: javaConf.startsWith('/etc/') ? javaConf : '' }
+      : { ok: false, reason: 'no Linux Maven toolchain (mvn and java) is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'Maven toolchain probe failed' };
+  }
+  kernelMavenProbe = { platform, toolchain };
+  return toolchain;
+}
+
+/**
+ * Linux Gradle toolchain that a kernel sandbox can use, or a reason it cannot. Requires gradle
+ * and java on the Linux side; a home outside /usr is mounted read-only. Cached.
+ */
+export function kernelGradleToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelGradleProbe?.platform === platform) return kernelGradleProbe.toolchain;
+  const probeCommand = 'java_conf() { jh=$(dirname "$(dirname "$(readlink -f "$(command -v java)")")"); f=$(readlink -f "$jh/conf/security/java.security" 2>/dev/null || true); case "$f" in /etc/*) dirname "$(dirname "$f")";; esac; }; command -v java >/dev/null 2>&1 && bin=$(command -v gradle) && real=$(readlink -f "$bin") && home=$(dirname "$(dirname "$real")") && test -x "$home/bin/gradle" && { printf "%s\\n" "$home"; printf "conf=%s\\n" "$(java_conf)"; }';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const lines = String(probe.stdout ?? '').replace(/\r/g, '').trim().split('\n').filter(Boolean);
+    const home = lines[0] ?? '';
+    const javaConf = (lines.find(line => line.startsWith('conf=')) ?? '').slice(5);
+    toolchain = !probe.error && probe.status === 0 && home.startsWith('/')
+      ? { ok: true, home, javaConf: javaConf.startsWith('/etc/') ? javaConf : '' }
+      : { ok: false, reason: 'no Linux Gradle toolchain (gradle and java) is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'Gradle toolchain probe failed' };
+  }
+  kernelGradleProbe = { platform, toolchain };
+  return toolchain;
+}
+
 function toLinuxPath(value, platform) {
   const absolute = resolve(String(value ?? ''));
   if (platform !== 'win32') return absolute.replace(/\\/g, '/');
@@ -269,9 +339,9 @@ function toLinuxPath(value, platform) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
 }
 
-function kernelEnvArgs(rust = null, go = null) {
+function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null) {
   const env = {
-    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
+    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}${maven?.ok ? toolchainBin(maven.home, '/toolchain/maven') : ''}${gradle?.ok ? toolchainBin(gradle.home, '/toolchain/gradle') : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
     HOME: '/tmp',
     TMPDIR: '/tmp',
     TMP: '/tmp',
@@ -290,6 +360,8 @@ function kernelEnvArgs(rust = null, go = null) {
     CI: '1',
   };
   if (rust?.ok) env.CARGO_HOME = '/tmp/.cargo';
+  if (gradle?.ok) env.GRADLE_USER_HOME = '/tmp/.gradle';
+  if (maven?.ok) env.MAVEN_OPTS = '-Dmaven.repo.local=/tmp/.m2';
   if (go?.ok) {
     env.GOCACHE = '/tmp/.gocache';
     env.GOPATH = '/tmp/go';
@@ -304,7 +376,17 @@ function kernelEnvArgs(rust = null, go = null) {
   return args;
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null }) {
+/** Bin folder for a mounted toolchain; homes under /usr stay at their original path. */
+function toolchainBin(home, fallbackHome) {
+  return home.startsWith('/usr/') ? `${home}/bin:` : `${fallbackHome}/bin:`;
+}
+
+/** True when a Maven or Gradle home must be mounted under /toolchain. */
+function needsToolchainMount(toolchain) {
+  return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
+}
+
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -326,11 +408,18 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go
     '--tmpfs', '/tmp',
     '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
-  if (rust?.ok || go?.ok) args.push('--dir', '/toolchain');
+  const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle);
+  if (toolchainDir) args.push('--dir', '/toolchain');
   if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
   if (go?.ok) args.push('--ro-bind', go.root, '/toolchain/go');
+  if (needsToolchainMount(maven)) args.push('--ro-bind', maven.home, '/toolchain/maven');
+  if (maven?.ok && maven.repo) args.push('--ro-bind', maven.repo, '/toolchain/m2');
+  if (needsToolchainMount(gradle)) args.push('--ro-bind', gradle.home, '/toolchain/gradle');
+  if (maven?.ok || gradle?.ok) args.push('--ro-bind-try', '/etc/maven', '/etc/maven');
+  if (maven?.ok && maven.javaConf) args.push('--ro-bind-try', maven.javaConf, maven.javaConf);
+  if (gradle?.ok && gradle.javaConf) args.push('--ro-bind-try', gradle.javaConf, gradle.javaConf);
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
-  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go), ...inner);
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle), ...inner);
   return args;
 }
 
@@ -469,6 +558,17 @@ function pythonInvocation(command) {
   return { bin: match[1].toLowerCase(), mode: 'script', target: rest[0], args: rest.slice(1) };
 }
 
+/** Bash line run inside the kernel sandbox: cached Maven copy and offline flags when supported. */
+function kernelShellCommand(command, maven = null, gradle = null) {
+  let line = String(command ?? '');
+  if (maven?.ok && /^\s*mvn(?=\s|$)/i.test(line)) line = line.replace(/^(\s*mvn)/i, '$1 -o');
+  else if (gradle?.ok && /^\s*(?:\.\/)?(?:gradle|gradlew)(?=\s|$)/i.test(line)) {
+    line = line.replace(/^(\s*(?:\.\/)?(?:gradle|gradlew))/i, '$1 --offline --no-daemon');
+  }
+  const warm = maven?.ok && maven.repo ? 'mkdir -p /tmp/.m2 && cp -a /toolchain/m2/. /tmp/.m2/ 2>/dev/null; ' : '';
+  return `${warm}${line}`;
+}
+
 function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null } = {}) {
   const backend = kernelSandboxBackend(platform);
   if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
@@ -480,14 +580,18 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     copyMirror(workspace, mirror);
     const nodeModulesPath = join(resolve(workspace), 'node_modules');
     const nodeModules = existsSync(nodeModulesPath) ? nodeModulesPath : null;
+    const rust = kernelRustToolchain(platform);
+    const go = kernelGoToolchain(platform);
+    const maven = kernelMavenToolchain(platform);
+    const gradle = kernelGradleToolchain(platform);
     const inner = kind === 'python'
       ? (invocation.mode === 'module'
         ? ['python3', '-m', invocation.target, ...invocation.args]
         : invocation.mode === 'code'
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
-      : ['/bin/bash', '-lc', String(command)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust: kernelRustToolchain(platform), go: kernelGoToolchain(platform) });
+      : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle)];
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };
