@@ -56,6 +56,7 @@ import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
 import { createTurnStream } from './own-turn-stream.mjs';
 import { prepareTurnContext } from './own-turn-context.mjs';
+import { createTurnFailures } from './own-turn-failures.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
@@ -457,24 +458,13 @@ export function createOwnRuntime({
     let rollbackPromise = null;
     let autoRollback = async () => null;
     const hasUnverifiedEdit = () => checksAfterEditOn && hadCodeEdit && !hasFreshPass(verifyEvidence);
-    const finishUnverified = async reason => {
-      if (turn.helpers) {
-        try { await turn.helpers.stopAll(); } catch { /* keep the rollback */ }
-      }
-      try { await jobs.quiesceOwner(chatId, { reason: 'Stopped before automatic rollback' }); } catch { /* keep the rollback */ }
-      log(`own · closing without fresh verification (${reason}); rolling back the turn`);
-      await autoRollback('verification-blocked');
-      emit({ type: 'delta', text: `\n\n${VERIFY_BLOCKED_TEXT}` });
-      journalStatus = 'done';
-      turn.finalReason = 'verification-blocked';
-      clearGoalStatus();
-      const frame = doneFrame(turn, target, { finishReason: 'verification-blocked', durationMs: now() - startedAt });
-      emit(frame);
-      return {
-        finishReason: 'verification-blocked', tokensOut: frame.tokensOut, durationMs: frame.durationMs,
-        changedFiles: [...changed.values()],
-      };
-    };
+    const failures = createTurnFailures({
+      turn, jobs, chatId, goals, announceGoal, clearGoalStatus, doneFrame, emit, log, now, startedAt,
+      verifyBlockedText: VERIFY_BLOCKED_TEXT, changed, getTarget: () => target, getTurnSecrets: () => turnSecrets,
+      hasUnverifiedEdit, runRollback: reason => autoRollback(reason), hasRollback: () => Boolean(rollbackPromise),
+      setJournalStatus: status => { journalStatus = status; },
+    });
+    const finishUnverified = reason => failures.finishUnverified(reason);
     try {
       try {
         target = resolveOwnRoute(choice, routeOptions());
@@ -501,14 +491,7 @@ export function createOwnRuntime({
       };
 
       const stopNow = () => turn.stopping || turn.controller.signal.aborted;
-      const finishCancelled = async () => {
-        if (turn.helpers) await turn.helpers.stopAll();
-        await autoRollback('cancelled');
-        journalStatus = 'cancelled';
-        clearGoalStatus();
-        emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
-        return { cancelled: true, ...(rollbackPromise ? { rolledBack: true } : {}) };
-      };
+      const finishCancelled = () => failures.finishCancelled();
 
       if (stopNow()) return finishCancelled();
 
@@ -1059,31 +1042,7 @@ export function createOwnRuntime({
         finalCut, changed, setJournalStatus: status => { journalStatus = status; },
       });
     } catch (e) {
-      if (turn.helpers) await turn.helpers.stopAll();
-      if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
-        await autoRollback('cancelled');
-        journalStatus = 'cancelled';
-        clearGoalStatus();
-        emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
-        return { cancelled: true, ...(rollbackPromise ? { rolledBack: true } : {}) };
-      }
-      if (hasUnverifiedEdit()) {
-        log(`own · unexpected turn error after an edit without a fresh check: ${redact(String(e?.message ?? e), turnSecrets)}`);
-        return finishUnverified('unexpected-error');
-      }
-      journalStatus = 'error';
-      if (turn.goalRun) {
-        const current = goals.get(chatId);
-        if (current && current.phase === 'active') { goals.pause(chatId); announceGoal(chatId); }
-      }
-      const failure = classifyModelError(e);
-      const details = failure.details ? redact(failure.details, turnSecrets) : '';
-      log(`own · model request failed: ${redact(failure.details || failure.message, turnSecrets)}`);
-      emit({
-        type: 'error', message: failure.message, code: failure.code,
-        ...(details ? { details } : {}),
-      });
-      return { error: failure.message };
+      return await failures.handleError(e);
     } finally {
       finishTurn({
         journalStatus, preserveJournal, record, messages, persistTurn, capture, turn, traces, chatId,
