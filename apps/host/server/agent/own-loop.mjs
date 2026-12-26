@@ -35,10 +35,9 @@ import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
 import {
-  MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, createVerificationState,
-  hasFreshPass, invalidateVerification, isCodePath, noteCodeEditPaths,
+  MAX_VERIFY_STOP_NUDGES, createVerificationState,
+  hasFreshPass, isCodePath, noteCodeEditPaths,
 } from './own-verification-evidence.mjs';
-import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
@@ -57,6 +56,7 @@ import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
 import { createTurnStream } from './own-turn-stream.mjs';
 import { prepareTurnContext } from './own-turn-context.mjs';
 import { createTurnFailures } from './own-turn-failures.mjs';
+import { processTurnResponse } from './own-turn-response.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
@@ -832,200 +832,43 @@ export function createOwnRuntime({
         if (streamRound.cancelled) return finishCancelled();
         const { streamed, callUsage } = streamRound;
 
-        if (stopNow()) { flushHeldText(); finishDrafts({ lost: true }); return finishCancelled(); }
-        if (guardStopped) {
-          if (hasUnverifiedEdit()) heldText.value = '';
-          else flushHeldText();
-          finishDrafts({ lost: true });
+        const response = await processTurnResponse({
+          streamed, callUsage, provider, turn, chatId, jobs, messages, allowTools,
+          guardStopped, stopNow, finishCancelled, finishUnverified, hasUnverifiedEdit,
+          heldText, flushHeldText, drafts, finishDrafts, emit, log,
+          verifiedAnswerOnly,
+          getVerifiedAnswerRetries: () => verifiedAnswerRetries,
+          setVerifiedAnswerRetries: value => { verifiedAnswerRetries = value; },
+          getLoopRetries: () => loopRetries, setLoopRetries: value => { loopRetries = value; },
+          setNarrowLocalTools: value => { narrowLocalTools = value; },
+          getCutRetries: () => cutRetries, setCutRetries: value => { cutRetries = value; },
+          finalReason, finalCut,
+          getVerifyNudges: () => verifyNudges, setVerifyNudges: value => { verifyNudges = value; },
+          checksAfterEditOn, holdFinalText, stopGateChecks, verifyEvidence, verifyEditPaths,
+          goalsFlow, createdGoalThisTurn, autoRollback, quiesceForVerification,
+          limits: {
+            maxVerifiedAnswerRetries: MAX_VERIFIED_ANSWER_RETRIES,
+            maxLoopRetries: MAX_LOOP_RETRIES,
+            maxCutRetries: MAX_CUT_RETRIES,
+            maxVerifyStopNudges: MAX_VERIFY_STOP_NUDGES,
+          },
+          texts: {
+            verifiedAnswerCutText: VERIFIED_ANSWER_CUT_TEXT,
+            verifiedAnswerRetryText: VERIFIED_ANSWER_RETRY_TEXT,
+            verifiedAnswerFallbackText: VERIFIED_ANSWER_FALLBACK_TEXT,
+            loopNudgeText: LOOP_NUDGE_TEXT,
+            loopStopText: LOOP_STOP_TEXT,
+            verifyBlockedText: VERIFY_BLOCKED_TEXT,
+          },
+        });
+        if (response.action === 'continue') continue modelLoop;
+        if (response.action === 'break') {
+          finalReason = response.finalReason;
+          finalCut = response.finalCut;
           break modelLoop;
         }
-        const rawCalls = Array.isArray(streamed?.toolCalls) ? streamed.toolCalls : [];
-        const incomplete = Number(streamed?.incompleteToolCalls) || 0;
-        const cutTokens = Number(
-          streamed?.usage?.completion_tokens ?? streamed?.usage?.outputTokens
-          ?? callUsage?.completion_tokens ?? callUsage?.outputTokens,
-        ) || 0;
-        const markupOnly = provider.local && (streamed?.markupMarkers ?? 0) > 0 && !rawCalls.length && !incomplete;
-        if (verifiedAnswerOnly) {
-          // The edit and its check are done: keep tools off and only ask for the summary.
-          flushHeldText();
-          finishDrafts({ lost: true });
-          const answerText = typeof streamed?.content === 'string' ? streamed.content.trim() : '';
-          const cutOff = streamed?.finishReason === 'length';
-          const unusable = !answerText || Boolean(streamed?.runaway) || markupOnly || rawCalls.length > 0 || incomplete > 0;
-          if (!cutOff && !unusable) break modelLoop;
-          if (verifiedAnswerRetries < MAX_VERIFIED_ANSWER_RETRIES) {
-            verifiedAnswerRetries += 1;
-            log(`own · verified answer ${cutOff ? 'cut by length' : 'empty or malformed'}; retry ${verifiedAnswerRetries}/${MAX_VERIFIED_ANSWER_RETRIES} without tools`);
-            if (cutOff) {
-              const note = cutNotice({ tokens: cutTokens, calls: [], retrying: true });
-              emit({ type: 'delta', own: true, text: `\n\n${note.text}\n\n`, key: note.key, values: note.values, noteReason: 'cut' });
-              if (typeof streamed?.content === 'string' && streamed.content) messages.push({ role: 'assistant', content: streamed.content });
-              messages.push({ role: 'user', content: VERIFIED_ANSWER_CUT_TEXT });
-            } else {
-              messages.push({ role: 'user', content: VERIFIED_ANSWER_RETRY_TEXT });
-            }
-            if (stopNow()) return finishCancelled();
-            continue;
-          }
-          if (cutOff) {
-            const note = cutNotice({ tokens: cutTokens, calls: [], retrying: false });
-            emit({ type: 'delta', own: true, text: `\n\n${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
-            finalReason = 'length';
-            finalCut = { tokens: cutTokens, calls: [] };
-          } else {
-            emit({ type: 'delta', own: true, text: `\n\n${VERIFIED_ANSWER_FALLBACK_TEXT}`, key: VERIFIED_ANSWER_FALLBACK_TEXT, values: [] });
-          }
-          break modelLoop;
-        }
-        // Raw tool tags were stripped from the visible answer and no valid call came with
-        // them: treat that reply as a malformed loop instead of accepting it as final text.
-        const loopHit = streamed?.runaway ?? (markupOnly ? { kind: 'markup', markers: streamed.markupMarkers } : null);
-        if (loopHit) {
-          if (loopRetries >= MAX_LOOP_RETRIES) {
-            log(`own · local reply kept looping after ${MAX_LOOP_RETRIES} retries; stopping the turn`);
-            if (hasUnverifiedEdit()) {
-              finishDrafts({ lost: true });
-              return finishUnverified('model-loop');
-            }
-            flushHeldText();
-            finishDrafts({ lost: true });
-            emit({ type: 'error', message: LOOP_STOP_TEXT, code: 'model-loop' });
-            return { error: LOOP_STOP_TEXT };
-          }
-          flushHeldText();
-          finishDrafts({ lost: true });
-          loopRetries += 1;
-          narrowLocalTools = true;
-          log(`own · local reply cut (${loopHit.kind ?? 'loop'}, ${loopHit.markers ?? 0} markers); retry ${loopRetries}/${MAX_LOOP_RETRIES}`);
-          messages.push({ role: 'user', content: LOOP_NUDGE_TEXT });
-          if (stopNow()) return finishCancelled();
-          continue;
-        }
-        // The retry budget is per failing reply: a valid reply makes progress,
-        // so the next model round gets its own fresh retries if it loops.
-        loopRetries = 0;
-        if (streamed?.finishReason === 'length') {
-          flushHeldText();
-          if (!drafts.size && rawCalls.length) {
-            rawCalls.forEach((raw, index) => {
-              const draft = new ToolDraft(raw?.id || `call_cut_${index}`, typeof raw?.name === 'string' ? raw.name : '');
-              const argsText = typeof raw?.arguments === 'string' ? raw.arguments : JSON.stringify(raw?.arguments ?? {});
-              draft.add(argsText);
-              drafts.set(index, draft);
-            });
-          }
-          const cut = { tokens: cutTokens, calls: cutCalls(drafts.values()) };
-          finishDrafts({ lost: true });
-          if (cutRetries < MAX_CUT_RETRIES) {
-            cutRetries += 1;
-            const note = cutNotice({ ...cut, retrying: true });
-            emit({ type: 'delta', own: true, text: `\n\n${note.text}\n\n`, key: note.key, values: note.values, noteReason: 'cut' });
-            if (typeof streamed?.content === 'string' && streamed.content) messages.push({ role: 'assistant', content: streamed.content });
-            messages.push({ role: 'user', content: cutNudge(cut) });
-            if (stopNow()) return finishCancelled();
-            continue;
-          }
-          const note = cutNotice({ ...cut, retrying: false });
-          emit({ type: 'delta', own: true, text: `\n\n${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
-          finalReason = 'length';
-          finalCut = cut;
-          break;
-        }
-        if (!allowTools && (rawCalls.length || incomplete)) {
-          const text = 'The assistant kept calling tools after the turn limit, so the turn was stopped.';
-          if (hasUnverifiedEdit()) {
-            finishDrafts({ lost: true });
-            return finishUnverified('tool-limit');
-          }
-          flushHeldText();
-          finishDrafts({ lost: true });
-          emit({ type: 'error', message: text, code: 'tool-limit' });
-          return { error: text };
-        }
-        if (incomplete > 0) {
-          const text = 'The assistant’s tool call was cut off before it finished. Send the message again or ask for a smaller change.';
-          if (hasUnverifiedEdit()) {
-            finishDrafts({ lost: true });
-            return finishUnverified('tool-call-incomplete');
-          }
-          flushHeldText();
-          finishDrafts({ lost: true });
-          emit({ type: 'error', message: text, code: 'tool-call-incomplete' });
-          return { error: text };
-        }
-
-        if (!rawCalls.length) {
-          finishDrafts();
-          if (streamed?.finishReason === 'length') { flushHeldText(); finalReason = 'length'; break; }
-          let reportText = turn.helpers?.takeReports() ?? '';
-          if (!reportText && turn.helpers?.busy()) {
-            while (!reportText && turn.helpers.busy() && !stopNow()) {
-              await turn.helpers.waitChange(turn.controller.signal);
-              reportText = turn.helpers.takeReports();
-            }
-            if (stopNow()) return finishCancelled();
-          }
-          if (reportText) {
-            flushHeldText();
-            const answered = typeof streamed?.content === 'string' ? streamed.content : '';
-            if (answered) messages.push({ role: 'assistant', content: answered });
-            messages.push({ role: 'user', content: reportText });
-            continue modelLoop;
-          }
-          const jobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean).join('\n\n');
-          if (jobNotices) {
-            flushHeldText();
-            const answered = typeof streamed?.content === 'string' ? streamed.content : '';
-            if (answered) messages.push({ role: 'assistant', content: answered });
-            messages.push({ role: 'user', content: jobNotices });
-            continue modelLoop;
-          }
-          const goalFlow = goalsFlow.handleRoundFinished({ streamed, createdGoalThisTurn, flushHeldText });
-          if (goalFlow.action === 'continue') continue modelLoop;
-          if (goalFlow.action === 'break') {
-            if (goalFlow.finalReason) finalReason = goalFlow.finalReason;
-            break modelLoop;
-          }
-          if (checksAfterEditOn && verifyEvidence.revision > 0) {
-            const quiesced = await quiesceForVerification();
-            if (stopNow()) return finishCancelled();
-            if (quiesced.stopped > 0) invalidateVerification(verifyEvidence);
-          }
-          const passIsStable = hasFreshPass(verifyEvidence)
-            && jobs.liveCount(chatId) === 0 && (turn.helpers?.activeCount?.() ?? 0) === 0;
-          if (holdFinalText && stopGateChecks && !passIsStable) {
-            // Drop the unverified draft from the page; it stays in the model history so the next
-            // pass can correct it, and only the accepted final text is shown once.
-            heldText.value = '';
-            const answered = typeof streamed?.content === 'string' ? streamed.content : '';
-            if (answered) messages.push({ role: 'assistant', content: answered });
-            if (verifyNudges >= MAX_VERIFY_STOP_NUDGES) {
-              // The model ignored every nudge for a fresh check: close unverified, never as a success,
-              // and put the workspace back so an unverified edit is not left behind.
-              await autoRollback('verification-blocked');
-              emit({ type: 'delta', text: `\n\n${VERIFY_BLOCKED_TEXT}` });
-              finalReason = 'verification-blocked';
-              break modelLoop;
-            }
-            verifyNudges += 1;
-            messages.push({
-              role: 'user',
-              content: buildVerifyStopNudge({
-                changedPaths: [...verifyEditPaths],
-                commands: stopGateChecks.checks.map(check => check.command),
-              }),
-            });
-            continue modelLoop;
-          }
-          flushHeldText();
-          finalReason = 'stop';
-          break;
-        }
-        flushHeldText();
-        finishDrafts();
-
-        const toolFlow = await toolsFlow.runToolRound(rawCalls, streamed);
+        if (response.action === 'return') return response.value;
+        const toolFlow = await toolsFlow.runToolRound(response.rawCalls, streamed);
         if (toolFlow.action === 'continue') continue modelLoop;
         if (toolFlow.action === 'break') {
           if (toolFlow.finalReason) finalReason = toolFlow.finalReason;
