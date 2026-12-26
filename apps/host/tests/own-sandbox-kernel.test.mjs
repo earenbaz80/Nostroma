@@ -423,6 +423,93 @@ test('kernel sandbox: a background job runs in the sandbox, streams output, and 
   );
 });
 
+test('kernel sandbox: a background canonical npm test check runs in the shell sandbox and job_kill leaves no Linux process or mirror', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const marker = `kcb${randomBytes(4).toString('hex')}`;
+  const scriptFile = `slow-${marker}.mjs`;
+  const workspace = tempDir(t, 'nostroma-kernel-bg-npm-');
+  const secret = 'sk-live-KERNELBGNPM1234567890';
+  const chatId = `bg-npm-${marker}`;
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'package.json': JSON.stringify({
+      name: 'kernel-bg-npm-check',
+      private: true,
+      type: 'module',
+      scripts: { test: `node ${scriptFile}` },
+    }),
+    [scriptFile]: [
+      "import { readFileSync, writeFileSync } from 'node:fs';",
+      `console.log('ready-${marker}');`,
+      "console.log('pid=' + process.pid);",
+      "try { readFileSync('.env', 'utf8'); console.log('env=leaked'); } catch (e) { console.log('env=' + (e.code || e.name)); }",
+      "writeFileSync('started.txt', 'ready');",
+      'setInterval(() => {}, 1000);',
+      '',
+    ].join('\n'),
+  });
+  registerMarkerCleanup(t, marker, scriptFile);
+  const jobs = createOwnJobs();
+  const registry = makeShellRegistry({ env: { ...process.env, OPENAI_API_KEY: secret }, jobs });
+  const started = await runShellTool(
+    registry,
+    { command: 'npm test', run_in_background: true },
+    { workspace, chatId, sessionId: chatId },
+  );
+  assert.equal(started.ok, true, JSON.stringify(started));
+  assert.match(started.jobId, new RegExp(`^${shellToolName}-[0-9a-f]{16}$`));
+  assert.equal(started.output, `started background job ${started.jobId}`);
+  assert.equal(jobs.list(chatId)[0]?.status, 'running');
+
+  let collected = '';
+  let sawProcess = false;
+  const endWait = Date.now() + 15_000;
+  while (Date.now() < endWait) {
+    const out = JSON.parse(await registry.runTool('job_output', { job_id: started.jobId }, { chatId }));
+    assert.equal(out.ok, true, JSON.stringify(out));
+    collected += out.text ?? '';
+    if (linuxProcessMatches(marker).length > 0) sawProcess = true;
+    if (collected.includes(`ready-${marker}`) && collected.includes('env=ENOENT') && sawProcess) break;
+    await sleep(100);
+  }
+  assert.equal(sawProcess, true, 'the canonical npm test background job runs as a Linux process inside WSL');
+  assert.match(collected, new RegExp(`ready-${marker}`));
+  const pidMatch = /pid=(\d+)/.exec(collected);
+  assert.ok(pidMatch, `the background npm test job printed its sandbox PID: ${collected}`);
+  assert.ok(Number(pidMatch[1]) > 0 && Number(pidMatch[1]) < 100, `the background npm test job runs in the sandbox PID namespace: ${pidMatch[1]}`);
+  assert.match(collected, /env=ENOENT/, 'the background npm test job cannot read .env');
+  assert.equal(collected.includes(secret), false);
+  const mirrorDir = kernelMirrorsWith(scriptFile)[0];
+  assert.ok(mirrorDir, 'the background npm test job uses a temporary mirror');
+  assert.equal(
+    await waitFor(() => existsSync(join(mirrorDir, 'workspace', 'started.txt')), 5_000),
+    true,
+    'the background npm test script wrote inside the mirror',
+  );
+  const mirrorName = mirrorDir.split(/[\\/]/).pop();
+  assert.ok(linuxProcessMatches(mirrorName).length > 0, 'the bwrap process references this mirror');
+  assert.ok(linuxProcessMatches(marker).length > 0, 'npm test and its script run as Linux processes');
+
+  const kill = JSON.parse(await registry.runTool('job_kill', { job_id: started.jobId, reason: 'canonical check stopped' }, { chatId }));
+  assert.equal(kill.ok, true, JSON.stringify(kill));
+  assert.equal(kill.outcome, 'cancellation-requested');
+  assert.equal(await waitFor(() => jobs.terminal(started.jobId), 10_000), true, 'the background npm test job settles as killed');
+  const finals = JSON.parse(await registry.runTool('job_output', { job_id: started.jobId }, { chatId }));
+  assert.equal(finals.job.status, 'killed');
+  assert.match(finals.job.detail, /canonical check stopped/);
+  assert.equal(
+    await waitFor(() => linuxProcessMatches(marker).length === 0 && linuxProcessMatches(mirrorName).length === 0, 8_000),
+    true,
+    `no Linux process remains after killing the npm test background job: ${[...linuxProcessMatches(marker), ...linuxProcessMatches(mirrorName)].join(' | ')}`,
+  );
+  assert.equal(
+    await waitFor(() => !existsSync(mirrorDir) && kernelMirrorsWith(scriptFile).length === 0, 8_000),
+    true,
+    'the temporary mirror is removed after killing the npm test background job',
+  );
+});
+
 test('kernel sandbox: a project check timeout stops the Linux process and removes the mirror', async t => {
   const backend = requireKernel(t);
   if (!backend) return;
