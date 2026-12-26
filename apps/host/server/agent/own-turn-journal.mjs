@@ -12,7 +12,8 @@
  * inspection. Only a turn whose status is still `running` is resumed at start.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from '../atomic-write.mjs';
 import { join } from 'node:path';
 
 export const JOURNAL_STATUSES = ['running', 'done', 'error', 'cancelled'];
@@ -40,7 +41,7 @@ export function createTurnJournal({ dataDir, log = () => {} }) {
       };
       temp = `${fileOf(chatId)}.${randomUUID()}.tmp`;
       writeFileSync(temp, JSON.stringify(payload), 'utf8');
-      renameSync(temp, fileOf(chatId));
+      replaceFileSync(temp, fileOf(chatId));
       return payload;
     } catch (e) {
       if (temp) { try { rmSync(temp, { force: true }); } catch { /* best effort */ } }

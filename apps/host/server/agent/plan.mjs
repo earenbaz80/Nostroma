@@ -12,7 +12,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from '../atomic-write.mjs';
 import { dirname } from 'node:path';
 
 export const MAX_STEPS = 12;
@@ -227,7 +228,7 @@ export class PlanStore {
       mkdirSync(dirname(this.file), { recursive: true });
       const tmp = this.file + '.tmp';
       writeFileSync(tmp, JSON.stringify([...this.plans.values()]));
-      renameSync(tmp, this.file);
+      replaceFileSync(tmp, this.file);
     } catch { /* the plan still lives in memory */ }
   }
   get(chatId) { return this.plans.get(chatId) ?? null; }

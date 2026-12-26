@@ -13,7 +13,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from './atomic-write.mjs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { diffRun, runImagePath, isNoisePath } from './timeskip.mjs';
 import { isViewStep } from './agent/plan.mjs';
@@ -92,7 +93,7 @@ export function createForkTimeskip({ agent, dir, notify = () => {}, now = Date.n
     error: r.error, plan: r.plan, lever: r.lever, a: r.a, b: r.b, labels: { original: 'A', updated: 'B' }, activity: r.activity,
   });
   const saveFile = r => join(dir, r.id, 'run.json');
-  const persist = r => { try { mkdirSync(join(dir, r.id), { recursive: true }); const tmp = saveFile(r) + '.tmp'; writeFileSync(tmp, JSON.stringify(pub(r))); renameSync(tmp, saveFile(r)); } catch { /* memory only */ } };
+  const persist = r => { try { mkdirSync(join(dir, r.id), { recursive: true }); const tmp = saveFile(r) + '.tmp'; writeFileSync(tmp, JSON.stringify(pub(r))); replaceFileSync(tmp, saveFile(r)); } catch { /* memory only */ } };
   let lastSent = new Map();
   const announce = r => {
     persist(r);

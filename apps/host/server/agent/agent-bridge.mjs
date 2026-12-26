@@ -14,7 +14,8 @@
  *   - it never implements Stop by killing the Harness (that would cancel every other chat);
  *   - it never holds a secret outside the environment of the agent process it starts.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from '../atomic-write.mjs';
 import { join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -266,7 +267,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
         githubLogin: account?.login ?? '',
         githubWorkspaces: projects,
       }, null, 2), { mode: 0o600 });
-      renameSync(temp, agentToolsFile);
+      replaceFileSync(temp, agentToolsFile);
       agentToolsKey = key;
     } catch (e) { log(`agent · could not write its tool settings: ${e?.message ?? e}`); }
   }
@@ -293,7 +294,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   const persist = () => {
     const temp = `${sessionsFile}.${randomUUID()}.tmp`;
     writeFileSync(temp, JSON.stringify(sessionMap, null, 2));
-    renameSync(temp, sessionsFile);
+    replaceFileSync(temp, sessionsFile);
   };
 
   /** @type {{hp:HarnessProcess, gw:GatewayClient, profile:object, clientId:string|null, generation:number, events:object}|null} */
