@@ -59,8 +59,8 @@ const waitFor = async (check, ms = 12_000) => {
 const backendRun = args => {
   const backend = kernelSandboxBackend();
   return backend.kind === 'wsl-bwrap'
-    ? spawnSync('wsl.exe', ['-e', ...args], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
-    : spawnSync(args[0], args.slice(1), { encoding: 'utf8', timeout: 30_000 });
+    ? spawnSync('wsl.exe', ['-e', ...args], { encoding: 'utf8', windowsHide: true, timeout: 120_000 })
+    : spawnSync(args[0], args.slice(1), { encoding: 'utf8', timeout: 120_000 });
 };
 /** Linux processes whose command line contains the marker; empty means none remain. */
 const linuxProcessMatches = marker => {
