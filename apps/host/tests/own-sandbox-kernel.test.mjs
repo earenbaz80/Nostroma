@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
@@ -974,6 +974,14 @@ const runnerBoundarySource = (outside, realWorkspace, { withDep = false } = {}) 
   ...(withDep ? [
     '    assert nostroma_sandboxdep.VALUE == "project-venv-only"',
     '    assert sys.prefix != sys.base_prefix, "pytest must run inside the project virtualenv"',
+    '    for path in (".venv/.env", ".venv/private.pem", ".venv/.ssh/id_rsa", "/toolchain/venv/.env", "/toolchain/venv/private.pem", "/toolchain/venv/.ssh/id_rsa"):',
+    '        try:',
+    '            with open(path, "r", encoding="utf-8") as handle:',
+    '                leaked = handle.read()',
+    '        except OSError:',
+    '            pass',
+    '        else:',
+    '            assert "VENV_SECRET" not in leaked, "a venv secret was readable: " + path',
   ] : []),
   '    assert not os.path.exists(".env"), ".env must not exist in the sandbox"',
   '    try:',
@@ -1053,6 +1061,10 @@ const createProjectVenv = (t, workspace, base) => {
   runLinuxBackend([
     `${venvLinux}/bin/python`, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-index', '--no-deps', sandboxHostPath(wheel),
   ], 'project dependency install');
+  writeFileSync(join(venvHost, '.env'), 'VENV_SECRET=do-not-leak\n');
+  writeFileSync(join(venvHost, 'private.pem'), '-----BEGIN PRIVATE KEY-----\nVENV_SECRET\n');
+  mkdirSync(join(venvHost, '.ssh'), { recursive: true });
+  writeFileSync(join(venvHost, '.ssh', 'id_rsa'), 'VENV_SECRET\n');
   writeFileSync(join(venvHost, 'bin', 'pytest'), `#!${venvLinux}/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n`);
   runLinuxBackend(['chmod', '+x', `${venvLinux}/bin/pytest`], 'project pytest script');
   const prunePip = [
@@ -1106,6 +1118,7 @@ const pythonRunnerTest = async (t, { name, toolchain, command, files, withVenv =
     assert.equal(existsSync(join(workspace, '.venv', 'pyvenv.cfg')), true, 'the project venv remains in the workspace');
     assert.equal(existsSync(join(workspace, '.venv', 'pwned.txt')), false, 'the mounted project venv stays read-only');
     assert.equal(existsSync(join(workspace, '.venv', 'runner-proof.txt')), false, 'test output does not touch the project venv');
+    assert.match(readFileSync(join(workspace, '.venv', '.env'), 'utf8'), /VENV_SECRET/, 'the host project venv keeps its secret files');
   } else {
     assert.equal(existsSync(join(workspace, '.venv')), false, 'virtualenv stays in the mirror or /tmp');
   }

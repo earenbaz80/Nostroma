@@ -22,8 +22,9 @@
  * under /usr on the Linux side: uv runs offline with a copy of the host uv cache under
  * /tmp/.cache/uv and its virtualenv under /tmp/.venv. poetry and pipenv use the project's .venv
  * when it exists with a Linux bin/python: .venv is excluded from the mirror, mounted read-only
- * at /toolchain/venv, copied to /tmp/.venv with its script shebangs rewritten, and exposed to
- * the runner as the project venv, so installed project dependencies run offline. Without a
+ * at /toolchain/venv with secret paths replaced by empty mounts, copied to /tmp/.venv with its
+ * script shebangs rewritten, and exposed to the runner as the project venv, so installed project
+ * dependencies run offline. Without a
  * project venv, poetry runs with POETRY_VIRTUALENVS_CREATE=false against the system Python
  * environment (pytest must be installed under /usr) and pipenv creates a fresh virtualenv
  * under /tmp without network. Without such a toolchain, or for Go, Rust, Maven or Gradle
@@ -33,7 +34,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -514,7 +515,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -544,7 +545,14 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go
   if (maven?.ok && maven.repo) args.push('--ro-bind', maven.repo, '/toolchain/m2');
   if (needsToolchainMount(gradle)) args.push('--ro-bind', gradle.home, '/toolchain/gradle');
   if (uv?.ok && uv.cache) args.push('--ro-bind-try', uv.cache, '/toolchain/uv-cache');
-  if (venv?.linux) args.push('--ro-bind', venv.linux, '/toolchain/venv');
+  if (venv?.linux) {
+    args.push('--ro-bind', venv.linux, '/toolchain/venv');
+    for (const item of venv.hidden ?? []) {
+      const dest = `/toolchain/venv/${item.rel}`;
+      if (item.kind === 'dir') args.push('--tmpfs', dest);
+      else args.push('--ro-bind', secretMask ?? '/dev/null', dest);
+    }
+  }
   if (maven?.ok || gradle?.ok) args.push('--ro-bind-try', '/etc/maven', '/etc/maven');
   if (maven?.ok && maven.javaConf) args.push('--ro-bind-try', maven.javaConf, maven.javaConf);
   if (gradle?.ok && gradle.javaConf) args.push('--ro-bind-try', gradle.javaConf, gradle.javaConf);
@@ -696,7 +704,21 @@ function projectVenvFor(workspace, platform) {
     let python;
     try { python = lstatSync(join(venv, 'bin', 'python')); } catch { return null; }
     if (!python.isFile() && !python.isSymbolicLink()) return null;
-    return { linux: toLinuxPath(venv, platform) };
+    const hidden = [];
+    const walk = (absDir, relDir) => {
+      let entries;
+      try { entries = readdirSync(absDir, { withFileTypes: true }); } catch { return; }
+      for (const entry of entries) {
+        const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
+        if (isSecretPath(rel)) {
+          hidden.push({ rel, kind: entry.isDirectory() ? 'dir' : 'file' });
+          continue;
+        }
+        if (entry.isDirectory() && !entry.isSymbolicLink()) walk(join(absDir, entry.name), rel);
+      }
+    };
+    walk(venv, '');
+    return { linux: toLinuxPath(venv, platform), hidden };
   } catch { return null; }
 }
 
@@ -754,6 +776,8 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const pipenv = kernelPipenvToolchain(platform);
     const rawCommand = String(command ?? '').trim();
     const venv = kind === 'shell' && PROJECT_VENV_COMMAND.test(rawCommand) ? projectVenvFor(workspace, platform) : null;
+    const secretMaskPath = join(dir, 'secret-mask');
+    writeFileSync(secretMaskPath, '');
     const inner = kind === 'python'
       ? (invocation.mode === 'module'
         ? ['python3', '-m', invocation.target, ...invocation.args]
@@ -761,7 +785,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
       : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle, uv, venv, pipenv)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle, uv, poetry, pipenv, venv });
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform) });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };
