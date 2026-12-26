@@ -545,7 +545,7 @@ test('own verify: lockfiles pick pnpm, yarn or bun and typecheck is a fallback',
   ]);
 });
 
-test('own verify: Go, Rust, Python pytest and Make recipes are discovered', t => {
+test('own verify: Go, Rust, Python pytest and Make recipes are discovered', async t => {
   const go = tempDir(t);
   writeFiles(go, { 'go.mod': 'module example.com/demo\n', 'main.go': 'package main\n' });
   assert.deepEqual(discoverProjectCheck(go).checks.map(check => check.command), ['go test ./...']);
@@ -559,10 +559,22 @@ test('own verify: Go, Rust, Python pytest and Make recipes are discovered', t =>
   const py = discoverProjectCheck(python);
   assert.equal(py.found, true);
   assert.match(py.checks[0].command, /-m pytest$/);
+  assert.equal(py.checks[0].script, py.checks[0].command, 'the executed script matches the advertised command');
 
   const uv = tempDir(t);
   writeFiles(uv, { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'uv.lock': 'version = 1\n', 'tests/test_ok.py': 'def test_ok():\n    assert True\n' });
-  assert.deepEqual(discoverProjectCheck(uv).checks.map(check => check.command), ['uv run pytest']);
+  const uvCheck = discoverProjectCheck(uv).checks[0];
+  assert.deepEqual([uvCheck.script, uvCheck.command], ['uv run pytest', 'uv run pytest']);
+  const uvRun = await runProjectVerification({ workspace: uv });
+  assert.equal(uvRun.checks[0].command, 'uv run pytest');
+  assert.equal(uvRun.checks[0].error, 'sandbox_unsupported', 'uv runner fails closed instead of running bare pytest');
+
+  const poetry = tempDir(t);
+  writeFiles(poetry, { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'poetry.lock': '', 'tests/test_ok.py': 'def test_ok():\n    assert True\n' });
+  const poetryCheck = discoverProjectCheck(poetry).checks[0];
+  assert.deepEqual([poetryCheck.script, poetryCheck.command], ['poetry run pytest', 'poetry run pytest']);
+  const poetryRun = await runProjectVerification({ workspace: poetry });
+  assert.equal(poetryRun.checks[0].error, 'sandbox_unsupported', 'poetry runner fails closed instead of running bare pytest');
 
   const make = tempDir(t);
   writeFiles(make, { Makefile: 'check:\n\techo ok\ntest:\n\techo ok\n' });

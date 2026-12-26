@@ -28,9 +28,41 @@ const SKIP_TOP = new Set(['.git', 'node_modules']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 const UNSUPPORTED_ECOSYSTEM = /^(?:go|cargo|make|gmake|mvn|gradle|gradlew)\b/i;
+const UNSUPPORTED_RUNNER = /^(?:uv|poetry|pipenv)\s+run\b/i;
 let kernelProbe = null;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
+
+/**
+ * Remove a temporary sandbox folder. Retries a failed rmSync and reports a warning when the
+ * folder still cannot be removed. Returns true only when the folder is gone.
+ */
+export function removeSandboxDir(dir, { attempts = 3, remove = rmSync, warn = message => console.warn(message) } = {}) {
+  if (!dir) return true;
+  const total = Math.max(1, Number.isInteger(attempts) ? attempts : 3);
+  let lastError = null;
+  for (let attempt = 1; attempt <= total; attempt += 1) {
+    try {
+      remove(dir, { recursive: true, force: true, maxRetries: 5 });
+      return true;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  try {
+    warn(`[nostroma-sandbox] could not remove the temporary sandbox folder after ${total} attempts: ${dir} (${lastError?.message ?? lastError})`);
+  } catch { /* logging must never fail cleanup */ }
+  return false;
+}
+
+function cleanupFor(dir) {
+  let cleaned = false;
+  return () => {
+    if (cleaned) return true;
+    cleaned = removeSandboxDir(dir);
+    return cleaned;
+  };
+}
 
 /** True for a command that starts with the Node binary (optionally with simple arguments). */
 export function isNodeCommand(command) {
@@ -52,6 +84,7 @@ export function isPythonCommand(command) {
 export function isUnsupportedEcosystemCommand(command) {
   const raw = String(command ?? '').trim();
   if (!raw) return false;
+  if (UNSUPPORTED_RUNNER.test(raw)) return true;
   const info = classifyVerificationCommand(raw);
   return UNSUPPORTED_ECOSYSTEM.test(info?.canonical ?? raw);
 }
@@ -351,18 +384,13 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const cleanEnv = cleanEnvironment(env);
     const pathValue = cleanEnv.PATH ?? cleanEnv.Path ?? process.env.PATH ?? KERNEL_PATH;
     const hostEnv = { ...cleanEnv, PATH: pathValue, Path: pathValue };
-    let cleaned = false;
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ }
-    };
+    const cleanup = cleanupFor(dir);
     return {
       ok: true, dir, mirror, cwd: mirror, env: hostEnv, cleanup, launch,
       backend: backend.kind, kernel: backend.kernel,
     };
   } catch (error) {
-    if (dir) { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } }
+    if (dir) removeSandboxDir(dir);
     return { ok: false, error: error?.message ?? 'sandbox_failed' };
   }
 }
@@ -377,7 +405,7 @@ function preparePythonSandbox(workspace, command, { env = process.env, platform 
 
 /**
  * Prepare a disposable mirror and the command to run inside it.
- * @returns {{ok:true, dir:string, mirror:string, cwd:string, env:NodeJS.ProcessEnv, cleanup:()=>void, launch:{file:string,args:string[]}}} | {ok:false, error:string}
+ * @returns {{ok:true, dir:string, mirror:string, cwd:string, env:NodeJS.ProcessEnv, cleanup:()=>boolean, launch:{file:string,args:string[]}}} | {ok:false, error:string}
  */
 export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false } = {}) {
   const root = String(workspace ?? '').trim();
@@ -426,15 +454,10 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
       : platform === 'win32'
         ? { file: 'cmd.exe', args: ['/d', '/s', '/c', sandboxCommand] }
         : { file: '/bin/sh', args: ['-c', sandboxCommand] };
-    let cleaned = false;
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ }
-    };
+    const cleanup = cleanupFor(dir);
     return { ok: true, dir, mirror, cwd: mirror, env: cleanEnv, cleanup, launch };
   } catch (error) {
-    if (dir) { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } }
+    if (dir) removeSandboxDir(dir);
     return { ok: false, error: error?.message ?? 'sandbox_failed' };
   }
 }

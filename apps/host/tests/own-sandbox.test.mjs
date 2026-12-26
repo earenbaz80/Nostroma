@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { kernelSandboxBackend, prepareSandbox, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
@@ -180,4 +180,47 @@ test('own sandbox: a direct Node object check reports inline output and a failin
   assert.equal(bad.ok, false);
   assert.equal(bad.exitCode, 3);
   assert.match(bad.output, /tests passed/);
+});
+
+test('own sandbox: mirror cleanup retries a failed rmSync and warns when the folder still cannot be removed', t => {
+  const base = tempDir(t);
+  const retryDir = join(base, 'retry');
+  writeFiles(retryDir, { 'file.txt': 'x' });
+  const warnings = [];
+  let calls = 0;
+  const removed = removeSandboxDir(retryDir, {
+    attempts: 3,
+    warn: message => warnings.push(message),
+    remove: (dir, options) => {
+      calls += 1;
+      assert.equal(options.recursive, true);
+      assert.equal(options.force, true);
+      if (calls < 3) { const error = new Error('folder busy'); error.code = 'EBUSY'; throw error; }
+      rmSync(dir, options);
+    },
+  });
+  assert.equal(removed, true);
+  assert.equal(calls, 3);
+  assert.equal(existsSync(retryDir), false, 'the folder is removed once a retry succeeds');
+  assert.deepEqual(warnings, []);
+
+  const stuckDir = join(base, 'stuck');
+  writeFiles(stuckDir, { 'file.txt': 'x' });
+  let failedCalls = 0;
+  const stuckWarnings = [];
+  const stuckRemoved = removeSandboxDir(stuckDir, {
+    attempts: 3,
+    warn: message => stuckWarnings.push(message),
+    remove: () => {
+      failedCalls += 1;
+      const error = new Error('folder still busy');
+      error.code = 'EBUSY';
+      throw error;
+    },
+  });
+  assert.equal(stuckRemoved, false);
+  assert.equal(failedCalls, 3);
+  assert.equal(stuckWarnings.length, 1);
+  assert.match(stuckWarnings[0], /could not remove.*after 3 attempts.*folder still busy/);
+  assert.equal(existsSync(stuckDir), true, 'a folder that cannot be removed is left in place and reported');
 });

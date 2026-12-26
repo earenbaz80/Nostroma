@@ -111,7 +111,7 @@ function discoverNonNodeChecks(root) {
     const command = existsSync(join(root, 'uv.lock')) ? 'uv run pytest'
       : existsSync(join(root, 'poetry.lock')) ? 'poetry run pytest'
         : process.platform === 'win32' ? 'python -m pytest' : 'python3 -m pytest';
-    return [{ name: 'test', script: 'pytest', command }];
+    return [{ name: 'test', script: command, command }];
   }
   if (hasPythonTestFiles(root)) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
