@@ -115,7 +115,7 @@
   "chat121": "« {0} » n’a pas pu être remis en place : {1}",
   "chat122": "Rien n’a pu être remis en place depuis ce point de restauration.",
   "chat123": "Les fichiers de cette copie d’annulation reviennent à leur état avant la restauration.",
-  "chat145": "Audite tout le projet dans l’espace de travail actuel et corrige les erreurs que tu trouves. Explore la structure et la configuration du projet, puis exécute ses tests, vérifications de types, linter et build. Corrige toutes les erreurs possibles sans casser le comportement existant ni le travail sans rapport. Relance les vérifications à la fin, puis indique ce que tu as trouvé, ce que tu as modifié, les vérifications exécutées avec leurs résultats et ce qui demande encore attention.",
+  "chat145": "Audite tout le projet dans l’espace de travail actuel et corrige les erreurs que tu trouves. Explore la structure et la configuration du projet, puis exécute ses tests, vérifications de types, linter et build. Corrige toutes les erreurs possibles sans casser le comportement existant ni le travail sans rapport. Modifie uniquement les fichiers nécessaires pour corriger une erreur réelle et ne crée pas de nouveaux fichiers, sauf si un test en échec ou la demande de l’utilisateur l’exige. Relance les vérifications à la fin, puis indique ce que tu as trouvé, ce que tu as modifié, les vérifications exécutées avec leurs résultats et ce qui demande encore attention.",
   "chat124": "Fichiers modifiés avant l’échec",
   "chat125": "Non copié pour l’annulation",
   "chat126": "Une copie d’annulation peut utiliser jusqu’à 64 Mo. Un fichier de plus de 8 Mo est listé dans la copie d’annulation, mais il n’est pas copié : il ne peut donc pas être annulé."

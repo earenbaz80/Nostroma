@@ -360,11 +360,415 @@ export function changePreview(tool, args = {}, limit = 300) {
   return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 }
 
+/** Instruction files that can steer future chats. Writes need approval in every directory. */
+export const PROTECTED_INSTRUCTION_BASENAMES = new Set(['agents.md', 'claude.md']);
+
+/** The base name when a path points at a protected instruction file, else null. */
+export function protectedInstructionPath(filePath) {
+  const raw = String(filePath ?? '').trim();
+  if (!raw) return null;
+  const rawBase = raw.replace(/\\/g, '/').split('/').pop() ?? '';
+  // Windows named streams (AGENTS.md:stream, AGENTS.md::$DATA) still target the same file family.
+  const base = rawBase.split(':')[0] || rawBase;
+  const key = base.normalize('NFC').replace(/[ .]+$/g, '').toLowerCase();
+  return PROTECTED_INSTRUCTION_BASENAMES.has(key) ? base : null;
+}
+
+const PROTECTED_MENTION = /(?:^|[\\/\s"'`(:=,;])(agents\.md|claude\.md)(?=$|[\\/\s"'`):;,])/i;
+function protectedMention(text) {
+  const match = PROTECTED_MENTION.exec(String(text ?? ''));
+  if (!match) return null;
+  return match[1].toLowerCase() === 'agents.md' ? 'AGENTS.md' : 'CLAUDE.md';
+}
+
+const protectedWriteName = exec => {
+  const tool = String(exec?.name ?? '');
+  if (tool !== 'write' && tool !== 'edit') return null;
+  const args = exec?.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  return protectedInstructionPath(args.file_path ?? args.path);
+};
+
+export const PROTECTED_BYPASS_REASON = name =>
+  `Changing ${name} can change what the assistant does in future chats, so it does not run in Bypass. Switch to Manual to approve it, or edit the file yourself.`;
+
+const DELETE_COMMANDS = new Set(['rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri']);
+const SHELL_WRAPPERS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'powershell', 'pwsh', 'cmd']);
+const INLINE_INTERPRETERS = new Set(['python', 'python3', 'py', 'node', 'deno', 'bun', 'perl', 'ruby', 'php']);
+const INLINE_FLAGS = new Set(['-c', '-e', '--eval', '-r', '-p', '--print']);
+const DESTRUCTIVE_INLINE_API = /\b(?:rmtree|rmSync|rmdirSync|unlinkSync|remove_dir_all|remove-item|shutil\.rmtree|rmSync|rimraf|deltree)\b/i;
+const ROOT_TARGET_INLINE = /(?:['"`]\s*(?:\/|~|\$HOME|[A-Za-z]:[\\/]?)\s*['"`]|chr\s*\(\s*(?:36|47|92)\s*\)|\/\s*(?:etc|usr|home|windows|users|bin|var|boot)\b)/i;
+const SYSTEM_ROOTS = new Set(['home', 'root', 'etc', 'usr', 'var', 'bin', 'sbin', 'boot', 'lib', 'lib64']);
+const WINDOWS_ROOTS = new Set(['windows', 'users', 'program files', 'program files (x86)', 'programdata']);
+const ROOT_GLOB = /^(?:\*+|\*\.\*|\.{1,2})$/;
+
+/** Split a shell command into command segments and unquoted words, keeping operators. */
+function commandSegments(command) {
+  const text = String(command ?? '');
+  const segments = [];
+  let tokens = [];
+  let value = '';
+  let quoted = false;
+  let has = false;
+  let quote = null;
+  const pushToken = () => {
+    if (has || value) {
+      tokens.push({ value, quoted });
+      value = '';
+      quoted = false;
+      has = false;
+    }
+  };
+  const pushSegment = () => {
+    pushToken();
+    if (tokens.length) segments.push(tokens);
+    tokens = [];
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === quote) { quote = null; quoted = true; has = true; }
+      else value += c;
+      continue;
+    }
+    if (c === '"' || c === "'") { quote = c; has = true; continue; }
+    if (c === '\n' || c === '\r' || c === ';' || c === '(' || c === ')') { pushSegment(); continue; }
+    if (c === '&') { if (text[i + 1] === '&') i += 1; pushSegment(); continue; }
+    if (c === '|') { if (text[i + 1] === '|') i += 1; pushSegment(); continue; }
+    if (c === '>' || c === '<') {
+      pushToken();
+      let op = c;
+      while (text[i + 1] === c) { op += c; i += 1; }
+      tokens.push({ value: op, quoted: false, operator: true });
+      continue;
+    }
+    if (/\s/.test(c)) { pushToken(); continue; }
+    value += c;
+    has = true;
+  }
+  pushSegment();
+  return segments;
+}
+
+const baseCommand = value => {
+  const name = String(value ?? '').replace(/\\/g, '/').split('/').pop() ?? '';
+  return name.toLowerCase().replace(/\.(?:exe|cmd|bat|com)$/, '');
+};
+
+/** Skip environment assignments and wrappers such as sudo, env or time before the real command. */
+function stripCommandPrefixes(tokens) {
+  let i = 0;
+  while (i < tokens.length) {
+    const token = tokens[i];
+    const value = String(token.value ?? '');
+    const lower = value.toLowerCase();
+    if (token.operator) break;
+    if (/^[a-z_][a-z0-9_]*=/.test(value) && !/^[a-z]:$/i.test(value.slice(0, 2))) { i += 1; continue; }
+    if (['sudo', 'doas', 'nohup', 'command', 'time', 'exec', 'env'].includes(lower)) {
+      i += 1;
+      while (i < tokens.length && !tokens[i].operator && String(tokens[i].value).startsWith('-')) {
+        const flag = String(tokens[i].value).toLowerCase();
+        i += 1;
+        if (['-u', '-g', '-p', '-c', '-h', '-r', '-t', '-s', '-user', '-group'].includes(flag) && i < tokens.length) i += 1;
+      }
+      continue;
+    }
+    if (lower === 'busybox' || lower === 'nice' || lower === 'setsid' || lower === 'stdbuf') { i += 1; continue; }
+    if (lower === 'timeout') {
+      i += 1;
+      while (i < tokens.length && !tokens[i].operator && String(tokens[i].value).startsWith('-')) i += 1;
+      if (i < tokens.length && !tokens[i].operator) i += 1;
+      continue;
+    }
+    break;
+  }
+  return tokens.slice(i);
+}
+
+const isRecursiveDelete = args => args.some(arg => {
+  const value = String(arg.value ?? '');
+  return /^-[a-z]*r[a-z]*$/i.test(value) || /^--recursive$/i.test(value) || /^\/s$/i.test(value);
+});
+
+/** Collapse . and .. so /tmp/../etc and C:/Users/.. cannot hide a dangerous root. */
+function normalizeDangerPath(raw) {
+  const text = String(raw ?? '').trim().replace(/\\/g, '/');
+  if (!text) return '';
+  const drive = /^[a-z]:/i.test(text) ? text.slice(0, 2) : '';
+  const rest = drive ? text.slice(2) : text;
+  const absolute = !drive && rest.startsWith('/');
+  const parts = [];
+  for (const part of rest.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (parts.length && parts[parts.length - 1] !== '..') parts.pop();
+      else if (!absolute && !drive) parts.push('..');
+      continue;
+    }
+    parts.push(part);
+  }
+  if (drive) return `${drive}/${parts.join('/')}`;
+  return `${absolute ? '/' : ''}${parts.join('/')}`;
+}
+
+/** A delete target that removes a filesystem root, a system folder, the home folder or drive root. */
+function dangerousDeleteTarget(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return false;
+  if (/^(?:~|\$\{?HOME\}?)(?:\/+(?:\.{1,2}|\*+|\*\.\*)*)*\/?$/i.test(text)) return true;
+  if (/^\.{1,2}(?:[\\/]+\.{1,2})*[\\/]*$/.test(text)) return true;
+  const normalized = normalizeDangerPath(text);
+  if (!normalized) return false;
+  if (normalized === '.' || normalized === '..' || /^(?:\.\.\/)+$/.test(normalized)) return true;
+  if (normalized.startsWith('/')) {
+    const parts = normalized.split('/').filter(Boolean);
+    if (!parts.length) return true;
+    if (parts.every(part => ROOT_GLOB.test(part))) return true;
+    const first = parts[0].toLowerCase();
+    if (SYSTEM_ROOTS.has(first) && parts.slice(1).every(part => ROOT_GLOB.test(part))) return true;
+    return false;
+  }
+  const drive = /^([a-z]:)\/?(.*)$/i.exec(normalized);
+  if (drive) {
+    const parts = drive[2].split('/').filter(Boolean);
+    if (!parts.length) return true;
+    if (parts.every(part => ROOT_GLOB.test(part))) return true;
+    const first = parts[0].toLowerCase();
+    return WINDOWS_ROOTS.has(first) && parts.slice(1).every(part => ROOT_GLOB.test(part));
+  }
+  return false;
+}
+
+function inlineDeletesRoot(code) {
+  return DESTRUCTIVE_INLINE_API.test(code) && ROOT_TARGET_INLINE.test(code);
+}
+
+/** The payload of a shell that runs a quoted command, including PowerShell encoded commands. */
+function shellWrapperPayload(name, args) {
+  const values = args.map(arg => String(arg.value ?? ''));
+  const lower = values.map(value => value.toLowerCase());
+  if (name === 'powershell' || name === 'pwsh') {
+    const encoded = lower.findIndex(value => value === '-encodedcommand' || value === '-enc');
+    if (encoded >= 0 && values[encoded + 1]) {
+      try {
+        const decoded = Buffer.from(values[encoded + 1], 'base64').toString('utf16le').trim();
+        if (decoded) return decoded;
+      } catch { /* fall through to a normal command search */ }
+    }
+  }
+  if (['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'].includes(name)) {
+    const here = args.findIndex(arg => arg?.operator && (arg.value === '<<<' || arg.value === '<<'));
+    if (here >= 0) {
+      const payload = args.slice(here + 1).filter(arg => !arg?.operator).map(arg => String(arg.value ?? '')).join(' ').trim();
+      if (payload) return payload;
+    }
+  }
+  let at = -1;
+  for (let i = 0; i < lower.length; i++) {
+    const value = lower[i];
+    if (name === 'cmd') { if (value === '/c' || value === '/k') { at = i; break; } }
+    else if (name === 'powershell' || name === 'pwsh') { if (value === '-command' || value === '-c') { at = i; break; } }
+    else if (value === '-c' || /^-[a-z]*c[a-z]*$/.test(value)) { at = i; break; }
+  }
+  if (at < 0) return null;
+  return values.slice(at + 1).join(' ').trim() || null;
+}
+
+const blockDevice = value => /^\/dev\/(?:sd|nvme|hd|mmcblk|vd|xvd)[a-z0-9]*$/i.test(String(value ?? ''));
+
+/** Remove quoted text so a fork bomb inside a printed string is not taken as a command. */
+function maskQuotedText(text) {
+  let out = '';
+  let quote = null;
+  for (const c of String(text)) {
+    if (quote) { if (c === quote) { quote = null; out += ' '; } continue; }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    out += c;
+  }
+  return out;
+}
+
+/** Return what makes a leaf shell command catastrophic, else null. */
+function scanHardlineLeaf(command, depth = 0) {
+  if (depth > 3) return null;
+  if (/:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/.test(maskQuotedText(command))) return 'is a fork bomb';
+  for (const rawTokens of commandSegments(command)) {
+    const tokens = stripCommandPrefixes(rawTokens);
+    if (!tokens.length) continue;
+    const first = tokens[0];
+    if (first.operator) {
+      if (/^>/.test(String(first.value)) && blockDevice(tokens[1]?.value)) return 'writes directly to a raw disk device';
+      continue;
+    }
+    const name = baseCommand(first.value);
+    const args = tokens.slice(1);
+    for (let i = 0; i < tokens.length - 1; i++) {
+      if (tokens[i].operator && /^>/.test(String(tokens[i].value)) && blockDevice(tokens[i + 1]?.value)) {
+        return 'writes directly to a raw disk device';
+      }
+    }
+    if (SHELL_WRAPPERS.has(name)) {
+      const payload = shellWrapperPayload(name, args);
+      if (payload) {
+        const nested = scanHardlineLeaf(payload, depth + 1);
+        if (nested) return nested;
+      }
+      continue;
+    }
+    if (name === 'eval') {
+      const payload = args.map(arg => String(arg.value ?? '')).join(' ').trim();
+      if (payload) {
+        const nested = scanHardlineLeaf(payload, depth + 1);
+        if (nested) return nested;
+      }
+      continue;
+    }
+    if (name === 'xargs') {
+      let at = 0;
+      while (at < args.length && !args[at].operator && String(args[at].value ?? '').startsWith('-')) {
+        const flag = String(args[at].value ?? '').toLowerCase();
+        at += 1;
+        if (['-a', '-d', '-e', '-i', '-l', '-n', '-p', '-s', '-x', '--arg-file', '--delimiter', '--max-args', '--max-chars', '--max-procs'].includes(flag) && at < args.length) at += 1;
+      }
+      const payload = args.slice(at).filter(arg => !arg.operator).map(arg => String(arg.value ?? '')).join(' ').trim();
+      if (payload) {
+        const nested = scanHardlineLeaf(payload, depth + 1);
+        if (nested) return nested;
+      }
+      continue;
+    }
+    if (name === 'find') {
+      const values = args.filter(arg => !arg.operator).map(arg => String(arg.value ?? ''));
+      const deletes = values.some(value => ['-delete', '--delete'].includes(value.toLowerCase()));
+      const execRm = values.some(value => /^-(?:exec|execdir|ok|okdir)$/i.test(value))
+        && values.some(value => /^(?:rm|rmdir|del|remove-item|shred)$/i.test(baseCommand(value)));
+      if ((deletes || execRm) && values.some(value => dangerousDeleteTarget(value))) {
+        return 'deletes files under a drive root, system folder or home folder';
+      }
+    }
+    if (INLINE_INTERPRETERS.has(name)) {
+      const flagAt = args.findIndex(arg => !arg.operator && INLINE_FLAGS.has(String(arg.value ?? '').toLowerCase()));
+      if (flagAt >= 0) {
+        const code = args.slice(flagAt + 1).filter(arg => !arg.operator).map(arg => String(arg.value ?? '')).join(' ');
+        if (inlineDeletesRoot(code)) return 'deletes a drive root, system folder or home folder through inline code';
+      }
+    }
+    if (name === 'mkfs' || name.startsWith('mkfs.')) return 'formats a filesystem';
+    if (name === 'dd' && args.some(arg => /^of=\/dev\/(?:sd|nvme|hd|mmcblk|vd|xvd)[a-z0-9]*$/i.test(String(arg.value ?? '')))) {
+      return 'writes directly to a raw disk device';
+    }
+    if (name === 'kill' && args.some(arg => String(arg.value ?? '') === '-1')) return 'kills every process';
+    if (['shutdown', 'reboot', 'halt', 'poweroff'].includes(name)) return 'shuts down or restarts the computer';
+    if ((name === 'init' || name === 'telinit') && args.some(arg => ['0', '6'].includes(String(arg.value ?? '')))) {
+      return 'shuts down or restarts the computer';
+    }
+    if (name === 'systemctl' && args.some(arg => ['poweroff', 'reboot', 'halt', 'kexec'].includes(String(arg.value ?? '').toLowerCase()))) {
+      return 'shuts down or restarts the computer';
+    }
+    if ((name === 'restart-computer' || name === 'stop-computer')
+      && !args.some(arg => String(arg.value ?? '').toLowerCase() === '-whatif')) {
+      return 'shuts down or restarts the computer';
+    }
+    if (name === 'format-volume' || name === 'clear-disk') return 'formats or wipes a disk';
+    if ((name === 'format' || name === 'format.com') && args.some(arg => /^[a-z]:(?:[\\/].*)?$/i.test(String(arg.value ?? '')))) {
+      return 'formats a drive';
+    }
+    if (DELETE_COMMANDS.has(name) && isRecursiveDelete(args)) {
+      for (const arg of args) {
+        if (arg.operator) continue;
+        const value = String(arg.value ?? '');
+        if (value.startsWith('-') || /^\/[a-z]$/i.test(value)) continue;
+        if (dangerousDeleteTarget(value)) return 'deletes a drive root, system folder, home folder or its contents';
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * A floor that no mode can bypass. It covers shell commands that destroy a disk, a system
+ * folder or the machine state. Quoted prose is safe: only command positions are checked.
+ * @param {{name:string, arguments?:any}} exec
+ * @returns {{action:'deny', reason:string, hardline:true}|null}
+ */
+export function hardFloorDecision(exec) {
+  if (!exec || !SHELL_TOOLS.has(String(exec.name ?? ''))) return null;
+  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  const what = scanHardlineLeaf(String(args.command ?? ''));
+  if (!what) return null;
+  return {
+    action: 'deny', hardline: true,
+    reason: `Blocked in every mode: this command ${what}. Run it yourself in a terminal if you truly need it.`,
+  };
+}
+
+const SHELL_MUTATORS = new Set([
+  'rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri', 'mv', 'move', 'cp', 'copy',
+  'ren', 'rename', 'tee', 'touch', 'truncate', 'set-content', 'add-content', 'out-file',
+  'new-item', 'clear-content',
+]);
+
+/** The protected instruction file touched by a shell command that can change files, else null. */
+function protectedShellTarget(command, depth = 0) {
+  if (depth > 3 || isReadOnlyShell(command)) return null;
+  for (const rawTokens of commandSegments(command)) {
+    const tokens = stripCommandPrefixes(rawTokens);
+    if (!tokens.length || tokens[0].operator) continue;
+    const name = baseCommand(tokens[0].value);
+    const args = tokens.slice(1);
+    if (SHELL_WRAPPERS.has(name)) {
+      const payload = shellWrapperPayload(name, args);
+      const nested = payload ? protectedShellTarget(payload, depth + 1) : null;
+      if (nested) return nested;
+      continue;
+    }
+    if (name === 'eval') {
+      const payload = args.map(arg => String(arg.value ?? '')).join(' ').trim();
+      const nested = payload ? protectedShellTarget(payload, depth + 1) : null;
+      if (nested) return nested;
+      continue;
+    }
+    for (let i = 0; i < tokens.length - 1; i++) {
+      if (tokens[i].operator && /^>/.test(String(tokens[i].value))) {
+        const hit = protectedInstructionPath(tokens[i + 1]?.value);
+        if (hit) return hit;
+      }
+    }
+    if (INLINE_INTERPRETERS.has(name)) {
+      const code = args.filter(arg => !arg.operator).map(arg => String(arg.value ?? '')).join(' ');
+      const hit = protectedMention(code);
+      if (hit) return hit;
+    }
+    // echo/printf only print text; redirections were already checked above.
+    if (['echo', 'printf', 'write-output'].includes(name)) continue;
+    const mutates = SHELL_MUTATORS.has(name)
+      || ['dd', 'install', 'rsync', 'ln', 'shred', 'perl', 'ruby'].includes(name)
+      || (name === 'sed' && args.some(arg => /^-[a-z]*i/i.test(String(arg.value ?? '')) || /^--in-place/.test(String(arg.value ?? ''))))
+      || (name === 'git' && ['checkout', 'restore', 'reset', 'apply', 'rm', 'mv'].includes(String(args[0]?.value ?? '').toLowerCase()));
+    for (const arg of args) {
+      if (arg.operator) continue;
+      const value = String(arg.value ?? '');
+      if (mutates && value.startsWith('-')) continue;
+      const hit = protectedInstructionPath(value) || protectedInstructionPath(value.replace(/^[a-z]+=/i, ''));
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+/** The protected instruction file a write, edit or file-changing shell call touches, else null. */
+export function protectedInstructionTarget(exec) {
+  const tool = String(exec?.name ?? '');
+  const args = exec?.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  if (tool === 'write' || tool === 'edit') return protectedInstructionPath(args.file_path ?? args.path);
+  if (SHELL_TOOLS.has(tool)) return protectedShellTarget(String(args.command ?? ''));
+  return null;
+}
+
 /**
  * The decision for one call in Manual mode, or null when it needs no question.
  * @param {{name:string, arguments:any}} exec
  * @param {{provider?: string}} [options]
- * @returns {{kind:'ask', reason:string, web?:true}|null}
+ * @returns {{kind:'ask', reason:string, web?:true, protected?:true}|null}
  */
 export function manualDecision(exec, options = {}) {
   const tool = String(exec.name ?? '');
@@ -373,12 +777,24 @@ export function manualDecision(exec, options = {}) {
   if (READ_ONLY_TOOLS.has(tool)) return null;
   if (SHELL_TOOLS.has(tool)) {
     if (isReadOnlyShell(args.command)) return null;
+    const protectedName = protectedShellTarget(String(args.command ?? ''));
+    if (protectedName) {
+      return {
+        kind: 'ask', protected: true,
+        reason: `Run a command that can change the protected instruction file ${protectedName}. It can change what the assistant does in future chats.`,
+      };
+    }
     const what = args.description ? clip(args.description, 160) : clip(args.command, 160);
     return { kind: 'ask', reason: `Run a command that may change things: ${what}` };
   }
   if (tool === 'write' || tool === 'edit') {
     const name = clip(args.file_path ?? args.path, 120);
     const change = changePreview(tool, args);
+    const protectedName = protectedInstructionPath(args.file_path ?? args.path);
+    if (protectedName) {
+      const why = `Change the protected instruction file ${protectedName}. It can change what the assistant does in future chats.`;
+      return { kind: 'ask', protected: true, reason: change ? `${why}\n${change}` : why };
+    }
     const verb = tool === 'write' ? 'Create or replace the file' : 'Change the file';
     return { kind: 'ask', reason: change ? `${verb} ${name}\n${change}` : `${verb} ${name}` };
   }
@@ -456,18 +872,34 @@ export function adjudicate({ mode, exec, scope, workspace, provider, canAsk, ski
   const current = normaliseMode(mode);
   const outside = scopedDecision(exec, { scope, workspace });
   if (outside) return { action: 'deny', reason: outside.reason };
+  const hardline = hardFloorDecision(exec);
+  if (hardline) return hardline;
   if (current === 'plan') return isLookOnly(exec) ? { action: 'allow' } : { action: 'deny', reason: PLAN_REFUSAL };
-  if (current === 'bypass') return { action: 'allow' };
+  const protectedName = protectedInstructionTarget(exec);
+  if (current === 'bypass') {
+    if (protectedName) return { action: 'deny', reason: PROTECTED_BYPASS_REASON(protectedName), protected: true };
+    return { action: 'allow' };
+  }
   const gate = manualDecision(exec, { provider });
   if (!gate) return { action: 'allow' };
   // The person's Settings switch, or a yes already given in this chat, lets web calls run unasked in Manual.
   if (gate.web && (skipAsk === true || webAllowed === true)) return { action: 'allow' };
   if (canAsk === false) {
+    if (gate.protected) {
+      return {
+        action: 'deny', protected: true,
+        reason: 'Changing a protected instruction file needs the person’s approval, and no one can answer this request, so nothing ran.',
+      };
+    }
     return {
       action: 'deny',
       reason: gate.web ? WEB_REFUSAL : 'No one could answer this request, so nothing ran.',
       ...(gate.web ? { web: true } : {}),
     };
   }
-  return { action: 'ask', reason: gate.reason, ...(gate.web ? { web: true } : {}) };
+  return {
+    action: 'ask', reason: gate.reason,
+    ...(gate.web ? { web: true } : {}),
+    ...(gate.protected ? { protected: true } : {}),
+  };
 }

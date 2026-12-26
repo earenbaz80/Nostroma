@@ -13,6 +13,10 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { nearestNestedInstruction, walkRepoFiles } from './own-repo.mjs';
+import { protectedInstructionPath } from './gate-policy.mjs';
+import {
+  BOM, applyPreciseEdit, prepareWriteContent, stripBom, strictJsonError,
+} from './own-file-edit.mjs';
 
 const MAX_READ_LINES = 2000;
 const DEFAULT_READ_LINES = 200;
@@ -153,6 +157,13 @@ export function createFileTools({ platform = process.platform } = {}) {
     if (current !== known) throw new FsError('stale_read', `"${rel}" changed since it was read. Read it again before changing it.`);
   }
 
+  function requireProtectedAllowed(info, context) {
+    const protectedName = protectedInstructionPath(info.rel);
+    if (protectedName && context?.protectedWriteApproved !== true) {
+      throw new FsError('protected_instruction', `"${info.rel}" is a protected instruction file. It can change what the assistant does in future chats and needs the person's approval in Manual mode.`);
+    }
+  }
+
   function writeAtomic(ws, realPath, content, rel) {
     const dir = dirname(realPath);
     try { mkdirSync(dir, { recursive: true }); } catch { throw new FsError('write_failed', `The folder for "${rel}" could not be created.`); }
@@ -194,7 +205,7 @@ export function createFileTools({ platform = process.platform } = {}) {
     if (buffer.includes(0)) throw new FsError('binary_file', `"${info.rel}" looks like a binary file and cannot be shown as text.`);
     reads.set(stateKey(sessionOf(context), info.path), sha256(buffer));
 
-    const lines = splitLines(buffer.toString('utf8'));
+    const lines = splitLines(stripBom(buffer.toString('utf8')));
     const totalLines = lines.length;
     const offset = Math.max(1, Math.trunc(args.offset ?? 1));
     const limit = Math.min(MAX_READ_LINES, Math.max(1, Math.trunc(args.limit ?? DEFAULT_READ_LINES)));
@@ -243,6 +254,7 @@ export function createFileTools({ platform = process.platform } = {}) {
   const write = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    requireProtectedAllowed(info, context);
     const session = sessionOf(context);
     if (info.existed) {
       const st = statSync(info.path);
@@ -250,14 +262,22 @@ export function createFileTools({ platform = process.platform } = {}) {
       requireUnchanged(info.path, info.rel, session);
     }
     const content = String(args.content ?? '');
-    const hash = writeAtomic(ws, info.path, content, info.rel);
+    let existingRaw = null;
+    if (info.existed) {
+      try { existingRaw = readFileSync(info.path, 'utf8'); } catch { throw new FsError('read_failed', `"${info.rel}" could not be read.`); }
+    }
+    const prepared = prepareWriteContent(content, existingRaw);
+    const jsonError = strictJsonError(info.rel, existingRaw, prepared.text);
+    if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
+    const hash = writeAtomic(ws, info.path, prepared.text, info.rel);
     reads.set(stateKey(session, info.path), hash);
-    return { ok: true, path: info.rel, bytes: Buffer.byteLength(content, 'utf8'), hash };
+    return { ok: true, path: info.rel, bytes: Buffer.byteLength(prepared.text, 'utf8'), hash };
   });
 
   const edit = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    requireProtectedAllowed(info, context);
     const session = sessionOf(context);
     if (!info.existed) throw new FsError('file_not_found', `"${info.rel}" does not exist.`);
     const st = statSync(info.path);
@@ -266,28 +286,25 @@ export function createFileTools({ platform = process.platform } = {}) {
     const oldString = String(args.old_string ?? '');
     const newString = String(args.new_string ?? '');
     if (!oldString) throw new FsError('invalid_arguments', 'The text to replace must not be empty.');
-    let text;
-    try { text = readFileSync(info.path, 'utf8'); } catch { throw new FsError('read_failed', `"${info.rel}" could not be read.`); }
-    let count = 0;
-    let first = -1;
-    let from = 0;
-    for (;;) {
-      const at = text.indexOf(oldString, from);
-      if (at < 0) break;
-      if (first < 0) first = at;
-      count += 1;
-      from = at + oldString.length;
+    let rawText;
+    try { rawText = readFileSync(info.path, 'utf8'); } catch { throw new FsError('read_failed', `"${info.rel}" could not be read.`); }
+    const hasBom = rawText.startsWith(BOM);
+    const body = stripBom(rawText);
+    let edited;
+    try {
+      edited = applyPreciseEdit(body, oldString, newString, { replaceAll: args.replace_all === true });
+    } catch (e) {
+      if (e?.code === 'edit_no_match' || e?.code === 'edit_multiple_matches' || e?.code === 'invalid_arguments') {
+        throw new FsError(e.code, `In "${info.rel}": ${String(e.message ?? 'The edit could not be applied.')}`);
+      }
+      throw e;
     }
-    if (count === 0) throw new FsError('edit_no_match', `The text to replace was not found in "${info.rel}".`);
-    if (count > 1 && args.replace_all !== true) {
-      throw new FsError('edit_multiple_matches', `The text to replace appears ${count} times in "${info.rel}". Make it unique or set replace_all.`);
-    }
-    const next = args.replace_all === true
-      ? text.split(oldString).join(newString)
-      : `${text.slice(0, first)}${newString}${text.slice(first + oldString.length)}`;
+    const next = `${hasBom ? BOM : ''}${edited.text}`;
+    const jsonError = strictJsonError(info.rel, rawText, next);
+    if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
     const hash = writeAtomic(ws, info.path, next, info.rel);
     reads.set(stateKey(session, info.path), hash);
-    return { ok: true, path: info.rel, replacements: count, bytes: Buffer.byteLength(next, 'utf8'), hash };
+    return { ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash };
   });
 
   const glob = guard(async (args, context) => {

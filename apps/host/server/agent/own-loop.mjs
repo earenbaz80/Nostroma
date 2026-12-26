@@ -27,9 +27,17 @@ import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUS
 import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './harness-runtime.mjs';
-import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
+import { budgetLimits, shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
+import {
+  LoopGuard, MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT,
+  hashResult, steerResult,
+} from './own-guardrails.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { discoverProjectCheck, runProjectVerification } from './own-verify.mjs';
+import {
+  MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, createVerificationState, hasFreshPass, isCodePath,
+  noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
+} from './own-verification-evidence.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
@@ -53,12 +61,25 @@ export const TOOL_PARALLEL_LIMIT = 4;
 export const TOOL_LIMIT_NOTE = 'You have reached the tool limit for this turn. Do not call any more tools. Answer with what you know now, and say plainly what is still unfinished.';
 /** How often one turn asks the model to carry on after a length cut. */
 export const MAX_CUT_RETRIES = 2;
+/** How often one turn retries a local reply that loops or writes malformed tool markup. */
+export const MAX_LOOP_RETRIES = 3;
+export const LOOP_NUDGE_TEXT = 'Your previous reply was discarded because it was malformed or repeated itself. Do not write raw XML tool tags and do not repeat tool calls. Use one valid tool call at a time with valid JSON arguments. Continue the user\'s task: inspect the relevant files and change only files the task needs. Do not create new files just to make progress. Then answer with what you found or changed.';
+/** Tools offered to a local model after a loop so a retry stays on the files. */
+const FILE_RECOVERY_TOOLS = new Set(['read', 'glob', 'grep', 'write', 'edit']);
+const LOOP_STOP_TEXT = 'The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change.';
+const VERIFIED_CHECK_PREFIX = 'The edit is done and the project check passed (exit code 0).';
+/** Sent after an edit and a passing project check: the next round only asks for the final answer. */
+export const VERIFIED_ANSWER_PROMPT = `${VERIFIED_CHECK_PREFIX} Do not edit again, do not call any tools, and do not repeat calls. Reply to the person now with the result: what changed and that the check passed. Do not claim anything the check did not show.`;
+/** How often a verified final answer is asked again, without tools, when it is cut off or has no usable text. */
+export const MAX_VERIFIED_ANSWER_RETRIES = 2;
+/** Sent to the model when its verified final answer was cut off by the output limit. */
+export const VERIFIED_ANSWER_CUT_TEXT = `${VERIFIED_CHECK_PREFIX} Your last reply was cut off by the output limit. Carry on in plain text only from where it stopped, without repeating what you already wrote. Keep it short. Do not call tools, write tool tags, or edit files.`;
+/** Sent to the model when its verified final answer was empty or only tool markup. */
+export const VERIFIED_ANSWER_RETRY_TEXT = `${VERIFIED_CHECK_PREFIX} Reply in plain text only: one short sentence with what changed and that the check passed. Do not call tools, write tool tags, edit files, or repeat calls.`;
+/** Shown when no usable final answer arrives after the tool-free retries. */
+export const VERIFIED_ANSWER_FALLBACK_TEXT = `${VERIFIED_CHECK_PREFIX} The assistant did not give a final summary. No more tools ran.`;
 const DRAFT_TOOLS = new Set(['write', 'edit']);
-/** Steers for repeated and cyclic tool-call patterns before the turn is stopped. */
-export const MAX_GUARD_STEERS = 2;
-export const REPEAT_STEER_TEXT = 'You already ran this exact tool call in the previous round. Do not run it again; use the result you have, try a different call, or answer with what you know.';
-export const CYCLE_STEER_TEXT = 'You are repeating a cycle of tool calls. Do not run them again; use the results you have, try a different call, or answer with what you know.';
-export const REPEAT_STOP_TEXT = 'I stopped because the assistant kept repeating the same tool calls without making progress. Tell it what to do next, or send your message again.';
+export { MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT };
 
 const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
@@ -224,6 +245,12 @@ export function createOwnRuntime({
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
   const contextByChat = new Map(); // chatId -> last measured context tokens (for pre-send fit)
   const compactions = new Map(); // chatId -> { summary, marker, count } saved by /compact for later turns
+  const summaryHealthByChat = new Map(); // chatId -> { failures, pauseUntil } for the auxiliary summary call
+  const summaryHealthFor = chatId => {
+    let state = summaryHealthByChat.get(chatId);
+    if (!state) { state = { failures: 0, pauseUntil: 0 }; summaryHealthByChat.set(chatId, state); }
+    return state;
+  };
   let closed = false;
 
   const definitions = typeof toolDefinitions === 'function'
@@ -560,6 +587,10 @@ export function createOwnRuntime({
         try { folderClaims.begin(workspace, chatId); claimsWorkspace = workspace; } catch { claimsWorkspace = null; }
       }
       const changed = new Map();
+      const verifyEvidence = createVerificationState();
+      const verifyEditPaths = new Set();
+      let verifyNudges = 0;
+      let verifyBlocked = false;
       let toolsRan = false;
       const noteDeliverable = deliverable => {
         if (deliverable) changed.set(deliverable.path, deliverable);
@@ -574,6 +605,7 @@ export function createOwnRuntime({
           projectInstructions: view?.projectInstructions === true,
           reviewTurn: view?.reviewTurn === true,
           checksAfterEdit: view?.checksAfterEdit === true,
+          codingGuide: view?.codingGuide === true,
           memory: memoryPrompt(memoryPath),
         });
         prompts.set(chatId, prompt);
@@ -753,11 +785,21 @@ export function createOwnRuntime({
         guardCard(card);
       };
       const finalizeResult = (call, raw) => {
+        if (SHELL_TOOLS.has(call.name)) {
+          const parsed = parseObject(raw);
+          call.rawExitCode = Number.isInteger(parsed?.exitCode) ? parsed.exitCode : null;
+        }
         let content = raw;
         if (call.name === 'subagent' || call.name === 'subagent_fork' || call.name === 'list_subagent_models') {
           try { const parsed = JSON.parse(raw); if (typeof parsed === 'string') content = parsed; } catch { /* keep the raw text */ }
         }
-        const shaped = shapeToolResult(content, { dataDir, sessionId: record.sessionId, callId: call.id });
+        const rawText = String(content);
+        call.guardHash = hashResult(rawText);
+        call.guardChars = rawText.length;
+        const shaped = shapeToolResult(content, {
+          dataDir, sessionId: record.sessionId, callId: call.id,
+          resultLimit: resultBudget.resultLimit, previewChars: resultBudget.previewChars,
+        });
         call.result = shaped.content;
         call.budget = { chars: shaped.chars, spillPath: shaped.spillPath };
         return call.result;
@@ -794,7 +836,7 @@ export function createOwnRuntime({
           const safeReason = redact(decision.reason, secrets);
           showDenied(verifyCall, safeReason);
           return {
-            ran: false, passed: null, exitCode: null, command,
+            ran: false, passed: null, exitCode: null, command, blocked: true,
             message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
           };
         }
@@ -807,14 +849,14 @@ export function createOwnRuntime({
           if (outcome === 'rejected') {
             showDenied(verifyCall, DENIED_TEXT);
             return {
-              ran: false, passed: null, exitCode: null, command,
+              ran: false, passed: null, exitCode: null, command, blocked: true,
               message: 'Project verification after your edit: the project check was denied, so nothing ran. No exit code is available; do not claim a check passed.',
             };
           }
           if (outcome === 'plan-refused') {
             showDenied(verifyCall, PLAN_REFUSAL);
             return {
-              ran: false, passed: null, exitCode: null, command,
+              ran: false, passed: null, exitCode: null, command, blocked: true,
               message: `Project verification after your edit: the project check was not run (${PLAN_REFUSAL}) No exit code is available; do not claim a check passed.`,
             };
           }
@@ -846,11 +888,15 @@ export function createOwnRuntime({
         return { ...verification, message };
       };
 
-      const guardHistory = [];
+      const loopGuard = new LoopGuard({ maxSteers: MAX_GUARD_STEERS });
+      const resultBudget = budgetLimits(target?.contextMax);
       const turnResults = [];
-      let guardSteers = 0;
       let cutRetries = 0;
+      let loopRetries = 0;
       let toolRounds = 0;
+      let narrowLocalTools = false;
+      let verifiedAnswerOnly = false;
+      let verifiedAnswerRetries = 0;
       let finalReason = 'stop';
       let finalCut = null;
       let createdGoalThisTurn = false;
@@ -877,7 +923,7 @@ export function createOwnRuntime({
           && Math.max(turn.contextTokens, estimateOwnTokens(messages)) >= fitThreshold(target.contextMax)) {
           const compacted = await compactOwnMessages({
             messages, target, window: target.contextMax, stream, signal: turn.controller.signal,
-            summaryTimeoutMs,
+            summaryTimeoutMs, summaryState: summaryHealthFor(chatId),
             count: ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }),
           }).catch(() => null);
           if (stopNow()) return finishCancelled();
@@ -886,11 +932,31 @@ export function createOwnRuntime({
             emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
           }
         }
-        const allowTools = toolRounds < MAX_TOOL_ROUNDS;
-        if (!allowTools) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
+        const allowTools = !verifiedAnswerOnly && toolRounds < MAX_TOOL_ROUNDS;
+        if (!allowTools && !verifiedAnswerOnly) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
         if (allowTools) await refreshDynamicTools(toolContext);
         if (stopNow()) return finishCancelled();
         const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
+        // After a local loop, keep the retry on file tools so the model can read,
+        // edit and finish without repeating calls or long shell batches.
+        const fileSchemas = target.kind === 'local' && narrowLocalTools
+          ? schemas.filter(schema => FILE_RECOVERY_TOOLS.has(schema?.function?.name))
+          : [];
+        const recoverySchemas = fileSchemas.length ? fileSchemas : schemas;
+        // Hold the final text while the verification gate is pending, so a rejected draft never
+        // reaches the page and the model's retry cannot stack a second final answer on top of it.
+        const pendingStopGate = checksAfterEditOn && !verifiedAnswerOnly && allowTools && !narrowLocalTools
+          && !verifyBlocked && verifyNudges < MAX_VERIFY_STOP_NUDGES
+          && verifyEvidence.revision > 0 && !hasFreshPass(verifyEvidence);
+        const stopGateChecks = pendingStopGate ? discoverProjectCheck(workspace) : null;
+        const holdFinalText = Boolean(stopGateChecks?.found);
+        const heldText = { value: '' };
+        const flushHeldText = () => {
+          if (!heldText.value) return;
+          const text = heldText.value;
+          heldText.value = '';
+          emit({ type: 'delta', text });
+        };
         let callUsage = null;
         let roundTextSeen = false;
         let streamed = null;
@@ -911,9 +977,10 @@ export function createOwnRuntime({
             streamed = await stream({
               target,
               messages,
-              ...(schemas.length ? { tools: schemas } : {}),
+              ...(recoverySchemas.length ? { tools: recoverySchemas } : {}),
               signal: turn.controller.signal,
-              thinking,
+              thinking: target.kind === 'local' && loopRetries > 0 ? 'Off' : thinking,
+              ...(target.kind === 'local' ? { temperature: 0 } : {}),
               ...(target.kind === 'local' && turn.usageSeen && turn.contextTokens != null ? { promptTokens: turn.contextTokens } : {}),
               onDelta: text => {
                 if (!text) return;
@@ -921,12 +988,15 @@ export function createOwnRuntime({
                 answerTextSeen = true;
                 if (!turn.ttftMs) turn.ttftMs = now() - startedAt;
                 if (guardStopped) return;
-                emit({ type: 'delta', text });
+                if (holdFinalText) heldText.value += text;
+                else emit({ type: 'delta', text });
                 tripGuard(guard.text(text));
               },
               onReasoning: text => { if (text) emit({ type: 'reasoning', text }); },
               onUsage: usage => { callUsage = usage; },
               onToolCallDelta: piece => {
+                // Preamble text held for the verification gate must appear before the tool card.
+                flushHeldText();
                 const key = Number.isInteger(piece?.index) ? piece.index : drafts.size;
                 let draft = drafts.get(key);
                 if (!draft) {
@@ -947,9 +1017,9 @@ export function createOwnRuntime({
             });
             break;
           } catch (e) {
-            if (stopNow() || e?.name === 'AbortError' || turn.controller.signal.aborted) throw e;
+            if (stopNow() || e?.name === 'AbortError' || turn.controller.signal.aborted) { flushHeldText(); throw e; }
             const failure = classifyModelError(e);
-            if (!failure.retryable || roundTextSeen || retries >= MAX_MODEL_RETRIES) throw e;
+            if (!failure.retryable || roundTextSeen || retries >= MAX_MODEL_RETRIES) { flushHeldText(); throw e; }
             retries += 1;
             finishDrafts({ lost: true });
             const delay = retryDelayMs(retries, failure, baseRetryMs);
@@ -969,19 +1039,76 @@ export function createOwnRuntime({
         if (!roundTextSeen && typeof streamed?.content === 'string' && streamed.content) {
           answerTextSeen = true;
           tripGuard(guard.text(streamed.content));
+          // Streams that return content without onDelta keep the same held-text and
+          // accepted-final-once rules as streamed replies.
+          heldText.value += streamed.content;
         }
         if (turn.usageSeen && turn.contextTokens != null) tripGuard(guard.context(turn.contextTokens));
 
-        if (stopNow()) { finishDrafts({ lost: true }); return finishCancelled(); }
-        if (guardStopped) { finishDrafts({ lost: true }); break modelLoop; }
-
+        if (stopNow()) { flushHeldText(); finishDrafts({ lost: true }); return finishCancelled(); }
+        if (guardStopped) { flushHeldText(); finishDrafts({ lost: true }); break modelLoop; }
         const rawCalls = Array.isArray(streamed?.toolCalls) ? streamed.toolCalls : [];
         const incomplete = Number(streamed?.incompleteToolCalls) || 0;
         const cutTokens = Number(
           streamed?.usage?.completion_tokens ?? streamed?.usage?.outputTokens
           ?? callUsage?.completion_tokens ?? callUsage?.outputTokens,
         ) || 0;
+        const markupOnly = target.kind === 'local' && (streamed?.markupMarkers ?? 0) > 0 && !rawCalls.length && !incomplete;
+        if (verifiedAnswerOnly) {
+          // The edit and its check are done: keep tools off and only ask for the summary.
+          flushHeldText();
+          finishDrafts({ lost: true });
+          const answerText = typeof streamed?.content === 'string' ? streamed.content.trim() : '';
+          const cutOff = streamed?.finishReason === 'length';
+          const unusable = !answerText || Boolean(streamed?.runaway) || markupOnly || rawCalls.length > 0 || incomplete > 0;
+          if (!cutOff && !unusable) break modelLoop;
+          if (verifiedAnswerRetries < MAX_VERIFIED_ANSWER_RETRIES) {
+            verifiedAnswerRetries += 1;
+            log(`own · verified answer ${cutOff ? 'cut by length' : 'empty or malformed'}; retry ${verifiedAnswerRetries}/${MAX_VERIFIED_ANSWER_RETRIES} without tools`);
+            if (cutOff) {
+              const note = cutNotice({ tokens: cutTokens, calls: [], retrying: true });
+              emit({ type: 'delta', own: true, text: `\n\n${note.text}\n\n`, key: note.key, values: note.values, noteReason: 'cut' });
+              if (typeof streamed?.content === 'string' && streamed.content) messages.push({ role: 'assistant', content: streamed.content });
+              messages.push({ role: 'user', content: VERIFIED_ANSWER_CUT_TEXT });
+            } else {
+              messages.push({ role: 'user', content: VERIFIED_ANSWER_RETRY_TEXT });
+            }
+            if (stopNow()) return finishCancelled();
+            continue;
+          }
+          if (cutOff) {
+            const note = cutNotice({ tokens: cutTokens, calls: [], retrying: false });
+            emit({ type: 'delta', own: true, text: `\n\n${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
+            finalReason = 'length';
+            finalCut = { tokens: cutTokens, calls: [] };
+          } else {
+            emit({ type: 'delta', own: true, text: `\n\n${VERIFIED_ANSWER_FALLBACK_TEXT}`, key: VERIFIED_ANSWER_FALLBACK_TEXT, values: [] });
+          }
+          break modelLoop;
+        }
+        // Raw tool tags were stripped from the visible answer and no valid call came with
+        // them: treat that reply as a malformed loop instead of accepting it as final text.
+        const loopHit = streamed?.runaway ?? (markupOnly ? { kind: 'markup', markers: streamed.markupMarkers } : null);
+        if (loopHit) {
+          flushHeldText();
+          finishDrafts({ lost: true });
+          if (loopRetries >= MAX_LOOP_RETRIES) {
+            log(`own · local reply kept looping after ${MAX_LOOP_RETRIES} retries; stopping the turn`);
+            emit({ type: 'error', message: LOOP_STOP_TEXT, code: 'model-loop' });
+            return { error: LOOP_STOP_TEXT };
+          }
+          loopRetries += 1;
+          narrowLocalTools = true;
+          log(`own · local reply cut (${loopHit.kind ?? 'loop'}, ${loopHit.markers ?? 0} markers); retry ${loopRetries}/${MAX_LOOP_RETRIES}`);
+          messages.push({ role: 'user', content: LOOP_NUDGE_TEXT });
+          if (stopNow()) return finishCancelled();
+          continue;
+        }
+        // The retry budget is per failing reply: a valid reply makes progress,
+        // so the next model round gets its own fresh retries if it loops.
+        loopRetries = 0;
         if (streamed?.finishReason === 'length') {
+          flushHeldText();
           if (!drafts.size && rawCalls.length) {
             rawCalls.forEach((raw, index) => {
               const draft = new ToolDraft(raw?.id || `call_cut_${index}`, typeof raw?.name === 'string' ? raw.name : '');
@@ -1008,12 +1135,14 @@ export function createOwnRuntime({
           break;
         }
         if (!allowTools && (rawCalls.length || incomplete)) {
+          flushHeldText();
           finishDrafts({ lost: true });
           const text = 'The assistant kept calling tools after the turn limit, so the turn was stopped.';
           emit({ type: 'error', message: text, code: 'tool-limit' });
           return { error: text };
         }
         if (incomplete > 0) {
+          flushHeldText();
           finishDrafts({ lost: true });
           const text = 'The assistant’s tool call was cut off before it finished. Send the message again or ask for a smaller change.';
           emit({ type: 'error', message: text, code: 'tool-call-incomplete' });
@@ -1022,7 +1151,7 @@ export function createOwnRuntime({
 
         if (!rawCalls.length) {
           finishDrafts();
-          if (streamed?.finishReason === 'length') { finalReason = 'length'; break; }
+          if (streamed?.finishReason === 'length') { flushHeldText(); finalReason = 'length'; break; }
           let reportText = turn.helpers?.takeReports() ?? '';
           if (!reportText && turn.helpers?.busy()) {
             while (!reportText && turn.helpers.busy() && !stopNow()) {
@@ -1032,6 +1161,7 @@ export function createOwnRuntime({
             if (stopNow()) return finishCancelled();
           }
           if (reportText) {
+            flushHeldText();
             const answered = typeof streamed?.content === 'string' ? streamed.content : '';
             if (answered) messages.push({ role: 'assistant', content: answered });
             messages.push({ role: 'user', content: reportText });
@@ -1039,12 +1169,14 @@ export function createOwnRuntime({
           }
           const jobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean).join('\n\n');
           if (jobNotices) {
+            flushHeldText();
             const answered = typeof streamed?.content === 'string' ? streamed.content : '';
             if (answered) messages.push({ role: 'assistant', content: answered });
             messages.push({ role: 'user', content: jobNotices });
             continue modelLoop;
           }
           if (turn.goalRun || createdGoalThisTurn) {
+            flushHeldText();
             const current = goals.get(chatId);
             if (current && current.phase === 'active' && current.activation === 'armed') {
               if (!turn.goalRun) turn.goalRun = true;
@@ -1085,9 +1217,27 @@ export function createOwnRuntime({
               break modelLoop;
             }
           }
+          if (holdFinalText && stopGateChecks) {
+            // Drop the unverified draft from the page; it stays in the model history so the next
+            // pass can correct it, and only the accepted final text is shown once.
+            heldText.value = '';
+            verifyNudges += 1;
+            const answered = typeof streamed?.content === 'string' ? streamed.content : '';
+            if (answered) messages.push({ role: 'assistant', content: answered });
+            messages.push({
+              role: 'user',
+              content: buildVerifyStopNudge({
+                changedPaths: [...verifyEditPaths],
+                commands: stopGateChecks.checks.map(check => check.command),
+              }),
+            });
+            continue modelLoop;
+          }
+          flushHeldText();
           finalReason = 'stop';
           break;
         }
+        flushHeldText();
         finishDrafts();
 
         const calls = rawCalls.map((raw, index) => {
@@ -1113,7 +1263,7 @@ export function createOwnRuntime({
             const message = { role: 'tool', tool_call_id: call.id, content: call.result };
             turnResults.push({
               message,
-              chars: call.budget?.chars ?? call.result.length,
+              chars: message.content.length,
               spillPath: call.budget?.spillPath ?? null,
               pruned: false,
             });
@@ -1131,38 +1281,35 @@ export function createOwnRuntime({
             },
             ...toolMessages,
           );
-          pruneTurnResults(turnResults);
+          pruneTurnResults(turnResults, resultBudget.turnLimit);
         };
 
-        const signature = calls.map(call => call.key ?? `${call.name}\0${call.argsText}`).join('||');
-        const previous = guardHistory.at(-1);
-        const repeat = previous !== undefined && previous === signature;
-        const lastSeen = guardHistory.lastIndexOf(signature);
-        const cycle = !repeat && lastSeen >= 0 && guardHistory.slice(lastSeen + 1).some(sig => sig !== signature);
-        if (repeat || cycle) {
-          guardSteers += 1;
-          if (guardSteers > MAX_GUARD_STEERS) {
-            emit({ type: 'delta', text: `\n\n${REPEAT_STOP_TEXT}`, key: REPEAT_STOP_TEXT, noteReason: 'repeat-calls' });
-            finalReason = 'stop';
-            break;
+        const applyLoopGuard = call => {
+          const outcome = loopGuard.afterCall(call);
+          if (outcome?.override) {
+            call.result = outcome.override;
+            call.budget = { chars: outcome.override.length, spillPath: null };
           }
-          const steerJson = JSON.stringify({
-            ok: true, steered: true,
-            message: repeat ? REPEAT_STEER_TEXT : CYCLE_STEER_TEXT,
-          });
+          return outcome;
+        };
+
+        const before = loopGuard.beforeRound(calls);
+        if (before.action === 'stop') {
+          emit({ type: 'delta', text: `\n\n${REPEAT_STOP_TEXT}`, key: REPEAT_STOP_TEXT, noteReason: 'repeat-calls' });
+          finalReason = 'stop';
+          break;
+        }
+        if (before.action === 'steer') {
           for (const call of calls) {
             showRunning(call);
-            finalizeResult(call, steerJson);
+            finalizeResult(call, before.results?.get(call.id) ?? steerResult(REPEAT_STEER_TEXT));
             showFinished(call);
           }
           if (stopNow()) return finishCancelled();
           appendRound();
-          guardHistory.push(signature);
           toolRounds += 1;
           continue;
         }
-        guardHistory.push(signature);
-        guardSteers = 0;
 
         const executions = new Map();
         const parallelDecisions = calls.every(call => call.lookOnly) ? calls.map(call => gateFor(call)) : null;
@@ -1178,6 +1325,7 @@ export function createOwnRuntime({
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
             const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
             finalizeResult(call, raw);
+            applyLoopGuard(call);
             executions.set(call.key, { result: call.result, budget: call.budget });
           });
           for (const call of calls) {
@@ -1193,6 +1341,7 @@ export function createOwnRuntime({
             if (!call.prepared.ok) {
               const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
               finalizeResult(call, raw);
+              applyLoopGuard(call);
               if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
               showFinished(call);
               continue;
@@ -1206,6 +1355,7 @@ export function createOwnRuntime({
               continue;
             }
             const decision = gateFor(call);
+            let protectedApproved = false;
             if (decision.action === 'deny') {
               const safeReason = redact(decision.reason, secrets);
               const result = gateErrorJson(safeReason, gateErrorCode(decision.reason));
@@ -1247,10 +1397,15 @@ export function createOwnRuntime({
                 return finishCancelled();
               }
               if (webCall) webAllowed.add(chatId);
+              if (decision.protected === true) protectedApproved = true;
               showApproved(call);
             }
-            const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
+            const raw = await registry.runTool(call.name, call.argsText, {
+              ...toolContext, callId: call.id,
+              ...(protectedApproved ? { protectedWriteApproved: true } : {}),
+            });
             finalizeResult(call, raw);
+            applyLoopGuard(call);
             if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
             showFinished(call);
           }
@@ -1258,13 +1413,46 @@ export function createOwnRuntime({
         for (const call of calls) if (call.name === 'create_goal' && parseObject(call.result)?.ok === true) createdGoalThisTurn = true;
         if (stopNow()) return finishCancelled();
         if (guardStopped) break modelLoop;
+        loopGuard.commitRound();
         appendRound();
         toolRounds += 1;
+        const editedCodePaths = [];
+        for (const call of calls) {
+          if (!call.prepared?.ok) continue;
+          if (call.name === 'write' || call.name === 'edit') {
+            if (parseObject(call.result)?.ok === true) {
+              const filePath = String(call.prepared.args?.file_path ?? call.prepared.args?.path ?? '');
+              if (filePath && isCodePath(filePath)) {
+                verifyEditPaths.add(filePath);
+                editedCodePaths.push(filePath);
+              }
+            }
+          }
+          if (SHELL_TOOLS.has(call.name)) {
+            const exitCode = Number.isInteger(call.rawExitCode) ? call.rawExitCode : parseObject(call.result)?.exitCode;
+            if (Number.isInteger(exitCode)) noteVerificationCommand(verifyEvidence, call.prepared.args?.command, exitCode);
+          }
+        }
+        if (editedCodePaths.length) noteCodeEditPaths(verifyEvidence, editedCodePaths);
         const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
         if (checksAfterEditOn && changedByTool) {
+          // A helper still writing could change the files after the check, so the check runs on a stable tree.
+          if (turn.helpers) await turn.helpers.stopAll();
           const verification = await verifyAfterEdits();
           if (verification?.cancelled) return finishCancelled();
-          if (verification?.message) messages.push({ role: 'user', content: verification.message });
+          if (verification?.blocked === true) verifyBlocked = true;
+          else if (verification?.ran === true) verifyBlocked = false;
+          if (verification?.ran === true) {
+            const pass = verification.passed === true && verification.exitCode === 0;
+            noteDirectVerification(verifyEvidence, verification.command, pass);
+          }
+          const passedCheck = verification?.ran === true && verification?.passed === true && verification?.exitCode === 0;
+          if (passedCheck) {
+            verifiedAnswerOnly = true;
+            messages.push({ role: 'user', content: `Project verification after your edit:\n${verification.output}\n\n${VERIFIED_ANSWER_PROMPT}` });
+          } else if (verification?.message) {
+            messages.push({ role: 'user', content: verification.message });
+          }
         }
       }
 
@@ -1377,6 +1565,7 @@ export function createOwnRuntime({
     prompts.delete(chatId);
     contextByChat.delete(chatId);
     compactions.delete(chatId);
+    summaryHealthByChat.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
     jobs.forgetOwner(chatId, { reason: 'Session reset' });
@@ -1578,6 +1767,7 @@ export function createOwnRuntime({
     prompts.delete(chatId);
     contextByChat.delete(chatId);
     compactions.delete(chatId);
+    summaryHealthByChat.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
     jobs.forgetOwner(chatId, { reason: 'Chat forgotten' });
@@ -1704,6 +1894,7 @@ export function createOwnRuntime({
     const beforePct = window > 0 ? Math.max(0, Math.min(100, Math.round(100 * before / window))) : 0;
     const compacted = await compactOwnMessages({
       messages: current, target, window, stream, signal, summaryTimeoutMs,
+      summaryState: summaryHealthFor(chatId),
       count: target.kind === 'local' ? ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }) : null,
     }).catch(() => null);
     if (!compacted?.changed) {

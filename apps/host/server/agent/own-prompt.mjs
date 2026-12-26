@@ -14,12 +14,21 @@ import { join } from 'node:path';
 import { INSTRUCTION_FILES, INSTRUCTIONS_MAX_BYTES } from './project-instructions.mjs';
 import { findNestedInstructionFiles } from './own-repo.mjs';
 import { TURN_REVIEW_PROMPT } from './turn-review.mjs';
+import { workspaceSnapshot } from './own-workspace-snapshot.mjs';
 
 const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
 const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
 
 export const PROJECT_INSTRUCTIONS_HEADING = 'Project instructions from the chat folder (AGENTS.md and CLAUDE.md):';
 export const CHECKS_AFTER_EDIT_PROMPT = 'Project checks run automatically after you change a file with write or edit. Their result shows the exit code, failure lines and a diff summary. Fix a failing check before you finish. Never say a check passed unless the result shows exit code 0.';
+export const CODING_GUIDE_PROMPT = [
+  'Coding guide:',
+  '- Read the relevant files before changing them, and keep each edit focused on the request.',
+  "- Prefer the project's existing patterns, libraries and commands over new ones.",
+  '- Change only files the task needs; do not create new files or remove working code unless the task requires it.',
+  "- After code changes, run the project's checks and fix failures before you finish. Never say a check passed unless the result shows exit code 0.",
+  '- In the final answer, say what changed, what you verified and what remains unverified or blocked.',
+].join('\n');
 
 /** The base prompt without project instructions; byte-stable for a folder and platform. */
 export function baseSystemPrompt(cwd) {
@@ -64,12 +73,17 @@ export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BY
 }
 
 /** Complete prompt for one chat: base text plus optional remembered notes, review instructions and project instructions. */
-export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, memory = '' } = {}) {
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, codingGuide = false, memory = '' } = {}) {
   const base = baseSystemPrompt(cwd);
   const parts = [base];
   if (typeof memory === 'string' && memory.trim()) parts.push(memory.trim());
   if (reviewTurn === true) parts.push(TURN_REVIEW_PROMPT);
   if (checksAfterEdit === true) parts.push(CHECKS_AFTER_EDIT_PROMPT);
+  if (codingGuide === true) {
+    parts.push(CODING_GUIDE_PROMPT);
+    const snapshot = workspaceSnapshot(cwd);
+    if (snapshot) parts.push(snapshot);
+  }
   const withSettings = parts.join('\n\n');
   if (!projectInstructions) return withSettings;
   const files = readProjectInstructions(cwd, { maxBytes });

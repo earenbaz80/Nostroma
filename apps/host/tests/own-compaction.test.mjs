@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import {
-  TOOL_PRUNE_PLACEHOLDER, applyCompactionState, compactOwnMessages, deterministicSummary,
+  applyCompactionState, compactOwnMessages, deterministicSummary,
   estimateOwnTokens, markerOf, summaryMessage,
 } from '../server/agent/own-compaction.mjs';
 import { FIT_TEXT } from '../server/agent/context-fit.mjs';
@@ -86,8 +86,8 @@ test('own compaction: old tool output is pruned before summarising and the newes
   assert.equal(result.pruned, 1, 'the old tool result is pruned first');
   assert.equal(seen.length, 1, 'one auxiliary summary call');
   const summaryText = seen[0].messages.map(message => String(message.content ?? '')).join('\n');
-  assert.equal(summaryText.includes('OLD-TOOL-OUTPUT'), false, 'the summary request carries the pruned placeholder, not the old output');
-  assert.ok(summaryText.includes(TOOL_PRUNE_PLACEHOLDER));
+  assert.equal(summaryText.includes('OLD-TOOL-OUTPUT'), false, 'the summary request carries the stub, not the old output');
+  assert.match(summaryText, /\[older read output removed:/);
   assert.ok(summaryText.includes('old question') && summaryText.includes('old answer'));
   assert.ok(seen[0].messages.at(-1).content.includes(SUMMARY_LANGUAGE_RULE), 'the summary request keeps the language rule');
   assert.deepEqual(result.messages.slice(0, 3), [
@@ -119,10 +119,190 @@ test('own compaction: in one long turn old tool output is pruned with no model c
   assert.equal(result.summarized, false);
   assert.equal(result.pruned, 2);
   assert.equal(calls, 0, 'pruning alone needs no model call');
-  assert.equal(result.messages.find(message => message.tool_call_id === 'c1').content, TOOL_PRUNE_PLACEHOLDER);
-  assert.equal(result.messages.find(message => message.tool_call_id === 'c2').content, TOOL_PRUNE_PLACEHOLDER);
+  assert.match(result.messages.find(message => message.tool_call_id === 'c1').content, /^\[older read output removed:/);
+  assert.match(result.messages.find(message => message.tool_call_id === 'c2').content, /^\[older read output removed:/);
   assert.equal(result.messages.find(message => message.tool_call_id === 'c3').content, 'newest result');
   assertPairsIntact(result.messages);
+});
+
+test('own compaction: old tool results keep path/range, pattern and failed command details; duplicates keep the newest copy', async () => {
+  const identical = 'SAME-READ-OUTPUT '.repeat(200);
+  const oldCalls = [
+    { id: 'r1', name: 'read', args: { file_path: 'src/app.js', offset: 10, limit: 20 } },
+    { id: 'e1', name: 'edit', args: { file_path: 'src/app.js' } },
+    { id: 'g1', name: 'grep', args: { pattern: 'needle', path: 'src' } },
+    { id: 's1', name: 'pwsh', args: { command: 'npm test' } },
+    { id: 'd1', name: 'read', args: { file_path: 'same.txt' } },
+    { id: 'd2', name: 'read', args: { file_path: 'same.txt' } },
+  ];
+  const messages = [
+    { role: 'system', content: 'system' },
+    { role: 'user', content: 'do work' },
+    {
+      role: 'assistant', content: '',
+      tool_calls: oldCalls.map(call => ({
+        id: call.id, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) },
+      })),
+    },
+    toolResult('r1', JSON.stringify({ ok: true, content: 'old read output '.repeat(200) })),
+    toolResult('e1', JSON.stringify({ ok: true, path: 'src/app.js', replacements: 2 })),
+    toolResult('g1', JSON.stringify({ ok: true, content: 'src/app.js:1: needle' })),
+    toolResult('s1', JSON.stringify({
+      ok: true, exitCode: 1, output: '', failureLines: ['AssertionError: value must be 2'],
+    })),
+    toolResult('d1', identical),
+    toolResult('d2', identical),
+    toolCall('c3'),
+    toolResult('c3', 'newest result'),
+  ];
+  let streamCalls = 0;
+  const result = await compactOwnMessages({
+    messages, target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 },
+    window: 32768, stream: async () => { streamCalls += 1; return { content: 'never' }; },
+  });
+  assert.equal(streamCalls, 0, 'single-turn pruning uses no model call');
+  assert.equal(result.summarized, false);
+  const byId = id => result.messages.find(message => message.tool_call_id === id).content;
+  assert.match(byId('r1'), /\[older read output removed: src\/app\.js/);
+  assert.match(byId('r1'), /offset 10, limit 20/);
+  assert.match(byId('e1'), /\[older edit output removed: src\/app\.js \(2 replacements\)/);
+  assert.match(byId('g1'), /\[older grep output removed: \/needle\/ in src/);
+  assert.match(byId('s1'), /\[older shell output removed: `npm test` exit 1/);
+  assert.match(byId('s1'), /AssertionError: value must be 2/);
+  assert.match(byId('d1'), /^\[duplicate of a newer identical tool result/);
+  assert.equal(byId('d2'), identical, 'the newest identical copy stays whole');
+  assert.equal(byId('c3'), 'newest result', 'the current round stays whole');
+  assertPairsIntact(result.messages);
+});
+
+test('own compaction: the summary request keeps command failure and path stubs', async () => {
+  const messages = [
+    { role: 'system', content: 'system' },
+    { role: 'user', content: 'old task' },
+    {
+      role: 'assistant', content: '',
+      tool_calls: [
+        { id: 'r1', type: 'function', function: { name: 'read', arguments: JSON.stringify({ file_path: 'src/app.js', offset: 5, limit: 10 }) } },
+        { id: 's1', type: 'function', function: { name: 'pwsh', arguments: JSON.stringify({ command: 'npm test' }) } },
+      ],
+    },
+    toolResult('r1', JSON.stringify({ ok: true, content: 'OLD-CONTENT '.repeat(300) })),
+    toolResult('s1', JSON.stringify({ ok: true, exitCode: 2, output: '', failureLines: ['TypeError: broken at src/app.js:7'] })),
+    { role: 'assistant', content: 'old reply' },
+    { role: 'user', content: 'newest question' },
+  ];
+  let seen = null;
+  const result = await compactOwnMessages({
+    messages, target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 },
+    window: 32768, stream: async input => { seen = input; return { content: 'Short summary.' }; },
+  });
+  assert.equal(result.summarized, true);
+  const summaryText = seen.messages.map(message => String(message.content ?? '')).join('\n');
+  assert.match(summaryText, /older read output removed: src\/app\.js/);
+  assert.match(summaryText, /offset 5, limit 10/);
+  assert.match(summaryText, /older shell output removed: `npm test` exit 2/);
+  assert.match(summaryText, /TypeError: broken at src\/app\.js:7/);
+  assert.equal(summaryText.includes('OLD-CONTENT'), false);
+});
+
+test('own compaction: two failed or useless summaries pause the auxiliary call and use the deterministic recap', async () => {
+  const messages = [
+    { role: 'user', content: 'old question' },
+    { role: 'assistant', content: 'old answer' },
+    { role: 'user', content: 'newest question' },
+  ];
+  const state = { failures: 0, pauseUntil: 0 };
+  let calls = 0;
+  let stream = async () => { calls += 1; return { content: '' }; };
+  const base = {
+    messages, target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 },
+    window: 32768, summaryState: state, cooldownMs: 60_000,
+  };
+  const first = await compactOwnMessages({ ...base, stream, now: 1_000 });
+  assert.equal(first.fallback, true);
+  assert.equal(calls, 1);
+  assert.equal(state.failures, 1);
+  const second = await compactOwnMessages({ ...base, stream, now: 2_000 });
+  assert.equal(second.fallback, true);
+  assert.equal(calls, 2);
+  assert.equal(state.failures, 2);
+  assert.ok(state.pauseUntil > 2_000);
+  const paused = await compactOwnMessages({ ...base, stream, now: 3_000 });
+  assert.equal(paused.fallback, true);
+  assert.equal(calls, 2, 'the auxiliary call is paused during the cooldown');
+  assert.match(paused.summary, /automatic fallback/i);
+
+  const recovered = await compactOwnMessages({
+    ...base, now: 100_000, stream: async () => { calls += 1; return { content: 'Fresh summary.' }; },
+  });
+  assert.equal(recovered.fallback, false);
+  assert.equal(recovered.summary, 'Fresh summary.');
+  assert.equal(calls, 3);
+  assert.equal(state.failures, 0);
+  assert.equal(state.pauseUntil, 0);
+
+  const uselessState = { failures: 0, pauseUntil: 0 };
+  let uselessCalls = 0;
+  const uselessStream = async () => { uselessCalls += 1; return { content: 'y'.repeat(5_000) }; };
+  const bigMessages = [
+    { role: 'user', content: 'x'.repeat(4_000) },
+    { role: 'assistant', content: 'old answer' },
+    { role: 'user', content: 'newest' },
+  ];
+  const uselessBase = {
+    messages: bigMessages, target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 },
+    window: 32768, stream: uselessStream, summaryState: uselessState, cooldownMs: 10_000,
+  };
+  const u1 = await compactOwnMessages({ ...uselessBase, now: 1_000 });
+  assert.equal(u1.fallback, true, 'a summary almost as long as the prefix is useless');
+  assert.equal(uselessCalls, 1);
+  assert.equal(uselessState.failures, 1);
+  const u2 = await compactOwnMessages({ ...uselessBase, now: 2_000 });
+  assert.equal(u2.fallback, true);
+  assert.equal(uselessCalls, 2);
+  assert.equal(uselessState.failures, 2);
+  assert.ok(uselessState.pauseUntil > 2_000);
+  const u3 = await compactOwnMessages({ ...uselessBase, now: 3_000 });
+  assert.equal(u3.fallback, true);
+  assert.equal(uselessCalls, 2, 'useless summaries also pause the auxiliary call');
+});
+
+test('own compaction: a second compact while a summary is in flight uses the deterministic fallback', async () => {
+  const messages = [
+    { role: 'user', content: 'old question' },
+    { role: 'assistant', content: 'old answer' },
+    { role: 'user', content: 'newest question' },
+  ];
+  const state = { failures: 0, pauseUntil: 0 };
+  let calls = 0;
+  let release;
+  let startedResolve;
+  const started = new Promise(resolve => { startedResolve = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const stream = async () => {
+    calls += 1;
+    startedResolve();
+    await gate;
+    return { content: 'Fresh summary.' };
+  };
+  const base = {
+    messages, target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 },
+    window: 32768, summaryState: state, stream, now: 1_000,
+  };
+  const first = compactOwnMessages(base);
+  await started;
+  const second = await compactOwnMessages({ ...base, now: 1_000 });
+  assert.equal(second.fallback, true, 'the overlapping compaction skips the auxiliary call');
+  assert.equal(second.summarized, true);
+  assert.equal(calls, 1, 'only one auxiliary summary call runs at a time');
+  assert.match(second.summary, /automatic fallback/i);
+  assert.equal(state.inFlight, true);
+  release();
+  const done = await first;
+  assert.equal(done.summarized, true);
+  assert.equal(done.summary, 'Fresh summary.');
+  assert.equal(state.inFlight, false);
+  assert.equal(state.failures, 0);
 });
 
 test('own compaction: a stalled or too-large summary falls back to a deterministic recap', async () => {

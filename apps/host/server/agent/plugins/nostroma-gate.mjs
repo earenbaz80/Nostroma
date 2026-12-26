@@ -25,6 +25,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSy
 import { dirname, join, resolve } from 'node:path';
 import {
   SHELL_TOOLS, WEB_REFUSAL, pathKey, scopedDecision, manualDecision, planDecision,
+  hardFloorDecision, protectedInstructionTarget, PROTECTED_BYPASS_REASON,
 } from '../gate-policy.mjs';
 import { shellDeleteTargets } from '../../shell-deletes.mjs';
 import { CHECKPOINT_MAX_BYTES, CHECKPOINT_MAX_TOTAL_BYTES, pruneCheckpoints } from '../../checkpoints.mjs';
@@ -37,6 +38,7 @@ export {
   READ_ONLY_TOOLS, SHELL_TOOLS, WEB_TOOLS, WEB_REFUSAL,
   scopedDecision, manualDecision, planDecision, changePreview, webDecision,
   isReadOnlyGit, isReadOnlyShell, maskQuotes, readOnlyCommandNames,
+  hardFloorDecision, protectedInstructionTarget, PROTECTED_BYPASS_REASON,
 } from '../gate-policy.mjs';
 
 /** Preset key the host writes for Manual (apps/host/server/agent/profile.mjs MODE_PRESETS). */
@@ -207,6 +209,8 @@ export function apply(ctx, config = {}) {
     if (!agent || exec.name === 'run_code') return next();
     const outside = scopedDecision(exec, { scope: config.scope, workspace: workspaceOf(agent, config.sessionsFile, ctx.sessions) });
     if (outside) return outside;
+    const floor = hardFloorDecision(exec);
+    if (floor) return { kind: 'deny', reason: floor.reason };
     // Fail closed (T4): a session whose preset cannot be read (a reset in progress, a helper whose chat is gone) is treated as Manual, so
     // anything this file cannot prove is read-only still asks. It used to run unasked.
     let preset;
@@ -221,6 +225,8 @@ export function apply(ctx, config = {}) {
     }
     if (preset === PLAN_PRESET) return planDecision(exec) ?? next();
     if (preset !== MANUAL_PRESET) {
+      const protectedName = protectedInstructionTarget(exec);
+      if (protectedName) return { kind: 'deny', reason: PROTECTED_BYPASS_REASON(protectedName) };
       const downstream = await next();
       if (downstream.kind === 'allow') snapshotFile(exec, agent);
       return downstream;

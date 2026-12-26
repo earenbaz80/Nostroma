@@ -20,7 +20,12 @@ const tempDir = t => {
   t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   return dir;
 };
-const dense = (chars, seed = 'alpha beta gamma delta ') => seed.repeat(Math.ceil(chars / seed.length)).slice(0, chars);
+/** Dense but non-repeating text: the scripted echo stays under the local repeat guard while still filling the window. */
+const dense = (chars, salt = 0) => {
+  let out = '';
+  for (let i = 0; out.length < chars; i += 1) out += `w${(i + salt).toString(36)} `;
+  return out.slice(0, chars);
+};
 const summarizeRequests = worker => worker.requests.filter(request => String(request.raw ?? '').includes('Summarize this earlier conversation'));
 
 for (const { context, chars, rounds } of [
@@ -42,7 +47,7 @@ for (const { context, chars, rounds } of [
     const notes = [];
     for (let i = 0; i < rounds; i++) {
       const frames = [];
-      const message = `SCRIPT:echo round${i} ${dense(chars)}`;
+      const message = `SCRIPT:echo round${i} ${dense(chars, i * 3000)}`;
       const result = await runtime.runTurn({
         chatId: `chat-long-${context}`, message, workspacePath: dataDir, history: [...history],
         onFrame: frame => frames.push(frame),
