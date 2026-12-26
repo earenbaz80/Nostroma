@@ -1,0 +1,75 @@
+name: Linux sandbox
+
+# Native Ubuntu bubblewrap sandbox tests: the own agent's kernel sandbox, Python checks, shell
+# tool, automatic verification and background jobs, run on a Linux host instead of WSL2. Checks
+# runs the same tests on Windows through WSL2; this job measures the Linux branch directly.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sandbox-linux.yml'
+      - 'apps/host/server/agent/own-sandbox.mjs'
+      - 'apps/host/server/agent/own-verification-evidence.mjs'
+      - 'apps/host/server/agent/own-verify.mjs'
+      - 'apps/host/server/agent/own-tools-shell.mjs'
+      - 'apps/host/server/agent/own-jobs.mjs'
+      - 'apps/host/server/agent/own-process.mjs'
+      - 'apps/host/tests/own-sandbox-kernel.test.mjs'
+      - 'apps/host/tests/own-sandbox-python.test.mjs'
+      - 'apps/host/tests/own-sandbox.test.mjs'
+      - 'apps/host/tests/own-shell.test.mjs'
+      - 'apps/host/tests/own-verify.test.mjs'
+      - 'apps/host/tests/own-jobs.test.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/sandbox-linux.yml'
+      - 'apps/host/server/agent/own-sandbox.mjs'
+      - 'apps/host/server/agent/own-verification-evidence.mjs'
+      - 'apps/host/server/agent/own-verify.mjs'
+      - 'apps/host/server/agent/own-tools-shell.mjs'
+      - 'apps/host/server/agent/own-jobs.mjs'
+      - 'apps/host/server/agent/own-process.mjs'
+      - 'apps/host/tests/own-sandbox-kernel.test.mjs'
+      - 'apps/host/tests/own-sandbox-python.test.mjs'
+      - 'apps/host/tests/own-sandbox.test.mjs'
+      - 'apps/host/tests/own-shell.test.mjs'
+      - 'apps/host/tests/own-verify.test.mjs'
+      - 'apps/host/tests/own-jobs.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-linux:
+    name: Linux bubblewrap sandbox and verification tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Bubblewrap and unprivileged user namespaces
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          bwrap --version
+          # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs them.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+      - name: Sandbox and verification tests
+        working-directory: apps/host
+        run: |
+          node --version
+          python3 --version
+          rustc --version || true
+          node --test --test-concurrency=2 \
+            tests/own-sandbox-kernel.test.mjs \
+            tests/own-sandbox-python.test.mjs \
+            tests/own-sandbox.test.mjs \
+            tests/own-shell.test.mjs \
+            tests/own-verify.test.mjs \
+            tests/own-jobs.test.mjs
