@@ -48,6 +48,7 @@ import { createTurnInit } from './own-turn-init.mjs';
 import { createTurnHelpers } from './own-turn-helpers.mjs';
 import { prepareModelRound } from './own-turn-round.mjs';
 import { createTurnFrames } from './own-turn-frames.mjs';
+import { startTurn } from './own-turn-start.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -58,7 +59,7 @@ import { processTurnResponse } from './own-turn-response.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import {
-  deferred, parseObject, workspaceFileList,
+  parseObject, workspaceFileList,
   unportedGroupNames, buildDoneFrame,
 } from './own-loop-support.mjs';
 
@@ -344,36 +345,12 @@ export function createOwnRuntime({
     const currentText = String(message ?? '');
     const startedAt = now();
 
-    let record;
-    try {
-      record = store.ensure(chatId, workspacePath ?? null);
-    } catch (e) {
-      const text = 'Nostroma could not save this chat’s agent session. Check free space in the app’s data folder and try again.';
-      log(`own · session record failed: ${e?.message ?? e}`);
-      emit({ type: 'error', message: text, code: 'own-session-write' });
-      return { error: text };
-    }
-
-    const turn = {
-      chatId, sessionId: record.sessionId, requestId, startedAt, mode: modeOf(mode),
-      stopping: false, finished: false, controller: new AbortController(),
-      ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
-      model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(), helpers: null,
-      goalRun: false, statusSeq: 0, goalStatusShown: false, retries: 0, finalReason: null,
-    };
-    turn.announceQuestion = frame => emit(frame);
-    const clearGoalStatus = () => {
-      if (!turn.goalStatusShown) return;
-      turn.goalStatusShown = false;
-      emit({ type: 'status', seq: ++turn.statusSeq, phase: 'idle', code: 'idle', text: '', elapsedMs: 0 });
-    };
-    const turnNumber = (turnNumbers.get(chatId) ?? 0) + 1;
-    turnNumbers.set(chatId, turnNumber);
-    turn.reattach = options => reattach({ turn, requestId, ...options });
-    turns.set(chatId, turn);
-    onTurn(chatId, 'running', startedAt);
-    emit({ type: 'queued', requestId });
-    onStarted(turn);
+    const started = startTurn({
+      chatId, workspacePath, requestId, mode, startedAt, store, turns, turnNumbers,
+      reattach, emit, onTurn, log, onStarted,
+    });
+    if (started.error) return { error: started.error };
+    const { record, turn, turnNumber, clearGoalStatus } = started;
 
     const journalBase = () => ({
       requestId, sessionId: record.sessionId, chatId, message: currentText,
