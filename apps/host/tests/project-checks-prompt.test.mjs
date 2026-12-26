@@ -35,11 +35,11 @@ test('the saved switch is what the generated profile carries', () => {
       const entries = JSON.parse(buildProfile({ local: [], tools: tools.profileView() }).patch.split('\n').slice(1).join('\n'));
       return entries.find(e => e.id === 'preset-standard').config.plugins.find(p => p.id === 'persona').config.prefix;
     };
-    assert.doesNotMatch(prefix(), /After you change a file/, 'off until the person turns it on');
-    tools.update({ checksAfterEdit: true });
-    assert.match(prefix(), /After you change a file/, 'turning it on puts the line in the profile');
+    assert.match(prefix(), /After you change a file/, 'on by default, as the App guide says');
     tools.update({ checksAfterEdit: false });
-    assert.doesNotMatch(prefix(), /After you change a file/, 'and turning it off takes it out');
+    assert.doesNotMatch(prefix(), /After you change a file/, 'turning it off takes the line out of the profile');
+    tools.update({ checksAfterEdit: true });
+    assert.match(prefix(), /After you change a file/, 'and turning it back on puts the line in the profile');
   } finally { removeScratch(dir); }
 });
 
