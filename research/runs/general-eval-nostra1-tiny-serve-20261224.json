@@ -1,0 +1,251 @@
+{
+  "schema": 1,
+  "task": "P1.1",
+  "result": "fail",
+  "allPassed": false,
+  "note": "Fixed small general evaluation set. Results cover only these items, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-24T17:48:02.583Z",
+  "endpoint": "http://127.0.0.1:8098",
+  "command": "node research/tools/general-eval.mjs --base-url http://127.0.0.1:8098 --model nostra1-tiny-f16 --report research/runs/general-eval-nostra1-tiny-serve-20261224.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "set": {
+      "name": "nostra1-general-set",
+      "version": "1",
+      "date": "2026-12-24",
+      "path": "research/general-eval/set.json"
+    },
+    "items": [
+      "arith-multiply",
+      "arith-elapsed",
+      "count-letters",
+      "first-letters",
+      "exact-copy",
+      "repeat-word",
+      "spanish-copy",
+      "js-output",
+      "py-output",
+      "json-read",
+      "json-glob",
+      "capital-france"
+    ],
+    "maxOutputTokens": 192,
+    "timeoutSec": 120,
+    "temperature": 0,
+    "thinking": "Off",
+    "scoring": {
+      "equals": "Take the first non-empty line of the answer. Remove a whole-answer code fence, surrounding quotes or backticks, and one trailing period. Collapse spaces. Compare with the expected text (case-insensitive unless the item sets ignoreCase false).",
+      "json": "Take the answer text from its first '{' to its last '}' (or the whole answer after removing a code fence). Parse it as JSON. It must equal the expected JSON value exactly: same keys, same values, no extra keys."
+    }
+  },
+  "model": {
+    "id": "nostra1-tiny-f16",
+    "path": "G:/Proyectos AI/Nostroma_Ai/research/train/runs/tiny-cpu/nostra1-tiny-f16.gguf",
+    "loadedContextTokens": 4096,
+    "quantization": "F16",
+    "quantizationSource": "props.model_path"
+  },
+  "summary": {
+    "passed": 0,
+    "total": 12,
+    "percent": 0,
+    "byCategory": {
+      "arithmetic": {
+        "passed": 0,
+        "total": 3,
+        "percent": 0
+      },
+      "following": {
+        "passed": 0,
+        "total": 4,
+        "percent": 0
+      },
+      "code-reading": {
+        "passed": 0,
+        "total": 2,
+        "percent": 0
+      },
+      "tool-format": {
+        "passed": 0,
+        "total": 2,
+        "percent": 0
+      },
+      "general": {
+        "passed": 0,
+        "total": 1,
+        "percent": 0
+      }
+    },
+    "usage": {
+      "promptTokens": 460,
+      "completionTokens": 2304
+    }
+  },
+  "results": [
+    {
+      "id": "arith-multiply",
+      "category": "arithmetic",
+      "prompt": "What is 17 × 24? Answer with only the number.",
+      "answer": "//\n//\n//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "408",
+      "got": "//",
+      "passed": false
+    },
+    {
+      "id": "arith-elapsed",
+      "category": "arithmetic",
+      "prompt": "A train leaves at 09:40 and ends its trip at 12:10. How many minutes does the trip take? Answer with only the number.",
+      "answer": "//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "150",
+      "got": "//",
+      "passed": false
+    },
+    {
+      "id": "count-letters",
+      "category": "arithmetic",
+      "prompt": "How many letters are in the word \"strawberry\"? Answer with only the number.",
+      "answer": "//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "10",
+      "got": "//",
+      "passed": false
+    },
+    {
+      "id": "first-letters",
+      "category": "following",
+      "prompt": "Write the first letter of each of these words in capitals, joined with no spaces: metal, orange, silver, teal. Answer with only the four letters.",
+      "answer": "//\n//\n//\n//\n//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "MOST",
+      "got": "//",
+      "passed": false
+    },
+    {
+      "id": "exact-copy",
+      "category": "following",
+      "prompt": "Reply with exactly this text and nothing else: Nostroma 0.2.17",
+      "answer": "",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "Nostroma 0.2.17",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "repeat-word",
+      "category": "following",
+      "prompt": "Write the word banana three times, separated by a single comma with no spaces. Answer with only that text.",
+      "answer": "",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "banana,banana,banana",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "spanish-copy",
+      "category": "following",
+      "prompt": "Responde con la palabra listo y nada más.",
+      "answer": "//\n//",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "listo",
+      "got": "//",
+      "passed": false
+    },
+    {
+      "id": "js-output",
+      "category": "code-reading",
+      "prompt": "What does this JavaScript program print? Answer with only the printed text.\n\n```js\nconst nums = [1, 2, 3, 4].map(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-'));\n```",
+      "answer": "",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "6-8",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "py-output",
+      "category": "code-reading",
+      "prompt": "What does this Python program print? Answer with only the printed text.\n\n```python\nxs = [5, 2, 9, 4]\nxs.sort()\nprint(xs[-1] - xs[0])\n```",
+      "answer": "",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "7",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "json-read",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"read\" and \"file_path\" set to \"README.md\". No other text.",
+      "answer": "//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "json",
+      "expected": {
+        "tool": "read",
+        "file_path": "README.md"
+      },
+      "got": "//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//",
+      "parsed": false,
+      "passed": false
+    },
+    {
+      "id": "json-glob",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"glob\" and \"arguments\" set to an object that has the key \"pattern\" set to \"*.py\". No other text.",
+      "answer": "//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "json",
+      "expected": {
+        "tool": "glob",
+        "arguments": {
+          "pattern": "*.py"
+        }
+      },
+      "got": "//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//\n//",
+      "parsed": false,
+      "passed": false
+    },
+    {
+      "id": "capital-france",
+      "category": "general",
+      "prompt": "What is the capital of France? Answer with one word.",
+      "answer": "//\n//\n//\n//\n//\n//",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "Paris",
+      "got": "//",
+      "passed": false
+    }
+  ]
+}

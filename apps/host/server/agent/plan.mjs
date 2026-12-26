@@ -16,11 +16,16 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 
 export const MAX_STEPS = 12;
-const MAX_TEXT = 140;
-const MAX_DETAIL = 220;
+export const MAX_TITLE = 80;
+export const MAX_TEXT = 140;
+export const MAX_DETAIL = 220;
+export const STEP_STATES = Object.freeze(['pending', 'running', 'done', 'failed', 'skipped']);
 
 const clean = s => String(s ?? '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+
+/** Collapse spaces and clip plain plan text from a tool. */
+export const clipPlanText = (value, max) => clip(String(value ?? '').replace(/\s+/g, ' ').trim(), max);
 
 /** "Write the file — one file, inline styles" into { text, detail }. */
 function splitStep(raw) {
@@ -78,7 +83,7 @@ export function parsePlan(text, request = '') {
     const h = /^\s*#{1,6}\s+(.+?)\s*$/.exec(lines[i]);
     if (h) { title = clean(h[1]); break; }
   }
-  return { title: clip(title || clean(request) || 'Plan', 80), steps };
+  return { title: clip(title || clean(request) || 'Plan', MAX_TITLE), steps };
 }
 
 /** Numbered points inside a goal's own words ("1. a 2. b" on lines or in one line); at least two, counting up from 1. */
@@ -88,10 +93,10 @@ export function parsePoints(objective) {
   const re = /(?:^|\s)(\d{1,2})[.)]\s+/g;
   let m; const marks = [];
   while ((m = re.exec(text))) marks.push({ n: Number(m[1]), at: m.index, after: m.index + m[0].length });
-  let want = 1; let start = -1;
+  let want = 1;
   const seq = [];
   for (const k of marks) {
-    if (k.n === want) { if (want === 1) start = seq.length; seq.push(k); want++; }
+    if (k.n === want) { seq.push(k); want++; }
     else if (k.n === 1) { seq.length = 0; seq.push(k); want = 2; }
   }
   if (seq.length < 2) return null;
@@ -102,7 +107,7 @@ export function parsePoints(objective) {
     return { id: `s${k + 1}`, text: s, detail, state: 'pending', summary: null };
   }).filter(s => s.text);
   if (steps.length < 2) return null;
-  return { title: clip(aim || steps[0].text, 80), steps };
+  return { title: clip(aim || steps[0].text, MAX_TITLE), steps };
 }
 
 /** A step that is about looking at the result in a browser or window: it must never hang or fail a whole run on a machine with no screen. */
@@ -173,6 +178,39 @@ export function editedSteps(input, previous = []) {
   // ids must be unique and in order of the list
   steps.forEach((s, i) => { s.id = `s${i + 1}`; });
   return steps;
+}
+
+/**
+ * Validate and normalise the complete step list from plan_write. Matching previous ids keep their
+ * state and summary; ids stay unique. Returns { ok: true, steps } or an invalid_arguments error.
+ */
+export function planToolSteps(rawSteps, previous = []) {
+  if (!Array.isArray(rawSteps) || rawSteps.length < 1 || rawSteps.length > MAX_STEPS) {
+    return { ok: false, code: 'invalid_arguments', message: `a structured plan needs 1 to ${MAX_STEPS} steps` };
+  }
+  const prior = Array.isArray(previous) ? previous : [];
+  const seen = new Set();
+  const steps = [];
+  for (let i = 0; i < rawSteps.length; i += 1) {
+    const raw = rawSteps[i] && typeof rawSteps[i] === 'object' ? rawSteps[i] : {};
+    const text = clipPlanText(raw.text, MAX_TEXT);
+    if (!text) return { ok: false, code: 'invalid_arguments', message: `invalid plan: step ${i + 1} needs text` };
+    const prev = typeof raw.id === 'string' && raw.id.trim()
+      ? prior.find(step => step.id === raw.id.trim()) ?? null
+      : null;
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : (prev?.id ?? `s${i + 1}`);
+    if (seen.has(id)) id = `s${i + 1}`;
+    while (seen.has(id)) id = `${id}_`;
+    seen.add(id);
+    const state = STEP_STATES.includes(raw.state) ? raw.state : (prev?.state ?? 'pending');
+    steps.push({ id, text, detail: clipPlanText(raw.detail, MAX_DETAIL), state, summary: prev?.summary ?? null });
+  }
+  return { ok: true, steps };
+}
+
+/** The title from plan_write, clipped; the existing title or "Plan" is the fallback. */
+export function planToolTitle(value, existingTitle = '') {
+  return clipPlanText(value, MAX_TITLE) || existingTitle || 'Plan';
 }
 
 /** The latest plan of each chat, kept in memory and in one small file so a restart does not lose a proposal. */

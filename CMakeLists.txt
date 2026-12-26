@@ -12,6 +12,24 @@
 cmake_minimum_required(VERSION 3.24)
 project(nostroma VERSION 0.1.62 LANGUAGES CXX)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/nostroma_geometry.cmake)   # -DNOSTROMA_GEOMETRY=<name>: the model shape the kernels are compiled for (default flash_next, no flag added)
+# P3.4: a Nostra1 shape (-DNOSTROMA_GEOMETRY=nostra1_tiny) has its own engine path (src/nostra1).  That build makes
+# `nostroma` from that path only (-DNOSTROMA_GEOMETRY=nostra1_tiny: --geometry prints nostra1_tiny, --families prints
+# nostra1, a Nostra1 file runs on CUDA); the Qwen engine below is not configured in this build, so every other build
+# is unchanged.
+if(NOSTROMA_GEOMETRY_FAMILY STREQUAL "nostra1")
+  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES 120 CACHE STRING "CUDA architectures")
+  endif()
+  enable_language(CUDA)
+  find_package(CUDAToolkit REQUIRED)
+  add_executable(nostroma src/nostra1/nostra1_main.cpp src/nostra1/nostra1_engine.cu)
+  target_include_directories(nostroma PRIVATE include)
+  set_target_properties(nostroma PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CUDA_STANDARD 20
+                                           CUDA_STANDARD_REQUIRED ON)
+  target_compile_definitions(nostroma PRIVATE NOSTROMA_VERSION="${PROJECT_VERSION}")
+  target_link_libraries(nostroma PRIVATE CUDA::cudart)
+  return()
+endif()
 # The build is cut by backend (cleanup 5.4): each file below only DEFINES macros (nostroma_<part>()), which run here, in this scope, at the place their
 # block used to be - so this file reads in the order the old single CMakeLists.txt evaluated.
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/nostroma_ggml.cmake)          # which ggml: the vendored third_party/nostroma-ggml, or -DNOSTROMA_GGML_DIR

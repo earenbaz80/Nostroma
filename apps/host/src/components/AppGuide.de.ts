@@ -81,7 +81,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Laufzeit des Coding-Agenten',
-        text: 'Neue Chats nutzen Nostromas eigenen Coding-Loop. Die optionale DeepSeek-Harness wird mit NOSTROMA_AGENT=harness und einem Neustart von Nostroma gewählt; ohne diese Variable (oder mit NOSTROMA_AGENT=own) und nach einem Neustart nutzen neue Chats wieder den eigenen Loop. Bestehende Chats behalten die für sie gespeicherte Laufzeit.',
+        text: 'Neue Chats nutzen Nostromas eigenen Coding-Loop. Der Installer enthält die optionale DeepSeek-Harness nicht; um sie zu nutzen, baue den Installer mit dem Harness-Overlay (oder installiere die Komponente separat), setze NOSTROMA_AGENT=harness und starte Nostroma neu. Ohne diese Variable (oder mit NOSTROMA_AGENT=own) und nach einem Neustart nutzen neue Chats wieder den eigenen Loop. Bestehende Chats behalten die für sie gespeicherte Laufzeit.',
       },
       Skills: {
         name: 'Skills',
@@ -518,6 +518,14 @@ export const GUIDE_DE: GuideTranslation = {
       Tools: {
         name: 'Tools',
         text: 'Die lokalen Programme und HTTP-Server, die der Assistent als Werkzeuge aufrufen darf, jeweils ein- oder ausgeschaltet. Ein Werkzeug erreicht nur die Ordner und Adressen, die in seiner eigenen Konfiguration genannt sind.',
+      },
+      'Project checks': {
+        name: 'Projektprüfungen',
+        text: 'Nachdem der Assistent eine Datei geändert hat, führt er die Prüfungen aus, die dein Projekt bereits definiert, und liest das Ergebnis. Standardmäßig aktiviert; schalte es in Einstellungen → Tools aus. Ein Turn, der Code ändert, kann nicht als geprüft enden, ohne eine frische bestandene Prüfung.',
+      },
+      'Structured plans': {
+        name: "Strukturierte Pläne",
+        text: "Erlaubt dem Assistenten, während der Arbeit einen Plan im gemeinsamen Planbereich zu schreiben und zu aktualisieren. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Manual fragt vor Änderungen am Plan, und der Plan-Modus lehnt es ab.",
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: Client-ID der OAuth-App',

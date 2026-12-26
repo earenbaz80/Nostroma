@@ -15,7 +15,7 @@ import { ToolDraft, cutCalls } from './reply-cut.mjs';
 import { PROPOSE_MEMORY, PROPOSE_SKILL, proposalFor } from './turn-review.mjs';
 
 const SHELL = new Set(['pwsh', 'bash', 'job_kill', 'job_output', 'job_list']);
-const WRITE = new Set(['write', 'edit', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__save_skill']);
+const WRITE = new Set(['write', 'edit', 'plan_write', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__save_skill']);
 const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'ask_user_question', 'mcp__nostroma-agent__search_chats', PROPOSE_MEMORY, PROPOSE_SKILL]);
 
 /** Delegation tools have no card: the helper agents show as rows, and the tool's raw reply ("started subagent <id>") is not for the person. */
@@ -69,6 +69,7 @@ const WORDS = {
   read_image: a => ['Looks at a picture.', a.file_path ?? a.path],
   working_directory: () => ['Checks which folder it is working in.', ''],
   todo_write: a => ['Updates its to-do list.', Array.isArray(a.todos) ? a.todos.map(t => t?.content ?? t?.title ?? '').filter(Boolean).join('; ') : ''],
+  plan_write: a => ['Updates the structured plan.', Array.isArray(a.steps) ? a.steps.map(step => step?.text ?? '').filter(Boolean).join('; ') : (a.title ?? '')],
   skill: a => ['Uses a saved skill.', a.name ?? a.skill],
   present: a => ['Shows you a result.', Array.isArray(a.files) ? a.files.map(file => file?.path ?? file?.file_path ?? '').filter(Boolean).join('; ') : (a.file_path ?? a.path ?? a.title)],
   ask_user_question: a => ['Asks you a question.', Array.isArray(a.questions) ? a.questions.map(question => question?.question ?? '').filter(Boolean).join('; ') : a.question],
@@ -110,6 +111,7 @@ const VERBS = {
   get_goal: ['Checking the goal', 'Checked the goal', "Couldn't check the goal"],
   skill: ['Loading your skill', 'Loaded your skill', "Couldn't load the skill"],
   todo_write: ['Updating its to-do list', 'Updated its to-do list', "Couldn't update its to-do list"],
+  plan_write: ['Updating the structured plan', 'Updated the structured plan', "Couldn't update the structured plan"],
   present: ['Showing you a result', 'Showed you a result', "Couldn't show the result"],
   ask_user_question: ['Asking you a question', 'Asked you a question', "Couldn't ask the question"],
   working_directory: ['Checking the folder', 'Checked the folder', "Couldn't check the folder"],
@@ -164,7 +166,7 @@ export function presentTool({ callId, name, args, reason = null }) {
   const scope = toolScope(name);
   const words = WORDS[name]?.(args);
   const preview = scope === 'shell' && !words ? args.command ?? ''
-    : scope === 'write' ? args.file_path ?? args.path ?? args.filePath ?? ''
+    : scope === 'write' ? args.file_path ?? args.path ?? args.filePath ?? (name === 'plan_write' ? args.title ?? 'plan' : '')
       : words ? words[1] ?? '' : name.startsWith(INSTRUCTIONS_PREFIX) || name.startsWith(COMMANDS_PREFIX) ? ownToolName(name) : /^mcp__browser__browser_(evaluate|run_code)$/.test(name) ? '' : args.file_path ?? args.path ?? args.pattern ?? args.url ?? args.element ?? args.query ?? args.text ?? args.action ?? (Object.keys(args).length ? JSON.stringify(args) : '');
   const effect = reason ?? (words ? words[0] : scope === 'shell' ? (args.description ?? 'Runs a command in the workspace.')
     : scope === 'write' ? 'Changes a file in the workspace.'

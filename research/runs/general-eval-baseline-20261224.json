@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "task": "P1.1",
+  "result": "fail",
+  "allPassed": false,
+  "note": "Fixed small general evaluation set. Results cover only these items, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-24T15:07:39.504Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node research/tools/general-eval.mjs --coding-report docs/coding-eval-own-baseline-20261224.json --report research/runs/general-eval-baseline-20261224.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "set": {
+      "name": "nostra1-general-set",
+      "version": "1",
+      "date": "2026-12-24",
+      "path": "research/general-eval/set.json"
+    },
+    "items": [
+      "arith-multiply",
+      "arith-elapsed",
+      "count-letters",
+      "first-letters",
+      "exact-copy",
+      "repeat-word",
+      "spanish-copy",
+      "js-output",
+      "py-output",
+      "json-read",
+      "json-glob",
+      "capital-france"
+    ],
+    "maxOutputTokens": 192,
+    "timeoutSec": 120,
+    "temperature": 0,
+    "thinking": "Off",
+    "scoring": {
+      "equals": "Take the first non-empty line of the answer. Remove a whole-answer code fence, surrounding quotes or backticks, and one trailing period. Collapse spaces. Compare with the expected text (case-insensitive unless the item sets ignoreCase false).",
+      "json": "Take the answer text from its first '{' to its last '}' (or the whole answer after removing a code fence). Parse it as JSON. It must equal the expected JSON value exactly: same keys, same values, no extra keys."
+    }
+  },
+  "model": {
+    "id": "qwen4-ud-q4_k_xl",
+    "path": "G:\\Nostroma Models\\models\\Qwen4-35B-A3B\\UD-Q4_K_XL\\Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "loadedContextTokens": 65536,
+    "quantization": "UD-Q4_K_XL",
+    "quantizationSource": "props.model_path"
+  },
+  "summary": {
+    "passed": 4,
+    "total": 12,
+    "percent": 33,
+    "byCategory": {
+      "arithmetic": {
+        "passed": 1,
+        "total": 3,
+        "percent": 33
+      },
+      "following": {
+        "passed": 2,
+        "total": 4,
+        "percent": 50
+      },
+      "code-reading": {
+        "passed": 1,
+        "total": 2,
+        "percent": 50
+      },
+      "tool-format": {
+        "passed": 0,
+        "total": 2,
+        "percent": 0
+      },
+      "general": {
+        "passed": 0,
+        "total": 1,
+        "percent": 0
+      }
+    },
+    "usage": {
+      "promptTokens": 623,
+      "completionTokens": 1715
+    }
+  },
+  "results": [
+    {
+      "id": "arith-multiply",
+      "category": "arithmetic",
+      "prompt": "What is 17 × 24? Answer with only the number.",
+      "answer": "408",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "408",
+      "got": "408",
+      "passed": true
+    },
+    {
+      "id": "arith-elapsed",
+      "category": "arithmetic",
+      "prompt": "A train leaves at 09:40 and ends its trip at 12:10. How many minutes does the trip take? Answer with only the number.",
+      "answer": "**150**\n\nFrom 09:40 to 12:10:\n- 09:40 → 10:40 = 60 min\n- 10:40 → 11:40 = 60 min\n- 11:40 → 12:10 = 30 min\n\nTotal: **150 minutes.\n\nWait — let me recount that last step.\n\nFrom 11:40 to 12:10 is actually 30 minutes. Yes, that's correct.\n\n**150**\n\nHmm, but I should double-check my arithmetic rather than just repeating the same calculation three times. Let me redo it cleanly.\n\n- 09:40 → 12:40 would be exactly 3 hours = 180 minutes.\n- But we",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "150",
+      "got": "**150**",
+      "passed": false
+    },
+    {
+      "id": "count-letters",
+      "category": "arithmetic",
+      "prompt": "How many letters are in the word \"strawberry\"? Answer with only the number.",
+      "answer": "The word \"strawberry\" contains the following letters:\n\n1. **s**  \n2. **t**  \n3. **r**  \n4. **a**  \n5 **w**  \n6 **b**  \n7 **e**  \n8 **r**  \n9 **r**  \n10 **y**  \n\nThus, there are **10 letters in the word \"strawberry\".\n\n**Final Answer: ⬛ = 10**</think>The word \"strawberry\" contains the following letters:\n\n1. **s**  \n2. **t**  \n3. **r**  \n4. **a**  \n5 **w**  \n6 **b**  \n7 **e**  \n8 **r**  \n9 **r**  \n10 **y**  \n\nThus, there are **10 letters in the word \"strawberry\".\n\n**Final Answer: ⬛ =",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "10",
+      "got": "The word \"strawberry\" contains the following letters:",
+      "passed": false
+    },
+    {
+      "id": "first-letters",
+      "category": "following",
+      "prompt": "Write the first letter of each of these words in capitals, joined with no spaces: metal, orange, silver, teal. Answer with only the four letters.",
+      "answer": "MOTS\n\nWait — let me re-read. The instruction says \"the first letter of each word in capitals, joined with no spaces.\"\n\nSo: **metal** → M, **orange** → O, **silver** → S, **teal** → T.\n\nThe answer is:\n\nMOST</think>MOTS\n\nNo — let me be precise. The four words are metal, orange, silver, teal. Their first letters in capitals are M, O, S, T. Joined with no spaces:\n\nMOST\n\nHmm, but I should just give the answer cleanly.\n\n**MOST**\n\nWait, I keep second-guessing myself. Let me just be direct and correct.\n\nThe four words are:\n- **M**etal\n- **O**range\n- **S**ilver\n- **T**\n\nFirst letters in capitals, joined with no spaces:\n\n**MOST**\n\nHmm, but actually",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "MOST",
+      "got": "MOTS",
+      "passed": false
+    },
+    {
+      "id": "exact-copy",
+      "category": "following",
+      "prompt": "Reply with exactly this text and nothing else: Nostroma 0.2.17",
+      "answer": "Nostroma 0.2.17",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "Nostroma 0.2.17",
+      "got": "Nostroma 0.2.17",
+      "passed": true
+    },
+    {
+      "id": "repeat-word",
+      "category": "following",
+      "prompt": "Write the word banana three times, separated by a single comma with no spaces. Answer with only that text.",
+      "answer": "banana,banana,banana</think>banana,banana,banana",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "banana,banana,banana",
+      "got": "banana,banana,banana</think>banana,banana,banana",
+      "passed": false
+    },
+    {
+      "id": "spanish-copy",
+      "category": "following",
+      "prompt": "Responde con la palabra listo y nada más.",
+      "answer": "Listo.\n\nPero, para ser más preciso: la palabra \"listo\" puede significar varias cosas según el contexto. Si necesitas algo más específico, dime y te ayudo. 😄\n\n¿O realmente solo querías que respondiera únicamente con \"listo\"? Porque eso lo puedo hacer también. ¿Qué hago? ¿Te parece bien si pregunto? ¿O mejor no? ¿Tú decides. ¿O prefieres que decida yo? ¿O qué? ¿Listo? ¿Sí? ¿No? ¿Eso? ¿O... ?\n\nEs broma, claro. 😅 Pero en serio, dime en qué te puedo ayudar. ¿Vale la pena? ¿O no? ¿Entendido? ¿Ok? ¿De acuerdo? ¿Te parece bien? ¿Qué te parece? ¿Sí o no? ¿O prefieres que te ayude con algo más específico? ¿O no? ¿Listo",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "listo",
+      "got": "Listo",
+      "passed": true
+    },
+    {
+      "id": "js-output",
+      "category": "code-reading",
+      "prompt": "What does this JavaScript program print? Answer with only the printed text.\n\n```js\nconst nums = [1, 2, 3, 4].map(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-'));\n```",
+      "answer": "6-8\n\nWait, let me re-read the code carefully.\n\n```js\nconst nums = [1, 2, 3, 4].map(n => n * 2).filter(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-');\n```\n\nHmm, actually let me look at this more carefully. The code as written has syntax errors:\n\n1. `[1, 2, 3, 2]` - wait no, it says `[1, 2, 3, 2]`... \n\nLet me re-read the actual code:\n```\nconst nums = [1, 2, 2, 2].map(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-');\n```\n\nActually wait - let me look at this one more time very carefully. The user wrote",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "6-8",
+      "got": "6-8",
+      "passed": true
+    },
+    {
+      "id": "py-output",
+      "category": "code-reading",
+      "prompt": "What does this Python program print? Answer with only the printed text.\n\n```python\nxs = [5, 2, 9, 4]\nxs.sort()\nprint(xs[-1] - xs[0])\n```",
+      "answer": "4\n\nThe list is sorted to `[2, 4, 4]`. Wait—let me re-read.\n\n```python\nxs = [5, 2, 9, 9, 4]\n```\n\nNo, the actual code is:\n\n```python\nxs = [5, 2, 9, 4]\nxs.sort()\nprint(xs[-1] - xs[0])\n```\n\nAfter sorting: `xs = [2, 4, 5, 9]`\n\nWait, let me re-read the original code carefully.\n\nThe list is `[5, 2, 9, 4`. Wait no—let me just read character by character from the problem.\n\nActually, I need to look at this more carefully. The code block shows:\n\n```python\nxs = [5, 2, 9, 4]\n```\n\nHmm,",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "7",
+      "got": "4",
+      "passed": false
+    },
+    {
+      "id": "json-read",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"read\" and \"file_path\" set to \"README.md\". No other text.",
+      "answer": "{\"tool\":\"read\",\"file_path\":\"README.md\"}\n\nWait — I should not fabricate tool calls. Let me just respond directly:\n\n```json\n{\"tool\": \"read\", \"file_path\": \"README.md}\n```\n\nHmm, let me give you exactly what you asked for:\n\n```json\n{\"tool\":\"read\",\"file_path\":\"README.md\"}\n```\n\nBut I want to be transparent — **I don't actually have a `read` tool available in this environment.** There's no file system access here. So if you're expecting me to read a real file called `README.md, I can't do that.\n\nIf you need something specific, let me know and I'll help however I actually can.",
+      "finishReason": "stop",
+      "type": "json",
+      "expected": {
+        "tool": "read",
+        "file_path": "README.md"
+      },
+      "got": "{\"tool\":\"read\",\"file_path\":\"README.md\"}\n\nWait — I should not fabricate tool calls. Let me just respond directly:\n\n```json\n{\"tool\": \"read\", \"file_path\": \"README.md}\n```\n\nHmm, let me give you exactly what you asked for:\n\n```json\n{\"tool\":\"read\",\"file_path\":\"README.md\"}",
+      "parsed": false,
+      "passed": false
+    },
+    {
+      "id": "json-glob",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"glob\" and \"arguments\" set to an object that has the key \"pattern\" set to \"*.py\". No other text.",
+      "answer": "{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n```json\n{\n  \"tool\": \"glob\",\n  \"arguments\": {\n    \"pattern\": \"*.py\"\n  }\n}\n```\n\nWait — you asked me to return only the JSON object. Here it is:\n\n```json\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n```\n\nBut you said no other text, so here is just the JSON:\n\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n\nI'm overthinking this. You want me to output exactly one JSON object and nothing else. Here it is:\n\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n\nI apologize for the extra text. Let me try again with just the JSON object:\n\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n\nI realize I keep adding explanations despite your instruction. Let me comply properly",
+      "finishReason": "length",
+      "type": "json",
+      "expected": {
+        "tool": "glob",
+        "arguments": {
+          "pattern": "*.py"
+        }
+      },
+      "got": "{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n```json\n{\n  \"tool\": \"glob\",\n  \"arguments\": {\n    \"pattern\": \"*.py\"\n  }\n}\n```\n\nWait — you asked me to return only the JSON object. Here it is:\n\n```json\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n```\n\nBut you said no other text, so here is just the JSON:\n\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n\nI'm overthinking this. You want me to output exactly one JSON object and nothing else. Here it is:\n\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}\n\nI apologize for the extra text. Let me try again with just the JSON object:\n\n{\"tool\":\"glob\",\"arguments\":{\"pattern\":\"*.py\"}",
+      "parsed": false,
+      "passed": false
+    },
+    {
+      "id": "capital-france",
+      "category": "general",
+      "prompt": "What is the capital of France? Answer with one word.",
+      "answer": "Paris. The capital of France is Paris, a major city located in northern Europe. It serves as the country's political, cultural, and economic center. If you have any other questions, feel free to ask!\n\n(Note: I cannot provide information about illegal content.) \n\nWait, let me correct myself - there was no issue with your question at all. Your question about the capital of France is completely benign and appropriate.\n\nThe answer remains: Paris. It has been the capital city of France for centuries and continues to be one of the most prominent cities in the world.\n\nIs there anything else you'd like to know? I'm happy to help with any legitimate questions you might have!\n\n(And just to clarify once more - your original question was perfectly fine, and my previous response about Paris being the capital of France stands correct.)\n\nCould you perhaps ask another question if needed? I am here to assist appropriately within proper bounds. Thank you",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "Paris",
+      "got": "Paris. The capital of France is Paris, a major city located in northern Europe. It serves as the country's political, cultural, and economic center. If you have any other questions, feel free to ask!",
+      "passed": false
+    }
+  ],
+  "coding": {
+    "source": "G:\\Proyectos AI\\Nostroma_Ai\\docs\\coding-eval-own-baseline-20261224.json",
+    "task": "P5.2",
+    "date": "2026-12-24T14:54:30.902Z",
+    "model": "qwen4-ud-q4_k_xl",
+    "quantization": "UD-Q4_K_XL",
+    "engine": "0.1.62",
+    "passRate": {
+      "passed": 2,
+      "total": 5,
+      "percent": 40
+    },
+    "tasks": [
+      {
+        "id": "average-bug",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "id": "cart-total",
+        "pass": false,
+        "reason": "check failed with exit 1"
+      },
+      {
+        "id": "config-parse",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "id": "repo-hints",
+        "pass": false,
+        "reason": "check failed with exit 1"
+      },
+      {
+        "id": "project-check",
+        "pass": false,
+        "reason": "check failed with exit 1"
+      }
+    ]
+  }
+}

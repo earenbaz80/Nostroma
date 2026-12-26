@@ -38,7 +38,7 @@ export function componentsDirectory({ env = process.env, platform = process.plat
 export function updatedControlDirectory({ env = process.env, platform = process.platform, components = null } = {}) {
   try {
     const base = components ?? componentsDirectory({ env, platform });
-    const pointer = JSON.parse(readFileSync(join(base, 'control', 'active.json'), 'utf8').replace(/^﻿/, ''));
+    const pointer = JSON.parse(readFileSync(join(base, 'control', 'active.json'), 'utf8').replace(/^\uFEFF/, ''));
     if (typeof pointer?.folder !== 'string' || !/^[\w.+-]+$/.test(pointer.folder)) return null;
     return { dir: join(base, 'control', pointer.folder), version: typeof pointer.version === 'string' ? pointer.version : null };
   } catch { return null; }
@@ -66,7 +66,7 @@ export function findControl({ env = process.env, platform = process.platform, ex
     const python = bundledPython(candidate.dir, platform);
     if (!(exists(python) && exists(join(candidate.dir, 'nostroma.py')) && exists(join(candidate.dir, 'nostroma_control')))) continue;
     let bundle = null;
-    try { bundle = JSON.parse(readFileSync(join(candidate.dir, 'BUNDLE.json'), 'utf8').replace(/^﻿/, '')); } catch { /* optional */ }
+    try { bundle = JSON.parse(readFileSync(join(candidate.dir, 'BUNDLE.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { /* optional */ }
     const found = { dir: candidate.dir, python, cli: join(candidate.dir, 'nostroma.py'), bundle, key: versionKey(bundle?.version ?? candidate.version) };
     if (!best || newer(found.key, best.key)) best = found;
   }

@@ -4,12 +4,14 @@
  * Three decisions match the host today: send the message; summarize the earlier conversation
  * first when the message fits an otherwise empty chat; or refuse as too large with the
  * CONTEXT_MESSAGE_TOO_LARGE error the page already turns into "Attach as a file" and
- * "Send a shortened preview". A route that is not local, a window that is unknown, a short
- * message, or an engine that cannot count never blocks the message.
+ * "Send a shortened preview". Local routes use the engine's token count; API routes with a
+ * known window use the supplied count or a conservative character estimate. A window that is
+ * unknown, a short message, or a local engine that cannot count never blocks the message.
  */
 import { COUNT_ABOVE_CHARS, countTokens, decideFit } from './context-fit.mjs';
 import { withSummaryLanguage } from './context-budget.mjs';
 import { compactionHeadroom, localOutputBudget } from './profile.mjs';
+import { providerFor } from './own-providers.mjs';
 
 /**
  * Turn one model usage report into the measured pressure of the request it just finished.
@@ -34,7 +36,17 @@ export function measureOwnUsage(usage) {
   const asked = Math.max(0, prompt ?? 0);
   const replied = Math.max(0, completion ?? 0);
   const context = Math.max(asked + replied, asked, total ?? 0);
-  return { prompt: prompt == null ? null : asked, completion: completion == null ? null : replied, total, context };
+  const cacheRead = num(usage.prompt_tokens_details?.cached_tokens) ?? num(usage.cached_tokens)
+    ?? num(usage.cacheReadTokens) ?? num(usage.cache_read_input_tokens);
+  const cacheWrite = num(usage.cacheWriteTokens) ?? num(usage.cache_creation_input_tokens);
+  const cache = {};
+  if (cacheRead != null || cacheWrite != null) {
+    cache.cacheRead = cacheRead ?? 0;
+    cache.cacheWrite = cacheWrite ?? 0;
+    cache.cached = cache.cacheRead;
+    cache.cacheHitRate = asked > 0 ? Number((cache.cacheRead / asked).toFixed(4)) : null;
+  }
+  return { prompt: prompt == null ? null : asked, completion: completion == null ? null : replied, total, context, ...cache };
 }
 
 /** Where the Harness starts summarising by itself on this local window (profile.mjs). */
@@ -49,22 +61,36 @@ export function fitThreshold(window) {
  * @returns {Promise<null | {action:'send'|'summarize'|'too-large', tokens:number, window:number, pressure:number, needs:number, room:number, why?:string}>}
  */
 export async function checkOwnFit({ target, message, carried = message, pressure = 0, fresh = false, count = countTokens } = {}) {
-  if (!target || target.kind !== 'local' || !(Number(target.contextMax) > 0)) return null;
+  const provider = providerFor(target);
+  if (!(Number(target?.contextMax) > 0)) return null;
   const text = String(message ?? '');
   const carriedText = fresh && carried ? String(carried) : text;
   if (carriedText.length < COUNT_ABOVE_CHARS) return null;
   const window = Number(target.contextMax);
+  const local = provider.local;
+  // A supplied counter is always used. Otherwise only providers with a real count endpoint use it.
+  const canCount = typeof count === 'function' && (provider.countsTokens || count !== countTokens);
   const ask = candidate => count({
     baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text: candidate,
   });
-  let tokens = await ask(carriedText);
+  const estimate = candidate => Math.max(1, Math.ceil(String(candidate).length / 4));
+  const measure = async candidate => {
+    let measured = null;
+    if (canCount) {
+      try { measured = await ask(candidate); } catch { measured = null; }
+    }
+    if (measured != null) return measured;
+    // Local routes keep the old rule: an engine that cannot count lets the message through.
+    return local ? null : estimate(candidate);
+  };
+  let tokens = await measure(carriedText);
   if (tokens == null) return null;
   const threshold = fitThreshold(window);
   const now = Math.max(0, Number(pressure) || 0);
   let verdict = decideFit({ window, pressure: now, messageTokens: tokens, threshold });
   // The earlier conversation carried into a fresh session is what pushed it over: try the message alone.
   if (verdict.action === 'too-large' && carriedText !== text) {
-    const alone = await ask(text);
+    const alone = await measure(text);
     if (alone != null) {
       tokens = alone;
       verdict = decideFit({ window, pressure: now, messageTokens: alone, threshold });

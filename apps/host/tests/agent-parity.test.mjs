@@ -174,7 +174,7 @@ const EXPECTED = {
     proposalMemory: 'done', proposalSkill: 'done',
   },
   asked: { read: false, manualWrite: true, planWrite: false, bypassWrite: false, shell: false, proposalMemory: false, proposalSkill: false },
-  files: { written: 'hello parity\n', free: 'free\n', shell: true, planned: false, memory: false, skillFolder: false },
+  files: { written: 'hello parity\n', free: 'free\n', shell: false, planned: false, memory: false, skillFolder: false },
   prompt: { review: true, project: true },
   proposals: {
     memory: { kind: 'memory', text: 'Prefers short answers.' },
@@ -258,9 +258,10 @@ async function parityScenario(t, runtime) {
   const free = await run('parity-bypass', `SCRIPT:call write ${JSON.stringify({ file_path: fwd(freeFile), content: 'free\n' })}`, { mode: 'bypass' });
   assert.equal(card(free, 'write').state, 'done');
 
-  const shell = await run('parity-shell', 'SCRIPT:plain shell.txt hi', { mode: 'bypass' });
+  const shell = await run('parity-shell', 'SCRIPT:look note.txt', { mode: 'bypass' });
   const shellCard = cards(shell).filter(tool => tool.scope === 'shell').at(-1);
   assert.equal(shellCard?.state, 'done');
+  assert.match(shellCard?.result ?? '', /needle here/, 'a shell read command runs and returns its output');
 
   // Review on: a memory and a skill proposal show their cards and save nothing.
   const memoryFrames = await run('parity-review', `SCRIPT:call ${PROPOSE_MEMORY} ${JSON.stringify({ text: 'Prefers short answers.' })}`, { mode: 'manual' });

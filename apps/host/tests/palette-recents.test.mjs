@@ -33,7 +33,7 @@ test('a history that does not change keeps its identity, so the palette is not r
 
 test('opening a screen records it, and the palette shows the group at the top only while the query is empty', () => {
   const store = src('lib/store.ts');
-  assert.match(store, /export function go\(route: Route, param\?: string\) \{\n  noteRecent\(route\);/);
+  assert.match(store, /export function go\(route: Route, param\?: string\) \{\n {2}noteRecent\(route\);/);
   assert.match(store, /import \{ noteRecent \} from '\.\/palette-recents';/);
   const page = src('app/CommandPalette.tsx');
   assert.match(page, /import \{ useRecents \} from '\.\.\/lib\/palette-recents';/);

@@ -167,7 +167,7 @@ export function createPhoneBridge({
     };
   }
 
-  async function claim(req, res, url) {
+  async function claim(req, res, _url) {
     const ip = String(req.socket?.remoteAddress ?? 'unknown');
     if (!attemptAllowed(ip)) return error(res, 429, 'Too many attempts. Wait a minute and try again.');
     let body;

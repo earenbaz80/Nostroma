@@ -82,7 +82,7 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'コーディングエージェントのランタイム',
-        text: '新しいチャットは Nostroma 独自のコーディングループを使います。DeepSeek Harness は任意で、NOSTROMA_AGENT=harness を設定して Nostroma を再起動すると選べます。設定を外す（または NOSTROMA_AGENT=own にする）と再起動後、新しいチャットは独自ループに戻ります。既存のチャットは記録されたランタイムを保ちます。',
+        text: '新しいチャットは Nostroma 独自のコーディングループを使います。インストーラーには任意の DeepSeek Harness は含まれません。使うには Harness オーバーレイ付きでインストーラーをビルドする（またはコンポーネントを別途インストールする）うえで、NOSTROMA_AGENT=harness を設定して Nostroma を再起動します。設定を外す（または NOSTROMA_AGENT=own にする）と再起動後、新しいチャットは独自ループに戻ります。既存のチャットは記録されたランタイムを保ちます。',
       },
       Skills: {
         name: 'スキル',
@@ -519,6 +519,14 @@ export const GUIDE_JA: GuideTranslation = {
       Tools: {
         name: 'ツール',
         text: 'アシスタントがツールとして呼べるローカルプログラムと HTTP サーバーで、それぞれオン・オフできます。ツールは自身の設定に書かれたフォルダーとアドレスだけに届きます。',
+      },
+      'Project checks': {
+        name: 'プロジェクトチェック',
+        text: 'アシスタントがファイルを変更した後、プロジェクトに既に定義されているチェックを実行して結果を読みます。既定でオンです。設定 → ツールでオフにできます。コードを変更したターンは、新しい合格したチェックなしに検証済みとして終了できません。',
+      },
+      'Structured plans': {
+        name: "構造化プラン",
+        text: "アシスタントが作業中に共有プランパネルでプランを作成・更新できるようにします。既定ではオフです。設定 → ツールでオンにします。手動モードではプランを変更する前に確認し、プランモードでは拒否します。",
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: OAuth アプリのクライアント ID',

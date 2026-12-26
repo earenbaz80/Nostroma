@@ -177,13 +177,6 @@ export async function restart(opts) {
 
 /* ------------------------------------------------------------------ metrics --- */
 
-function startPolling() {
-  stopPolling();
-  pollTimer = setInterval(() => void pollMetrics(), 1000);
-  pollTimer.unref?.();
-  void pollMetrics();
-}
-
 function stopPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = null;

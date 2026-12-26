@@ -21,6 +21,10 @@ import { DownloadParts } from './DownloadParts';
 import { EngineWarning } from './EngineWarning';
 import { OTHER_NOTE, PICK_NOTE, cardRoomGb, recommendedVersions } from '../lib/native-fit';
 import { nativeCatalogModels, catalogVersionLabel, startingChoice } from '../lib/native-catalog';
+type GuidedPlan = {
+    plan?: { download_gb?: number; disk_short?: string | null; [key: string]: unknown } | null;
+    [key: string]: unknown;
+};
 type Choices = NonNullable<NonNullable<SetupState['choices']>['onboarding']>;
 function radioKeys(event: KeyboardEvent<HTMLDivElement>) { if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key))
     return; event.preventDefault(); const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]')); const current = items.indexOf(event.target as HTMLButtonElement); const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1) + items.length) % items.length; items[next]?.focus(); items[next]?.click(); }
@@ -44,7 +48,7 @@ export function GuidedSetup() {
     const [vision, setVision] = useState(saved?.vision ?? true), [directory, setDirectory] = useState(saved?.directory ?? '');
     const [profile, setProfile] = useState<'work' | 'performance'>(saved?.profile ?? 'work');
     const [installJobId, setInstallJobId] = useState(saved?.installJobId ?? ''), [tuneJobId, setTuneJobId] = useState(saved?.tuneJobId ?? '');
-    const [plan, setPlan] = useState<Record<string, any> | null>(null), [tour, setTour] = useState(0), [folderOpen, setFolderOpen] = useState(false);
+    const [plan, setPlan] = useState<GuidedPlan | null>(null), [tour, setTour] = useState(0), [folderOpen, setFolderOpen] = useState(false);
     const [pending, setPending] = useState(false), [checkingPlan, setCheckingPlan] = useState(false), [error, setError] = useState(''), [calibrate, setCalibrate] = useState(saved?.calibrate ?? true);
     const writes = useRef(Promise.resolve()), leaving = useRef(false), saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null), titleRef = useRef<HTMLHeadingElement>(null);
     const selectedFamily = families.find(f => f.family === family || f.sizes.some(size => size.sourceFamily === family)) ?? families[0];
@@ -181,7 +185,7 @@ export function GuidedSetup() {
         }
         let cancelled = false;
         setCheckingPlan(true);
-        api.post<Record<string, any>>('/api/native/plan', values).then(value => { if (!cancelled) {
+        api.post<GuidedPlan>('/api/native/plan', values).then(value => { if (!cancelled) {
             setPlan(value);
             setCheckingPlan(false);
         } }).catch(e => { if (!cancelled) {

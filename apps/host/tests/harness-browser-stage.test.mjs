@@ -8,10 +8,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { browserBundleField, browserRefusal, browserToolPlan } from '../../desktop/scripts/browser-tool.mjs';
+import { browserBundleField, browserRefusal, browserToolPlan, browserToolPlanFromModules, stageBrowserCopy } from '../../desktop/scripts/browser-tool.mjs';
 
 const clean = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Windows may still hold it */ } };
 
@@ -105,4 +105,53 @@ test('the build script plans before it copies, refuses, and records the answer',
   assert.match(script, /browserRefusal\(browser, args\)/, 'the refusal reads the build arguments');
   assert.match(script, /process\.exit\(1\)/, 'a refusal stops the build');
   assert.match(script, /browser: browserBundleField\(browser\)/, 'BUNDLE.json carries the answer');
+  assert.match(script, /stageBrowserCopy\(browser, browserOut\)/, 'the browser server goes into its own folder, not the Harness folder');
+  assert.doesNotMatch(script, /browser tool server added/, 'the old copy into the Harness folder is gone');
+});
+
+test('the browser server can be staged from an installed node_modules without a pnpm store', () => {
+  const root = mkdtempSync(join(tmpdir(), 'nostroma-modules-'));
+  try {
+    const plan = browserToolPlanFromModules(root);
+    assert.equal(plan.added, false);
+    assert.match(plan.reason, /no installed packages/);
+    const put = (name, version) => {
+      const dir = join(root, 'node_modules', ...name.split('/'));
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version }));
+      return dir;
+    };
+    put('@playwright/mcp', '0.0.80');
+    writeFileSync(join(root, 'node_modules', '@playwright', 'mcp', 'cli.js'), '// server\n');
+    put('playwright', VERSION);
+    put('playwright-core', VERSION);
+    const ready = browserToolPlanFromModules(root);
+    assert.equal(ready.added, true);
+    assert.deepEqual(ready.packages.map(p => p.name).sort(), ['@playwright/mcp', 'playwright', 'playwright-core']);
+  } finally { clean(root); }
+});
+
+test('stageBrowserCopy writes plain files, BUNDLE.json and keeps the gitignore', () => {
+  const dir = store();
+  const out = mkdtempSync(join(tmpdir(), 'nostroma-browser-out-'));
+  try {
+    writeFileSync(join(out, '.gitignore'), '# keep me\n*\n');
+    writeFileSync(join(dir, 'playwright-core-1.56.0-marker'), 'x');
+    const staged = stageBrowserCopy(browserToolPlan(dir), out, { platform: 'win32', node: 'v0.0.0' });
+    assert.equal(staged.component, 'playwright-mcp');
+    assert.deepEqual(staged.packages.map(p => p.name).sort(), ['@playwright/mcp', 'playwright', 'playwright-core']);
+    const bundle = JSON.parse(readFileSync(join(out, 'BUNDLE.json'), 'utf8'));
+    assert.equal(bundle.entry, 'node_modules/@playwright/mcp/cli.js');
+    assert.equal(bundle.platform, 'win32');
+    assert.match(readFileSync(join(out, '.gitignore'), 'utf8'), /# keep me/);
+    assert.equal(existsSync(join(out, 'node_modules', '@playwright', 'mcp', 'package.json')), true);
+  } finally { clean(dir); clean(out); }
+});
+
+test('stage-browser.mjs uses the shared plan, refusal and copy', () => {
+  const script = readFileSync(join(import.meta.dirname, '..', '..', 'desktop', 'scripts', 'stage-browser.mjs'), 'utf8');
+  assert.match(script, /browserToolPlan\(store\)/);
+  assert.match(script, /browserToolPlanFromModules\(src\)/);
+  assert.match(script, /browserRefusal\(plan, args\)/);
+  assert.match(script, /stageBrowserCopy\(plan, out\)/);
 });

@@ -493,7 +493,7 @@ export function idle(label = 'Waiting for a request') {
   hubRef?.send('monitor', snapshot());
 }
 
-export function record({ tokensIn, tokensOut, durationMs = 0, ttftMs = null, cachedTokens = null, tps: answerTps = null }) {
+export function record({ tokensIn, tokensOut, ttftMs = null, cachedTokens = null, tps: answerTps = null }) {
   if (Number.isFinite(tokensIn)) state.totals.tokensIn += tokensIn;
   if (Number.isFinite(tokensOut)) state.totals.tokensOut += tokensOut;
   state.totals.requests += 1;

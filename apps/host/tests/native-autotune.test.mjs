@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { nativeFixture, finishJob } from './helpers/native-fixture.mjs';
 import { resultSentence } from '../server/native-autotune.mjs';
 

@@ -90,7 +90,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 10));
 
 test('every defined sound has an action that plays it', () => {
   const catalog = readFileSync(join(root, 'src/lib/retro-sound.ts'), 'utf8');
-  const names = [...catalog.matchAll(/^  ([a-zA-Z]+): \[/gm)].map(match => match[1]);
+  const names = [...catalog.matchAll(/^ {2}([a-zA-Z]+): \[/gm)].map(match => match[1]);
   assert.ok(names.length, 'the sound catalog is not empty');
   const played = new Set();
   const add = name => { if (names.includes(name)) played.add(name); };

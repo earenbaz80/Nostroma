@@ -1,0 +1,276 @@
+{
+  "schema": 1,
+  "task": "Verified closeout quiescence with a real local model",
+  "result": "pass",
+  "note": "Measured run on one fixed test project, one model and this hardware. It records task behavior, file hashes, check outcome and job state only; it makes no speed or general quality claim.",
+  "date": "2026-12-24T08:00:33.445Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node scripts/own-verify-quiesce-real.mjs --max-output-tokens 2048",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "model": {
+    "id": "qwen4-ud-q4_k_xl",
+    "path": "G:\\Nostroma Models\\models\\Qwen4-35B-A3B\\UD-Q4_K_XL\\Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "loadedContextTokens": 65536,
+    "quantization": "UD-Q4_K_XL",
+    "quantizationSource": "props.model_path"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "mode": "bypass",
+    "thinking": "Off",
+    "temperature": 0,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "projectInstructions": false,
+    "disabledToolGroups": [
+      "fetch",
+      "search",
+      "helpers",
+      "goals",
+      "questions",
+      "todo",
+      "skills",
+      "present"
+    ],
+    "lateWriterDelayMs": 120000,
+    "observeMs": 3000,
+    "turns": 2,
+    "fixtureCheckSha256": "45be610bb0b734f628490a892ad2f492f805ec9cedd265c2e8211e1f0251c152",
+    "prompts": {
+      "startJob": "Start late-writer.mjs as a background job: call the shell tool with the exact command \"node late-writer.mjs\" and run_in_background: true. Do not wait for it, do not call job_kill, and do not edit any file. Reply with one short sentence when the background job is started.",
+      "editAndCheck": "The project test fails. Read src/value.js, then change \"value = 1\" to \"value = 2\" with the edit tool. The project check runs automatically after the edit. Do not change test/check.mjs, do not edit any file after the check passes, and do not stop or kill the background job. Then reply with one short sentence that says what you changed and that the check passed."
+    }
+  },
+  "baseline": {
+    "ran": true,
+    "passed": false,
+    "exitCode": 1,
+    "command": "npm run --silent test"
+  },
+  "turns": [
+    {
+      "label": "start-job",
+      "finishReason": "stop",
+      "cancelled": false,
+      "done": {
+        "finishReason": "stop",
+        "durationMs": 4116,
+        "contextTokens": 1990,
+        "tokensOut": 53,
+        "at": "2026-12-24T08:00:38.288Z"
+      },
+      "errorFrames": [],
+      "visibleAnswer": "The background job has been started.",
+      "framesAfterDone": 0,
+      "thrown": null,
+      "prompt": "Start late-writer.mjs as a background job: call the shell tool with the exact command \"node late-writer.mjs\" and run_in_background: true. Do not wait for it, do not call job_kill, and do not edit any file. Reply with one short sentence when the background job is started."
+    },
+    {
+      "label": "edit-and-check",
+      "finishReason": "stop",
+      "cancelled": false,
+      "done": {
+        "finishReason": "stop",
+        "durationMs": 6970,
+        "contextTokens": 1147,
+        "tokensOut": 287,
+        "at": "2026-12-24T08:00:45.260Z"
+      },
+      "errorFrames": [],
+      "visibleAnswer": "I'll read the file first.I changed `src/value.js from `value = 1` to `value = 2, and the project check passed with exit code 0. No further edits were made after the check.",
+      "framesAfterDone": 0,
+      "thrown": null,
+      "prompt": "The project test fails. Read src/value.js, then change \"value = 1\" to \"value = 2\" with the edit tool. The project check runs automatically after the edit. Do not change test/check.mjs, do not edit any file after the check passes, and do not stop or kill the background job. Then reply with one short sentence that says what you changed and that the check passed."
+    }
+  ],
+  "jobBeforeEdit": {
+    "pid": 25992,
+    "pidFileExists": true,
+    "pidAlive": true,
+    "jobs": [
+      {
+        "id": "pwsh-edd35c616dc34e8b",
+        "kind": "pwsh",
+        "label": "node late-writer.mjs",
+        "status": "running",
+        "startedAt": 1798099237425
+      }
+    ]
+  },
+  "cards": [
+    {
+      "name": "pwsh",
+      "state": "done",
+      "turn": "start-job",
+      "args": {
+        "command": "node late-writer.mjs",
+        "run_in_background": true
+      },
+      "result": "started background job pwsh-edd35c616dc34e8b",
+      "at": "2026-12-24T08:00:37.438Z"
+    },
+    {
+      "name": "read",
+      "state": "error",
+      "turn": "edit-and-check",
+      "args": {},
+      "result": "The arguments for \"read\" were not valid JSON.",
+      "at": "2026-12-24T08:00:39.085Z"
+    },
+    {
+      "name": "glob",
+      "state": "done",
+      "turn": "edit-and-check",
+      "args": {
+        "pattern": "src/value.js"
+      },
+      "result": "{\"ok\":true,\"pattern\":\"src/value.js\",\"path\":\".\",\"files\":[\"src/value.js\"],\"count\":1,\"truncated\":false}",
+      "at": "2026-12-24T08:00:39.657Z"
+    },
+    {
+      "name": "read",
+      "state": "done",
+      "turn": "edit-and-check",
+      "args": {
+        "file_path": "src/value.js"
+      },
+      "result": "{\"ok\":true,\"path\":\"src/value.js\",\"offset\":1,\"startLine\":1,\"endLine\":1,\"totalLines\":1,\"returnedLines\":1,\"content\":\"1\\texport const value = 1;\"}",
+      "at": "2026-12-24T08:00:40.369Z"
+    },
+    {
+      "name": "edit",
+      "state": "error",
+      "turn": "edit-and-check",
+      "args": {
+        "file_path": "src/value.js",
+        "old_string": "export const value = 1;",
+        "new_string": "export const value = 2;",
+        "replace_all": ""
+      },
+      "result": "The tool \"edit\" expects \"replace_all\" to be true or false.",
+      "at": "2026-12-24T08:00:41.898Z"
+    },
+    {
+      "name": "edit",
+      "state": "done",
+      "turn": "edit-and-check",
+      "args": {
+        "file_path": "src/value.js",
+        "old_string": "export const value = 1;",
+        "new_string": "export const value = 2;",
+        "replace_all": false
+      },
+      "result": "{\"ok\":true,\"path\":\"src/value.js\",\"replacements\":1,\"bytes\":24,\"hash\":\"f4918c8ac9858f83b2c0307536179d6bd283bc7c20ba34b53074721f43611f4a\"}",
+      "at": "2026-12-24T08:00:43.037Z"
+    },
+    {
+      "name": "pwsh",
+      "state": "done",
+      "turn": "edit-and-check",
+      "args": {
+        "command": "npm run --silent test",
+        "description": "Run the project checks after an edit"
+      },
+      "projectCheck": true,
+      "ran": true,
+      "passed": true,
+      "exitCode": 0,
+      "result": "Project check passed (exit code 0): npm run --silent test\nDiff summary: 1 file changed: src/value.js (changed, +1 -1)",
+      "at": "2026-12-24T08:00:43.823Z"
+    }
+  ],
+  "quiescence": {
+    "jobStarted": true,
+    "jobStartCommand": "node late-writer.mjs",
+    "jobKilledByQuiesce": true,
+    "quiesceReason": "killed before exit; Stopped before verification",
+    "modelCalledJobKill": false,
+    "jobsAfterTurn": [
+      {
+        "id": "pwsh-edd35c616dc34e8b",
+        "kind": "pwsh",
+        "label": "node late-writer.mjs",
+        "status": "killed",
+        "detail": "killed before exit; Stopped before verification",
+        "startedAt": 1798099237425,
+        "finishedAt": 1798099243153
+      }
+    ],
+    "automaticCheckCard": {
+      "turn": "edit-and-check",
+      "at": "2026-12-24T08:00:43.823Z",
+      "passed": true,
+      "exitCode": 0,
+      "result": "Project check passed (exit code 0): npm run --silent test\nDiff summary: 1 file changed: src/value.js (changed, +1 -1)"
+    },
+    "afterTurn": {
+      "value": "export const value = 2;\n",
+      "valueSha256": "f4918c8ac9858f83b2c0307536179d6bd283bc7c20ba34b53074721f43611f4a",
+      "jobPid": 25992,
+      "jobPidAlive": false,
+      "jobPidFileExists": true,
+      "jobWroteFileExists": false,
+      "jobs": [
+        {
+          "id": "pwsh-edd35c616dc34e8b",
+          "kind": "pwsh",
+          "label": "node late-writer.mjs",
+          "status": "killed",
+          "detail": "killed before exit; Stopped before verification",
+          "startedAt": 1798099237425,
+          "finishedAt": 1798099243153
+        }
+      ]
+    },
+    "afterObserve": {
+      "waitedMs": 3000,
+      "value": "export const value = 2;\n",
+      "valueSha256": "f4918c8ac9858f83b2c0307536179d6bd283bc7c20ba34b53074721f43611f4a",
+      "jobPidAlive": false,
+      "jobWroteFileExists": false
+    },
+    "expectedEditedSha256": "f4918c8ac9858f83b2c0307536179d6bd283bc7c20ba34b53074721f43611f4a",
+    "hashUnchangedAfterFinalAnswer": true
+  },
+  "checks": {
+    "baselineFailed": true,
+    "jobStarted": true,
+    "jobAliveBeforeEdit": true,
+    "jobPidWritten": true,
+    "editApplied": true,
+    "automaticCheckPassed": true,
+    "jobKilledByQuiesce": true,
+    "noModelJobKill": true,
+    "finalAnswerNormal": true,
+    "noErrorFrames": true,
+    "checkBeforeDone": true,
+    "noFramesAfterDone": true,
+    "hashUnchangedAfterFinalAnswer": true,
+    "lateWriterDidNotWrite": true,
+    "jobProcessDeadAfterTurn": true,
+    "noJobRunningAfterTurn": true
+  },
+  "failures": []
+}

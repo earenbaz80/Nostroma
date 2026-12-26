@@ -55,6 +55,8 @@ const Dims kFlashNext = {48, 2560, 24, 2, 256, 512, 10, 640, 640, 4, 128, 16, 48
 // tiny models of each family for the layout checks (every tensor F32, a few KB)
 const Dims kTiny36 = {5, 64, 2, 1, 16, 4, 2, 32, 32, 4, 8, 2, 4, 32, 4, 1, 0, 0, 0, 0};
 const Dims kTinyFlash = {8, 64, 2, 1, 16, 4, 2, 32, 32, 4, 8, 2, 4, 32, 4, 0, 2, 8, 2, 8};
+// a tiny dense Nostra1 model for the layout checks: 2 layers, width 64, 2 query heads x 32 = 64, 1 KV head, FFN 128
+const Dims kTinyNostra = {2, 64, 2, 1, 32, 0, 0, 128, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0};
 
 std::vector<Kv> metadata(const char* arch, const Dims& d, uint64_t vocab) {
     const std::string p = std::string(arch) + ".";
@@ -83,6 +85,14 @@ std::vector<Kv> metadata(const char* arch, const Dims& d, uint64_t vocab) {
         kv.push_back(fixture::u32(p + "attention.indexer.head_count", d.idx_heads));
         kv.push_back(fixture::u32(p + "attention.indexer.key_length", d.idx_key));
         if (d.nextn) kv.push_back(fixture::u32(p + "nextn_predict_layers", d.nextn));
+    }
+    if (std::string(arch) == "nostra1") {
+        // the dense shape's own keys (docs/OWN_MODEL_DESIGN.md); the Qwen-only keys above are extra and ignored
+        kv.push_back(fixture::u32(p + "feed_forward_length", d.ff));
+        kv.push_back(fixture::u32(p + "context_length", 4096));
+        kv.push_back(fixture::u32(p + "rope.dimension_count", d.key_len));
+        kv.push_back(fixture::f32(p + "rope.freq_base", 10000.0f));
+        kv.push_back(fixture::f32(p + "attention.layer_norm_rms_epsilon", 1e-6f));
     }
     std::vector<std::string> tokens;
     for (uint64_t i = 0; i < vocab; ++i) tokens.push_back("t" + std::to_string(i));
@@ -116,7 +126,7 @@ std::string layout_error(const fs::path& dir, const char* arch, const Dims& d, u
     nostroma::core::ModelGeometry g;
     int64_t k = 0;
     std::string err;
-    if (std::string(arch) == "qwen35moe") {
+    if (std::string(arch) == "qwen35moe" || std::string(arch) == "nostra1") {
         if (!geometry_of(meta, g, k, err)) return "geometry: " + err;
     } else {
         // the qwen4exp guard pins Flash-Next's own block count and widths, so the tiny model's geometry is set here
@@ -308,6 +318,71 @@ int main(int argc, char** argv) {
                 if (it->name == "blk.3.indexer.k_proj.weight") { ts.erase(it); break; }
         });
         check(e == "missing blk.3.indexer.k_proj.weight", "Flash-Next: a missing indexer tensor is refused (" + e + ")");
+    }
+    {
+        // Nostra1 (docs/OWN_MODEL_DESIGN.md): the architecture guard, the dense geometry and its layout table
+        const fs::path np = d.path / "nostra1.gguf";
+        fixture::write(np, metadata("nostra1", kTinyNostra, 16), {});
+        const nostroma::GgufFile nf(np.string());
+        check(nostroma::model_family(nf) == nostroma::ModelFamily::Nostra1,
+              "model_family: nostra1 (title Nostra1)");
+        check(nostroma::check_architecture(nf).empty(), "the architecture guard accepts nostra1");
+        const std::string ne = nostroma::check_engine_architecture(nf);
+        check(ne.find("Nostra1") != std::string::npos && ne.find("nostra1_tiny") != std::string::npos,
+              "the Flash-Next engine guard refuses Nostra1: its own shape build only");
+        std::vector<Kv> nkv = metadata("nostra1", kTinyNostra, 16);
+        for (auto it = nkv.begin(); it != nkv.end(); ++it)
+            if (it->key == "nostra1.feed_forward_length") { nkv.erase(it); break; }
+        const fs::path nmiss = d.path / "nostra1-miss.gguf";
+        fixture::write(nmiss, nkv, {});
+        check(nostroma::check_architecture(nostroma::GgufFile(nmiss.string())).find("feed_forward_length") !=
+                  std::string::npos,
+              "a nostra1 file without feed_forward_length is refused, naming the key");
+        nostroma::core::ModelGeometry ng;
+        int64_t nk = 0;
+        std::string nerr;
+        const bool nok = geometry_of(np, ng, nk, nerr);
+        check(nok, "Nostra1 geometry reads" + (nok ? std::string() : ": " + nerr));
+        check(ng.family == nostroma::ModelFamily::Nostra1 && ng.n_layers == 2 && ng.n_embd == 64 &&
+                  ng.n_head == 2 && ng.n_head_kv == 1 && ng.head_dim == 32 && ng.n_ff == 128 && ng.n_rot == 32 &&
+                  ng.context_length == 4096 && ng.rope_freq_base == 10000.0 && ng.rms_eps == 1e-6f,
+              "Nostra1: dense geometry read from the nostra1.* keys (2 layers, 64 wide, 2/1 x 32, FFN 128, ctx 4096)");
+        check(ng.is_dense() && ng.n_expert == 0 && ng.hc == 0 && !ng.has_indexer() && ng.qsa_interval == 1 &&
+                  nostroma::core::layer_kind(ng, 0) == nostroma::core::LayerKind::Attention &&
+                  nostroma::core::layer_kind(ng, 1) == nostroma::core::LayerKind::Attention,
+              "Nostra1: one dense layer kind, no experts, no hyper-connections, no indexer");
+        check(nostroma::core::global_tensors(ng).size() == 3 && nostroma::core::layer_tensors(ng, 0).size() == 11 &&
+                  nostroma::core::layout_table_complete(ng),
+              "Nostra1 layout: 3 global tensors, 11 tensors per layer, table complete");
+        check(nostroma::core::compiled_geometry_mismatch(ng).find("Nostra1") != std::string::npos,
+              "Nostra1 does not match the compiled Flash-Next kernels (refused by family)");
+        Dims nwrong = kTinyNostra;
+        nwrong.embd = 72;
+        const fs::path nwp = d.path / "nostra1-wrong.gguf";
+        fixture::write(nwp, metadata("nostra1", nwrong, 16), {});
+        nostroma::core::ModelGeometry wg;
+        const std::string nwerr = geometry_of(nwp, wg, nk, nerr) ? std::string() : nerr;
+        check(!nwerr.empty() && nwerr.find("embedding_length") != std::string::npos,
+              "a nostra1 file whose width is not head_count x key_length is refused");
+        const std::string le = layout_error(d.path, "nostra1", kTinyNostra, 16, nullptr);
+        check(le.empty(), "a complete nostra1 file passes its dense layout" + (le.empty() ? std::string() : ": " + le));
+        std::string e;
+        e = layout_error(d.path, "nostra1", kTinyNostra, 16, [](std::vector<Tensor>& ts) {
+            for (auto& t : ts)
+                if (t.name == "blk.1.attn_k.weight") t.shape[1] += 1;
+        });
+        check(e.find("blk.1.attn_k.weight") != std::string::npos && e.find("wants") != std::string::npos,
+              "Nostra1: a wrong attn_k shape is refused, naming the tensor and both shapes");
+        e = layout_error(d.path, "nostra1", kTinyNostra, 16, [](std::vector<Tensor>& ts) {
+            for (auto it = ts.begin(); it != ts.end(); ++it)
+                if (it->name == "blk.0.ffn_down.weight") { ts.erase(it); break; }
+        });
+        check(e == "missing blk.0.ffn_down.weight", "Nostra1: a missing ffn_down tensor is refused");
+        e = layout_error(d.path, "nostra1", kTinyNostra, 16, [](std::vector<Tensor>& ts) {
+            ts.push_back({"blk.0.ffn_gate_inp.weight", {64, 4}, F32, 99});
+        });
+        check(e.find("blk.0.ffn_gate_inp.weight") != std::string::npos && e.find("not in the Nostra1 layout") != std::string::npos,
+              "Nostra1: a MoE tensor is refused: not in the dense layout");
     }
     std::printf(g_fail ? "FAILED (%d)\n" : "ALL PASSED\n", g_fail);
     return g_fail ? 1 : 0;

@@ -14,6 +14,7 @@
  *   SCRIPT:tool <file> <text>       one shell call that appends <text> to <file>; it asks the sandbox for
  *                                   wider access, so the approval gate is exercised
  *   SCRIPT:plain <file> <text>      the same call without the escalation (no approval needed)
+ *   SCRIPT:look <file>              one shell call that reads <file> without changing it
  *   SCRIPT:echo <text>              replies with <text>
  *   SCRIPT:ask                      one ask_user_question call (the agent asking the person something)
  *   SCRIPT:envdump <file>           one shell call that writes the shell's environment to <file>
@@ -278,13 +279,14 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       send({ tool_calls: [{ index: 0, id: `call_${requests.length}`, type: 'function', function: { name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'q1', question: 'Which colour?', options: [{ label: 'Red' }, { label: 'Blue' }] }] }) } }] });
       return finish('tool_calls', 20);
     }
-    if (name === 'tool' || name === 'plain' || name === 'envdump') {
+    if (name === 'tool' || name === 'plain' || name === 'envdump' || name === 'look') {
       const [file, ...rest] = args.split(/\s+/);
       const shell = (body.tools ?? []).find(t => ['bash', 'pwsh'].includes(t.function?.name))?.function?.name ?? 'bash';
       const value = rest.join(' ') || 'run';
       let command = shell === 'pwsh' ? `Add-Content -Path '${file}' -Value '${value}'` : `echo ${value} >> ${file}`;
       if (name === 'envdump') command = shell === 'pwsh' ? `Get-ChildItem Env: | ForEach-Object { $_.Name + '=' + $_.Value } | Set-Content -Path '${file}'` : `env > ${file}`;
-      const call = { command, description: `Append one line to ${file}` };
+      if (name === 'look') command = shell === 'pwsh' ? `Get-Content -Path '${file}'` : `cat '${file}'`;
+      const call = { command, description: name === 'look' ? `Read ${file}` : `Append one line to ${file}` };
       if (name === 'tool') {
         call.sandbox_permissions = 'danger-full-access';
         call.justification = 'The write must not be refused by the file sandbox.';

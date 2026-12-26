@@ -13,7 +13,7 @@
  * LOOP_WAIT_MS (how long to wait for the second loop run, default 150000).
  */
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { envVar } from '../server/env-compat.mjs';
 import { anchors, skipOnboarding } from './ui-anchors.mjs';

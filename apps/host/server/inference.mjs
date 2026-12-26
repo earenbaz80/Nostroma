@@ -14,7 +14,6 @@
  */
 import * as supervisor from './supervisor.mjs';
 import { get as getStore } from './store.mjs';
-import { which } from './util.mjs';
 import { envVar } from './env-compat.mjs';
 
 /** Where Nostroma's own API worker listens by default (`serve/server.py`, `--port 8095`). */

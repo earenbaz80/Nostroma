@@ -7,20 +7,30 @@
  * instruction files are listed by path only (never their contents) so the model can read the
  * nearest one with the read tool. When Project checks is on, one line says that checks run
  * automatically after an edit and that a pass needs exit code 0. The own loop freezes the built
- * prompt for the life of a chat so it stays byte-stable across turns.
+ * prompt for the life of a chat so it stays byte-stable across turns. The workspace snapshot is
+ * captured asynchronously by the loop once per chat and passed in as text, so this builder never
+ * runs git and never blocks.
  */
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { INSTRUCTION_FILES, INSTRUCTIONS_MAX_BYTES } from './project-instructions.mjs';
 import { findNestedInstructionFiles } from './own-repo.mjs';
 import { TURN_REVIEW_PROMPT } from './turn-review.mjs';
-import { workspaceSnapshot } from './own-workspace-snapshot.mjs';
 
 const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
 const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
 
 export const PROJECT_INSTRUCTIONS_HEADING = 'Project instructions from the chat folder (AGENTS.md and CLAUDE.md):';
 export const CHECKS_AFTER_EDIT_PROMPT = 'Project checks run automatically after you change a file with write or edit. Their result shows the exit code, failure lines and a diff summary. Fix a failing check before you finish. Never say a check passed unless the result shows exit code 0.';
+export const SMALL_STEPS_PROMPT = [
+  'Small steps for local models:',
+  '- Read a file once and use the content you already have. Never call read again for the same path.',
+  '- After reading a source file, fix one bug with the edit tool. Then read the check result and fix the next failure. Do not read every file before you start editing.',
+  '- Call one tool per reply with short valid JSON arguments. Every read needs file_path; to list files call glob with {"pattern":"**/*"}.',
+  '- Change files with the edit or write tool, never with shell commands such as Set-Content. Read the nearest AGENTS.md before changing a file in its folder.',
+  '- For an edit, copy old_string exactly from the latest read. Keep old_string and new_string as short as possible: only the buggy expression or line, never the whole function unless the fix needs it. They must differ only by the fix, with every parenthesis, bracket, brace, quote and backtick closed. If an edit fails, read the error and change old_string or new_string; do not send the same call again.',
+  '- After an edit, run the project check and use its output. Then finish with a short answer.',
+].join('\n');
 export const CODING_GUIDE_PROMPT = [
   'Coding guide:',
   '- Read the relevant files before changing them, and keep each edit focused on the request.',
@@ -73,16 +83,16 @@ export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BY
 }
 
 /** Complete prompt for one chat: base text plus optional remembered notes, review instructions and project instructions. */
-export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, codingGuide = false, memory = '' } = {}) {
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, smallSteps = false, codingGuide = false, snapshot = '', memory = '' } = {}) {
   const base = baseSystemPrompt(cwd);
   const parts = [base];
   if (typeof memory === 'string' && memory.trim()) parts.push(memory.trim());
   if (reviewTurn === true) parts.push(TURN_REVIEW_PROMPT);
   if (checksAfterEdit === true) parts.push(CHECKS_AFTER_EDIT_PROMPT);
+  if (smallSteps === true) parts.push(SMALL_STEPS_PROMPT);
   if (codingGuide === true) {
     parts.push(CODING_GUIDE_PROMPT);
-    const snapshot = workspaceSnapshot(cwd);
-    if (snapshot) parts.push(snapshot);
+    if (typeof snapshot === 'string' && snapshot.trim()) parts.push(snapshot.trim());
   }
   const withSettings = parts.join('\n\n');
   if (!projectInstructions) return withSettings;

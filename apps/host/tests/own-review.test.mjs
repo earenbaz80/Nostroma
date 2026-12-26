@@ -14,7 +14,6 @@ import { baseSystemPrompt, systemPrompt } from '../server/agent/own-prompt.mjs';
 import { createReviewTools } from '../server/agent/own-review.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { PROPOSE_MEMORY, PROPOSE_SKILL, TURN_REVIEW_PROMPT, proposalReply } from '../server/agent/turn-review.mjs';
-import { memoryPrompt } from '../server/memory.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 
@@ -27,7 +26,6 @@ const tempDir = (t, prefix = 'nostroma-own-review-') => {
   t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } });
   return dir;
 };
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const envOwn = () => {
   const { NOSTROMA_AGENT: _ignored, ...env } = process.env;
   return { ...env, NOSTROMA_AGENT: 'own' };

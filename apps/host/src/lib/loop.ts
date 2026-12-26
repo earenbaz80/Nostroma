@@ -54,9 +54,9 @@ export function readLimits(text: string): Limits {
   let maxRuns: number | undefined;
   let maxMs: number | undefined;
   let stopWhen: string | undefined;
-  const take = (re: RegExp, use: (m: RegExpMatchArray) => boolean) => {
+  const take = (re: RegExp, accept: (m: RegExpMatchArray) => boolean) => {
     const m = prompt.match(re);
-    if (!m || !use(m)) return;
+    if (!m || !accept(m)) return;
     prompt = (prompt.slice(0, m.index) + ' ' + prompt.slice((m.index ?? 0) + m[0].length)).replace(/\s+/g, ' ').replace(/\s+([,.;!])/g, '$1').replace(/^[\s,;.]+|[\s,;]+$/g, '').trim();
   };
   const setRuns = (n: number | null) => { if (n === null) return false; maxRuns = Math.min(n, LOOP_MAX_RUNS); return true; };

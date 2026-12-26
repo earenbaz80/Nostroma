@@ -22,10 +22,7 @@ const tempWorkspace = t => {
 };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const SPAWN_CHILD = [
-  "const { spawn } = require('node:child_process');",
-  "const fs = require('node:fs');",
-  "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-  "fs.writeFileSync('child.pid', String(child.pid));",
+  "console.log('PID=' + process.pid);",
   'setInterval(() => {}, 1000);',
 ].join('\n');
 const pidAlive = pid => {
@@ -37,6 +34,7 @@ const bashWorks = () => {
   return !probe.error && probe.status === 0;
 };
 const powershellWorks = () => {
+  if (process.platform !== 'win32') return false;
   const probe = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'], { stdio: 'ignore', windowsHide: true });
   return !probe.error && probe.status === 0;
 };
@@ -45,18 +43,20 @@ const variants = [
   {
     label: 'PowerShell', platform: 'win32', tool: 'pwsh',
     available: powershellWorks,
-    cwdCommand: 'node -p "process.cwd()"',
+    cwdCommand: '(Get-Location).Path',
     envDumpCommand: 'Get-ChildItem Env: | ForEach-Object { $_.Name + "=" + $_.Value }',
     exitCommand: 'exit 7',
     floodCommand: 'node -e "process.stdout.write(\'x\'.repeat(80000))"',
+    pauseCommand: "Write-Output ('PID=' + $PID); Start-Sleep -Seconds 30",
   },
   {
     label: 'POSIX shell', platform: process.platform === 'win32' ? 'linux' : process.platform, tool: 'bash',
     available: () => bashWorks() || (process.platform !== 'win32' && existsSync('/bin/sh')),
-    cwdCommand: "node -p 'process.cwd()'",
+    cwdCommand: process.platform === 'win32' ? 'cygpath -w "$PWD"' : 'pwd',
     envDumpCommand: 'env',
     exitCommand: 'exit 7',
     floodCommand: "node -e 'process.stdout.write(\"x\".repeat(80000))'",
+    pauseCommand: 'echo PID=$$; sleep 30',
   },
 ];
 
@@ -147,22 +147,15 @@ for (const variant of variants) {
     writeFileSync(join(workspace, 'spawn-child.cjs'), SPAWN_CHILD);
     const registry = createOwnTools({ definitions: createShellTools({ platform: variant.platform }), tools: () => ({ off: new Set() }) });
     const call = async (args, extra = {}) => JSON.parse(await registry.runTool(variant.tool, args, { workspace, sessionId: 's', ...extra }));
-    const pidPath = join(workspace, 'child.pid');
-    const childCommand = 'node spawn-child.cjs';
-    const readPid = () => {
-      try {
-        const pid = Number(readFileSync(pidPath, 'utf8').trim());
-        return Number.isInteger(pid) && pid > 0 ? pid : null;
-      } catch { return null; }
-    };
-    const waitPid = async (ms = 8000) => {
-      const until = Date.now() + ms;
-      while (Date.now() < until) {
-        const pid = readPid();
-        if (pid && pidAlive(pid)) return pid;
-        await sleep(25);
-      }
-      return null;
+    // The PowerShell branch prints its own host PID. On POSIX the bash PID is visible on Linux;
+    // Git Bash on Windows reports an MSYS PID, so that one keeps the Node script fallback.
+    const childCommand = process.platform === 'win32' && variant.platform !== 'win32'
+      ? 'node spawn-child.cjs'
+      : variant.pauseCommand;
+    const pidFrom = text => {
+      const match = /PID=(\d+)/.exec(String(text ?? ''));
+      const pid = match ? Number(match[1]) : null;
+      return Number.isInteger(pid) && pid > 0 ? pid : null;
     };
     const waitDead = async (pid, ms = 6000) => {
       const until = Date.now() + ms;
@@ -173,23 +166,43 @@ for (const variant of variants) {
       return false;
     };
 
-    const timed = await call({ command: childCommand, timeout_ms: 3500 });
+    const timed = await call({ command: childCommand, timeout_ms: 800 });
     assert.equal(timed.timedOut, true, JSON.stringify(timed));
     assert.equal(timed.ok, false);
     assert.equal(timed.error.code, 'timeout');
-    const timedPid = readPid();
-    assert.ok(timedPid, 'the command started its child before the timeout');
-    assert.equal(await waitDead(timedPid), true, 'the timeout kills the whole child tree');
+    const timedPid = pidFrom(timed.output);
+    assert.ok(timedPid, 'the command started and printed its pid before the timeout');
+    assert.equal(await waitDead(timedPid), true, 'the timeout kills the child tree');
 
     const controller = new AbortController();
     const running = call({ command: childCommand, timeout_ms: 60000 }, { signal: controller.signal });
-    const childPid = await waitPid();
-    assert.ok(childPid, 'the command started its child');
+    await sleep(600);
     controller.abort();
     const stopped = await running;
     assert.equal(stopped.cancelled, true, JSON.stringify(stopped));
     assert.equal(stopped.ok, false);
     assert.equal(stopped.error.code, 'cancelled');
+    const childPid = pidFrom(stopped.output);
+    assert.ok(childPid, 'the command printed its pid before Stop');
     assert.equal(await waitDead(childPid), true, 'Stop kills the whole child tree');
   });
 }
+
+test('shell tool (PowerShell): npm scripts run under a restricted execution policy', async t => {
+  if (process.platform !== 'win32' || !powershellWorks()) {
+    t.skip('Windows PowerShell is not available on this machine');
+    return;
+  }
+  const npm = spawnSync('where', ['npm.cmd'], { stdio: 'ignore', windowsHide: true });
+  if (npm.error || npm.status !== 0) {
+    t.skip('npm is not available on this machine');
+    return;
+  }
+  const workspace = tempWorkspace(t);
+  writeFileSync(join(workspace, 'package.json'), JSON.stringify({
+    name: 'shell-npm-test', private: true, scripts: { test: 'node -e "process.exit(0)"' },
+  }));
+  const registry = createOwnTools({ definitions: createShellTools({ platform: 'win32' }), tools: () => ({ off: new Set() }) });
+  const result = JSON.parse(await registry.runTool('pwsh', { command: 'npm test' }, { workspace, sessionId: 's' }));
+  assert.equal(result.ok, true, JSON.stringify(result));
+});

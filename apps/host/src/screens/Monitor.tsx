@@ -73,7 +73,7 @@ function LegacyMonitorScreen({ native }: {
     const storedRuntime = useStore(s => s.runtime), serving = useStore(s => s.serving);
     const [instanceSelection, setInstanceSelection] = useState('all');
     const routing = native ? nativeRouting(native, inventory) : null;
-    const runtime = routing && native ? { ...routing, instances: routing.instances.map(instance => { const raw = native.instances.find(item => item.id === instance.id)?.metrics?.live; return { ...instance, outputTps: raw?.tok_s ?? NaN, promptTps: raw?.prefill_tok_s_mean ?? NaN, active: raw ? (raw.running ?? (['reading', 'generating'].includes(raw.state) ? 1 : 0)) : NaN, queued: raw?.queued ?? NaN }; }) } : storedRuntime;
+    const runtime = routing && native ? { ...routing, instances: routing.instances.map(instance => { const raw = native.instances.find(item => item.id === instance.id)?.metrics?.live; return { ...instance, outputTps: raw?.tok_s ?? NaN, promptTps: raw?.prefill_tok_s_mean ?? NaN, active: raw ? (raw.running ?? (['reading', 'generating'].includes(raw.state ?? '') ? 1 : 0)) : NaN, queued: raw?.queued ?? NaN }; }) } : storedRuntime;
     const live = native ? withHostSensors(nativeMonitorData(native, inventory, instanceSelection), storedLive) : storedLive;
     const multipleModels = (runtime?.instances.length ?? 0) > 1;
     const selectedInstance = runtime?.instances.find(i => i.id === instanceSelection) ?? (!multipleModels ? runtime?.instances[0] : undefined);

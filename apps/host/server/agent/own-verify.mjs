@@ -9,9 +9,36 @@
  * missing command, cancellation or any other exit code is never reported as a pass.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { shellEnvironment } from './safe-env.mjs';
+import { prepareSandbox, sandboxableScript, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
+import { watchProcess } from './own-process.mjs';
+
+/** Next source file to fix after a failed check, derived from the failing test's import. */
+export function nextFailingSourceHint(workspace, output) {
+  if (!workspace) return '';
+  try {
+    const text = String(output ?? '').replace(/\\/g, '/');
+    const failingTest = /test\/[A-Za-z0-9_./-]+\.test\.[cm]?[jt]sx?/.exec(text)?.[0];
+    if (!failingTest) return '';
+    const testPath = join(workspace, ...failingTest.split('/'));
+    if (!existsSync(testPath)) return '';
+    const source = readFileSync(testPath, 'utf8');
+    const importRe = /(?:from\s+|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+    let match;
+    while ((match = importRe.exec(source))) {
+      const spec = match[1];
+      const candidate = resolve(workspace, failingTest.split('/').slice(0, -1).join('/'), spec);
+      if (!existsSync(candidate)) continue;
+      const root = String(resolve(workspace)).replace(/\\/g, '/');
+      const rel = candidate.replace(/\\/g, '/').slice(root.length + 1);
+      if (!rel || rel.startsWith('test/')) continue;
+      return `Next failing test: ${failingTest}. Its imported source file is ${rel}. Read only ${rel}, fix its bug with edit, then run the check again. Do not read files you already changed.`;
+    }
+  } catch { /* hint is optional */ }
+  return '';
+}
 
 /** Script names read from package.json, in priority order. */
 export const PROJECT_CHECK_SCRIPTS = Object.freeze(['check', 'test']);
@@ -56,7 +83,24 @@ function pythonPytestConfigured(root) {
     && [pyproject, setup, readProjectFile(root, 'setup.py')].some(value => value != null);
 }
 
-/** Safe non-Node recipes: Go, Rust, Python pytest and Make, each with a real exit code. */
+/** True when tests/ holds standard-library Python test files. */
+function hasPythonTestFiles(root) {
+  const start = join(root, 'tests');
+  if (!existsSync(start)) return false;
+  const stack = [start];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      if (entry.isDirectory()) { stack.push(join(dir, entry.name)); continue; }
+      if (entry.isFile() && /^(?:test_.+|.+_test)\.py$/i.test(entry.name)) return true;
+    }
+  }
+  return false;
+}
+
+/** Safe non-Node recipes: Go, Rust, Python pytest/unittest and Make, each with a real exit code. */
 function discoverNonNodeChecks(root) {
   if (existsSync(join(root, 'go.mod'))) {
     return [{ name: 'test', script: 'go test ./...', command: 'go test ./...' }];
@@ -68,7 +112,12 @@ function discoverNonNodeChecks(root) {
     const command = existsSync(join(root, 'uv.lock')) ? 'uv run pytest'
       : existsSync(join(root, 'poetry.lock')) ? 'poetry run pytest'
         : process.platform === 'win32' ? 'python -m pytest' : 'python3 -m pytest';
-    return [{ name: 'test', script: 'pytest', command }];
+    return [{ name: 'test', script: command, command }];
+  }
+  if (hasPythonTestFiles(root)) {
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    const command = `${python} -m unittest discover -s tests`;
+    return [{ name: 'test', script: command, command }];
   }
   const makefile = readProjectFile(root, 'Makefile');
   if (makefile != null) {
@@ -105,7 +154,7 @@ export function discoverProjectCheck(workspace) {
           const trimmed = script.trim();
           if (seenScripts.has(trimmed)) continue;
           seenScripts.add(trimmed);
-          checks.push({ name, script: trimmed, command: manager.run(name) });
+          checks.push({ name, script: trimmed, command: manager.run(name), package: true });
         }
       };
       addScripts(PROJECT_CHECK_SCRIPTS);
@@ -171,57 +220,74 @@ function shellFor(platform, check) {
     ? display.replace(/^(npm|pnpm|yarn)(?=\s)/, '$1.cmd')
     : display;
   if (platform === 'win32') {
-    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command], display };
+    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], display };
   }
   return { file: 'bash', args: ['-lc', command], display };
 }
 
-/** Kill the shell and its children, like the own shell tool. */
-function killTree(child, platform) {
-  if (!child?.pid) return;
-  if (platform === 'win32') {
-    try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 5_000 }); } catch { /* fall through */ }
-    try { child.kill(); } catch { /* already gone */ }
-  } else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* no group or already gone */ }
-    try { child.kill('SIGKILL'); } catch { /* already gone */ }
-  }
-}
-
-/** Run one project script through the platform shell and return its real exit code and bounded output. */
+/** Run one project script inside a disposable OS sandbox and return its real exit code and bounded output. */
 function runScript(workspace, check, { platform = process.platform, timeoutMs = PROJECT_CHECK_TIMEOUT_MS, signal = null } = {}) {
-  const shell = shellFor(platform, check);
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.trunc(timeoutMs) : PROJECT_CHECK_TIMEOUT_MS;
   return new Promise(resolve => {
     const started = Date.now();
+    const base = {
+      name: check.name, command: check.command, sandboxed: true,
+    };
     if (signal?.aborted) {
       resolve({
-        name: check.name, command: check.command, exitCode: null, passed: false,
+        ...base, exitCode: null, passed: false,
         signal: null, error: 'cancelled', timedOut: false, cancelled: true,
         durationMs: 0, failureLines: [], output: '',
       });
       return;
     }
+    if (!sandboxableScript(check.script, { packageScript: check.package === true })) {
+      resolve({
+        ...base, exitCode: null, passed: false, signal: null,
+        error: SANDBOX_UNSUPPORTED, timedOut: false, cancelled: false,
+        durationMs: Date.now() - started, failureLines: [],
+        output: `The check script has no real sandbox on this platform or uses an unsupported ecosystem, so the automatic check did not run it: ${check.script}`,
+      });
+      return;
+    }
+    const cleanEnv = shellEnvironment(process.env);
+    const prepared = prepareSandbox(workspace, { command: check.script, env: cleanEnv, platform, packageScript: check.package === true });
+    if (!prepared.ok) {
+      resolve({
+        ...base, exitCode: null, passed: false, signal: null,
+        error: prepared.error === SANDBOX_UNSUPPORTED ? SANDBOX_UNSUPPORTED : 'sandbox_failed', timedOut: false, cancelled: false,
+        durationMs: Date.now() - started, failureLines: [],
+        output: `The project check could not start its sandbox: ${prepared.error}`,
+      });
+      return;
+    }
     let child = null;
     let settled = false;
-    let timedOut = false;
-    let cancelled = false;
     let spawnFailed = false;
     let output = '';
     let truncated = false;
-    let timer = null;
+    let watcher = null;
     const finish = (code, closeSignal = null) => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
-      signal?.removeEventListener?.('abort', onAbort);
+      watcher?.stop();
+      prepared.cleanup();
       const exitCode = Number.isInteger(code) ? code : null;
+      const cancelled = watcher?.cancelled ?? false;
+      const timedOut = watcher?.timedOut ?? false;
       const passed = !spawnFailed && !timedOut && !cancelled && exitCode === 0;
-      let text = output;
+      const mirrorForward = prepared.mirror.replace(/\\/g, '/');
+      const workspaceForward = String(workspace).replace(/\\/g, '/');
+      let text = output
+        .split(prepared.mirror).join(workspace)
+        .split(mirrorForward).join(workspaceForward);
+      if (prepared.backend) {
+        const prefix = workspaceForward.endsWith('/') ? workspaceForward : `${workspaceForward}/`;
+        text = text.split('/workspace/').join(prefix);
+      }
       if (truncated) text = `${text.slice(0, Math.max(0, OUTPUT_LIMIT - TRUNCATION_MARKER.length))}${TRUNCATION_MARKER}`;
       resolve({
-        name: check.name,
-        command: check.command,
+        ...base,
         exitCode,
         passed,
         signal: closeSignal ?? null,
@@ -233,12 +299,13 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
         output: passed ? '' : clip(text, OUTPUT_LIMIT),
       });
     };
-    const onAbort = () => {
-      if (settled || cancelled) return;
-      cancelled = true;
-      killTree(child, platform);
-      finish(null);
-    };
+    watcher = watchProcess({
+      signal,
+      timeoutMs: limit,
+      platform,
+      onAbort: () => finish(null),
+      onTimeout: () => finish(null),
+    });
     const collect = chunk => {
       if (truncated) return;
       const text = String(chunk);
@@ -249,9 +316,9 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
       } else output += text;
     };
     try {
-      child = spawn(shell.file, shell.args, {
-        cwd: workspace,
-        env: shellEnvironment(process.env),
+      child = spawn(prepared.launch.file, prepared.launch.args, {
+        cwd: prepared.cwd,
+        env: prepared.env,
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
         detached: platform !== 'win32',
@@ -267,19 +334,12 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
     child.stderr?.on('data', collect);
     child.on('error', () => { spawnFailed = true; finish(null); });
     child.on('close', (code, closeSignal) => finish(code, closeSignal));
-    if (signal) signal.addEventListener('abort', onAbort, { once: true });
-    timer = setTimeout(() => {
-      if (settled) return;
-      timedOut = true;
-      killTree(child, platform);
-      finish(null);
-    }, limit);
-    timer.unref?.();
+    watcher.attach(child);
   });
 }
 
 /** Summarise the turn's changed files; add `git diff --stat` when the folder is a git work tree. */
-export function summarizeDiff(workspace, changedFiles = [], { platform = process.platform } = {}) {
+export function summarizeDiff(workspace, changedFiles = []) {
   const byPath = new Map();
   for (const entry of Array.isArray(changedFiles) ? changedFiles : []) {
     const path = typeof entry === 'string' ? entry : (entry?.path ?? entry?.file ?? '');
@@ -326,6 +386,34 @@ export function summarizeDiff(workspace, changedFiles = [], { platform = process
 }
 
 /**
+ * Find the first test source line named by a stack frame inside the workspace and return it,
+ * so a failed check shows the exact assertion beside the error. Read-only and workspace-bounded.
+ */
+export function failingSourceLine(output, workspace, { maxChars = 300 } = {}) {
+  const root = String(workspace ?? '').trim();
+  if (!root) return null;
+  let realRoot;
+  try { realRoot = resolve(root); } catch { return null; }
+  for (const line of cleanLines(output)) {
+    const match = /(?:file:\/\/)?([A-Za-z]:[\\/][^:\n]+|\/[^:\n]+):(\d+):(\d+)/.exec(line);
+    if (!match) continue;
+    let filePath = match[1];
+    try { filePath = decodeURIComponent(filePath); } catch { /* keep raw path */ }
+    const absolute = resolve(filePath);
+    const rel = relative(realRoot, absolute);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split(/[\\/]/).includes('node_modules')) continue;
+    const lineNumber = Number(match[2]);
+    try {
+      const text = readFileSync(absolute, 'utf8').replace(/\r\n?/g, '\n').split('\n')[lineNumber - 1];
+      const snippet = String(text ?? '').trim();
+      if (!snippet) continue;
+      return { path: rel.replace(/\\/g, '/'), line: lineNumber, text: clip(snippet, maxChars) };
+    } catch { /* keep scanning other frames */ }
+  }
+  return null;
+}
+
+/**
  * Run the project's defined checks after an edit. Never throws: a missing script, spawn error or
  * timeout is reported in the result, and only a real exit code 0 sets `passed: true`.
  */
@@ -367,6 +455,10 @@ export async function runProjectVerification({
   const passed = !cancelled && checks.length > 0 && checks.every(check => check.passed === true && check.exitCode === 0);
   const exitCode = passed ? 0 : failed?.exitCode ?? null;
   const failureLines = failed?.failureLines ?? [];
+  const failingLine = !passed && !cancelled ? failingSourceLine(failed?.output ?? '', workspace) : null;
+  const failingLineBlocks = failingLine
+    ? [`Failing line (${failingLine.path}:${failingLine.line}):`, failingLine.text]
+    : [];
   const diffLines = [`Diff summary: ${diff.summary}`, ...(diff.gitStat ? ['Git diff --stat:', diff.gitStat] : [])];
   let head;
   if (cancelled) {
@@ -383,16 +475,18 @@ export async function runProjectVerification({
   const output = clip([
     head,
     ...(failureLines.length ? ['Failure lines:', ...failureLines] : []),
+    ...failingLineBlocks,
     ...diffLines,
   ].join('\n'), 8_000);
   return {
     ok: true,
-    ran: !cancelled && checks.some(check => check.error !== 'spawn_failed' && check.error !== 'cancelled'),
+    ran: !cancelled && checks.some(check => !['spawn_failed', 'cancelled', 'sandbox_unsupported', 'sandbox_failed'].includes(check.error)),
     passed: passed && !cancelled,
     exitCode,
     command,
     checks: checks.map(check => ({
       name: check.name, command: check.command, exitCode: check.exitCode, passed: check.passed,
+      sandboxed: check.sandboxed === true,
       timedOut: check.timedOut, cancelled: check.cancelled, durationMs: check.durationMs,
       ...(check.signal ? { signal: check.signal } : {}),
       ...(check.error ? { error: check.error } : {}),
@@ -401,6 +495,7 @@ export async function runProjectVerification({
     failureLines,
     diff,
     ...(cancelled ? { cancelled: true } : {}),
+    ...(failed?.error ? { reason: failed.output || failed.error } : {}),
     output,
   };
 }

@@ -4,7 +4,7 @@
  * status file the tuner rewrites at every step, and turns the answer into the sentence the app shows. It measures nothing itself.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { envVar } from './env-compat.mjs';
 

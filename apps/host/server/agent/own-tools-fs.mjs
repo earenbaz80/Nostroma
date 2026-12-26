@@ -7,6 +7,7 @@
  * Writes are atomic (temporary file in the same folder, then rename) and the hash is verified on
  * disk before it is reported.
  */
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
@@ -14,8 +15,9 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { nearestNestedInstruction, walkRepoFiles } from './own-repo.mjs';
 import { protectedInstructionPath } from './gate-policy.mjs';
+import { secretPathReason } from './secret-paths.mjs';
 import {
-  BOM, applyPreciseEdit, prepareWriteContent, stripBom, strictJsonError,
+  BOM, applyPreciseEdit, closerRepairCandidates, prepareWriteContent, stripBom, strictJsonError,
 } from './own-file-edit.mjs';
 
 const MAX_READ_LINES = 2000;
@@ -26,6 +28,40 @@ const GLOB_LIMIT = 1000;
 const GREP_LIMIT = 200;
 const GREP_CHARS = 60_000;
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+const JS_FILE = /\.(?:cjs|js|mjs)$/i;
+
+/** Bounded excerpt of the text that broke the syntax check, so the model can see what to fix. */
+function syntaxTextExcerpt(text, maxChars = 400) {
+  const value = String(text ?? '');
+  if (value.length <= maxChars) return value;
+  const half = Math.floor((maxChars - 7) / 2);
+  return `${value.slice(0, half)}\n...\n${value.slice(-half)}`;
+}
+
+/** Run Node's syntax check on text in the target's folder so package.json module rules apply. */
+function checkJsSyntax(filePath, text) {
+  const suffix = JS_FILE.exec(filePath)?.[0] ?? '.js';
+  const temp = join(dirname(filePath), `.${basename(filePath)}.${randomUUID()}.check${suffix}`);
+  try {
+    writeFileSync(temp, text, 'utf8');
+    const result = spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8', timeout: 15_000, windowsHide: true });
+    if (result.error || result.status === null) return null;
+    if (result.status === 0) return '';
+    const output = `${result.stderr ?? ''}${result.stdout ?? ''}`;
+    return (/SyntaxError:[^\r\n]*/.exec(output)?.[0] ?? 'syntax error').trim().slice(0, 200);
+  } catch { return null; }
+  finally { try { rmSync(temp, { force: true }); } catch { /* best effort */ } }
+}
+
+/**
+ * Refuse an edit that breaks JavaScript syntax, but only when the current file already passes the same check.
+ * Files Node cannot parse as they stand (JSX, TypeScript-like syntax) keep working unchanged.
+ */
+function jsSyntaxError(info, existingRaw, nextText) {
+  if (!JS_FILE.test(info.path) || existingRaw == null) return null;
+  if (checkJsSyntax(info.path, existingRaw) !== '') return null;
+  return checkJsSyntax(info.path, nextText) || null;
+}
 
 class FsError extends Error {
   constructor(code, message) { super(message); this.name = 'FsError'; this.code = code; }
@@ -197,6 +233,8 @@ export function createFileTools({ platform = process.platform } = {}) {
   const read = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    const secretReason = secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret file (${secretReason}) and cannot be read by the assistant.`);
     if (!info.existed) throw new FsError('file_not_found', `"${info.rel}" does not exist.`);
     const st = statSync(info.path);
     if (st.isDirectory()) throw new FsError('is_directory', `"${info.rel}" is a folder, not a file.`);
@@ -254,6 +292,8 @@ export function createFileTools({ platform = process.platform } = {}) {
   const write = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    const secretReason = secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret file (${secretReason}) and cannot be changed by the assistant.`);
     requireProtectedAllowed(info, context);
     const session = sessionOf(context);
     if (info.existed) {
@@ -269,6 +309,10 @@ export function createFileTools({ platform = process.platform } = {}) {
     const prepared = prepareWriteContent(content, existingRaw);
     const jsonError = strictJsonError(info.rel, existingRaw, prepared.text);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
+    const writeSyntaxError = jsSyntaxError(info, existingRaw, prepared.text);
+    if (writeSyntaxError) {
+      throw new FsError('invalid_syntax', `Refusing to write "${info.rel}": the new content has a JavaScript syntax error (${writeSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. Keep the new content close to the original and change only what the task needs. New text:\n${syntaxTextExcerpt(prepared.text)}`);
+    }
     const hash = writeAtomic(ws, info.path, prepared.text, info.rel);
     reads.set(stateKey(session, info.path), hash);
     return { ok: true, path: info.rel, bytes: Buffer.byteLength(prepared.text, 'utf8'), hash };
@@ -277,6 +321,8 @@ export function createFileTools({ platform = process.platform } = {}) {
   const edit = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    const secretReason = secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret file (${secretReason}) and cannot be changed by the assistant.`);
     requireProtectedAllowed(info, context);
     const session = sessionOf(context);
     if (!info.existed) throw new FsError('file_not_found', `"${info.rel}" does not exist.`);
@@ -299,22 +345,54 @@ export function createFileTools({ platform = process.platform } = {}) {
       }
       throw e;
     }
-    const next = `${hasBom ? BOM : ''}${edited.text}`;
+    let next = `${hasBom ? BOM : ''}${edited.text}`;
     const jsonError = strictJsonError(info.rel, rawText, next);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
+    let editSyntaxError = jsSyntaxError(info, rawText, next);
+    let repairedClosers = null;
+    if (editSyntaxError && context?.local === true) {
+      // Local models often drop one closing `)`, `}` or `]` at the end of new_string. Accept only
+      // a single completion that makes the whole file pass the same syntax check as the guard.
+      const accepted = [];
+      for (const candidate of closerRepairCandidates(newString)) {
+        let trial;
+        try {
+          trial = applyPreciseEdit(body, oldString, candidate.text, { replaceAll: args.replace_all === true });
+        } catch { continue; }
+        const trialNext = `${hasBom ? BOM : ''}${trial.text}`;
+        if (strictJsonError(info.rel, rawText, trialNext)) continue;
+        if (jsSyntaxError(info, rawText, trialNext)) continue;
+        accepted.push({ edited: trial, next: trialNext, added: candidate.added });
+      }
+      const unique = accepted.filter((item, index) => accepted.findIndex(other => other.next === item.next) === index);
+      if (unique.length === 1) {
+        edited = unique[0].edited;
+        next = unique[0].next;
+        repairedClosers = unique[0].added;
+        editSyntaxError = null;
+      }
+    }
+    if (editSyntaxError) {
+      throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. Keep new_string short and change only the buggy expression so you do not retype the rest. New text:\n${syntaxTextExcerpt(newString)}`);
+    }
     const hash = writeAtomic(ws, info.path, next, info.rel);
     reads.set(stateKey(session, info.path), hash);
-    return { ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash };
+    return {
+      ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash,
+      ...(repairedClosers ? { repaired_closers: repairedClosers } : {}),
+    };
   });
 
   const glob = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const regex = compileGlob(args.pattern);
     const info = resolvePath(ws, args.path ?? '.', { allowRoot: true, windows });
+    const secretReason = info.rel === '.' ? null : secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret path (${secretReason}) and cannot be searched by the assistant.`);
     if (!info.existed) throw new FsError('path_not_found', `"${info.rel}" does not exist.`);
     if (!statSync(info.path).isDirectory()) throw new FsError('not_a_directory', `"${info.rel}" is not a folder.`);
     const baseRel = info.rel === '.' ? '' : info.rel;
-    const matched = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.map(file => file.rel).filter(rel => regex.test(rel));
+    const matched = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.map(file => file.rel).filter(rel => regex.test(rel) && !secretPathReason(rel));
     matched.sort((a, b) => a.localeCompare(b));
     const files = matched.slice(0, GLOB_LIMIT);
     const truncated = matched.length > GLOB_LIMIT;
@@ -332,13 +410,15 @@ export function createFileTools({ platform = process.platform } = {}) {
     const globRegex = args.glob ? compileGlob(args.glob) : null;
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.path ?? '.', { allowRoot: true, windows });
+    const pathSecret = info.rel === '.' ? null : secretPathReason(info.rel);
+    if (pathSecret) throw new FsError('secret_blocked', `"${info.rel}" is a secret path (${pathSecret}) and cannot be searched by the assistant.`);
     if (!info.existed) throw new FsError('path_not_found', `"${info.rel}" does not exist.`);
     const st = statSync(info.path);
     const maxResults = Math.min(GREP_LIMIT, Math.max(1, Number.isInteger(args.max_results) ? args.max_results : GREP_LIMIT));
     let files;
     if (st.isDirectory()) {
       const baseRel = info.rel === '.' ? '' : info.rel;
-      files = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.filter(file => !globRegex || globRegex.test(file.rel));
+      files = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.filter(file => !globRegex || globRegex.test(file.rel)).filter(file => !secretPathReason(file.rel));
       files.sort((a, b) => a.rel.localeCompare(b.rel));
     } else if (st.isFile()) {
       if (globRegex && !globRegex.test(info.rel)) return { ok: true, matches: '', count: 0, truncated: false };

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "task": "P2.3",
+  "date": "2026-12-24T15:40:02Z",
+  "template": "research\\tokenizer\\chat_template.jinja",
+  "sha256": "d1b555cd8bdb991b76ae2f52ce0e601b3d4b5af88984f651a6ea3f8f89b8cb02",
+  "bytes": 2283,
+  "tool_format": "xml",
+  "thinking": {
+    "has_think_tags": false,
+    "enable_thinking_switch": true,
+    "generation_prompt_opens_think": false
+  },
+  "special_tokens_used": [
+    "<|im_start|>",
+    "<|im_end|>",
+    "<tool_call>",
+    "</tool_call>",
+    "<tool_response>",
+    "</tool_response>"
+  ],
+  "render": {
+    "available": true,
+    "chars": 713,
+    "has_tool_call": true,
+    "has_generation_prompt": true
+  }
+}

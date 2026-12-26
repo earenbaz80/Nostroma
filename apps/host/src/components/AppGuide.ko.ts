@@ -81,7 +81,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: '코딩 에이전트 런타임',
-        text: '새 채팅은 Nostroma 자체 코딩 루프를 사용합니다. DeepSeek Harness는 선택 사항이며 NOSTROMA_AGENT=harness를 설정하고 Nostroma를 다시 시작하면 선택됩니다. 이 변수를 제거하거나 NOSTROMA_AGENT=own으로 설정한 뒤 다시 시작하면 새 채팅이 자체 루프로 돌아갑니다. 기존 채팅은 기록된 런타임을 유지합니다.',
+        text: '새 채팅은 Nostroma 자체 코딩 루프를 사용합니다. 설치 관리자에는 선택 사항인 DeepSeek Harness가 포함되지 않습니다. 사용하려면 Harness 오버레이로 설치 관리자를 빌드하거나(또는 구성 요소를 따로 설치한 뒤) NOSTROMA_AGENT=harness를 설정하고 Nostroma를 다시 시작하세요. 이 변수를 제거하거나 NOSTROMA_AGENT=own으로 설정한 뒤 다시 시작하면 새 채팅이 자체 루프로 돌아갑니다. 기존 채팅은 기록된 런타임을 유지합니다.',
       },
       Skills: {
         name: '스킬',
@@ -518,6 +518,14 @@ export const GUIDE_KO: GuideTranslation = {
       Tools: {
         name: '도구',
         text: '어시스턴트가 도구로 호출할 수 있는 로컬 프로그램과 HTTP 서버이며, 각각 켜고 끕니다. 도구는 자기 구성에 적힌 폴더와 주소에만 닿습니다.',
+      },
+      'Project checks': {
+        name: '프로젝트 검사',
+        text: '어시스턴트가 파일을 바꾼 뒤 프로젝트에 이미 정의된 검사를 실행하고 결과를 읽습니다. 기본적으로 켜져 있으며 설정 → 도구에서 끌 수 있습니다. 코드를 바꾼 턴은 새로 통과한 검사 없이 검증됨으로 끝날 수 없습니다.',
+      },
+      'Structured plans': {
+        name: "구조화된 계획",
+        text: "어시스턴트가 작업 중에 공유 계획 패널에서 계획을 작성하고 업데이트할 수 있게 합니다. 기본적으로 꺼져 있으며 설정 → 도구에서 켭니다. 수동 모드에서는 계획을 변경하기 전에 묻고, 계획 모드에서는 거부합니다.",
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: OAuth 앱 클라이언트 ID',

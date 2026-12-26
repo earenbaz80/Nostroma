@@ -19,13 +19,14 @@ import { join, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { flattenPnpm } from './flatten-pnpm.mjs';
 import { isOtherOsBinaryFolder, missingHarnessImports } from './harness-prune.mjs';
-import { browserBundleField, browserRefusal, browserToolPlan } from './browser-tool.mjs';
+import { browserBundleField, browserRefusal, browserToolPlan, stageBrowserCopy } from './browser-tool.mjs';
 import { patchStagedHarnessBudget } from './harness-budget.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
 const src = resolve(opt('src', process.env.NOSTROMA_HARNESS_SRC ?? ''));
 const out = resolve(opt('out', join(import.meta.dirname, '..', 'src-tauri', 'resources', 'harness')));
+const browserOut = resolve(opt('browser-out', join(import.meta.dirname, '..', 'src-tauri', 'resources', 'browser-mcp')));
 if (!opt('src', process.env.NOSTROMA_HARNESS_SRC) || !existsSync(join(src, 'apps', 'cli', 'lib', 'bin.js'))) {
   console.error('Give --src <a built Harness checkout> (apps/cli/lib/bin.js must exist).');
   process.exit(2);
@@ -91,20 +92,18 @@ while (queue.length) {
 }
 if (added.length) console.log(`peer packages added: ${added.join(', ')}`);
 
-// --- the browser tool server ---------------------------------------------------------------------------------------------
+// --- the browser tool server (its own folder, apart from the Harness) -----------------------------------------------------
 // Settings -> Tools can switch on a browser the assistant drives (Playwright's MCP server, Apache-2.0) on the person's own Chrome or Edge,
 // so no browser is downloaded. The server and the two Playwright libraries it needs are not part of the Harness's production closure;
-// they are copied from the source checkout's package store (~20 MB) and the host starts it with Node (server/agent/browser-probe.mjs).
+// they are copied from the source checkout's package store (~20 MB) into `resources/browser-mcp`, so the browser tools
+// keep working in an installer without the Harness, and the host starts the server with Node (server/agent/browser-probe.mjs).
 // Without them the installer would offer a browser that answers nothing, so the build stops unless --allow-missing-browser is passed.
 const pnpmStore = join(src, 'node_modules', '.pnpm');
 const browser = browserToolPlan(pnpmStore);
+let browserStaged = null;
 if (browser.added) {
-  for (const { name, dir } of browser.packages) {
-    const to = join(out, 'node_modules', ...name.split('/'));
-    mkdirSync(join(to, '..'), { recursive: true });
-    cpSync(realpathSync(dir), to, { recursive: true, dereference: true, filter: f => !relative(dir, f).split(sep).includes('node_modules') });
-  }
-  console.log(`browser tool server added: ${browser.packages.map(p => p.name).join(', ')}`);
+  browserStaged = stageBrowserCopy(browser, browserOut);
+  console.log(`browser tool server staged in ${browserOut}: ${browser.packages.map(p => p.name).join(', ')} (${(browserStaged.bytes / 1048576).toFixed(1)} MiB)`);
 } else {
   const refusal = browserRefusal(browser, args);
   if (refusal) { console.error(refusal); process.exit(1); }
@@ -159,6 +158,7 @@ writeFileSync(join(out, 'BUNDLE.json'), JSON.stringify({
   bytes: total.bytes, files: total.files, entry: 'apps/cli/lib/bin.js', builtAt: new Date().toISOString(),
   patches,
   browser: browserBundleField(browser),
+  ...(browserStaged ? { browserDir: 'browser-mcp' } : {}),
   note: 'Pruned production install (pnpm deploy --prod). No package manager runs on the user\'s PC.',
 }, null, 2));
 

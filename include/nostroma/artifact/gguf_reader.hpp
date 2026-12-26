@@ -664,6 +664,22 @@ inline std::string check_architecture_qwen35moe(const GgufFile& g) {
     return {};
 }
 
+/// Nostra1's guard (docs/OWN_MODEL_DESIGN.md): every key the dense shape is read from must be present and numeric.
+inline std::string check_architecture_nostra1(const GgufFile& g) {
+    static const char* const keys[] = {
+        "nostra1.block_count", "nostra1.embedding_length", "nostra1.attention.head_count",
+        "nostra1.attention.head_count_kv", "nostra1.attention.key_length", "nostra1.attention.value_length",
+        "nostra1.feed_forward_length", "nostra1.context_length", "nostra1.rope.dimension_count",
+        "nostra1.rope.freq_base", "nostra1.attention.layer_norm_rms_epsilon",
+    };
+    for (const char* k : keys) {
+        const MetaValue* v = g.get(k);
+        if (!v) return std::string("missing ") + k;
+        if (!v->is_num()) return std::string(k) + " is not a number";
+    }
+    return {};
+}
+
 // ---- the model's geometry from its metadata, and the architecture guard (P1.S2).  The engine runs ONE
 // architecture, qwen4exp.  Its dimensions are read from the file (llama.cpp's key names under the arch prefix)
 // and then checked against the shape the kernels are compiled for (core/geometry.hpp), so a file of another
@@ -821,6 +837,43 @@ inline std::string read_geometry(const GgufFile& f, core::ModelGeometry& g) {
 /// take them at run time); the vocabulary is free because the head and the embedding take their tensors' shapes.
 inline std::string geometry_unsupported(const core::ModelGeometry& g) {
     const core::ModelGeometry& c = core::kCompiledGeometry;
+    if (g.family != c.family)
+        return std::string("the model is ") + model_family_title(g.family) + " (architecture '" +
+               model_family_arch(g.family) + "'), the kernels are compiled for " + model_family_title(c.family) +
+               " (architecture '" + model_family_arch(c.family) + "')";
+    if (g.family == ModelFamily::Nostra1) {
+        struct Pin {
+            const char* key;
+            int64_t core::ModelGeometry::*field;
+        };
+        const Pin pins[] = {
+            {"block_count", &core::ModelGeometry::n_layers},
+            {"embedding_length", &core::ModelGeometry::n_embd},
+            {"attention.head_count", &core::ModelGeometry::n_head},
+            {"attention.head_count_kv", &core::ModelGeometry::n_head_kv},
+            {"attention.key_length", &core::ModelGeometry::head_dim},
+            {"rope.dimension_count", &core::ModelGeometry::n_rot},
+            {"feed_forward_length", &core::ModelGeometry::n_ff},
+            {"context_length", &core::ModelGeometry::context_length},
+        };
+        for (const Pin& pin : pins)
+            if (g.*pin.field != c.*pin.field)
+                return std::string("nostra1.") + pin.key + " = " + std::to_string(g.*pin.field) +
+                       ", the kernels are compiled for " + std::to_string(c.*pin.field);
+        if (std::abs(g.rope_freq_base - c.rope_freq_base) > 1e-6 * c.rope_freq_base) {
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "nostra1.rope.freq_base = %g, the kernels are compiled for %g", g.rope_freq_base,
+                          c.rope_freq_base);
+            return buf;
+        }
+        if (std::abs(g.rms_eps - c.rms_eps) > 1e-6 * c.rms_eps) {
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "nostra1.attention.layer_norm_rms_epsilon = %g, the kernels are compiled for %g",
+                          g.rms_eps, c.rms_eps);
+            return buf;
+        }
+        return {};
+    }
     struct Pin {
         const char* key;
         int64_t core::ModelGeometry::*field;
@@ -869,6 +922,7 @@ inline std::string check_architecture(const GgufFile& f) {
     if (!arch) return "missing general.architecture";
     const ModelFamily family = model_family_from_arch(arch->s);
     if (family == ModelFamily::Qwen35Moe) return check_architecture_qwen35moe(f);
+    if (family == ModelFamily::Nostra1) return check_architecture_nostra1(f);
     core::ModelGeometry g;   // anything else is refused by name by read_geometry
     std::string err = read_geometry(f, g);
     if (err.empty()) err = geometry_unsupported(g);
@@ -880,7 +934,13 @@ inline std::string check_architecture(const GgufFile& f) {
 inline std::string check_engine_architecture(const GgufFile& g) {
     std::string err = check_architecture(g);
     if (!err.empty()) return err;
-    return model_family_not_supported(model_family(g));
+    const ModelFamily f = model_family(g);
+    if (core::kCompiledGeometry.family == ModelFamily::Nostra1) {   // a Nostra1 build runs its own shape only
+        if (f == ModelFamily::Nostra1) return {};
+        return std::string("this Nostroma build is compiled for Nostra1 (architecture 'nostra1'); the model is ") +
+               model_family_title(f) + " (architecture '" + model_family_arch(f) + "')";
+    }
+    return model_family_not_supported(f);
 }
 
 } // namespace nostroma

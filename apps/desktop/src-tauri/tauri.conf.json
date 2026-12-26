@@ -40,7 +40,7 @@
       "../../host/package.json": "host/package.json",
       "resources/node": "node",
       "resources/control": "control",
-      "resources/harness": "harness",
+      "resources/browser-mcp": "browser-mcp",
       "resources/engine-bundle": "engine-bundle"
     },
     "linux": {

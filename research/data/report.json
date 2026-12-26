@@ -1,0 +1,926 @@
+{
+  "schema": 1,
+  "task": "P4.2",
+  "date": "2026-12-25T09:39:52Z",
+  "source_row": "docs/OWN_MODEL_DATA.md: recorded sources (project snapshot + external snapshots)",
+  "policy": "permissive licenses only (docs/OWN_MODEL_DATA.md); per-file header filter; third_party/, vendor/, node_modules/ and testdata/ never read",
+  "rules": {
+    "max_file_bytes": 200000,
+    "min_file_chars": 100,
+    "shingle_lines": 5,
+    "jaccard": 0.8,
+    "heldout_per_mille": 50,
+    "extensions": {
+      ".py": "python",
+      ".pyi": "python",
+      ".mjs": "javascript",
+      ".js": "javascript",
+      ".cjs": "javascript",
+      ".jsx": "javascript",
+      ".ts": "typescript",
+      ".tsx": "typescript",
+      ".c": "c",
+      ".h": "c",
+      ".S": "assembly",
+      ".cpp": "cpp",
+      ".hpp": "cpp",
+      ".cc": "cpp",
+      ".cu": "cpp",
+      ".cuh": "cpp",
+      ".rs": "rust",
+      ".go": "go",
+      ".sh": "shell",
+      ".ps1": "powershell",
+      ".bat": "batch",
+      ".md": "markdown",
+      ".rst": "markdown",
+      ".json": "json",
+      ".toml": "toml",
+      ".yml": "yaml",
+      ".yaml": "yaml",
+      ".css": "css",
+      ".html": "html",
+      ".nix": "nix",
+      ".sql": "sql"
+    },
+    "exclude_parts": [
+      "/third_party/",
+      "/node_modules/",
+      "/vendor/",
+      "/testdata/",
+      "/bench/",
+      "/.git/",
+      "/.github/"
+    ],
+    "allowed_spdx": [
+      "0BSD",
+      "Apache-2.0",
+      "BSD-2-Clause",
+      "BSD-2-Clause-Patent",
+      "BSD-3-Clause",
+      "BSD-3-Clause-Clear",
+      "BSL-1.0",
+      "CC0-1.0",
+      "ISC",
+      "MIT",
+      "PSF-2.0",
+      "Python-2.0",
+      "Unlicense",
+      "Zlib"
+    ]
+  },
+  "sources": [
+    {
+      "id": "NOSTROMA-SRC-2026-12-24",
+      "license": "MIT (project-owned code)",
+      "commit": "a7bde6cf4c66d3ecd34ab800871afee85d94bbe7",
+      "tar_bytes": 205998080,
+      "snapshot_sha256": "b35168c07c81bc25d390b778eedb883c63d8c185702e8add90769a82d29c9a11"
+    },
+    {
+      "id": "CPYTHON-SRC",
+      "license": "PSF-2.0",
+      "tag": "v3.15.3",
+      "commit": "3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3",
+      "bytes": 34732581,
+      "sha256": "0b5aa12cf0166e778fb3968137d6232ab888371ba84384fa384e75aaa9d0c456"
+    },
+    {
+      "id": "GO-SRC",
+      "license": "BSD-3-Clause",
+      "tag": "go1.27.5",
+      "commit": "f5502b774a978526436e7e00b1ddcdd37467d183",
+      "bytes": 35617142,
+      "sha256": "359cc9d05bc3a54eb489dba637ca2152540888e54f350a5df6ca1d2caa823627"
+    },
+    {
+      "id": "RUST-SRC",
+      "license": "MIT OR Apache-2.0",
+      "tag": "1.101.0",
+      "commit": "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25",
+      "bytes": 40977243,
+      "sha256": "b1886a7b8f7abff53bde2aa0261c3b8a8786946b646d14845440698c16637e84"
+    },
+    {
+      "id": "RUST-CARGO-SRC",
+      "license": "MIT OR Apache-2.0",
+      "tag": "0.102.0",
+      "commit": "6b5fa4792519f6f5da5af5cc67d7f00ae8170532",
+      "bytes": 4519691,
+      "sha256": "51aa84df01b3b1a8dad3d1d0b5203dadf804736204c9415e8081f6a519f929e8"
+    },
+    {
+      "id": "RUST-STDARCH-SRC",
+      "license": "MIT OR Apache-2.0",
+      "tag": "0.0.4",
+      "commit": "5edacd9877358f18579d264ad9da65e8c69f9e92",
+      "bytes": 365627,
+      "sha256": "5c2a9686269d013407e3be671a6e148bdcb6034557302c7189224d7cecdbb83b"
+    },
+    {
+      "id": "FREEBSD-SRC",
+      "license": "BSD-3-Clause",
+      "tag": "release/15.2.0",
+      "commit": "188a89823921121b43c933fdee8060a1775d8dab",
+      "bytes": 340482741,
+      "sha256": "6762899c2b946ee2b42c25badf5631593657ce651b46ee3348f9aea493d49010"
+    },
+    {
+      "id": "PERMISSIVE-JS-EXPRESS",
+      "license": "MIT",
+      "tag": "v5.3.0",
+      "commit": "cf6722bf89a86905281d9160b6482e08166b5ef0",
+      "bytes": 133651,
+      "sha256": "9a5bd805f9045c1e724044e2d523ddbd1ce145fa4bec30cdbbb4067597ff18e6"
+    },
+    {
+      "id": "PERMISSIVE-JS-AXIOS",
+      "license": "MIT",
+      "tag": "v1.23.0",
+      "commit": "18688132587885a6e376057b1cf7daaffdeae9d0",
+      "bytes": 1780863,
+      "sha256": "f4db41e5dbf101c28f8bc36b7be3766b7b712a0de236c00814d11b2767f97daa"
+    },
+    {
+      "id": "PERMISSIVE-JS-LODASH",
+      "license": "MIT",
+      "tag": "4.18.1",
+      "commit": "cb0b9b9212521c08e3eafe7c8cb0af1b42b6649e",
+      "bytes": 895173,
+      "sha256": "812af209b42cbcbbc83cd2c477af940c24317a94df7589e5d412bddcb9dd4c36"
+    },
+    {
+      "id": "PERMISSIVE-JS-PREACT",
+      "license": "MIT",
+      "tag": "11.3.0",
+      "commit": "961992ede77efea32797e0ed466eca2e5b492773",
+      "bytes": 379543,
+      "sha256": "a1e44154247bcee555be69e53133a4499906ff87e09c85ba01618ebda137ea26"
+    },
+    {
+      "id": "PERMISSIVE-JS-VITE",
+      "license": "MIT",
+      "tag": "v8.4.6",
+      "commit": "b7d48ab6fa701064221b49f1fb1c4bd653b5af9b",
+      "bytes": 13328761,
+      "sha256": "09adec73b4721eadfa5b59236a34557c4ea3134caedcd62ace80fa13561fadf3"
+    },
+    {
+      "id": "PERMISSIVE-JS-TYPESCRIPT",
+      "license": "Apache-2.0",
+      "tag": "v7.1.2",
+      "commit": "715a8bf8d11b6ffac48be74167ea8caefa09e7a7",
+      "bytes": 28795208,
+      "sha256": "b99296e570919e70675a3bfbf3379fa0a69399c99ff89841e58342eeda6de5e4"
+    }
+  ],
+  "steps": [
+    {
+      "step": "select_and_clean",
+      "source": "NOSTROMA-SRC-2026-12-24",
+      "files_seen": 8433,
+      "not_selected": 5088,
+      "too_large_or_small": 22,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 9,
+      "empty_after_clean": 17,
+      "license_refused": 0,
+      "files_in_snapshot": 8433,
+      "kept": 3297,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "CPYTHON-SRC",
+      "tag": "v3.15.3",
+      "sha256": "0b5aa12cf0166e778fb3968137d6232ab888371ba84384fa384e75aaa9d0c456",
+      "files_seen": 5640,
+      "not_selected": 2063,
+      "too_large_or_small": 57,
+      "not_utf8": 3,
+      "generated": 12,
+      "minified": 2,
+      "empty_after_clean": 256,
+      "license_refused": 1,
+      "files_in_snapshot": 5640,
+      "kept": 3246,
+      "license_refused_reasons": {
+        "header names: LGPL": 1
+      }
+    },
+    {
+      "step": "select_and_clean",
+      "source": "GO-SRC",
+      "tag": "go1.27.5",
+      "sha256": "359cc9d05bc3a54eb489dba637ca2152540888e54f350a5df6ca1d2caa823627",
+      "files_seen": 15667,
+      "not_selected": 9636,
+      "too_large_or_small": 30,
+      "not_utf8": 0,
+      "generated": 534,
+      "minified": 1,
+      "empty_after_clean": 3,
+      "license_refused": 1,
+      "files_in_snapshot": 15667,
+      "kept": 5462,
+      "license_refused_reasons": {
+        "header names: GPL": 1
+      }
+    },
+    {
+      "step": "select_and_clean",
+      "source": "RUST-SRC",
+      "tag": "1.101.0",
+      "sha256": "b1886a7b8f7abff53bde2aa0261c3b8a8786946b646d14845440698c16637e84",
+      "files_seen": 64287,
+      "not_selected": 59170,
+      "too_large_or_small": 39,
+      "not_utf8": 0,
+      "generated": 7,
+      "minified": 0,
+      "empty_after_clean": 86,
+      "license_refused": 0,
+      "files_in_snapshot": 64287,
+      "kept": 4985,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "RUST-CARGO-SRC",
+      "tag": "0.102.0",
+      "sha256": "51aa84df01b3b1a8dad3d1d0b5203dadf804736204c9415e8081f6a519f929e8",
+      "files_seen": 2957,
+      "not_selected": 2691,
+      "too_large_or_small": 0,
+      "not_utf8": 0,
+      "generated": 1,
+      "minified": 0,
+      "empty_after_clean": 1,
+      "license_refused": 0,
+      "files_in_snapshot": 2957,
+      "kept": 264,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "RUST-STDARCH-SRC",
+      "tag": "0.0.4",
+      "sha256": "5c2a9686269d013407e3be671a6e148bdcb6034557302c7189224d7cecdbb83b",
+      "files_seen": 122,
+      "not_selected": 33,
+      "too_large_or_small": 0,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 0,
+      "empty_after_clean": 2,
+      "license_refused": 0,
+      "files_in_snapshot": 122,
+      "kept": 87,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "FREEBSD-SRC",
+      "tag": "release/15.2.0",
+      "sha256": "6762899c2b946ee2b42c25badf5631593657ce651b46ee3348f9aea493d49010",
+      "files_seen": 110879,
+      "not_selected": 85253,
+      "too_large_or_small": 175,
+      "not_utf8": 26,
+      "generated": 77,
+      "minified": 1,
+      "empty_after_clean": 273,
+      "license_refused": 3279,
+      "files_in_snapshot": 110879,
+      "kept": 21795,
+      "license_refused_reasons": {
+        "spdx refused: GPL-2.0": 901,
+        "spdx refused: CDDL-1.0": 759,
+        "spdx refused: BSD-4-Clause": 388,
+        "spdx refused: GPL-2.0-only": 311,
+        "header names: GPL": 258,
+        "header names: GNU General Public License": 173,
+        "spdx refused: GPL-2.0-or-later": 110,
+        "spdx refused: GPL-2.0+": 68,
+        "header names: gpl": 48,
+        "spdx refused: BSD-2-Clause-FreeBSD": 37,
+        "spdx refused: GPL-2.0 or Linux-OpenIB": 33,
+        "spdx refused: MIT-CMU": 27,
+        "spdx refused: (BSD-3-Clause AND MIT-CMU)": 15,
+        "spdx refused: Beerware": 15,
+        "spdx refused: BSD-1-Clause": 14,
+        "spdx refused: CDDL 1.0": 11,
+        "spdx refused: BSD-4-Clause AND BSD-2-Clause": 10,
+        "spdx refused: GPL-2.0 OR Linux-OpenIB": 10,
+        "header names: non-commercial": 9,
+        "spdx refused: GPL-2.0-only or BSD-2-Clause": 8,
+        "spdx refused: BSD-2-Clause AND BSD-4-Clause": 7,
+        "spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain": 7,
+        "header names: NON-COMMERCIAL": 6,
+        "spdx refused: (GPL-2.0)": 6,
+        "spdx refused: RSA-MD": 6,
+        "spdx refused: (BSD-2-Clause AND BSD-4-Clause)": 4,
+        "spdx refused: (BSD-4-Clause AND MIT-CMU)": 4,
+        "spdx refused: (GPL-2.0+ OR X11)": 3,
+        "spdx refused: BSD-4-Clause AND BSD-3-Clause": 3,
+        "spdx refused: BSD-4.3TAHOE": 3,
+        "spdx refused: Brian-Gladman-3-Clause": 3,
+        "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 2,
+        "spdx refused: (BSD-4-Clause AND BSD-2-Clause)": 2,
+        "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-2-Clause)": 1,
+        "spdx refused: (BSD-2-Clause AND BSD-1-Clause)": 1,
+        "spdx refused: (BSD-2-Clause AND Beerware)": 1,
+        "spdx refused: (BSD-2-Clause AND RSA-MD)": 1,
+        "spdx refused: (BSD-3-Clause AND Beerware)": 1,
+        "spdx refused: (Beerware AND BSD-3-Clause)": 1,
+        "spdx refused: (GPL-2.0 OR Linux-OpenIB)": 1,
+        "spdx refused: (GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 1,
+        "spdx refused: (GPL-2.0-only)": 1,
+        "spdx refused: (GPL-2.0-or-later)": 1,
+        "spdx refused: BSD-2-Clause-NetBSD": 1,
+        "spdx refused: BSD-3-Clause AND BSD-4-Clause": 1,
+        "spdx refused: Caldera-no-preamble AND BSD-3-Clause": 1,
+        "spdx refused: FreeBSD-2-Clause": 1,
+        "spdx refused: GPL-2.0 WITH Linux-syscall-note": 1,
+        "spdx refused: GPL-2.0-only OR X11": 1,
+        "spdx refused: GPL-2.0-only WITH Linux-syscall-note": 1,
+        "spdx refused: ISC AND BSD-4-Clause": 1
+      }
+    },
+    {
+      "step": "select_and_clean",
+      "source": "PERMISSIVE-JS-EXPRESS",
+      "tag": "v5.3.0",
+      "sha256": "9a5bd805f9045c1e724044e2d523ddbd1ce145fa4bec30cdbbb4067597ff18e6",
+      "files_seen": 214,
+      "not_selected": 55,
+      "too_large_or_small": 0,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 0,
+      "empty_after_clean": 11,
+      "license_refused": 0,
+      "files_in_snapshot": 214,
+      "kept": 148,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "PERMISSIVE-JS-AXIOS",
+      "tag": "v1.23.0",
+      "sha256": "f4db41e5dbf101c28f8bc36b7be3766b7b712a0de236c00814d11b2767f97daa",
+      "files_seen": 538,
+      "not_selected": 456,
+      "too_large_or_small": 0,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 0,
+      "empty_after_clean": 7,
+      "license_refused": 0,
+      "files_in_snapshot": 538,
+      "kept": 75,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "PERMISSIVE-JS-LODASH",
+      "tag": "4.18.1",
+      "sha256": "812af209b42cbcbbc83cd2c477af940c24317a94df7589e5d412bddcb9dd4c36",
+      "files_seen": 160,
+      "not_selected": 112,
+      "too_large_or_small": 5,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 3,
+      "empty_after_clean": 0,
+      "license_refused": 0,
+      "files_in_snapshot": 160,
+      "kept": 40,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "PERMISSIVE-JS-PREACT",
+      "tag": "11.3.0",
+      "sha256": "a1e44154247bcee555be69e53133a4499906ff87e09c85ba01618ebda137ea26",
+      "files_seen": 309,
+      "not_selected": 107,
+      "too_large_or_small": 0,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 0,
+      "empty_after_clean": 10,
+      "license_refused": 0,
+      "files_in_snapshot": 309,
+      "kept": 192,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "PERMISSIVE-JS-VITE",
+      "tag": "v8.4.6",
+      "sha256": "09adec73b4721eadfa5b59236a34557c4ea3134caedcd62ace80fa13561fadf3",
+      "files_seen": 3066,
+      "not_selected": 2305,
+      "too_large_or_small": 1,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 0,
+      "empty_after_clean": 255,
+      "license_refused": 0,
+      "files_in_snapshot": 3066,
+      "kept": 505,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "select_and_clean",
+      "source": "PERMISSIVE-JS-TYPESCRIPT",
+      "tag": "v7.1.2",
+      "sha256": "b99296e570919e70675a3bfbf3379fa0a69399c99ff89841e58342eeda6de5e4",
+      "files_seen": 69771,
+      "not_selected": 64095,
+      "too_large_or_small": 38,
+      "not_utf8": 0,
+      "generated": 129,
+      "minified": 0,
+      "empty_after_clean": 9,
+      "license_refused": 0,
+      "files_in_snapshot": 69771,
+      "kept": 5500,
+      "license_refused_reasons": {}
+    },
+    {
+      "step": "exact_dedup",
+      "kept": 45318,
+      "dropped": 278,
+      "examples": [
+        {
+          "path": "NOSTROMA-SRC-2026-12-24/serve/web/components.css",
+          "same_as": "NOSTROMA-SRC-2026-12-24/apps/host/src/styles/nostroma/components.css"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_importlib/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_importlib/builtin/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_importlib/extension/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_importlib/frozen/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_importlib/import_/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_importlib/source/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_inspect/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_future_stmt/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_pathlib/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_profiling/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_doctest/__init__.py"
+        }
+      ]
+    },
+    {
+      "step": "near_dedup",
+      "threshold_jaccard": 0.8,
+      "shingle_lines": 5,
+      "candidate_pairs": 58858,
+      "method": "MinHash 16 minima, 4 bands of 4, then exact Jaccard on members",
+      "kept": 45161,
+      "dropped": 157,
+      "examples": [
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/cp1140.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/cp037.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/cp866.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/cp1125.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/cp858.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/cp850.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/iso8859_9.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/iso8859_1.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/tis_620.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/iso8859_11.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/mac_roman.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/mac_iceland.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/encodings/mac_turkish.py",
+          "same_as": "CPYTHON-SRC/Lib/encodings/mac_iceland.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_future_stmt/__init__.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_ast/__init__.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_dataclasses/dataclass_module_1_str.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_dataclasses/dataclass_module_1.py"
+        },
+        {
+          "path": "CPYTHON-SRC/Lib/test/test_dataclasses/dataclass_module_2_str.py",
+          "same_as": "CPYTHON-SRC/Lib/test/test_dataclasses/dataclass_module_2.py"
+        }
+      ]
+    },
+    {
+      "step": "split",
+      "heldout_per_mille": 50,
+      "train_files": 42863,
+      "heldout_files": 2298,
+      "train_chars": 445871674,
+      "heldout_chars": 24735747
+    }
+  ],
+  "license_refused_by_source": {
+    "CPYTHON-SRC": {
+      "header names: LGPL": 1
+    },
+    "GO-SRC": {
+      "header names: GPL": 1
+    },
+    "FREEBSD-SRC": {
+      "spdx refused: GPL-2.0": 901,
+      "spdx refused: CDDL-1.0": 759,
+      "spdx refused: BSD-4-Clause": 388,
+      "spdx refused: GPL-2.0-only": 311,
+      "header names: GPL": 258,
+      "header names: GNU General Public License": 173,
+      "spdx refused: GPL-2.0-or-later": 110,
+      "spdx refused: GPL-2.0+": 68,
+      "header names: gpl": 48,
+      "spdx refused: BSD-2-Clause-FreeBSD": 37,
+      "spdx refused: GPL-2.0 or Linux-OpenIB": 33,
+      "spdx refused: MIT-CMU": 27,
+      "spdx refused: (BSD-3-Clause AND MIT-CMU)": 15,
+      "spdx refused: Beerware": 15,
+      "spdx refused: BSD-1-Clause": 14,
+      "spdx refused: CDDL 1.0": 11,
+      "spdx refused: BSD-4-Clause AND BSD-2-Clause": 10,
+      "spdx refused: GPL-2.0 OR Linux-OpenIB": 10,
+      "header names: non-commercial": 9,
+      "spdx refused: GPL-2.0-only or BSD-2-Clause": 8,
+      "spdx refused: BSD-2-Clause AND BSD-4-Clause": 7,
+      "spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain": 7,
+      "header names: NON-COMMERCIAL": 6,
+      "spdx refused: (GPL-2.0)": 6,
+      "spdx refused: RSA-MD": 6,
+      "spdx refused: (BSD-2-Clause AND BSD-4-Clause)": 4,
+      "spdx refused: (BSD-4-Clause AND MIT-CMU)": 4,
+      "spdx refused: (GPL-2.0+ OR X11)": 3,
+      "spdx refused: BSD-4-Clause AND BSD-3-Clause": 3,
+      "spdx refused: BSD-4.3TAHOE": 3,
+      "spdx refused: Brian-Gladman-3-Clause": 3,
+      "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 2,
+      "spdx refused: (BSD-4-Clause AND BSD-2-Clause)": 2,
+      "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-2-Clause)": 1,
+      "spdx refused: (BSD-2-Clause AND BSD-1-Clause)": 1,
+      "spdx refused: (BSD-2-Clause AND Beerware)": 1,
+      "spdx refused: (BSD-2-Clause AND RSA-MD)": 1,
+      "spdx refused: (BSD-3-Clause AND Beerware)": 1,
+      "spdx refused: (Beerware AND BSD-3-Clause)": 1,
+      "spdx refused: (GPL-2.0 OR Linux-OpenIB)": 1,
+      "spdx refused: (GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 1,
+      "spdx refused: (GPL-2.0-only)": 1,
+      "spdx refused: (GPL-2.0-or-later)": 1,
+      "spdx refused: BSD-2-Clause-NetBSD": 1,
+      "spdx refused: BSD-3-Clause AND BSD-4-Clause": 1,
+      "spdx refused: Caldera-no-preamble AND BSD-3-Clause": 1,
+      "spdx refused: FreeBSD-2-Clause": 1,
+      "spdx refused: GPL-2.0 WITH Linux-syscall-note": 1,
+      "spdx refused: GPL-2.0-only OR X11": 1,
+      "spdx refused: GPL-2.0-only WITH Linux-syscall-note": 1,
+      "spdx refused: ISC AND BSD-4-Clause": 1
+    }
+  },
+  "license_refused_by_reason": {
+    "spdx refused: GPL-2.0": 901,
+    "spdx refused: CDDL-1.0": 759,
+    "spdx refused: BSD-4-Clause": 388,
+    "spdx refused: GPL-2.0-only": 311,
+    "header names: GPL": 259,
+    "header names: GNU General Public License": 173,
+    "spdx refused: GPL-2.0-or-later": 110,
+    "spdx refused: GPL-2.0+": 68,
+    "header names: gpl": 48,
+    "spdx refused: BSD-2-Clause-FreeBSD": 37,
+    "spdx refused: GPL-2.0 or Linux-OpenIB": 33,
+    "spdx refused: MIT-CMU": 27,
+    "spdx refused: (BSD-3-Clause AND MIT-CMU)": 15,
+    "spdx refused: Beerware": 15,
+    "spdx refused: BSD-1-Clause": 14,
+    "spdx refused: CDDL 1.0": 11,
+    "spdx refused: BSD-4-Clause AND BSD-2-Clause": 10,
+    "spdx refused: GPL-2.0 OR Linux-OpenIB": 10,
+    "header names: non-commercial": 9,
+    "spdx refused: GPL-2.0-only or BSD-2-Clause": 8,
+    "spdx refused: BSD-2-Clause AND BSD-4-Clause": 7,
+    "spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain": 7,
+    "header names: NON-COMMERCIAL": 6,
+    "spdx refused: (GPL-2.0)": 6,
+    "spdx refused: RSA-MD": 6,
+    "spdx refused: (BSD-2-Clause AND BSD-4-Clause)": 4,
+    "spdx refused: (BSD-4-Clause AND MIT-CMU)": 4,
+    "spdx refused: (GPL-2.0+ OR X11)": 3,
+    "spdx refused: BSD-4-Clause AND BSD-3-Clause": 3,
+    "spdx refused: BSD-4.3TAHOE": 3,
+    "spdx refused: Brian-Gladman-3-Clause": 3,
+    "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 2,
+    "spdx refused: (BSD-4-Clause AND BSD-2-Clause)": 2,
+    "header names: LGPL": 1,
+    "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-2-Clause)": 1,
+    "spdx refused: (BSD-2-Clause AND BSD-1-Clause)": 1,
+    "spdx refused: (BSD-2-Clause AND Beerware)": 1,
+    "spdx refused: (BSD-2-Clause AND RSA-MD)": 1,
+    "spdx refused: (BSD-3-Clause AND Beerware)": 1,
+    "spdx refused: (Beerware AND BSD-3-Clause)": 1,
+    "spdx refused: (GPL-2.0 OR Linux-OpenIB)": 1,
+    "spdx refused: (GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 1,
+    "spdx refused: (GPL-2.0-only)": 1,
+    "spdx refused: (GPL-2.0-or-later)": 1,
+    "spdx refused: BSD-2-Clause-NetBSD": 1,
+    "spdx refused: BSD-3-Clause AND BSD-4-Clause": 1,
+    "spdx refused: Caldera-no-preamble AND BSD-3-Clause": 1,
+    "spdx refused: FreeBSD-2-Clause": 1,
+    "spdx refused: GPL-2.0 WITH Linux-syscall-note": 1,
+    "spdx refused: GPL-2.0-only OR X11": 1,
+    "spdx refused: GPL-2.0-only WITH Linux-syscall-note": 1,
+    "spdx refused: ISC AND BSD-4-Clause": 1
+  },
+  "license_refused_examples": [
+    {
+      "source": "CPYTHON-SRC",
+      "path": "Tools/build/generate_sbom.py",
+      "why": "header names: LGPL"
+    },
+    {
+      "source": "GO-SRC",
+      "path": "src/hash/crc32/gen_const_ppc64le.go",
+      "why": "header names: GPL"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "bin/chio/chio.c",
+      "why": "spdx refused: BSD-4-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "bin/chio/defs.h",
+      "why": "spdx refused: BSD-4-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "bin/chio/pathnames.h",
+      "why": "spdx refused: BSD-4-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/amd64/crt.h",
+      "why": "spdx refused: BSD-1-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/arm/crt1_c.c",
+      "why": "spdx refused: BSD-4-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/common/crtbegin.c",
+      "why": "spdx refused: BSD-1-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/common/crtend.c",
+      "why": "spdx refused: BSD-1-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/common/notes.h",
+      "why": "spdx refused: BSD-1-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/i386/crt.h",
+      "why": "spdx refused: BSD-1-Clause"
+    },
+    {
+      "source": "FREEBSD-SRC",
+      "path": "lib/csu/powerpc/crt.h",
+      "why": "spdx refused: BSD-1-Clause"
+    }
+  ],
+  "by_language": {
+    "c": {
+      "train_files": 17048,
+      "heldout_files": 921,
+      "train_chars": 230485911,
+      "heldout_chars": 12859496
+    },
+    "markdown": {
+      "train_files": 754,
+      "heldout_files": 46,
+      "train_chars": 3010524,
+      "heldout_chars": 241511
+    },
+    "python": {
+      "train_files": 2917,
+      "heldout_files": 138,
+      "train_chars": 46871226,
+      "heldout_chars": 2181703
+    },
+    "html": {
+      "train_files": 34,
+      "heldout_files": 2,
+      "train_chars": 307555,
+      "heldout_chars": 445
+    },
+    "batch": {
+      "train_files": 26,
+      "heldout_files": 2,
+      "train_chars": 60086,
+      "heldout_chars": 835
+    },
+    "css": {
+      "train_files": 36,
+      "heldout_files": 3,
+      "train_chars": 694390,
+      "heldout_chars": 12390
+    },
+    "javascript": {
+      "train_files": 1132,
+      "heldout_files": 56,
+      "train_chars": 9278161,
+      "heldout_chars": 425784
+    },
+    "shell": {
+      "train_files": 395,
+      "heldout_files": 14,
+      "train_chars": 1658958,
+      "heldout_chars": 100097
+    },
+    "toml": {
+      "train_files": 160,
+      "heldout_files": 6,
+      "train_chars": 137802,
+      "heldout_chars": 6167
+    },
+    "json": {
+      "train_files": 722,
+      "heldout_files": 43,
+      "train_chars": 9087456,
+      "heldout_chars": 655124
+    },
+    "powershell": {
+      "train_files": 8,
+      "heldout_files": 0,
+      "train_chars": 26699,
+      "heldout_chars": 0
+    },
+    "cpp": {
+      "train_files": 924,
+      "heldout_files": 52,
+      "train_chars": 11961125,
+      "heldout_chars": 471526
+    },
+    "yaml": {
+      "train_files": 3658,
+      "heldout_files": 219,
+      "train_chars": 10414279,
+      "heldout_chars": 622857
+    },
+    "go": {
+      "train_files": 9939,
+      "heldout_files": 525,
+      "train_chars": 57336539,
+      "heldout_chars": 3577140
+    },
+    "text": {
+      "train_files": 1,
+      "heldout_files": 0,
+      "train_chars": 1097,
+      "heldout_chars": 0
+    },
+    "typescript": {
+      "train_files": 840,
+      "heldout_files": 35,
+      "train_chars": 7515213,
+      "heldout_chars": 218816
+    },
+    "rust": {
+      "train_files": 4269,
+      "heldout_files": 236,
+      "train_chars": 57024653,
+      "heldout_chars": 3361856
+    }
+  },
+  "by_source": {
+    "CPYTHON-SRC": {
+      "train_files": 3050,
+      "heldout_files": 164,
+      "train_chars": 54901776,
+      "heldout_chars": 2810027
+    },
+    "FREEBSD-SRC": {
+      "train_files": 20404,
+      "heldout_files": 1108,
+      "train_chars": 231165909,
+      "heldout_chars": 12883096
+    },
+    "GO-SRC": {
+      "train_files": 5138,
+      "heldout_files": 277,
+      "train_chars": 42588872,
+      "heldout_chars": 2691970
+    },
+    "NOSTROMA-SRC-2026-12-24": {
+      "train_files": 3144,
+      "heldout_files": 152,
+      "train_chars": 35130323,
+      "heldout_chars": 1568431
+    },
+    "PERMISSIVE-JS-AXIOS": {
+      "train_files": 69,
+      "heldout_files": 6,
+      "train_chars": 348618,
+      "heldout_chars": 124172
+    },
+    "PERMISSIVE-JS-EXPRESS": {
+      "train_files": 138,
+      "heldout_files": 10,
+      "train_chars": 651275,
+      "heldout_chars": 35263
+    },
+    "PERMISSIVE-JS-LODASH": {
+      "train_files": 37,
+      "heldout_files": 2,
+      "train_chars": 394220,
+      "heldout_chars": 1097
+    },
+    "PERMISSIVE-JS-PREACT": {
+      "train_files": 180,
+      "heldout_files": 11,
+      "train_chars": 1349438,
+      "heldout_chars": 104928
+    },
+    "PERMISSIVE-JS-TYPESCRIPT": {
+      "train_files": 5223,
+      "heldout_files": 268,
+      "train_chars": 17987811,
+      "heldout_chars": 996764
+    },
+    "PERMISSIVE-JS-VITE": {
+      "train_files": 442,
+      "heldout_files": 20,
+      "train_chars": 3019399,
+      "heldout_chars": 102374
+    },
+    "RUST-CARGO-SRC": {
+      "train_files": 255,
+      "heldout_files": 9,
+      "train_chars": 3708709,
+      "heldout_chars": 259693
+    },
+    "RUST-SRC": {
+      "train_files": 4702,
+      "heldout_files": 265,
+      "train_chars": 53704170,
+      "heldout_chars": 3106409
+    },
+    "RUST-STDARCH-SRC": {
+      "train_files": 81,
+      "heldout_files": 6,
+      "train_chars": 921154,
+      "heldout_chars": 51523
+    }
+  },
+  "outputs": {
+    "train": "research\\data\\out\\train.jsonl",
+    "heldout": "research\\data\\out\\heldout.jsonl"
+  },
+  "note": "Counts are measured by this script on the named snapshots. Token counts are added by token_report.py with the 32,768 tokenizer."
+}

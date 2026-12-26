@@ -373,7 +373,7 @@ test('#4783 the composer acts on the choice, the default keeps today\'s behaviou
   assert.match(chat, /if \(!session \|\| !parkedReady\(session\.id, activeId, streaming, parked\?\.length \?\? 0\)\)\s*return;\s*const next = takeParked\(session\.id\);/);
   const storage = src('lib/store-storage.ts');
   assert.match(storage, /whileBusy: validWhileBusy\(parsed\.whileBusy\) \? parsed\.whileBusy : 'wait'/, 'an old or invalid saved value reads as Wait');
-  assert.match(storage, /\n  whileBusy: 'wait',\n/);
+  assert.match(storage, /\n {2}whileBusy: 'wait',\n/);
   assert.match(src('screens/Settings.tsx'), /setWhileBusy\(value as typeof prefs\.whileBusy\)/);
 });
 

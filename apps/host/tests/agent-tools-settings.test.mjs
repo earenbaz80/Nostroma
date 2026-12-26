@@ -18,7 +18,7 @@ import { buildProfile, CUSTOM_TOOLS_SCRIPT } from '../server/agent/profile.mjs';
 import { standardPreset } from '../server/agent/preset.mjs';
 import { TOOL_GROUPS } from '../server/agent/tools-catalog.mjs';
 import { createAgentTools } from '../server/agent/tools-settings.mjs';
-import { findBrowser, browserCandidates, findPlaywrightMcp } from '../server/agent/browser-probe.mjs';
+import { findBrowser, browserCandidates, findPlaywrightMcp, resolveBrowserMcp } from '../server/agent/browser-probe.mjs';
 import { manualDecision, planDecision } from '../server/agent/plugins/nostroma-gate.mjs';
 import { createDuckDuckGoSearch, looksBlocked, parseHtmlResults, parseLiteResults, realUrl, BLOCKED_MESSAGE } from '../server/web-search-ddg.mjs';
 import { createExaSearch, createPerplexitySearch } from '../server/web-search-keyed.mjs';
@@ -460,9 +460,9 @@ test('browser: the tool server is found in the agent component; the screen can s
 });
 
 const browserNow = findBrowser();
-const playwrightCli = HARNESS ? findPlaywrightMcp(HARNESS) : null;
+const playwrightCli = resolveBrowserMcp({ harnessDir: HARNESS || null });
 // Opt-in: it starts a real (headless) Chrome, which a test run must not do on someone's PC unasked.
-const browserSkip = process.env.NOSTROMA_TEST_BROWSER !== '1' ? 'starts a real browser: set NOSTROMA_TEST_BROWSER=1' : skip || !browserNow.found || !playwrightCli ? 'needs NOSTROMA_HARNESS_DIR with the browser tool server and Chrome or Edge on this computer' : false;
+const browserSkip = process.env.NOSTROMA_TEST_BROWSER !== '1' ? 'starts a real browser: set NOSTROMA_TEST_BROWSER=1' : skip || !browserNow.found || !playwrightCli ? 'needs the staged browser tool server and Chrome or Edge on this computer' : false;
 
 test('real browser: the assistant opens a local page in the person\'s Chrome or Edge and reads it; Manual asks before opening it, Plan refuses', { skip: browserSkip, timeout: 240000 }, async (t) => {
   const http = await import('node:http');

@@ -16,6 +16,7 @@ import {
   CYCLE_STEER_TEXT,
   REPEAT_STOP_TEXT,
 } from '../server/agent/own-loop.mjs';
+import { LoopGuard } from '../server/agent/own-guardrails.mjs';
 import {
   RESULT_LIMIT,
   PREVIEW_CHARS,
@@ -58,6 +59,15 @@ const writeDefinition = execute => ({
     type: 'object',
     properties: { file_path: { type: 'string' }, content: { type: 'string' } },
     required: ['file_path', 'content'],
+  },
+  execute,
+});
+const editDefinition = execute => ({
+  name: 'edit', group: 'files', description: 'Edit one test file.',
+  parameters: {
+    type: 'object',
+    properties: { file_path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' } },
+    required: ['file_path', 'old_string', 'new_string'],
   },
   execute,
 });
@@ -355,6 +365,24 @@ test('own budget: displayed arguments, pending reasons and card results are reda
   assert.equal(JSON.stringify(pendingRun.frames).includes(token), false);
 });
 
+test('own guard: local replayReads returns a small read once, then the repeat hint adds file names', () => {
+  const guard = new LoopGuard({ replayReads: true, repeatHint: 'Files in this folder: a.js, b.js.' });
+  const prepared = { ok: true, args: { file_path: 'a.js' } };
+  const original = '{"ok":true,"content":"export const a = 1;"}';
+  assert.equal(guard.beforeRound([{ id: 'c1', name: 'read', prepared }]).action, 'run');
+  guard.afterCall({ id: 'c1', name: 'read', prepared, result: original });
+  guard.commitRound();
+  const replay = guard.beforeRound([{ id: 'c2', name: 'read', prepared }]);
+  assert.equal(replay.action, 'steer');
+  assert.equal(replay.results.get('c2'), original, 'the first repeat gets the earlier content again');
+  guard.commitRound();
+  const steered = guard.beforeRound([{ id: 'c3', name: 'read', prepared }]);
+  assert.equal(steered.action, 'steer');
+  assert.ok(steered.results.get('c3').includes('Files in this folder: a.js, b.js.'), 'the steer names the workspace files');
+  guard.commitRound();
+  assert.equal(guard.beforeRound([{ id: 'c4', name: 'read', prepared }]).action, 'stop');
+});
+
 test('own guard: repeated identical calls get a steer, then the turn ends with a plain explanation', async t => {
   let executed = 0;
   const definitions = [readDefinition(async () => { executed += 1; return { ok: true, content: 'same' }; })];
@@ -382,6 +410,65 @@ test('own guard: repeated identical calls get a steer, then the turn ends with a
   assert.equal(dones.length, 1);
   assert.equal(dones[0].finishReason, 'stop');
   assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
+});
+
+test('own guard: a repeated read in the same reply does not discard a write or edit', async t => {
+  const writes = [];
+  const definitions = [
+    readDefinition(async () => ({ ok: true, content: 'first' })),
+    writeDefinition(async args => { writes.push(args.content); return { ok: true, path: args.file_path }; }),
+  ];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'r1', name: 'read', arguments: '{"file_path":"a.txt"}' }] };
+    if (requests.length === 2) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [
+          { id: 'r2', name: 'read', arguments: '{"file_path":"a.txt"}' },
+          { id: 'w1', name: 'write', arguments: '{"file_path":"a.txt","content":"second"}' },
+        ],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-steer-write', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.deepEqual(writes, ['second'], 'the write in the same reply runs even when a read repeats');
+  const toolMessages = requests[2].filter(message => message.role === 'tool');
+  assert.equal(toolMessages.length, 3, 'the first read, the steered repeat and the write');
+  assert.equal(toolMessages[1].content.includes(REPEAT_STEER_TEXT), true, 'only the repeated read is steered');
+  assert.match(toolMessages[2].content, /"ok":true/);
+  const cards = frames.filter(frame => frame.type === 'agent-tool').map(frame => frame.tool);
+  assert.equal(cards.some(card => card.name === 'write' && card.state === 'done' && card.result.includes('"ok":true')), true);
+});
+
+test('own guard: a fresh call in a reply with a repeated call still runs', async t => {
+  const reads = [];
+  const definitions = [readDefinition(async args => { reads.push(args.file_path); return { ok: true, content: `data:${args.file_path}` }; })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'a1', name: 'read', arguments: '{"file_path":"a.txt"}' }] };
+    if (requests.length === 2) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [
+          { id: 'a2', name: 'read', arguments: '{"file_path":"a.txt"}' },
+          { id: 'b1', name: 'read', arguments: '{"file_path":"b.txt"}' },
+        ],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-steer-fresh', message: 'go', workspacePath: dataDir, onFrame: () => {} });
+  assert.deepEqual(reads, ['a.txt', 'b.txt'], 'the repeated read is skipped; the fresh read runs');
+  const toolMessages = requests[2].filter(message => message.role === 'tool');
+  assert.equal(toolMessages.length, 3, 'the first read, the steered repeat and the fresh read');
+  assert.equal(toolMessages[1].content.includes(REPEAT_STEER_TEXT), true);
+  assert.match(toolMessages[2].content, /data:b\.txt/);
 });
 
 test('own guard: a successful mutation resets the guard so A, B(write), A runs again', async t => {
@@ -487,4 +574,77 @@ test('own guard: a simple A -> B -> A cycle gets steers and a bounded stop', asy
   assert.equal(doneCards.filter(card => card.result === CYCLE_STEER_TEXT).length, 2);
   assert.match(frames.filter(frame => frame.type === 'delta').map(frame => frame.text).join(''), /kept repeating the same tool calls/);
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own guard: a read after a failed edit returns the file once, then repeats are steered again', async t => {
+  const readCalls = [];
+  const definitions = [
+    readDefinition(async args => {
+      readCalls.push(args.file_path);
+      return { ok: true, content: 'line one' };
+    }),
+    editDefinition(async () => ({ ok: false, error: { code: 'edit_no_match', message: 'The text to replace was not found.' } })),
+  ];
+  const steps = [
+    [{ id: 'r1', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+    [{ id: 'e1', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) }],
+    [{ id: 'r2', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+    [{ id: 'r3', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+  ];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    const toolCalls = steps[requests.length - 1];
+    if (toolCalls) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls };
+    return { content: 'done', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-reread', message: 'go', workspacePath: dataDir, mode: 'bypass' });
+  assert.deepEqual(readCalls, ['a.txt', 'a.txt'], 'the retry read runs once; the next repeat does not run');
+  const lastTools = requests.at(-1).filter(message => message.role === 'tool');
+  const reread = lastTools.find(message => message.tool_call_id === 'r2');
+  assert.ok(reread.content.includes('line one'), 'the retry read returns the real file content');
+  assert.doesNotMatch(reread.content, /repeating a cycle/);
+  const repeated = lastTools.find(message => message.tool_call_id === 'r3');
+  assert.ok(repeated.content.includes(REPEAT_STEER_TEXT), 'a second retry read is steered again');
+});
+
+test('own guard: a failed edit is steered when repeated and grants only one free reread', async t => {
+  const readCalls = [];
+  const editCalls = [];
+  const definitions = [
+    readDefinition(async args => {
+      readCalls.push(args.file_path);
+      return { ok: true, content: 'line one' };
+    }),
+    editDefinition(async args => {
+      editCalls.push(args.old_string);
+      return { ok: false, error: { code: 'edit_no_match', message: 'The text to replace was not found.' } };
+    }),
+  ];
+  const badEdit = [{ id: 'e', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) }];
+  const readAndEdit = [
+    { id: 'r', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) },
+    { id: 'e2', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) },
+  ];
+  const steps = [
+    [{ id: 'r1', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+    badEdit,
+    readAndEdit,
+    [{ id: 'r2', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }, { id: 'e3', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) }],
+  ];
+  let request = 0;
+  const stream = async () => {
+    const calls = steps[request];
+    request += 1;
+    if (calls) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: calls };
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-failed-edit', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(editCalls.length, 1, 'the same failed edit runs only once');
+  assert.deepEqual(readCalls, ['a.txt', 'a.txt'], 'one free reread after the failed edit, then repeats are steered');
+  const steeredEdit = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done' && frame.tool.name === 'edit' && /already failed/.test(frame.tool.result ?? ''));
+  assert.ok(steeredEdit.length >= 1, 'a repeated failed edit gets a clear steer instead of running');
+  assert.match(steeredEdit[0].tool.result, /shorter old_string/);
 });

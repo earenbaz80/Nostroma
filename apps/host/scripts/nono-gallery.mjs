@@ -513,7 +513,7 @@ const BASE_PAINT = 'var(--nono-eye, var(--ns-white))';
 const MOODS = ['idle', 'curious', 'thinking', 'waiting', 'done', 'happy', 'oops', 'sad', 'annoyed'];
 
 async function shapes(page) {
-  const read = await page.evaluate(({ shapes, moods, scales, paints, basePaint }) => {
+  const read = await page.evaluate(({ shapes, moods, paints, basePaint }) => {
     const eyesOf = (nono) => [...nono.querySelectorAll('.nono__eye')];
     /* A declaration resolved by the page itself, inside the face it belongs to:
        a token defined on `.nono` or on the theme root reads the same way the
@@ -1189,7 +1189,7 @@ try {
     }, index);
     if (!(slowest > 0)) fail(`"${mood}" declares no animation, so its tap has no loop to time against`);
     const ended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: Math.max(6000, Math.ceil(slowest) * 3) }).then(() => true, () => false);
-    const timed = await touch.evaluate((at) => window.__nonoLook ?? null);
+    const timed = await touch.evaluate(() => window.__nonoLook ?? null);
     const lasted = Math.round((timed?.ended ?? 0) - (timed?.asked ?? 0));
     if (!ended) fail(`"${mood}" keeps looking after the tap's breath should have ended`);
     else if (lasted + 100 < slowest) fail(`the tap's look lasts ${lasted} ms, shorter than the ${Math.ceil(slowest)} ms its animation declares, so the breath cuts the loop`);
@@ -1260,7 +1260,6 @@ try {
   // hover with, so the moment has to come from the tap.
   {
     const tile = touch.locator('.nono-settings__expression:has(.nono[data-wink])');
-    const at = await touch.evaluate(() => [...document.querySelectorAll('.nono-settings__expression')].findIndex((figure) => figure.querySelector('.nono[data-wink]')));
     /* The watch is set before the tap, so the wink is seen from its own first
        frame: waiting after the tap let a slow frame miss the 300 ms wink, and
        the tile was read as one that never shut an eye. */

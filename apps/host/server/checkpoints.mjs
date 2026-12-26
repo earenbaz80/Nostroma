@@ -16,7 +16,8 @@
  * so a file made and then edited in the same turn is removed as one.
  */
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { shellDeleteTargets } from './shell-deletes.mjs';
 
 export const CHECKPOINT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 /** The gate's target. It may keep more when it cannot mark a cut safely. */
@@ -38,11 +39,97 @@ const PRUNED_DIR = '.pruned';
 const baseName = path => String(path).split(/[\\/]/).filter(Boolean).at(-1) ?? String(path);
 
 export function sessionForChat(sessionsFile, chatId) {
-  if (!sessionsFile || !existsSync(sessionsFile)) return null;
+  const files = (Array.isArray(sessionsFile) ? sessionsFile : [sessionsFile]).filter(file => typeof file === 'string' && file);
+  for (const file of files) {
+    if (!existsSync(file)) continue;
+    try {
+      const map = JSON.parse(readFileSync(file, 'utf8'));
+      const found = map?.[String(chatId ?? '')];
+      if (typeof found?.sessionId === 'string') return found.sessionId;
+    } catch { /* try the next session file */ }
+  }
+  return null;
+}
+
+const CHECKPOINT_SHELL_TOOLS = new Set(['bash', 'pwsh']);
+const CHECKPOINT_MAX_FILES = 2000;
+
+/**
+ * Copy the files a write, edit or shell command is about to change, before it runs, under the
+ * chat's session id. Used by the own loop (the Harness gate has its own copy of this logic).
+ * A new file is recorded as absent, so a restore removes it. A file too large to copy is recorded
+ * without a copy. Never throws: a restore point is a safety net, not a reason a change must fail.
+ * @returns {string|null} the new restore point's id, or null when nothing was copied
+ */
+export function snapshotBeforeCall({ dir, sessionId, workspace = null, name, args } = {}) {
+  if (!dir || !sessionId) return null;
   try {
-    const map = JSON.parse(readFileSync(sessionsFile, 'utf8'));
-    const found = map?.[String(chatId ?? '')];
-    return typeof found?.sessionId === 'string' ? found.sessionId : null;
+    const callArgs = args && typeof args === 'object' ? args : {};
+    const workdir = workspace ?? process.cwd();
+    const targets = [];
+    let allowMissing = false;
+    if (name === 'write' || name === 'edit') {
+      const raw = callArgs.file_path ?? callArgs.path;
+      if (!raw) return null;
+      targets.push(resolve(workdir, String(raw)));
+      allowMissing = true;
+    } else if (CHECKPOINT_SHELL_TOOLS.has(String(name))) {
+      const command = String(callArgs.command ?? '');
+      if (!command.trim()) return null;
+      allowMissing = true;
+      const shellCwd = typeof callArgs.workdir === 'string' ? resolve(workdir, callArgs.workdir)
+        : typeof callArgs.cwd === 'string' ? resolve(workdir, callArgs.cwd) : workdir;
+      targets.push(...shellDeleteTargets(command, shellCwd));
+      if (!targets.length) return null;
+    } else return null;
+
+    const files = [];
+    const seen = new Set();
+    const budget = { bytes: 0 };
+    const pathKey = value => (process.platform === 'win32' ? resolve(value).toLowerCase() : resolve(value));
+    const add = path => {
+      const absolute = resolve(path);
+      if (absolute === resolve(dirname(absolute))) return;
+      const key = pathKey(absolute);
+      if (seen.has(key)) return;
+      seen.add(key);
+      let stat = null;
+      try { stat = lstatSync(absolute); } catch { stat = null; }
+      if (!stat) {
+        if (allowMissing) files.push({ path: absolute, existed: false, size: 0, bytes: 0 });
+        return;
+      }
+      if (stat.isSymbolicLink()) return;
+      if (stat.isFile()) {
+        if (stat.size > CHECKPOINT_MAX_BYTES || budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL_BYTES || files.length >= CHECKPOINT_MAX_FILES) {
+          files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+          return;
+        }
+        files.push({ path: absolute, existed: true, size: stat.size, bytes: stat.size });
+        budget.bytes += stat.size;
+        return;
+      }
+      if (!stat.isDirectory() || files.length >= CHECKPOINT_MAX_FILES) return;
+      let entries = [];
+      try { entries = readdirSync(absolute, { withFileTypes: true }); } catch { return; }
+      for (const entry of entries) add(join(absolute, entry.name));
+    };
+    for (const target of targets) add(target);
+    if (!files.length) return null;
+
+    const at = new Date().toISOString();
+    const id = `${at.replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+    const folder = join(dir, sessionId, id);
+    mkdirSync(folder, { recursive: true });
+    files.forEach((file, index) => {
+      if (!file.bytes) return;
+      const stored = files.length === 1 ? 'blob' : `blob-${index}`;
+      try { copyFileSync(file.path, join(folder, stored)); file.stored = stored; }
+      catch { file.bytes = 0; file.skipped = 'could not copy'; }
+    });
+    writeFileSync(join(folder, 'meta.json'), JSON.stringify({ at, sessionId, files }, null, 2));
+    pruneCheckpoints({ dir, sessionId });
+    return id;
   } catch { return null; }
 }
 
@@ -353,8 +440,8 @@ export function restoreCheckpoint({ dir, sessionsFile, chatId, checkpointId, fil
  * The same fixed undo-copy space limit applies.
  * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
  */
-export function restoreTurn({ dir, sessionsFile, chatId, checkpointIds, files = null }) {
-  const sessionId = sessionForChat(sessionsFile, chatId);
+export function restoreTurn({ dir, sessionsFile = null, sessionId: explicitSessionId = null, chatId = null, checkpointIds, files = null }) {
+  const sessionId = explicitSessionId || sessionForChat(sessionsFile, chatId);
   if (!sessionId) throw new Error('This chat has no restore points.');
   const ids = [...new Set((Array.isArray(checkpointIds) ? checkpointIds : []).map(String))];
   if (!ids.length) throw new Error('Choose at least one restore point.');

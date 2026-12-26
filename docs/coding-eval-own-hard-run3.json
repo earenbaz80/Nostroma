@@ -1,0 +1,947 @@
+{
+  "schema": 1,
+  "task": "P5.2-hard",
+  "result": "fail",
+  "allTasksPassed": false,
+  "note": "Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-25T19:35:24.368Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl --suite hard --report G:/Temp/eval-hard-final.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "hard",
+    "tasks": [
+      "invoice-pipeline",
+      "csv-report",
+      "router-match",
+      "inventory-stock",
+      "log-report"
+    ],
+    "maxTurns": 10,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "turnTimeoutSec": 90,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen4-ud-q4_k_xl",
+      "path": "G:\\Nostroma Models\\models\\Qwen4-35B-A3B\\UD-Q4_K_XL\\Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "UD-Q4_K_XL",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 5,
+        "percent": 20
+      },
+      "turns": {
+        "total": 41,
+        "average": 8.2
+      },
+      "modelRequests": {
+        "total": 237,
+        "average": 47.4
+      },
+      "toolCalls": 219,
+      "toolErrors": 55,
+      "readCalls": 137,
+      "wrongReads": 20,
+      "ignoredReads": 0,
+      "repeatedReads": 51,
+      "projectChecks": 10,
+      "projectChecksPassed": 1,
+      "projectChecksFailed": 9,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 10803,
+        "averagePeakContextTokens": 8071.6,
+        "averageInitialContextTokens": 4242.4,
+        "averageFinalContextTokens": 7451.6
+      },
+      "usage": {
+        "tokensIn": 1492249,
+        "tokensOut": 20530,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 1351687,
+          "cacheHitRate": 0.9058
+        }
+      },
+      "tasks": [
+        {
+          "id": "invoice-pipeline",
+          "title": "Fix the invoice pipeline across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "invoice step 1 passed\ninvoice step 2 passed\ninvoice step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 13,
+          "toolCalls": 15,
+          "toolErrors": 4,
+          "readCalls": 7,
+          "wrongReads": 2,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4906,
+            "initialContextTokens": 4245,
+            "finalContextTokens": 3614,
+            "averageContextTokens": 3822.3
+          },
+          "usage": {
+            "tokensIn": 49089,
+            "tokensOut": 601,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 40502,
+              "cacheHitRate": 0.8251
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 13,
+              "toolCalls": 15,
+              "toolErrors": 4,
+              "contextTokens": 3614,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2354
+        },
+        {
+          "id": "csv-report",
+          "title": "Fix the CSV report across three modules",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 10,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n  [\r\n+   '\"Doe',\r\n+   'Jane\"',\r\n-   'Doe, Jane',\r\n    'Books',\r\n    '25'\r\n  ]\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-csv-report/workspace/test/step1.test.mjs:5:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: [ '\"Doe', 'Jane\"', 'Books', '25' ],\r\n  expected: [ 'Doe, Jane', 'Books', '25' ],\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 24,
+          "toolCalls": 13,
+          "toolErrors": 6,
+          "readCalls": 6,
+          "wrongReads": 2,
+          "ignoredReads": 0,
+          "repeatedReads": 1,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6903,
+            "initialContextTokens": 4256,
+            "finalContextTokens": 6903,
+            "averageContextTokens": 4384.8
+          },
+          "usage": {
+            "tokensIn": 100694,
+            "tokensOut": 4540,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 84206,
+              "cacheHitRate": 0.8363
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 11,
+              "toolCalls": 10,
+              "toolErrors": 5,
+              "contextTokens": 2844,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 3,
+              "toolErrors": 1,
+              "contextTokens": 5262,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 5017,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 4,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 5419,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 5,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 5821,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 6,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6223,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 7,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6630,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 8,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6893,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 9,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6898,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 10,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6903,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2348
+        },
+        {
+          "id": "router-match",
+          "title": "Fix the router across three modules",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 10,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "router step 1 passed\nnode:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\nfalse !== true\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-router-match/workspace/test/step2.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: false,\r\n  expected: true,\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 75,
+          "toolCalls": 68,
+          "toolErrors": 16,
+          "readCalls": 47,
+          "wrongReads": 7,
+          "ignoredReads": 0,
+          "repeatedReads": 15,
+          "projectChecks": 1,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 1,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read",
+            "web_search"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 10803,
+            "initialContextTokens": 4232,
+            "finalContextTokens": 9928,
+            "averageContextTokens": 7055.7
+          },
+          "usage": {
+            "tokensIn": 522135,
+            "tokensOut": 7043,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 472552,
+              "cacheHitRate": 0.905
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 10,
+              "toolCalls": 12,
+              "toolErrors": 4,
+              "contextTokens": 6712,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 9,
+              "toolErrors": 3,
+              "contextTokens": 4111,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 25,
+              "toolCalls": 24,
+              "toolErrors": 5,
+              "contextTokens": 8816,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 4,
+              "finishReason": "stop",
+              "modelRequests": 11,
+              "toolCalls": 10,
+              "toolErrors": 1,
+              "contextTokens": 8292,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 5,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 8,
+              "toolErrors": 2,
+              "contextTokens": 8692,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 6,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 5,
+              "toolErrors": 1,
+              "contextTokens": 10803,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 7,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 10047,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 8,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 7391,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 9,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 9882,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 10,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 9928,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2350
+        },
+        {
+          "id": "inventory-stock",
+          "title": "Fix the inventory stock modules",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 10,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "inventory step 1 passed\ninventory step 2 passed\nnode:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n  [\r\n+   'Widget: 3',\r\n+   'Bolt: 0',\r\n    'Cable: 3',\r\n-   'Widget: 3'\r\n  ]\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-inventory-stock/workspace/test/step3.test.mjs:9:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: [ 'Widget: 3', 'Bolt: 0', 'Cable: 3' ],\r\n  expected: [ 'Cable: 3', 'Widget: 3' ],\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 80,
+          "toolCalls": 82,
+          "toolErrors": 19,
+          "readCalls": 54,
+          "wrongReads": 5,
+          "ignoredReads": 0,
+          "repeatedReads": 28,
+          "projectChecks": 4,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 4,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 10151,
+            "initialContextTokens": 4236,
+            "finalContextTokens": 9717,
+            "averageContextTokens": 7239.1
+          },
+          "usage": {
+            "tokensIn": 573248,
+            "tokensOut": 5878,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 531527,
+              "cacheHitRate": 0.9272
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 21,
+              "toolCalls": 23,
+              "toolErrors": 3,
+              "contextTokens": 8877,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 2,
+              "contextTokens": 6322,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 8,
+              "toolErrors": 3,
+              "contextTokens": 6644,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 4,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 6,
+              "toolErrors": 2,
+              "contextTokens": 7099,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 5,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6311,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 6,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 15,
+              "toolErrors": 3,
+              "contextTokens": 9378,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 7,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 6,
+              "toolErrors": 1,
+              "contextTokens": 9099,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 8,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 3,
+              "toolErrors": 1,
+              "contextTokens": 8502,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 9,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 6,
+              "toolErrors": 2,
+              "contextTokens": 6116,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 10,
+              "finishReason": "stop",
+              "modelRequests": 11,
+              "toolCalls": 10,
+              "toolErrors": 2,
+              "contextTokens": 9717,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2353
+        },
+        {
+          "id": "log-report",
+          "title": "Fix the log report across three modules",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 10,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "log step 1 passed\nlog step 2 passed\nnode:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n+ actual - expected\r\n\r\n+ 'error=2 warn=1'\r\n- 'error=2 info=1 warn=1'\r\n           ^\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-log-report/workspace/test/step3.test.mjs:7:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 'error=2 warn=1',\r\n  expected: 'error=2 info=1 warn=1',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 45,
+          "toolCalls": 41,
+          "toolErrors": 10,
+          "readCalls": 23,
+          "wrongReads": 4,
+          "ignoredReads": 0,
+          "repeatedReads": 7,
+          "projectChecks": 2,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 2,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 7595,
+            "initialContextTokens": 4243,
+            "finalContextTokens": 7096,
+            "averageContextTokens": 5545.6
+          },
+          "usage": {
+            "tokensIn": 247083,
+            "tokensOut": 2468,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 222900,
+              "cacheHitRate": 0.9021
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 8,
+              "toolErrors": 3,
+              "contextTokens": 5515,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 5,
+              "toolErrors": 1,
+              "contextTokens": 5527,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 15,
+              "toolCalls": 16,
+              "toolErrors": 3,
+              "contextTokens": 5780,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 4,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 5561,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 5,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 6005,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 6,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 7,
+              "toolErrors": 2,
+              "contextTokens": 7307,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 7,
+              "finishReason": "stop",
+              "modelRequests": 6,
+              "toolCalls": 5,
+              "toolErrors": 1,
+              "contextTokens": 7595,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 8,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 7067,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 9,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 7108,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 10,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 7096,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2348
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "qwen4-ud-q4_k_xl/csv-report: check failed with exit 1",
+    "qwen4-ud-q4_k_xl/router-match: check failed with exit 1",
+    "qwen4-ud-q4_k_xl/inventory-stock: check failed with exit 1",
+    "qwen4-ud-q4_k_xl/log-report: check failed with exit 1"
+  ]
+}

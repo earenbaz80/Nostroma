@@ -128,7 +128,7 @@ test('a failed update that never touched the model offers nothing', async () => 
 
 test('a model the app did not start is never stopped: the update ends at the first event, before any download', async () => {
   const f = fixture({
-    updateScript: async (options, { profile }) => {
+    updateScript: async (options) => {
       options.onEvent?.({ event: 'models', phase: 'consent', models: [{ profile: 'launch-qwen', name: 'Qwen (port 8081)', port: 8081, kind: 'launch', state: 'ready' }] });
       if (options.signal.aborted) throw new Error('killed');   // as runCli does: an aborted signal ends the Control process
       await new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('killed')), { once: true }));

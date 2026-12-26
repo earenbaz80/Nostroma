@@ -38,6 +38,12 @@ import { NativeTune } from './NativeTune';
 import { NativeTuneBadge } from './NativeTuneBadge';
 import { ModelFinder } from './ModelFinder';
 import { nativeCatalogModels, catalogVersionLabel, fetchesPictures } from '../lib/native-catalog';
+type NativePlanResponse = {
+    plan?: { disk_short?: string | null; download_gb?: number; older_models?: unknown[]; space_warning?: string; takes?: string; [key: string]: unknown } | null;
+    eviction?: { question?: string | null; refusal?: string | null; [key: string]: unknown } | null;
+    drafting?: { needed?: boolean; gb?: number | string | null; [key: string]: unknown } | null;
+    [key: string]: unknown;
+};
 export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine }: {
     onOtherModels: () => void;
     onImport?: () => void;
@@ -52,7 +58,7 @@ export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine
     const [resourceProfile, setResourceProfile] = useKept<'work' | 'performance'>('models.profile', DEFAULT_PROFILE);
     const [measureSpeed, setMeasureSpeed] = useKept('models.measureSpeed', false);
     const [drafting, setDrafting] = useState('auto');
-    const [pending, setPending] = useState(false), [error, setError] = useState(''), [plan, setPlan] = useState<Record<string, any> | null>(null), [drafterGb, setDrafterGb] = useState<number | null>(null), [loadedError, setLoadedError] = useState(''), [tuneOpen, setTuneOpen] = useState(false), [jobId, setJobId] = useKept('models.job', ''), [manage, setManage] = useState(false);
+    const [pending, setPending] = useState(false), [error, setError] = useState(''), [plan, setPlan] = useState<NativePlanResponse | null>(null), [drafterGb, setDrafterGb] = useState<number | null>(null), [loadedError, setLoadedError] = useState(''), [tuneOpen, setTuneOpen] = useState(false), [jobId, setJobId] = useKept('models.job', ''), [manage, setManage] = useState(false);
     const [toastedJob, setToastedJob] = useKept('models.toasted', ''), [appliedSig, setAppliedSig] = useKept('models.applied', '');
     const presetPending = useRef(false), visionPicks = useRef(new Map<string, string>());   // Read pictures per version: what the person set, or what the version opened with; later reports of the host never overwrite it
     const [deleting, setDeleting] = useState<string | null>(null);
@@ -237,7 +243,7 @@ export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine
         setJobId(result.id);
     }
     else {
-        const planned = await api.post<Record<string, any>>('/api/native/plan', downloadValues);
+        const planned = await api.post<NativePlanResponse>('/api/native/plan', downloadValues);
         if (planned?.plan?.disk_short) {
             setPlan(planned);
             return;

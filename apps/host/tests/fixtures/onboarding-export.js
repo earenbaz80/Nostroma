@@ -1,3 +1,4 @@
+/* global htmlToImage */
 /* Local screenshot fixture only. Export controls sit outside the captured app. */
 (async()=>{
  await document.fonts.ready;

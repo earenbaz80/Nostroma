@@ -17,9 +17,6 @@
  * Requires the dev server. Exits non-zero if any size falls outside 45–75.
  */
 import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { waitForAttribute, waitForMissing, waitForScreen, waitForStyle, watchProgress } from './waits.mjs';

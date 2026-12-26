@@ -2,15 +2,24 @@ import { tr } from '../lib/i18n';
 import { useRef, useState } from 'react';
 import { Btn, Dialog, Icon } from './ui';
 import { FloatingMenu } from './FloatingMenu';
+type PresetValues = {
+    family?: string;
+    model?: string;
+    context?: number;
+    vision?: string;
+    kv?: string;
+    low_ram?: string;
+    [key: string]: unknown;
+};
 type Preset = {
     id: string;
     name: string;
-    values: Record<string, any>;
+    values: PresetValues;
 };
 const key = 'nostroma.native-presets.v1';
 export function NativePresets({ values, onApply }: {
-    values: Record<string, any>;
-    onApply: (value: Record<string, any>) => void;
+    values: PresetValues;
+    onApply: (value: PresetValues) => void;
 }) {
     const [items, setItems] = useState<Preset[]>(() => { try {
         const parsed = JSON.parse(localStorage.getItem(key) ?? '[]');

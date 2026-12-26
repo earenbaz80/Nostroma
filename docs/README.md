@@ -51,6 +51,8 @@ Use the guide for your GPU and operating system. Model and feature support can d
   proposed, with what is true today and what done looks like
 - [Own coding agent roadmap](AGENT_ROADMAP.md): the living plan to replace the Harness with Nostroma's own loop, with
   status, parity matrix, gates and the next step
+- [Own language model plan](OWN_MODEL.md): the living plan for a Nostroma model of its own, with the open decisions,
+  phases, gates and limits (nothing trained yet)
 - [Releasing a version](RELEASE_CHECKLIST.md): the assets, the script that builds each one and the order
 
 ## AI tools and media

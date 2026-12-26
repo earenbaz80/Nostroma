@@ -32,7 +32,7 @@ export function cleanPrefs(raw) {
 }
 
 export function readShellPrefs(file = shellPrefsFile()) {
-  try { return cleanPrefs(JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''))); } catch { return { ...DEFAULTS }; }
+  try { return cleanPrefs(JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))); } catch { return { ...DEFAULTS }; }
 }
 
 /** Merge a change into the file. Throws a plain sentence for a port that cannot be used. */

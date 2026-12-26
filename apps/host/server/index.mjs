@@ -6,7 +6,7 @@ import { createConnectorInstaller } from './cloudflared-install.mjs';
 import { findRunningConnector } from './cloudflared-find.mjs';
 import { openArtifact } from './artifacts.mjs';
 import { saveSnapshot } from './snapshot.mjs';
-import { resolvePython, shellPrefix } from './python-resolver.mjs';
+import { resolvePython } from './python-resolver.mjs';
 import { chooseFolder, chooserUnavailable, typedFolder } from './folder-dialog.mjs';
 import { previewRequest } from './preview-route.mjs';
 import { createLocalShare } from './local-share.mjs';
@@ -14,7 +14,7 @@ import { createTaskService, validateTask } from './tasks.mjs';
 import { createAgentTaskRunner } from './agent/task-run.mjs';
 import { migrateSetup } from './setup.mjs';
 import { skillEdit } from './skill-edits.mjs';
-import { materializeSkills, skillSlug, writeCreatedSkill } from './skill-files.mjs';
+import { materializeSkills, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
 import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
 import { CHECKPOINT_KEEP, UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
@@ -29,7 +29,7 @@ import { projectInstructions } from './agent/project-instructions.mjs';
 import { probeMcpServer, probeSearchKey } from './agent/tools-probe.mjs';
 import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
-import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
+import { findBrowser, resolveBrowserMcp } from './agent/browser-probe.mjs';
 import { parseRepo } from './github-repo.mjs';
 import { chatsOfWorkspace, projectMarkdown } from './workspace-export.mjs';
 import { readableCandidates } from './workspace-candidates.mjs';
@@ -50,8 +50,6 @@ import { homedir, hostname as machineName } from 'node:os';
 import { statfsSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,10 +73,10 @@ import { detectBackend, currentBackend, streamChat, inferenceLine } from './infe
 import { CONTEXT_TOKENS, VARIANTS, localModels, variant } from './catalog.mjs';
 import { browseLocalModels, inspectLocalModel } from './local-models.mjs';
 import { keepStreamAlive } from './stream-beat.mjs';
-import { EventHub, badRequest, error, hostAllowed, json, readBody, readRaw, requestUrl, sameSecret, uid } from './util.mjs';
+import { EventHub, badRequest, error, hostAllowed, json, readBody, readRaw, requestUrl, sameSecret } from './util.mjs';
 import { createUploads } from './chat-uploads.mjs';
 import { createNativeDrops } from './native-drop.mjs';
-import { createVisionProbe, effectiveVision, readsPicturesByDefault } from './vision-probe.mjs';
+import { createVisionProbe, readsPicturesByDefault } from './vision-probe.mjs';
 import { RequestQueue } from './request-queue.mjs';
 import { selectSkills, skillInstructions } from './skill-selection.mjs';
 import { createModelProviders } from './model-providers.mjs';
@@ -102,8 +100,7 @@ import { createShellNotifier, DEFAULT_PORT, parsePortNotice, readShellPrefs, wri
 import { findControl, createControl, componentsDirectory } from './control-runtime.mjs';
 import { listEngines, changeEngine } from './engine-library.mjs';
 import { forbidden as acquisitionForbidden } from './acquisition.mjs';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { nativeGateway } from './native-gateway.mjs';
+import { randomBytes } from 'node:crypto';
 import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
 import { findFreePort, listenProblem } from './ports.mjs';
@@ -167,7 +164,7 @@ const HOST_NAMES = hostNamesForApp(HOST);
    route that reads it keeps the same source. */
 const workspaceState = createWorkspaces({ root: ROOT, dataDir: store.DATA_DIR });
 const {
-  workspace: WORKSPACE, workspaceName: WORKSPACE_NAME, projectsDir: PROJECTS_DIR,
+  workspace: WORKSPACE, projectsDir: PROJECTS_DIR,
   workspaces, chatFolders, chatRoot: chatRootWith, save: saveWorkspaces,
   previewSource, workspaceListing, askGit, insideFolder, statusEntries,
   diffFileLimit: DIFF_FILE_LIMIT, diffTextLimit: DIFF_TEXT_LIMIT,
@@ -226,7 +223,7 @@ const native=createNativeControl({control,ready:bundledEngine,appUpdater,hardwar
    state and the chat falls back to the direct path with a notice, never silently to another model. */
 // What the person chose in Settings -> Tools (tool groups, web search service and key, the browser, their own tools).
 const llmProxy = createLlmProxy({ targetOf: key => agent.llmTarget(key), samplingNow: () => samplingFromExpert(store.get().expert) });
-const agentTools = createAgentTools({ read: () => store.get().agentTools, write: value => store.update({ agentTools: value }), dataDir: store.DATA_DIR, browser: () => ({ ...findBrowser(), cli: findPlaywrightMcp(agent.harnessDir()) }), workspaces: () => workspaces });
+const agentTools = createAgentTools({ read: () => store.get().agentTools, write: value => store.update({ agentTools: value }), dataDir: store.DATA_DIR, browser: () => ({ ...findBrowser(), cli: resolveBrowserMcp({ bundledDir: resolve(HERE, '..', '..', 'browser-mcp'), harnessDir: agent.harnessDir() }) }), workspaces: () => workspaces });
 agentTools.ensureFile();
 const visionProbe = createVisionProbe();
 /** The model APIs as the chat picker sees them: each model says whether it reads pictures (what the person ticked, else what the server answered). Unanswered models are asked in the background. */
@@ -299,6 +296,26 @@ const agent = createAgentBridge({
   onQueue: (chatId, queue) => hub.send('queue', { chatId, queue }),
   // Which chats are answering, when each was born, and when one stops, for every other window's rail, board and start screen.
   onTurn: (chatId, state, startedAt) => hub.send('turn', { chatId, state, ...(Number.isFinite(startedAt) ? { startedAt } : {}) }),
+  // An own turn resumed after a restart saves its answer into the chat, so a reload shows it.
+  onResume: async info => {
+    try {
+      if (info.status !== 'done' || !info.content) return;
+      const raw = await chatStore.read(info.chatId);
+      const stored = raw ? JSON.parse(raw) : null;
+      const session = stored?.session;
+      if (!session || typeof session !== 'object') return;
+      const messages = Array.isArray(session.messages) ? session.messages : [];
+      const messageId = `resumed-${info.requestId ?? Date.now()}`;
+      if (messages.some(item => item?.id === messageId)) return;
+      messages.push({
+        id: messageId, role: 'assistant', content: info.content, at: new Date(info.at ?? Date.now()).toISOString(),
+        ...(info.model ? { model: info.model } : {}), resumed: true,
+      });
+      session.messages = messages;
+      session.updatedAt = new Date().toISOString();
+      await chatStore.save(info.chatId, JSON.stringify(session), { baseRev: stored?.rev ?? null });
+    } catch (e) { console.log(`own · resumed answer for chat ${info.chatId} was not saved: ${e?.message ?? e}`); }
+  },
   dataDir: store.DATA_DIR,
   componentsDir: componentsDirectory(),
   // The installer ships the Harness next to the host (<install>/host/server -> <install>/harness).
@@ -308,6 +325,8 @@ const agent = createAgentBridge({
   connections: () => modelProviders.withSecrets().map(c => ({ ...c, models: c.models.map(m => ({ ...m, vision: readsPicturesByDefault(m, visionProbe.known(c, m.id)), reasoning: m.reasoning ?? visionProbe.knownThinks(c, m.id) ?? null, supportsMedium: visionProbe.knownMedium(c, m.id) })) })),
   log: line => console.log(line),
 });
+// Finish any own turn that was running when the host stopped (its chat's answer is saved on completion).
+void agent.resumeInterrupted?.();
 let storageChanging = false;
 let modelOperations = 0;
 const requestQueue = new RequestQueue(n => monitor.queueWaiting(n));
@@ -378,6 +397,8 @@ const AGENT_SKILLS = join(store.DATA_DIR, 'agent', 'skills-live');
 const MEMORY_FILE = join(store.DATA_DIR, 'memory.json');
 const CHECKPOINTS_DIR = join(store.DATA_DIR, 'checkpoints');
 const AGENT_SESSIONS = join(store.DATA_DIR, 'agent', 'sessions.json');
+const OWN_SESSIONS = join(store.DATA_DIR, 'agent', 'own', 'sessions.json');
+const CHECKPOINT_SESSIONS = [AGENT_SESSIONS, OWN_SESSIONS];
 function skills() {
   return scanSkills({ createdDir: CREATED_SKILLS, workspaceDir: join(WORKSPACE, 'skills') })
     .map(s => ({ ...s, ...store.get().skillEdits?.[s.id] }));
@@ -500,8 +521,6 @@ function noteSkillUse(selected) {
   });
   if (hit.size) hub.send('skills', skillState);
 }
-
-const execFileAsync = promisify(execFile);
 
 /* ---------------------------------------------------------------- prompt ---
    What Nostroma puts in front of every conversation. Counted so the context
@@ -745,7 +764,6 @@ const REPO_ROOT = CONTROL ? CONTROL.dir : resolve(HERE, '..', '..', '..');
 // a packaged run uses the runtime the bundle carries rather than whatever `python3` resolves to.
 const PYTHON = resolvePython({ repo: REPO_ROOT, control: CONTROL });
 const TS_PYTHON = PYTHON.command;
-const REVISE_SCRIPT = resolve(REPO_ROOT, 'integrations', 'harness', 'revise_once.py');
 // A revision attempt is an agent turn, performed by the Harness through the pinned integration
 // script — which is a *Python* program, so it is invoked with the interpreter, not with Node.
 // This is a configured path, never a value an HTTP caller supplies: accepting one would hand a
@@ -2156,23 +2174,23 @@ async function api(req, res, path, method, url) {
       let messages = [];
       try { messages = JSON.parse(await chatStore.read(chatId) ?? 'null')?.session?.messages ?? []; } catch { /* the points are still worth showing */ }
       const turns = turnsFromMessages(messages);
-      const checkpoints = listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId })
+      const checkpoints = listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId })
         .map(point => ({ ...point, turn: turnForPoint(point.at, turns) }));
-      const undo = latestUndoCopy({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
-      const retention = retentionForChat({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
+      const undo = latestUndoCopy({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId });
+      const retention = retentionForChat({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId });
       return json(res, 200, { checkpoints, undo, retention: { points: CHECKPOINT_KEEP, prunedAt: retention?.at ?? null }, undoLimit: UNDO_TOTAL_MAX_BYTES, undoFileLimit: UNDO_MAX_BYTES });
     } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/checkpoints/restore' && method === 'POST') {
     try {
       const body = await readBody(req);
-      return sendRestoreReply(res, restoreReply({ body, restore: restoreCheckpoint, dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS }));
+      return sendRestoreReply(res, restoreReply({ body, restore: restoreCheckpoint, dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS }));
     } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }
   if (path === '/api/checkpoints/restore-turn' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
+      const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
       return json(res, 200, result);
     } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }

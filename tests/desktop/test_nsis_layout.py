@@ -143,9 +143,9 @@ class MigrationTests(unittest.TestCase):
             inst = base / "Programs" / "Nostroma"
             touch(inst, ["nostroma-desktop.exe", "control/python/python.exe", "control/python/Lib/__pycache__/argparse.cpython-312.pyc",
                          "control/serve/__pycache__/server.cpython-312.pyc", "host/server/index.mjs", "host/logs/made-at-run.txt", "node/node.exe",
-                         "harness/BUNDLE.json", "components/engine/keep.txt", "runtime/keep.json"])
+                         "harness/BUNDLE.json", "browser-mcp/BUNDLE.json", "components/engine/keep.txt", "runtime/keep.json"])
             self.run_nsis(f'!insertmacro NostromaRemoveAppFolders "{inst}"', base)
-            for folder in ("control", "host", "node", "harness"):
+            for folder in ("control", "host", "node", "harness", "browser-mcp"):
                 self.assertFalse((inst / folder).exists(), folder)
             for name in ("components/engine/keep.txt", "runtime/keep.json", "nostroma-desktop.exe"):
                 self.assertTrue((inst / name).is_file(), f"kept: {name}")

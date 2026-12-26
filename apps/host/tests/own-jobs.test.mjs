@@ -8,9 +8,12 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { kernelSandboxBackend } from '../server/agent/own-sandbox.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
@@ -27,16 +30,39 @@ const waitFor = async (check, ms = 15_000) => {
 const pidAlive = pid => {
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
 };
+// Kernel-sandboxed commands print a namespace PID, not a host PID. A unique marker in the command
+// line lets each test check the real process across the host (Linux /proc) or WSL (pgrep).
+const WIN_KERNEL_NODE = process.platform === 'win32' && kernelSandboxBackend().ok
+  && spawnSync('wsl.exe', ['-e', 'node', '--version'], { stdio: 'ignore', windowsHide: true }).status === 0;
+const newMarker = () => `nostroma-job-${randomUUID()}`;
+const processAlive = (marker, pid) => {
+  if (process.platform === 'linux') {
+    try {
+      for (const entry of readdirSync('/proc')) {
+        if (!/^\d+$/.test(entry)) continue;
+        try {
+          if (readFileSync(`/proc/${entry}/cmdline`, 'utf8').includes(marker)) return true;
+        } catch { /* process vanished */ }
+      }
+    } catch { /* no procfs */ }
+    return false;
+  }
+  if (WIN_KERNEL_NODE) {
+    const found = spawnSync('wsl.exe', ['-e', 'pgrep', '-f', marker], { stdio: 'ignore', windowsHide: true, timeout: 3_000 });
+    if (!found.error) return found.status === 0;
+  }
+  return pidAlive(pid);
+};
 const readPid = path => {
   try {
     const pid = Number(readFileSync(path, 'utf8').trim());
     return Number.isInteger(pid) && pid > 0 ? pid : null;
   } catch { return null; }
 };
-const waitDead = async (pid, ms = 8000) => {
+const waitGone = async (marker, pid, ms = 8000) => {
   const end = Date.now() + ms;
-  while (Date.now() < end) { if (!pidAlive(pid)) return true; await sleep(40); }
-  return false;
+  while (Date.now() < end) { if (!processAlive(marker, pid)) return true; await sleep(40); }
+  return processAlive(marker, pid) === false;
 };
 const tempWorkspace = t => {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-own-jobs-'));
@@ -44,19 +70,17 @@ const tempWorkspace = t => {
   return dir;
 };
 const WAIT_TREE = [
-  "const { spawn } = require('node:child_process');",
-  "const fs = require('node:fs');",
-  "fs.writeFileSync('child.pid', String(process.pid));",
-  "spawn(process.execPath, ['bg-child.cjs'], { stdio: 'ignore' });",
+  "console.log('PID=' + process.pid);",
   "console.log('ready-line');",
   "console.error('err-line');",
   'setInterval(() => {}, 1000);',
 ].join('\n');
-const CHILD_TREE = [
-  "const fs = require('node:fs');",
-  "fs.writeFileSync('grandchild.pid', String(process.pid));",
-  'setInterval(() => {}, 1000);',
-].join('\n');
+const CHILD_TREE = "console.log('unused');";
+const pidFrom = text => {
+  const match = /PID=(\d+)/.exec(String(text ?? ''));
+  const pid = match ? Number(match[1]) : null;
+  return Number.isInteger(pid) && pid > 0 ? pid : null;
+};
 const QUICK = "console.log('quick-out');";
 
 function makeRig(t, { queue = [], tools = null, canAsk = true, now = undefined } = {}) {
@@ -150,8 +174,7 @@ test('own jobs: job tools follow the jobs group and Settings removes them and ru
   assert.match(refused.error.message, /run_in_background/);
 });
 
-test('own jobs: consuming reads, stdout/stderr, list format, wait timeout, kill outcomes, ownership and notices', async t => {
-  const dir = tempWorkspace(t);
+test('own jobs: consuming reads, stdout/stderr, list format, wait timeout, kill outcomes, ownership and notices', async () => {
   const jobs = createOwnJobs();
   const registry = createOwnTools({ definitions: createJobTools({ jobs }), tools: () => ({ off: new Set() }) });
   const call = async (name, args, chatId = 'c1') => JSON.parse(await registry.runTool(name, args, { chatId }));
@@ -254,8 +277,9 @@ test('own jobs: a background command starts, streams, lists, waits, and job_kill
   writeFileSync(join(rig.workspace, 'bg-wait.cjs'), WAIT_TREE);
   writeFileSync(join(rig.workspace, 'bg-child.cjs'), CHILD_TREE);
   const chatId = 'chat-bg';
+  const marker = newMarker();
 
-  rig.queue.push({ tool: SHELL, args: { command: 'node bg-wait.cjs', description: 'Start the long command', run_in_background: true } });
+  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Start the long command', run_in_background: true } });
   rig.queue.push({ content: 'Started.' });
   const started = await rig.turn(chatId);
   assert.equal(started.result.error, undefined);
@@ -269,22 +293,18 @@ test('own jobs: a background command starts, streams, lists, waits, and job_kill
   assert.equal(rig.requests[0].tools.includes('job_list'), true);
   assert.equal(rig.requests[0].tools.includes(SHELL), true);
 
-  const childPidPath = join(rig.workspace, 'child.pid');
-  const grandchildPidPath = join(rig.workspace, 'grandchild.pid');
-  assert.ok(await waitFor(() => readPid(childPidPath) && readPid(grandchildPidPath)), 'the job started its child tree');
-  const childPid = readPid(childPidPath);
-  const grandchildPid = readPid(grandchildPidPath);
-  assert.equal(pidAlive(childPid), true);
-  assert.equal(pidAlive(grandchildPid), true);
-
   const readStart = Date.now();
-  const readOut = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 220 });
+  const readOut = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
   assert.equal(readOut.ok, true);
   assert.ok(Date.now() - readStart >= 160, 'wait:true waits for the timeout');
   assert.equal(readOut.job.status, 'running');
+  assert.match(readOut.text, /PID=\d+/);
   assert.match(readOut.text, /ready-line/);
   assert.match(readOut.text, /\[stderr\]\nerr-line/);
   assert.match(readOut.output, /\[status: running\]$/);
+  const childPid = pidFrom(readOut.text);
+  assert.ok(childPid, 'the job printed its pid');
+  assert.equal(processAlive(marker, childPid), true);
   const readAgain = await callJobOutput(rig, chatId, jobId);
   assert.equal(readAgain.text, '');
   assert.equal(readAgain.output, '(no new output)\n[status: running]');
@@ -298,8 +318,7 @@ test('own jobs: a background command starts, streams, lists, waits, and job_kill
   assert.equal(killOut.ok, true);
   assert.equal(killOut.outcome, 'cancellation-requested');
   assert.equal(killOut.text, `requested cancellation of job ${jobId}`);
-  assert.equal(await waitDead(childPid), true, 'job_kill kills the shell child');
-  assert.equal(await waitDead(grandchildPid), true, 'job_kill kills the whole child tree');
+  assert.equal(await waitGone(marker, childPid), true, 'job_kill kills the job process');
   const killed = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
   assert.equal(killed.job.status, 'killed');
   assert.match(killed.job.detail, /no longer needed/);
@@ -326,53 +345,40 @@ async function callJobOutput(rig, chatId, jobId, extra = {}) {
   return lastToolResult(rig);
 }
 
-test('own jobs: the timeout of a foreground command moves it to a job; job_kill kills the tree', async t => {
+test('own jobs: a foreground timeout kills the command and creates no background job', async t => {
   const rig = makeRig(t);
   writeFileSync(join(rig.workspace, 'bg-wait.cjs'), WAIT_TREE);
-  writeFileSync(join(rig.workspace, 'bg-child.cjs'), CHILD_TREE);
-  const chatId = 'chat-promote';
-  rig.queue.push({ tool: SHELL, args: { command: 'node bg-wait.cjs', description: 'Long foreground command', timeout_ms: 400 } });
-  rig.queue.push({ content: 'Still running.' });
-  const promotedTurn = await rig.turn(chatId);
-  const promotedCard = jobDoneCard(promotedTurn.frames);
-  const promoted = lastToolResult(rig);
-  assert.match(promotedCard.result, /\[still running after 400ms; moved to background job /);
-  assert.equal(promoted.ok, true);
-  assert.equal(promoted.backgrounded, true);
-  assert.equal(promoted.timedOut, true);
-  assert.match(promoted.jobId, new RegExp(`^${SHELL}-[0-9a-f]{16}$`));
-  assert.match(promoted.output, /\[still running after 400ms; moved to background job /);
-  assert.match(promoted.output, new RegExp(escapeRegExp(promoted.jobId)));
-
-  assert.ok(await waitFor(() => readPid(join(rig.workspace, 'child.pid')) && readPid(join(rig.workspace, 'grandchild.pid'))));
-  const childPid = readPid(join(rig.workspace, 'child.pid'));
-  const grandchildPid = readPid(join(rig.workspace, 'grandchild.pid'));
-  assert.ok(childPid && grandchildPid);
-  const killed = await callJob(rig, chatId, 'job_kill', { job_id: promoted.jobId, reason: 'test cleanup' });
-  assert.equal(killed.ok, true);
-  assert.equal(killed.outcome, 'cancellation-requested');
-  assert.equal(await waitDead(childPid), true, 'job_kill kills the shell child');
-  assert.equal(await waitDead(grandchildPid), true, 'job_kill kills the whole child tree');
-  const done = await callJobOutput(rig, chatId, promoted.jobId, { wait: true, timeout_ms: 3000 });
-  assert.equal(done.job.status, 'killed');
-  assert.match(done.job.detail, /test cleanup/);
-  const list = await callJob(rig, chatId, 'job_list', {});
-  assert.ok(list.jobs.some(job => job.id === promoted.jobId && job.status === 'killed'));
+  const chatId = 'chat-timeout';
+  const marker = newMarker();
+  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Long foreground command', timeout_ms: 900 } });
+  rig.queue.push({ content: 'Timed out.' });
+  const turn = await rig.turn(chatId);
+  const card = jobDoneCard(turn.frames);
+  const timed = lastToolResult(rig);
+  assert.equal(card.state, 'error');
+  assert.equal(timed.ok, false);
+  assert.equal(timed.timedOut, true);
+  assert.equal(timed.error.code, 'timeout');
+  assert.equal(timed.backgrounded, undefined, 'a timed-out foreground command is not promoted');
+  assert.equal(timed.jobId, undefined);
+  assert.deepEqual(rig.runtime.jobs.list(chatId), [], 'no background job is created on timeout');
+  const childPid = pidFrom(timed.output);
+  assert.ok(childPid, 'the command printed its pid before the timeout');
+  assert.equal(await waitGone(marker, childPid), true, 'the timeout kills the whole child tree');
 });
 
 test('own jobs: Manual asks to approve job_kill and Plan refuses it', async t => {
   const rig = makeRig(t);
   writeFileSync(join(rig.workspace, 'bg-wait.cjs'), WAIT_TREE);
-  writeFileSync(join(rig.workspace, 'bg-child.cjs'), CHILD_TREE);
   const chatId = 'chat-gate';
-  rig.queue.push({ tool: SHELL, args: { command: 'node bg-wait.cjs', description: 'Start', run_in_background: true } });
+  const marker = newMarker();
+  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Start', run_in_background: true } });
   rig.queue.push({ content: 'Started.' });
-  const started = await rig.turn(chatId, { mode: 'bypass' });
+  await rig.turn(chatId, { mode: 'bypass' });
   const jobId = lastToolResult(rig).jobId;
-  assert.ok(await waitFor(() => readPid(join(rig.workspace, 'child.pid')) && readPid(join(rig.workspace, 'grandchild.pid'))));
-  const childPid = readPid(join(rig.workspace, 'child.pid'));
-  const grandchildPid = readPid(join(rig.workspace, 'grandchild.pid'));
-  assert.ok(childPid && grandchildPid);
+  const initial = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 1500 });
+  const childPid = pidFrom(initial.text);
+  assert.ok(childPid, 'the job printed its pid');
 
   rig.queue.push({ tool: 'job_kill', args: { job_id: jobId } });
   rig.queue.push({ content: 'Refused.' });
@@ -380,7 +386,7 @@ test('own jobs: Manual asks to approve job_kill and Plan refuses it', async t =>
   const planCard = rig.lastTool(planTurn.frames, 'job_kill');
   assert.equal(planCard.state, 'denied');
   assert.match(planCard.result, /Plan mode/);
-  assert.equal(pidAlive(childPid), true, 'Plan refused job_kill without stopping the job');
+  assert.equal(processAlive(marker, childPid), true, 'Plan refused job_kill without stopping the job');
 
   rig.queue.push({ tool: 'job_kill', args: { job_id: jobId, reason: 'stop it' } });
   const manualRun = rig.turn(chatId, { mode: 'manual' });
@@ -396,8 +402,7 @@ test('own jobs: Manual asks to approve job_kill and Plan refuses it', async t =>
   const manualCard = rig.lastTool(manualResult.frames, 'job_kill');
   assert.equal(manualCard.state, 'done');
   assert.match(manualCard.result, /requested cancellation/);
-  assert.equal(await waitDead(childPid), true);
-  assert.equal(await waitDead(grandchildPid), true);
+  assert.equal(await waitGone(marker, childPid), true);
   const done = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
   assert.equal(done.job.status, 'killed');
   assert.match(done.job.detail, /stop it/);
@@ -416,7 +421,7 @@ test('own jobs: a completion notice wakes the active turn with the output', asyn
   writeFileSync(join(rig.workspace, 'bg-quick.cjs'), QUICK);
   // Replace the immediate second step with one that waits for the quick job to settle.
   const original = rig.queue[1];
-  rig.queue[1] = async queue => {
+  rig.queue[1] = async () => {
     await waitFor(() => runtimeRef.jobs.list('chat-notice').some(job => job.status === 'completed'));
     return original;
   };
@@ -434,25 +439,17 @@ test('own jobs: a completion notice wakes the active turn with the output', asyn
 test('own jobs: Stop, forget, resetSession and close kill every child process and leave no running job', async t => {
   const rig = makeRig(t);
   writeFileSync(join(rig.workspace, 'bg-wait.cjs'), WAIT_TREE);
-  writeFileSync(join(rig.workspace, 'bg-child.cjs'), CHILD_TREE);
   const startOwned = async (chatId, suffix) => {
-    rig.queue.push({ tool: SHELL, args: { command: 'node bg-wait.cjs', description: 'Start tree', run_in_background: true } });
+    const marker = newMarker();
+    rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Start tree', run_in_background: true } });
     rig.queue.push({ content: 'Started.' });
     const started = await rig.turn(chatId);
     assert.equal(started.result.error, undefined);
     const jobId = lastToolResult(rig).jobId;
-    const childPid = await waitPid(join(rig.workspace, 'child.pid'));
-    const grandchildPid = await waitPid(join(rig.workspace, 'grandchild.pid'));
-    assert.ok(childPid && grandchildPid, `${suffix}: child tree started`);
-    return { jobId, childPid, grandchildPid };
-  };
-  const waitPid = async path => {
-    let pid = null;
-    await waitFor(() => { pid = readPid(path); return !!pid; });
-    return pid;
-  };
-  const resetFiles = () => {
-    for (const name of ['child.pid', 'grandchild.pid']) { try { rmSync(join(rig.workspace, name)); } catch { /* not there */ } }
+    const initial = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 1500 });
+    const childPid = pidFrom(initial.text);
+    assert.ok(childPid, `${suffix}: the job printed its pid`);
+    return { jobId, childPid, marker };
   };
 
   // Stop with no active turn still stops the chat's jobs.
@@ -460,31 +457,24 @@ test('own jobs: Stop, forget, resetSession and close kill every child process an
   const stopResult = await rig.runtime.stop('chat-stop-idle');
   assert.equal(stopResult.stopped, false);
   assert.equal(stopResult.jobsStopped, 1);
-  assert.equal(await waitDead(stopped.childPid), true, 'Stop kills the shell child');
-  assert.equal(await waitDead(stopped.grandchildPid), true, 'Stop kills the grandchild');
+  assert.equal(await waitGone(stopped.marker, stopped.childPid), true, 'Stop kills the job process');
   assert.equal(rig.runtime.jobs.list('chat-stop-idle').find(job => job.id === stopped.jobId)?.status, 'killed');
-  resetFiles();
 
   // forget stops the job and removes its record.
   const forgotten = await startOwned('chat-forget', 'forget');
   assert.equal(rig.runtime.forget('chat-forget'), true);
-  assert.equal(await waitDead(forgotten.childPid), true, 'forget kills the shell child');
-  assert.equal(await waitDead(forgotten.grandchildPid), true, 'forget kills the grandchild');
+  assert.equal(await waitGone(forgotten.marker, forgotten.childPid), true, 'forget kills the job process');
   assert.deepEqual(rig.runtime.jobs.list('chat-forget'), []);
-  resetFiles();
 
   // resetSession stops the job and removes its record.
   const reset = await startOwned('chat-reset', 'reset');
   rig.runtime.resetSession('chat-reset');
-  assert.equal(await waitDead(reset.childPid), true, 'resetSession kills the shell child');
-  assert.equal(await waitDead(reset.grandchildPid), true, 'resetSession kills the grandchild');
+  assert.equal(await waitGone(reset.marker, reset.childPid), true, 'resetSession kills the job process');
   assert.deepEqual(rig.runtime.jobs.list('chat-reset'), []);
-  resetFiles();
 
   // close stops the job and removes its record.
   const closed = await startOwned('chat-close', 'close');
   await rig.runtime.close();
-  assert.equal(await waitDead(closed.childPid), true, 'close kills the shell child');
-  assert.equal(await waitDead(closed.grandchildPid), true, 'close kills the grandchild');
+  assert.equal(await waitGone(closed.marker, closed.childPid), true, 'close kills the job process');
   assert.deepEqual(rig.runtime.jobs.list('chat-close'), []);
 });

@@ -22,7 +22,7 @@ const clip = (value, max) => {
 };
 
 /** What a helper is doing, in words (shown as the row's description while it works). */
-export function activityOf(name, args = {}) {
+export function activityOf(name, _args = {}) {
   const scope = toolScope(name);
   if (scope === 'shell') return 'Running a command';
   if (scope === 'write') return 'Changing files';

@@ -3977,5 +3977,9 @@
   "s9953": "Eine neue Version ist verfügbar ({0}).",
   "s9954": "Du hast die neueste Version.",
   "s9955": "Auf GitHub ist noch keine Version veröffentlicht.",
-  "s9956": "Die neueste Version konnte nicht geprüft werden."
+  "s9956": "Die neueste Version konnte nicht geprüft werden.",
+  "s9957": "Strukturierte Pläne",
+  "s9958": "Einen strukturierten Plan schreiben und aktualisieren",
+  "s9959": "Der Assistent kann einen Plan erstellen und seine Schritte während der Arbeit markieren. Aus, solange du es nicht einschaltest. Manual fragt vor Änderungen am Plan; der Plan-Modus lehnt es ab.",
+  "s9960": "Nachdem der Assistent eine Datei geändert hat, führe die Prüfungen aus, die dein Projekt bereits definiert. Ein, solange du es nicht ausschaltest."
 }

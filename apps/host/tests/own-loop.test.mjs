@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -334,4 +334,14 @@ test('runtime selection: when both stores have a record the Harness wins and the
     err => err instanceof Error && err.code === 'model-unavailable',
   );
   assert.equal(logs.filter(line => /Harness record wins/.test(line)).length, 1, 'the conflict is logged once per chat');
+});
+
+test('own runtime modules do not import the Harness runtime module', () => {
+  const dir = join(import.meta.dirname, '..', 'server', 'agent');
+  const ownFiles = readdirSync(dir).filter(name => /^own-.*\.mjs$/.test(name) || name === 'gate-policy.mjs');
+  assert.ok(ownFiles.includes('own-loop.mjs'), 'found the own runtime files');
+  for (const file of ownFiles) {
+    const source = readFileSync(join(dir, file), 'utf8');
+    assert.doesNotMatch(source, /harness-runtime\.mjs/, `${file} must not import the Harness runtime`);
+  }
 });

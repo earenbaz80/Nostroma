@@ -209,7 +209,7 @@ ${filler(n)}`}, { quiet: true });
 } else if (command === 'sampling') {
   // Set Expert sampling through the engine settings route (as the Response settings dialog does), then ask for a random word a few times.
   const [temp = '0', seed = '1', n = '3'] = rest;
-  const before = await j('/api/engine');
+  await j('/api/engine');
   const set = async values => j('/api/engine', { expert: Object.entries(values).map(([id, value]) => ({ id, value })) }, 'PATCH');
   await set({ 'sample.temp': Number(temp), 'sample.seed': Number(seed) });
   const words = [];

@@ -39,10 +39,9 @@ try {
   await p.waitForTimeout(2500);
   // dismiss a first-run setup modal if one is up
   await p.keyboard.press('Escape');
-  if (false) await p.evaluate(() => { window.requestAnimationFrame = () => 0; });
   await p.locator(anchors.navigation.compactOpen).click();
   await p.waitForTimeout(600);
-  if (false) { await p.getByRole('button', { name: 'Add a task' }).focus(); await p.keyboard.press('Enter'); } else await p.getByRole('button', { name: 'Add a task' }).click();
+  await p.getByRole('button', { name: 'Add a task' }).click();
   await p.waitForTimeout(900);
   const state = () => p.evaluate(() => ({
     active: document.activeElement?.tagName + ':' + (document.activeElement?.getAttribute('aria-label') || document.activeElement?.id || document.activeElement?.textContent?.slice(0, 20)),
@@ -152,7 +151,7 @@ try {
     target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
     return true;
   }, [selector, type, PNG]);
-  const listened = await p.evaluate(() => { window.__dropped = []; window.addEventListener('nostroma:drop-files', e => window.__dropped.push(e.detail.map(f => f.name))); return true; });
+  await p.evaluate(() => { window.__dropped = []; window.addEventListener('nostroma:drop-files', e => window.__dropped.push(e.detail.map(f => f.name))); return true; });
   // over the message box
   await fire(anchors.composer.textarea, 'dragenter'); await fire(anchors.composer.textarea, 'dragover');
   await p.waitForTimeout(500);

@@ -13,7 +13,7 @@ import { loadTs } from './helpers/load-ts.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const repo = resolve(root, '../..');
-const { cardRoomGb, fitOn, versionFit, versionPlacement } = await loadTs(new URL('../src/lib/native-fit.ts', import.meta.url));
+const { cardRoomGb, fitOn, versionPlacement } = await loadTs(new URL('../src/lib/native-fit.ts', import.meta.url));
 
 const PCS = {
   // Strix Halo, Windows (QAGUI-STRIX 11-09): 63.6 GB RAM, a 64 GB BIOS carve-out + 31.8 GB shared = 95.8 GB the GPU can reach

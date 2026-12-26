@@ -20,7 +20,9 @@ bridge and emits the same NDJSON frames to the same routes. The DeepSeek Harness
 | Shared gate | Pure decisions and the look-only shell table move to `apps/host/server/agent/gate-policy.mjs`. The Harness plugin imports them and keeps its approvals, snapshots, helpers and web handling. The own loop calls the same decisions directly. |
 | Phase 1 model routes | Local ready instances and saved `openai-chat` API connections. Other protocols return a plain error until an adapter exists; there is no silent fallback to the Harness or to the direct chat path. |
 | Search implementation | Dependency-free Node file walker (`own-repo.mjs`) and matcher for `glob` and `grep`; since P6.1 the walk follows root and nested `.gitignore` rules and skips `.git`, `.hg`, `.svn` and `node_modules`. No `ripgrep` requirement. |
-| Project checks after edits | Off by default through Settings -> Tools -> Project checks (`checksAfterEdit`). When on, `own-verify.mjs` reads `package.json` scripts `check` and `test` (deduped, in that order), runs them after a successful `write`/`edit` round through the same gate and card as a shell call (Manual asks; Bypass runs; Plan cannot reach it because edits are refused), keeps up to 20 failure lines and 2,000 characters, adds the turn's changed-file summary plus `git diff --stat` in a work tree, and appends the result as a user message for the next model round. `passed` is true only after a real exit code 0; a missing script, denial, cancellation, timeout or spawn failure is never a pass. The prompt gets one checks line only when the switch is on. |
+| Project checks after edits | On by default through Settings -> Tools -> Project checks (`checksAfterEdit`); an explicit saved `false` turns it off. `own-verify.mjs` reads `package.json` scripts `check` and `test` (deduped, in that order), runs them after a successful `write`/`edit` round through the same gate and card as a shell call (Manual asks; Bypass runs; Plan cannot reach it because edits are refused), keeps up to 20 failure lines and 2,000 characters, adds the turn's changed-file summary plus `git diff --stat` in a work tree, and appends the result as a user message for the next model round. `passed` is true only after a real exit code 0; a missing script, denial, cancellation, timeout or spawn failure is never a pass. After two nudges without a fresh passing check the turn closes as `verification-blocked`, never as a normal success; the trace `tool` event records `exitCode`. The prompt gets one checks line only when the switch is on. |
+| Shell workspace boundary | `own-shell-policy.mjs` runs inside the own loop before a model-issued shell call, including helper calls. It allows a canonical project check only when this turn did not write or edit `package.json`, check config, test files or the script the check runs; it allows a direct workspace script only when the file was not written or edited in this turn; and it allows read-only look commands whose path operands stay inside the workspace. Every other command is refused, and `.env`/key references are also caught after joining concatenated string literals (`'.e'+'nv'`). The low-level shell tool still fixes the workspace as `cwd` and keeps the cleaned environment. This blocks the model from running code it authored in the turn; it is not a kernel sandbox for the project's own unchanged checks. |
+| Native plans | In the own runtime, a planning turn (`/plan` or `planTask`) parses the numbered reply with `parsePlan`, saves it in the shared `PlanStore` (`<dataDir>/agent/plans.json`) and emits a `plan` frame (`event: proposed`). Starting a plan (`planRun`) emits `plan-step` frames, marks each step running/done with a short summary, persists states in the same store and emits `plan` updates; `once: true` stops after the first step. The bridge and own runtime share one `PlanStore` instance. |
 | Rollback | Set `NOSTROMA_AGENT=harness` and restart. New chats use the Harness. Existing own chats keep the own runtime so no live chat changes halfway. Remove `NOSTROMA_AGENT` (or set it to `own`) and restart to return new chats to the own loop; existing Harness chats keep the Harness. |
 
 ## Scope of the first slice
@@ -105,9 +107,14 @@ Each value in `sessions.json` is a small JSON record:
   folder.
 - `forget(chatId)` removes the record and that chat's spill folder when no turn is active. Chat
   deletion calls it; a failure to remove spill files is logged, not fatal.
-- Phase 1 stores no transcript. The host still sends `history`, and within-turn messages are held in
-  memory. P2.5 adds a session log, resume and durable pending approvals without changing the record
-  path or the runtime rule.
+- The session record still holds identifiers and the folder only. The turn journal
+  (`own-turn-journal.mjs`, `<dataDir>/agent/own/turns/<chat>.json`, atomic rename) keeps the
+  messages, the turn state and the tool round in flight. Each tool result is saved under its call
+  id before the round is committed. At host start (once a model route is ready)
+  `resumeInterrupted()` resumes turns still marked `running`: saved results are kept, and a tool
+  call that was in flight is answered to the model as `interrupted` instead of being run again.
+  A finished resumed answer is saved into the chat by the host's `onResume` callback. Pending
+  approval cards are not restored as cards; their call is answered as interrupted.
 
 Spill files contain tool output, which may include local data. They use private file permissions and
 are local only. The model receives a bounded preview and the path in the tool result; `read` stays
@@ -134,10 +141,18 @@ client accumulates `delta.content`, `delta.reasoning_content`/`delta.reasoning`,
 parseable tool arguments leave the client; a call cut by the length limit is never executed. P2.2
 adds cut recovery; Phase 1 ends the turn with a plain error when a tool call cannot be completed.
 
+Provider-specific behaviour lives behind the stable adapter contract in `own-providers.mjs`
+(`providerFor`, `providerContract`): request extras such as local `chat_template_kwargs`, picture
+input, tool-argument repair, output clamping, prompt-token hints, small-step guidance and token
+counting are queried through the adapter instead of `target.kind` checks in the loop. Adding a
+protocol means adding one adapter.
+
 P6.3 adds local-model tuning in `own-local.mjs`, applied only to local targets. Local argument
 text in a code fence, with surrounding prose, comments, a double-encoded JSON string, raw
 newlines/tabs in strings or trailing commas is repaired to a strict object; Qwen XML tool markup
-left at the end of a string argument is stripped. A missing brace or quote is never invented, and
+left at the end of a string argument is stripped. Qwen-style `<tool_call><function=...>` blocks
+emitted inside visible content are parsed back into real tool calls (`parseLocalXmlToolCalls`), so
+valid local XML calls no longer trigger the markup runaway guard. A missing brace or quote is never invented, and
 a reply cut by the length limit is still never executed. A local reply that ends normally with
 empty arguments uses `{}` for a no-argument tool; one whose arguments still cannot be parsed goes
 back to the model as an `invalid_arguments` tool error so the next round can retry. Inline think
@@ -247,15 +262,22 @@ names existing tests use, and keeps its Harness-only `apply` behaviour. The shar
 2. Run `scopedDecision`. A narrowed tool outside its workspace is denied in every mode.
 3. **Plan:** allow only when `isLookOnly(exec)`; deny every other tool with the Plan sentence and no
    approval card.
-4. **Bypass:** allow. Workspace confinement in the file and shell tools still applies.
+4. **Bypass:** allow. Workspace confinement in the file tools still applies, and the own loop's
+   `workspaceShellPolicy` still limits model-issued shell calls to unchanged project checks,
+   unchanged workspace scripts or workspace-bounded read-only commands; other commands are denied
+   before they run.
 5. **Manual:** allow when `manualDecision` returns null; otherwise ask. If `canAsk` is false, deny
    immediately with "No one could answer this request, so nothing ran." An ask waits on the bridge's
    existing pending-approval map and `approve` route. A rejection or cancellation ends as denied and no
    side effect runs.
 
-The gate is the only permission layer for the own loop. There is no separate shell regex safety claim:
-a command that `isReadOnlyShell` cannot prove safe asks in Manual, is refused in Plan, and only runs in
-Bypass. Manual asks one card per change; Plan emits the denied card directly, never a `proposed` card.
+`adjudicate` remains the shared permission layer. On top of it, the own loop always applies
+`workspaceShellPolicy` to shell calls in every mode, including Bypass and Manual after an approval.
+Secret references are refused by `secretShellReference` (including joined concatenated literals), and
+only unchanged canonical checks, unchanged direct workspace scripts or read-only commands with
+workspace-contained paths may run. Code written or edited in the turn is never executed by the
+shell or by the automatic project check. Manual asks one card per change; Plan emits the denied card
+directly, never a `proposed` card.
 
 ## Frame and status map
 
@@ -272,12 +294,14 @@ The own loop emits the same NDJSON frames and uses the existing pure helpers in 
 | `agent-tool` | Upserts one card by call id: `running` before execution; `proposed` while Manual waits; `running` with `approved: true` after a yes; `done` or `error` after the result is persisted; `denied` with `Denied. Nothing ran.` / `Cancelled. Nothing ran.` / the Plan or no-answerer sentence. |
 | `context` | After a model response when the server reports usage, with context tokens and window when known. Phase 3 refines measurement. |
 | `notice` | Capability gaps that the person should see once: unported enabled tool groups, and an unported slash command in an own chat. Not for normal tool flow. |
-| `done` | Exactly once per turn: completed, aborted/stopped (`finishReason: "aborted"`, `cancelled: true`), or length-limited when P2.2 adds cut handling. Includes usage totals, duration, model and finish reason. |
+| `plan` | A planning turn emits `event: proposed` with the parsed title and steps; a plan run emits `step`, `done` or `paused` updates from the shared `PlanStore`. |
+| `plan-step` | When a plan runs: the current step's `index`, `total`, `state` (`running`, `done`, `pending`), `text`, `summary` and display `line`. |
+| `done` | Exactly once per turn: completed (`stop`), aborted/stopped (`finishReason: "aborted"`, `cancelled: true`), length-limited (`finishReason: "length"`), or unverified code edit after the verification nudges (`finishReason: "verification-blocked"`). Includes usage totals, duration, model and finish reason. |
 | `error` | Fatal turn failure with a plain message and a code; use `friendlyFailure` where it fits. No `done` follows an `error`. |
 
-`agent-tool-draft` frames, plan cards, helper rows, question cards, queue frames and compaction
-frames stay out of Phase 1; their phases add them with the same shape as the Harness path. The frame
-contract is locked by P0.2 tests before the loop changes it.
+`agent-tool-draft` frames, helper rows, question cards, queue frames and compaction frames stay out
+of Phase 1; their phases add them with the same shape as the Harness path. The frame contract is
+locked by P0.2 tests before the loop changes it.
 
 ## Result budgets, spill and loop guard
 

@@ -26,6 +26,8 @@ struct ModelGeometry {
     int64_t qsa_interval = 4;       ///< full_attention_interval: every 4th layer is full attention, 3, 7, ... 47
     int64_t n_vocab = 248320;       ///< the length of tokenizer.ggml.tokens
     double rms_eps = 1e-6;          ///< attention.layer_norm_rms_epsilon
+    double rope_freq_base = 10000.0;  ///< rope.freq_base (Nostra1; no Qwen shape pins it)
+    int64_t context_length = 0;     ///< context_length (Nostra1; 0 = not part of a Qwen shape's contract)
 
     // GDN (36 layers)
     int64_t ssm_state_size = 128;        ///< ssm.state_size: the key head width, and the value head width
@@ -61,6 +63,7 @@ struct ModelGeometry {
 
     constexpr bool has_indexer() const { return idx_q_heads > 0; }              ///< false: dense attention only
     constexpr bool has_hyper_connections() const { return hc > 0; }             ///< false: plain pre-norm residual
+    constexpr bool is_dense() const { return n_expert == 0; }                   ///< true: dense FFN every layer (Nostra1)
     constexpr int64_t hc_dim() const { return hc * n_embd; }
     /// `layer % qsa_interval == qsa_interval - 1` is full attention.  Derived, not a second list.
     constexpr int64_t n_qsa_layers() const { return n_layers / qsa_interval; }

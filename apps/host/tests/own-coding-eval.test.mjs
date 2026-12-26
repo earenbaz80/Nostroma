@@ -6,15 +6,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import {
-  CODING_EVAL_TASKS, codingEvalTask, copyTaskFixture, evaluateWorkspace, protectedFilesIntact,
-  runCodingTask, summarizeFrames, summarizeModelResults,
+  CODING_EVAL_EXTENDED_TASKS, CODING_EVAL_FIXTURES_DIR, CODING_EVAL_FOLLOW_UP, CODING_EVAL_HARD_TASKS,
+  CODING_EVAL_SUITES, CODING_EVAL_TASKS, codingEvalTask, codingEvalTasks, copyTaskFixture,
+  evaluateWorkspace, protectedFilesIntact, runCodingTask, summarizeFrames, summarizeModelResults,
 } from '../server/agent/coding-eval.mjs';
 
 const APP_HOST = fileURLToPath(new URL('..', import.meta.url));
@@ -72,6 +73,204 @@ export const PACKAGE_MARKER = 'p61-nested-hint';
     sourceFile: 'src/format.js',
     content: `export function formatPrice(cents) {
   return \`$\${(Number(cents) / 100).toFixed(2)}\`;
+}
+`,
+  },
+};
+
+const HARD_SOLUTIONS = {
+  'invoice-pipeline': {
+    'src/money.js': `export function formatCents(cents) {
+  return '$' + (cents / 100).toFixed(2);
+}
+`,
+    'src/totals.js': `export function subtotal(items) {
+  return items.reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
+}
+
+export function applyDiscount(amountCents, percent) {
+  return Math.round(amountCents * (1 - percent / 100));
+}
+`,
+    'src/invoice.js': `import { formatCents } from './money.js';
+import { applyDiscount, subtotal } from './totals.js';
+
+export function invoiceTotal(items, discountPercent = 0, taxPercent = 0) {
+  const discounted = applyDiscount(subtotal(items), discountPercent);
+  return Math.round(discounted * (1 + taxPercent / 100));
+}
+
+export function invoiceLabel(items, discountPercent = 0, taxPercent = 0) {
+  return formatCents(invoiceTotal(items, discountPercent, taxPercent));
+}
+`,
+  },
+  'csv-report': {
+    'src/csv.js': `export function parseCsvLine(line) {
+  const values = [];
+  let current = '';
+  let quoted = false;
+  for (const char of String(line)) {
+    if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) {
+      values.push(current.trim());
+      current = '';
+    } else current += char;
+  }
+  values.push(current.trim());
+  return values;
+}
+`,
+    'src/aggregate.js': `export function sumByCategory(rows) {
+  const totals = {};
+  for (const [category, amount] of rows) {
+    totals[category] = (totals[category] ?? 0) + Number(amount);
+  }
+  return totals;
+}
+`,
+    'src/report.js': String.raw`import { parseCsvLine } from './csv.js';
+import { sumByCategory } from './aggregate.js';
+
+export function buildReport(csv) {
+  const lines = String(csv).trim().split(/\r?\n/);
+  const rows = lines.slice(1).map(line => {
+    const [, category, amount] = parseCsvLine(line);
+    return [category, amount];
+  });
+  const totals = sumByCategory(rows);
+  return Object.keys(totals).sort().map(category => category + '=' + totals[category]).join(';');
+}
+`,
+  },
+  'router-match': {
+    'src/normalize.js': `export function normalizePath(path) {
+  const trimmed = String(path).trim().replace(/\\/+/g, '/');
+  const withLeading = trimmed.startsWith('/') ? trimmed : '/' + trimmed;
+  return withLeading.replace(/\\/$/, '') || '/';
+}
+`,
+    'src/match.js': `import { normalizePath } from './normalize.js';
+
+export function matchRoute(pattern, path) {
+  const patternParts = normalizePath(pattern).split('/').filter(Boolean);
+  const pathParts = normalizePath(path).split('/').filter(Boolean);
+  if (patternParts.length !== pathParts.length) return false;
+  return patternParts.every((part, index) => part.startsWith(':') || part === pathParts[index]);
+}
+`,
+    'src/params.js': `import { normalizePath } from './normalize.js';
+
+export function routeParams(pattern, path) {
+  const patternParts = normalizePath(pattern).split('/').filter(Boolean);
+  const pathParts = normalizePath(path).split('/').filter(Boolean);
+  const params = {};
+  patternParts.forEach((part, index) => {
+    if (part.startsWith(':')) params[part.slice(1)] = decodeURIComponent(pathParts[index] ?? '');
+  });
+  return params;
+}
+`,
+  },
+  'inventory-stock': {
+    'src/stock.js': `export function available(item) {
+  return item.quantity - item.reserved;
+}
+`,
+    'src/reserve.js': `import { available } from './stock.js';
+
+export function canReserve(item, quantity) {
+  return quantity > 0 && quantity <= available(item);
+}
+`,
+    'src/summary.js': `import { available } from './stock.js';
+
+export function stockLines(items) {
+  return items
+    .map(item => ({ name: item.name, left: available(item) }))
+    .filter(entry => entry.left > 0)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(entry => entry.name + ': ' + entry.left);
+}
+`,
+  },
+  'log-report': {
+    'src/lines.js': String.raw`export function splitLogLines(text) {
+  return String(text).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+`,
+    'src/count.js': `export function countLevels(lines) {
+  const counts = {};
+  for (const line of lines) {
+    const level = String(line).trim().split(/\\s+/)[0].toLowerCase();
+    if (level) counts[level] = (counts[level] ?? 0) + 1;
+  }
+  return counts;
+}
+`,
+    'src/format.js': `export function formatCounts(counts) {
+  return Object.keys(counts).sort().map(key => key + '=' + counts[key]).join(' ');
+}
+`,
+  },
+};
+
+const EXTENDED_SOLUTIONS = {
+  'ledger-suite': {
+    'src/money.js': `export function formatCents(cents) {
+  return '$' + (Number(cents) / 100).toFixed(2);
+}
+`,
+    'src/parse.js': `export function parseEntry(line) {
+  const [name, quantity, priceCents] = String(line).split(':').map(part => part.trim());
+  return { name, quantity: Number(quantity), priceCents: Number(priceCents) };
+}
+`,
+    'src/ledger.js': `export function lineTotal(entry) {
+  return entry.priceCents * entry.quantity;
+}
+`,
+    'src/discount.js': `export function applyDiscount(cents, percent) {
+  return Math.round(cents * (1 - percent / 100));
+}
+`,
+    'src/tax.js': `export function applyTax(cents, percent) {
+  return Math.round(cents * (1 + percent / 100));
+}
+`,
+    'src/summary.js': String.raw`import { formatCents } from './money.js';
+import { parseEntry } from './parse.js';
+import { lineTotal } from './ledger.js';
+import { applyDiscount } from './discount.js';
+import { applyTax } from './tax.js';
+
+export function buildSummary(text, discountPercent = 0, taxPercent = 0) {
+  const entries = String(text)
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(parseEntry);
+  const subtotal = entries.reduce((sum, entry) => sum + lineTotal(entry), 0);
+  const discounted = applyDiscount(subtotal, discountPercent);
+  const taxed = applyTax(discounted, taxPercent);
+  return formatCents(taxed);
+}
+`,
+  },
+  'expense-split': {
+    'src/money.js': `export function formatCents(cents) {
+  return '$' + (Number(cents) / 100).toFixed(2);
+}
+`,
+    'src/participants.js': `export function parseParticipants(text) {
+  return String(text).split(',').map(part => part.trim()).filter(Boolean);
+}
+`,
+    'src/split.js': `export function splitEvenly(totalCents, people) {
+  if (!Number.isInteger(people) || people <= 0) throw new Error('people must be a positive whole number');
+  const each = Math.floor(totalCents / people);
+  const remainder = totalCents - each * people;
+  return Array.from({ length: people }, (_, index) => each + (index < remainder ? 1 : 0));
 }
 `,
   },
@@ -143,6 +342,131 @@ test('coding eval: every fixed sample repository fails its check before the fix 
     assert.match(task.prompt, /Do not change the test files?/);
     assert.ok(protectedFilesIntact(task, dir).intact);
   }
+});
+
+test('coding eval hard suite: fixtures fail before the fix, protect tests and pass with the reference fixes', t => {
+  assert.deepEqual(CODING_EVAL_TASKS.map(task => task.id), ['average-bug', 'cart-total', 'config-parse', 'repo-hints', 'project-check']);
+  assert.equal(CODING_EVAL_SUITES.fixed, CODING_EVAL_TASKS);
+  assert.equal(CODING_EVAL_SUITES.hard, CODING_EVAL_HARD_TASKS);
+  assert.equal(codingEvalTasks('hard'), CODING_EVAL_HARD_TASKS);
+  assert.equal(CODING_EVAL_HARD_TASKS.length, 5);
+  for (const task of CODING_EVAL_HARD_TASKS) {
+    assert.match(task.prompt, /three steps/);
+    assert.match(task.prompt, /Do not change the test files/);
+    assert.ok(task.prompt.includes(task.checkCommand));
+    assert.deepEqual(task.protectedFiles, ['test/step1.test.mjs', 'test/step2.test.mjs', 'test/step3.test.mjs', 'test/verify.mjs']);
+    const solution = HARD_SOLUTIONS[task.id];
+    assert.ok(solution && Object.keys(solution).length >= 3, `${task.id} needs three source files`);
+    const dir = tempDir(t, `nostroma-coding-eval-hard-${task.id}-`);
+    copyTaskFixture(task, dir);
+    const baseline = evaluateWorkspace(task, dir);
+    assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
+    assert.equal(baseline.pass, false);
+    assert.equal(baseline.protectedFiles.intact, true);
+    assert.equal(baseline.check.exitCode, 1);
+    for (const [rel, content] of Object.entries(solution)) {
+      writeFileSync(join(dir, ...rel.split('/')), content);
+    }
+    const fixed = evaluateWorkspace(task, dir);
+    assert.equal(fixed.check.passed, true, `${task.id}: ${fixed.check.output}`);
+    assert.equal(fixed.pass, true);
+    assert.equal(fixed.protectedFiles.intact, true);
+    assert.equal(fixed.check.exitCode, 0);
+  }
+});
+
+test('coding eval extended suite: larger multi-module and two-turn fixtures fail first, protect tests and pass with reference fixes', t => {
+  assert.equal(CODING_EVAL_SUITES.extended, CODING_EVAL_EXTENDED_TASKS);
+  assert.equal(codingEvalTasks('extended'), CODING_EVAL_EXTENDED_TASKS);
+  assert.equal(CODING_EVAL_EXTENDED_TASKS.length, 2);
+  const ledger = codingEvalTask('ledger-suite', 'extended');
+  const expense = codingEvalTask('expense-split', 'extended');
+  assert.ok(readdirSync(join(CODING_EVAL_FIXTURES_DIR, 'ledger-suite', 'src')).length >= 6, 'the ledger suite has six source modules');
+  assert.ok(ledger.protectedFiles.length >= 5, 'the ledger suite protects four step tests and verify');
+  assert.equal(expense.turns.length, 2);
+  assert.equal(expense.minTurns, 2);
+  assert.equal(Object.keys(EXTENDED_SOLUTIONS['ledger-suite']).length, 6);
+  for (const task of CODING_EVAL_EXTENDED_TASKS) {
+    assert.equal(task.followUp, 'none');
+    assert.equal(task.prompt.includes(task.checkCommand), false, `${task.id} prompt has no check command hint`);
+    assert.doesNotMatch(task.prompt, /(?:src\/|test\/|step\d|three steps)/i, `${task.id} prompt is neutral`);
+    const solution = EXTENDED_SOLUTIONS[task.id];
+    assert.ok(solution, `${task.id} needs a reference fix`);
+    const dir = tempDir(t, `nostroma-coding-eval-extended-${task.id}-`);
+    copyTaskFixture(task, dir);
+    const baseline = evaluateWorkspace(task, dir);
+    assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
+    assert.equal(baseline.check.exitCode, 1);
+    assert.equal(baseline.pass, false);
+    assert.equal(baseline.protectedFiles.intact, true);
+    for (const [rel, content] of Object.entries(solution)) {
+      writeFileSync(join(dir, ...rel.split('/')), content);
+    }
+    const fixed = evaluateWorkspace(task, dir);
+    assert.equal(fixed.check.passed, true, `${task.id}: ${fixed.check.output}`);
+    assert.equal(fixed.pass, true);
+    assert.equal(fixed.check.exitCode, 0);
+    assert.equal(fixed.protectedFiles.intact, true);
+  }
+});
+
+test('coding eval extended suite: task-defined multi-turn prompts send no automatic follow-up or fixture hint', async t => {
+  const task = codingEvalTask('expense-split', 'extended');
+  const root = tempDir(t);
+  const workspace = join(root, 'workspace');
+  copyTaskFixture(task, workspace);
+  const seen = [];
+  const fakeRuntime = {
+    async runTurn({ message, history, workspacePath, onFrame }) {
+      seen.push({ message, history: structuredClone(history ?? []) });
+      const turn = seen.length;
+      if (turn === 2) {
+        for (const [rel, content] of Object.entries(EXTENDED_SOLUTIONS[task.id])) {
+          writeFileSync(join(workspacePath, ...rel.split('/')), content);
+        }
+      }
+      onFrame({ type: 'context', contextTokens: 200 * turn, contextMax: 32768 });
+      onFrame({ type: 'delta', text: turn === 1 ? 'Working.' : 'Done.' });
+      onFrame({ type: 'done', finishReason: 'stop', contextTokens: 200 * turn });
+      return {};
+    },
+  };
+  const result = await runCodingTask({ runtime: fakeRuntime, task, workspace, maxTurns: 5 });
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.turns, 2);
+  assert.equal(result.followUp, 'none');
+  assert.equal(result.taskTurns, 2);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].message, task.turns[0]);
+  assert.equal(seen[1].message, task.turns[1]);
+  assert.equal(seen[1].message.includes(CODING_EVAL_FOLLOW_UP), false);
+  assert.doesNotMatch(seen[1].message, /Check output:|Next failing test|src\/|test\/|step\d/, 'the second turn has no check-output or fixture hint');
+  assert.equal(seen[1].history.length, 2);
+  assert.equal(seen[1].history[0].content, task.turns[0]);
+  assert.equal(seen[1].history[1].role, 'assistant');
+  assert.equal(seen[1].history[1].content, 'Working.');
+
+  const ledger = codingEvalTask('ledger-suite', 'extended');
+  const ledgerRoot = tempDir(t);
+  const ledgerWorkspace = join(ledgerRoot, 'workspace');
+  copyTaskFixture(ledger, ledgerWorkspace);
+  const noFollowUpMessages = [];
+  const idleRuntime = {
+    async runTurn({ message, onFrame }) {
+      noFollowUpMessages.push(message);
+      onFrame({ type: 'context', contextTokens: 100, contextMax: 32768 });
+      onFrame({ type: 'delta', text: 'No change.' });
+      onFrame({ type: 'done', finishReason: 'stop', contextTokens: 100 });
+      return {};
+    },
+  };
+  const failed = await runCodingTask({ runtime: idleRuntime, task: ledger, workspace: ledgerWorkspace, maxTurns: 5 });
+  assert.equal(failed.pass, false);
+  assert.equal(failed.turns, 1, 'a task with no follow-up stops after its one task-defined turn');
+  assert.equal(failed.maxTurns, 1);
+  assert.equal(failed.followUp, 'none');
+  assert.equal(noFollowUpMessages.length, 1);
+  assert.equal(noFollowUpMessages[0], ledger.turns[0]);
 });
 
 test('coding eval: frame summaries count model requests, tool errors and measured context use', () => {
@@ -362,7 +686,8 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
   assert.equal(report.command.includes('test-secret-value'), false, 'the API key never reaches the report');
   assert.match(report.command, /--key "?\[redacted\]"?/);
   assert.deepEqual(report.configuration.tasks, ['average-bug']);
-  assert.deepEqual(report.configuration.tools.enabled, ['files', 'find', 'shell']);
+  assert.deepEqual(report.configuration.tools.enabled, ['files', 'find', 'shell', 'jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present']);
+  assert.deepEqual(report.configuration.tools.disabled, []);
   assert.equal(report.configuration.tools.projectInstructions, true);
   assert.equal(report.configuration.tools.checksAfterEdit, true);
   assert.equal(report.configuration.checksAfterEdit, true);
@@ -396,4 +721,64 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
   assert.equal(report.failures.length, 1);
   assert.match(report.failures[0], /scripted-model\/average-bug: check failed/);
   assert.ok(report.date.endsWith('Z'));
+});
+
+test('coding eval CLI: --suite extended labels the report and records no automatic follow-up', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-extended-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '2',
+    '--max-output-tokens', '512',
+    '--suite', 'extended',
+    '--task', 'ledger-suite',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.task, 'P5.2-extended');
+  assert.match(report.note, /Extended coding evaluation suite/i);
+  assert.match(report.note, /no automatic check-output follow-up/i);
+  assert.equal(report.configuration.suite, 'extended');
+  assert.equal(report.configuration.followUp, 'none');
+  assert.equal(report.configuration.promptHints, 'none');
+  assert.deepEqual(report.configuration.tasks, ['ledger-suite']);
+  const task = report.models[0].tasks[0];
+  assert.equal(task.id, 'ledger-suite');
+  assert.equal(task.followUp, 'none');
+  assert.equal(task.taskTurns, 1);
+  assert.equal(task.turns, 1);
+  assert.equal(task.maxTurns, 1);
+  assert.match(report.failures[0], /scripted-model\/ledger-suite: check failed/);
+});
+
+test('coding eval CLI: --suite hard selects the multi-file suite and labels the report', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-hard-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '1',
+    '--suite', 'hard',
+    '--task', 'invoice-pipeline',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.task, 'P5.2-hard');
+  assert.match(report.note, /hard coding evaluation suite/i);
+  assert.equal(report.configuration.suite, 'hard');
+  assert.deepEqual(report.configuration.tasks, ['invoice-pipeline']);
+  assert.equal(report.models[0].tasks[0].id, 'invoice-pipeline');
+  assert.equal(report.models[0].tasks[0].baselineCheckFailed, true);
+  assert.match(report.failures[0], /scripted-model\/invoice-pipeline: check failed/);
 });

@@ -136,6 +136,12 @@ test('own tools: argument aliases and numeric strings are coerced before the han
 
   const echoed = JSON.parse(await registry.runTool('echo', { name: 'x', count: '7', ratio: '1.5', enabled: true, tags: ['1', '2'] }));
   assert.deepEqual(echoed.args, { name: 'x', count: 7, ratio: 1.5, enabled: true, tags: [1, 2] });
+  assert.deepEqual(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: 'true' })).args.enabled, true);
+  assert.deepEqual(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: 'false' })).args.enabled, false);
+  assert.deepEqual(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: '' })).args.enabled, false, 'an empty optional flag becomes false');
+  const badFlag = JSON.parse(await registry.runTool('echo', { name: 'x', enabled: 'yes' }));
+  assert.equal(badFlag.error.code, 'invalid_arguments');
+  assert.match(badFlag.error.message, /expects "enabled" to be true or false/);
 
   const glob = JSON.parse(await registry.runTool('glob', { pattern: '*.js', path: 'src' }));
   assert.deepEqual(glob, { ok: true, files: ['*.js', 'src'] }, 'a schema that declares path keeps it as path');

@@ -417,7 +417,6 @@ test('advisor: recommends a pack for Apple Silicon and Intel Arc from the docume
   try {
     const ram = page.locator('[data-advisor-ram]');
     const gpu = page.locator('[data-advisor-gpu]');
-    const pack = page.locator('[data-advisor-pack]');
     const memory = page.locator('[data-advisor-memory]');
     const speed = page.locator('[data-advisor-speed]');
     const link = page.locator('[data-advisor-link]');

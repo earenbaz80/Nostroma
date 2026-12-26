@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 
 const SRC = resolve(import.meta.dirname, '..', 'src');
 const ENTRY = join(SRC, 'app', 'App.tsx');
@@ -18,7 +18,6 @@ const KNOWN_UNREACHED = {
   'components/GeneralAudit.tsx': 'The composer audit button starts an ordinary project audit turn; the old app-state audit dialog stays for its existing tests and API callers (P6.5 decision).',
 };
 
-const key = file => relative(SRC, file).split(sep).join('/');
 
 function specifiers(file) {
   const text = readFileSync(file, 'utf8');

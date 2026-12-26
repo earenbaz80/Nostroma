@@ -86,7 +86,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Motor del agente de código',
-        text: 'Los chats nuevos usan el bucle de código propio de Nostroma. El Harness de DeepSeek es opcional: se selecciona con NOSTROMA_AGENT=harness y reiniciando Nostroma; sin esa variable (o con NOSTROMA_AGENT=own) y tras reiniciar, los chats nuevos vuelven al bucle propio. Los chats existentes conservan el motor que tienen registrado.',
+        text: 'Los chats nuevos usan el bucle de código propio de Nostroma. El instalador no incluye el Harness de DeepSeek opcional; para usarlo, armá el instalador con el overlay del Harness (o instalá el componente aparte), poné NOSTROMA_AGENT=harness y reiniciá Nostroma. Sin esa variable (o con NOSTROMA_AGENT=own) y tras reiniciar, los chats nuevos vuelven al bucle propio. Los chats existentes conservan el motor que tienen registrado.',
       },
       Skills: {
         name: 'Habilidades',
@@ -523,6 +523,14 @@ export const GUIDE_ES: GuideTranslation = {
       Tools: {
         name: 'Herramientas',
         text: 'Los programas locales y servidores HTTP que el asistente puede llamar como herramientas, cada uno activado o desactivado. Una herramienta solo llega a las carpetas y direcciones indicadas en su propia configuración.',
+      },
+      'Project checks': {
+        name: 'Comprobaciones del proyecto',
+        text: 'Después de que el asistente cambie un archivo, ejecuta las comprobaciones que tu proyecto ya define y lee el resultado. Está activado por defecto; desactívalo en Ajustes → Herramientas. Un turno que cambia código no puede cerrarse como verificado sin una comprobación superada reciente.',
+      },
+      'Structured plans': {
+        name: "Planes estructurados",
+        text: "Permite al asistente escribir y actualizar un plan en el panel de planes compartido mientras trabaja. Está desactivado por defecto; actívalo en Ajustes → Herramientas. Manual pregunta antes de cambiar el plan y el modo Plan lo rechaza.",
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: ID de cliente de la OAuth App',

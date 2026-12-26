@@ -720,13 +720,14 @@ SectionEnd
 
 ; NOSTROMA-CLEAN-BEGIN
 ; The app writes into its own folders while it runs (Python bytecode caches under control\, for one), and the file-by-file delete below does not know them,
-; so those folders stayed behind with a few dozen files. These four folders hold only what the installer put there and what the app made there;
+; so those folders stayed behind with a few dozen files. These folders hold only what the installer put there and what the app made there;
 ; user data is never in them (it lives in the data folder), and the install folder itself is still removed with a plain RMDir.
 !macro NostromaRemoveAppFolders INSTALLDIR
   RMDir /r "${INSTALLDIR}\control"
   RMDir /r "${INSTALLDIR}\host"
   RMDir /r "${INSTALLDIR}\node"
   RMDir /r "${INSTALLDIR}\harness"
+  RMDir /r "${INSTALLDIR}\browser-mcp"
 !macroend
 ; NOSTROMA-CLEAN-END
 

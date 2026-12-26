@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createVisionProbe, effectiveVision, modelReadsPictures, templateEfforts } from '../server/vision-probe.mjs';
 import { createModelProviders } from '../server/model-providers.mjs';
 
-const answer = (routes, seen = []) => async (url, init) => {
+const answer = (routes, seen = []) => async (url) => {
   const path = new URL(url).pathname;
   seen.push(path);
   const body = routes[path];

@@ -65,7 +65,6 @@ export function renderJobDelta(chunks = [], lossy = false, spillPaths = []) {
 
 export function createOwnJobs({
   now = Date.now,
-  log = () => {},
   outputLimitBytes = JOB_OUTPUT_LIMIT,
   retainChars = JOB_RETAIN_CHARS,
   inlineOutputBytes = JOB_INLINE_BYTES,
@@ -228,6 +227,36 @@ export function createOwnJobs({
     return { timeoutMs: Math.min(Number(timeoutRaw ?? JOB_DEFAULT_WAIT_MS), JOB_MAX_WAIT_MS) };
   }
 
+  /** Stop every job of one owner without removing the records (turn Stop). */
+  async function stopOwner(owner, { reason = 'Stopped', teardown = true, waitMs = 3000 } = {}) {
+    notices.delete(owner);
+    const live = ownedJobs(owner).filter(job => !isTerminal(job));
+    for (const job of live) {
+      if (teardown) job.teardown = true;
+      job.killedByModel = false;
+      job.killReason = reason;
+      job.status = 'stopping';
+      try { job.cancelFn?.(reason); } catch { /* already gone */ }
+    }
+    if (!live.length) return 0;
+    await Promise.race([
+      Promise.allSettled(live.map(job => job.done.promise)),
+      new Promise(resolve => { setTimeout(resolve, waitMs).unref?.(); }),
+    ]);
+    return live.length;
+  }
+
+  /**
+   * Stop every live job of one owner and wait for it, so no job can change files after a
+   * verification check. `remaining` counts jobs that are still alive after the wait.
+   */
+  async function quiesceOwner(owner, { reason = 'Stopped before verification', waitMs = 3000 } = {}) {
+    const before = ownedJobs(owner).filter(job => !isTerminal(job)).length;
+    if (before > 0) await stopOwner(owner, { reason, teardown: true, waitMs });
+    const remaining = ownedJobs(owner).filter(job => !isTerminal(job)).length;
+    return { stopped: before, remaining };
+  }
+
   return {
     admit(owner, { kind = 'bash', label = '' } = {}) {
       const cleanKind = String(kind || 'bash').replace(/[^A-Za-z0-9_-]/g, '') || 'bash';
@@ -304,24 +333,9 @@ export function createOwnJobs({
       }
       return out;
     },
-    /** Stop every job of one owner without removing the records (turn Stop). */
-    async stopOwner(owner, { reason = 'Stopped', teardown = true, waitMs = 3000 } = {}) {
-      notices.delete(owner);
-      const live = ownedJobs(owner).filter(job => !isTerminal(job));
-      for (const job of live) {
-        if (teardown) job.teardown = true;
-        job.killedByModel = false;
-        job.killReason = reason;
-        job.status = 'stopping';
-        try { job.cancelFn?.(reason); } catch { /* already gone */ }
-      }
-      if (!live.length) return 0;
-      await Promise.race([
-        Promise.allSettled(live.map(job => job.done.promise)),
-        new Promise(resolve => { setTimeout(resolve, waitMs).unref?.(); }),
-      ]);
-      return live.length;
-    },
+    stopOwner,
+    quiesceOwner,
+    liveCount(owner) { return ownedJobs(owner).filter(job => !isTerminal(job)).length; },
     /** Remove every job of one owner at session end, stopping any live child first. */
     forgetOwner(owner, { reason = 'Session ended' } = {}) {
       const list = ownedJobs(owner);

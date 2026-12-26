@@ -3977,5 +3977,9 @@
   "s9953": "A new version is available ({0}).",
   "s9954": "You have the latest version.",
   "s9955": "No version is published on GitHub yet.",
-  "s9956": "Could not check the latest version."
+  "s9956": "Could not check the latest version.",
+  "s9957": "Structured plans",
+  "s9958": "Write and update a structured plan",
+  "s9959": "The assistant can create a plan and mark its steps as it works. Off unless you turn it on. Manual asks before the plan changes; Plan mode refuses it.",
+  "s9960": "After the assistant changes a file, run the checks your project already defines. On unless you turn it off."
 }

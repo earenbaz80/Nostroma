@@ -1,0 +1,8 @@
+{
+  "name": "coding-eval-ledger-suite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/verify.mjs"
+  }
+}

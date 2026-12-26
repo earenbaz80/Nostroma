@@ -31,7 +31,6 @@ const chrome = process.env.CHROME ?? ['C:/Program Files/Google/Chrome/Applicatio
 if (!chrome) throw new Error('No Chrome found');
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-device-scale-factor=1'] });
 const report = {};
-const visible = el => { const style = getComputedStyle(el); return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0; };
 
 for (const language of languages) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });

@@ -86,7 +86,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Motor do agente de código',
-        text: 'Os chats novos usam o loop de código próprio da Nostroma. O Harness da DeepSeek é opcional: selecione-o com NOSTROMA_AGENT=harness e reinicie a Nostroma; sem essa variável (ou com NOSTROMA_AGENT=own) e após reiniciar, os chats novos voltam ao loop próprio. Chats existentes mantêm o motor registrado neles.',
+        text: 'Os chats novos usam o loop de código próprio da Nostroma. O instalador não inclui o Harness da DeepSeek opcional; para usá-lo, monte o instalador com o overlay do Harness (ou instale o componente separadamente), defina NOSTROMA_AGENT=harness e reinicie a Nostroma. Sem essa variável (ou com NOSTROMA_AGENT=own) e após reiniciar, os chats novos voltam ao loop próprio. Chats existentes mantêm o motor registrado neles.',
       },
       Skills: {
         name: 'Habilidades',
@@ -523,6 +523,14 @@ export const GUIDE_PT: GuideTranslation = {
       Tools: {
         name: 'Ferramentas',
         text: 'Os programas locais e servidores HTTP que o assistente pode chamar como ferramentas, cada um ligado ou desligado. Uma ferramenta alcança apenas as pastas e endereços nomeados na própria configuração.',
+      },
+      'Project checks': {
+        name: 'Verificações do projeto',
+        text: 'Depois que o assistente altera um arquivo, ele executa as verificações que o seu projeto já define e lê o resultado. Ativado por padrão; desative em Configurações → Ferramentas. Um turno que altera código não pode terminar como verificado sem uma verificação recente aprovada.',
+      },
+      'Structured plans': {
+        name: "Planos estruturados",
+        text: "Permite ao assistente escrever e atualizar um plano no painel de planos compartilhado enquanto trabalha. Desativado por padrão; ative em Configurações → Ferramentas. Manual pergunta antes de alterar o plano e o modo Plano recusa.",
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: client ID do OAuth App',

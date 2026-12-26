@@ -3977,5 +3977,9 @@
   "s9953": "Une nouvelle version est disponible ({0}).",
   "s9954": "Vous avez la dernière version.",
   "s9955": "Aucune version n’est encore publiée sur GitHub.",
-  "s9956": "Impossible de vérifier la dernière version."
+  "s9956": "Impossible de vérifier la dernière version.",
+  "s9957": "Plans structurés",
+  "s9958": "Rédiger et mettre à jour un plan structuré",
+  "s9959": "L’assistant peut créer un plan et marquer ses étapes pendant qu’il travaille. Désactivé tant que vous ne l’activez pas. Manuel demande avant de modifier le plan ; le mode Plan le refuse.",
+  "s9960": "Après que l’assistant a modifié un fichier, exécute les vérifications déjà définies par votre projet. Activé tant que vous ne le désactivez pas."
 }

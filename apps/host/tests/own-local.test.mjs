@@ -41,6 +41,18 @@ test('local repair: fenced prose, comments, raw newlines and trailing commas bec
   assert.equal(repairToolArguments(raw, { local: false }).ok, false);
 });
 
+test('local repair: a normal local call missing only closing brackets is completed without closing half-written text', () => {
+  const read = repairToolArguments('{"file_path":"src/money.js"', { local: true, complete: true });
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.args, { file_path: 'src/money.js' });
+  assert.ok(read.changes.includes('closing-brackets'));
+  assert.equal(repairToolArguments('{"file_path":"src/money.js"', { local: true }).ok, false, 'completion stays opt-in for normal replies');
+  const nested = repairToolArguments('{"questions":[{"question":"Pick"', { local: true, complete: true });
+  assert.equal(nested.ok, true);
+  assert.deepEqual(nested.args, { questions: [{ question: 'Pick' }] });
+  assert.equal(repairToolArguments('{"file_path":"a.js","content":"half', { local: true, complete: true }).ok, false, 'an open string is never closed');
+});
+
 test('local repair: a missing closing brace is never invented, and strict JSON preserves strings', () => {
   assert.equal(repairToolArguments('{"file_path":"a.js","content":"half', { local: true }).ok, false);
   assert.equal(repairToolArguments('{"file_path":"a.js"', { local: true }).ok, false);
@@ -60,6 +72,12 @@ test('local repair: Qwen XML tool markup left at the end of an argument is remov
   assert.equal(repaired.repaired, true);
   assert.deepEqual(repaired.args, { file_path: 'test/stats.test.mjs' });
   assert.ok(repaired.changes.includes('local-markup'));
+  const leading = repairToolArguments(JSON.stringify({ file_path: '<parameter=file_path>\ntest/cart.test.mjs' }), { local: true });
+  assert.deepEqual(leading.args, { file_path: 'test/cart.test.mjs' });
+  const repeated = repairToolArguments(JSON.stringify({ file_path: 'test/cart.test.mjs\n</parameter>\n<parameter=file_path>\ntest/cart.test.mjs' }), { local: true });
+  assert.deepEqual(repeated.args, { file_path: 'test/cart.test.mjs' });
+  const tagsOnly = repairToolArguments(JSON.stringify({ file_path: '</function>\n</function>\n</tool_call>' }), { local: true });
+  assert.deepEqual(tagsOnly.args, { file_path: '' }, 'a value made only of closing tags is emptied, not kept');
   const legacy = repairToolArguments('{"file_path":"a.js","content":"x\\n</parameter>\\n', { local: true });
   assert.equal(legacy.ok, false, 'broken JSON is still broken');
   const nested = repairToolArguments(JSON.stringify({ questions: [{ question: 'Pick\n</parameter>\nF0', options: [{ label: 'A' }] }] }), { local: true });
@@ -68,6 +86,23 @@ test('local repair: Qwen XML tool markup left at the end of an argument is remov
   const api = repairToolArguments(raw, { local: false });
   assert.equal(api.repaired, false);
   assert.equal(api.args.file_path, 'test/stats.test.mjs\n</parameter>\nF0');
+});
+
+test('local repair: Qwen parameter tags embedded in one argument are split into their own keys', () => {
+  const raw = JSON.stringify({
+    file_path: 'src/cart.js\n</parameter>\n>\n<parameter=old_string>\n  return price * quantity + (quantity > 0 ? 1 : 0);\n}\n\nexport function cartTotal({ items, discountRate = 0) {\n  const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);\n  return subtotal - discountRate;\n}',
+    new_string: '  return price * quantity;\n}\n\nexport function cartTotal(items, discountRate = 0) {\n  const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);\n  return subtotal - (subtotal * discountRate;\n}',
+  });
+  const repaired = repairToolArguments(raw, { local: true });
+  assert.equal(repaired.ok, true);
+  assert.equal(repaired.repaired, true);
+  assert.equal(repaired.args.file_path, 'src/cart.js');
+  assert.match(repaired.args.old_string, /^ {2}return price \* quantity/);
+  assert.match(repaired.args.old_string, /export function cartTotal\(\{ items/);
+  assert.match(repaired.args.new_string, /discountRate/);
+  assert.ok(repaired.changes.includes('local-markup'));
+  const existing = repairToolArguments(JSON.stringify({ file_path: 'a.js\n</parameter>\n<parameter=file_path>\na.js' }), { local: true });
+  assert.deepEqual(existing.args, { file_path: 'a.js' }, 'an existing non-empty key is not overwritten');
 });
 
 test('local tools: common argument spellings map to the canonical schema names', () => {
@@ -101,6 +136,9 @@ test('inline reasoning filter splits think tags across chunks and flushes an ope
   const openTag = `${String.fromCharCode(60)}think>`;
   assert.deepEqual(open.push(`${openTag}only thinking`), [{ type: 'reasoning', text: 'only thinking' }]);
   assert.deepEqual(open.flush(), []);
+  const stray = new ThinkTagFilter();
+  const strayText = [...stray.push('Hello </think> world'), ...stray.flush()].filter(piece => piece.type === 'content').map(piece => piece.text).join('');
+  assert.equal(strayText, 'Hello  world', 'a stray closing tag never reaches the answer');
 });
 
 test('local model client: inline think tags, reasoning_details and Qwen markup are parsed; max_tokens is clamped', async t => {
@@ -332,11 +370,10 @@ test('local markup filter: repeated Qwen tags are removed across chunks, plain H
 });
 
 test('local stream: a reply that repeats raw tool markup is cancelled early and flagged as runaway', async t => {
-  let served = 0;
   const server = createServer(async (req, res) => {
     for await (const _chunk of req) { /* drain */ }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    const send = (content) => { served += 1; res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`); };
+    const send = (content) => { res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`); };
     send('Let me check. ');
     for (let i = 0; i < 40; i += 1) send('</function> ');
     res.end('data: [DONE]\n\n');
@@ -569,4 +606,37 @@ test('local loop: a model that keeps looping stops after the retry cap with a pl
   const errors = frames.filter(frame => frame.type === 'error');
   assert.equal(errors.length, 1);
   assert.equal(errors[0].code, 'model-loop');
+});
+
+test('local loop: a complete local reply missing only the closing argument brace is repaired before the tool runs', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  const seen = [];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'edit1', name: 'edit', arguments: '{"file_path":"note.txt","old_string":"a","new_string":"b"' }],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, localInstances: () => LOCAL, stream,
+    toolDefinitions: [{
+      name: 'edit', group: 'files', description: 'Edit.', parameters: {
+        type: 'object', properties: { file_path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' } },
+        required: ['file_path', 'old_string', 'new_string'],
+      },
+      execute: async args => { seen.push(args); return { ok: true }; },
+    }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({ chatId: 'chat-complete-edit', message: 'go', workspacePath: workspace, mode: 'bypass' });
+  assert.equal(result.error, undefined);
+  assert.deepEqual(seen, [{ file_path: 'note.txt', old_string: 'a', new_string: 'b' }]);
+  const assistant = requests[1].findLast(message => message.role === 'assistant');
+  assert.deepEqual(JSON.parse(assistant.tool_calls[0].function.arguments), { file_path: 'note.txt', old_string: 'a', new_string: 'b' });
 });

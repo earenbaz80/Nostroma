@@ -23,6 +23,7 @@ interface SpeedSwitch {
     /** The two option names instead of On / Off (the picture reader: Nostroma's own / llama.cpp's). */
     words?: { on: string; off: string };
 }
+type NativeSettingsMap = { env?: Record<string, string>; sampling?: Record<string, number>; [key: string]: unknown };
 const switchGroup = (sw: SpeedSwitch) => sw.group ?? 'Speed';
 export function NativeSettings({ model }: {
     model: string;
@@ -33,7 +34,7 @@ export function NativeSettings({ model }: {
     const [refused, setRefused] = useState<Record<string, string>>({});   // the fields this model's configuration rules out or this PC does not use, and why (server/native-settings.mjs fieldRefusals, fieldApplicabilityMap)
     const [switches, setSwitches] = useState<SpeedSwitch[]>([]);   // the speed switches that apply to this model on this PC
     const [tuned, setTuned] = useState<{ preset: { name: string } | null; changed: TunedChange[] } | null>(null);
-    const [values, setValues] = useState<Record<string, any>>({}), [mcp, setMcp] = useState('{}'), [original, setOriginal] = useState(''), [text, setText] = useState(''), [tab, setTab] = useState('fields'), [pending, setPending] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [query, setQuery] = useState('');
+    const [values, setValues] = useState<NativeSettingsMap>({}), [mcp, setMcp] = useState('{}'), [original, setOriginal] = useState(''), [text, setText] = useState(''), [tab, setTab] = useState('fields'), [pending, setPending] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [query, setQuery] = useState('');
     useEffect(() => {
         let active = true;
         setOriginal('');
@@ -44,8 +45,8 @@ export function NativeSettings({ model }: {
         setNotice('');
         setRefused({});
         void api.get<{
-            values: Record<string, any>;
-            mcp: Record<string, any>;
+            values: Record<string, unknown>;
+            mcp: Record<string, unknown>;
             tuned?: { preset: { name: string } | null; changed: TunedChange[] } | null;
             hints?: Record<string, string>;
             refused?: Record<string, string>;
@@ -60,7 +61,7 @@ export function NativeSettings({ model }: {
             setHints(input.hints ?? {});
             setRefused({ ...(input.refused ?? {}), ...(input.notApplicable ?? {}) });
             const value = nativeSettingsResponse(input);
-            setValues(value.values);
+            setValues(value.values as NativeSettingsMap);
             setText(JSON.stringify(value.values, null, 2));
             setMcp(JSON.stringify(value.mcp ?? {}, null, 2));
             setOriginal(JSON.stringify({ values: value.values, mcp: value.mcp ?? {} }));
@@ -80,7 +81,7 @@ export function NativeSettings({ model }: {
         }
     }, [original]);
     const offDefault = offRecommendedSwitches(switches, savedSwitchEnv);
-    const change = (id: string, value: any) => { const next = { ...values, [id]: value }; setValues(next); setText(JSON.stringify(next, null, 2)); setNotice(''); };
+    const change = (id: string, value: unknown) => { const next = { ...values, [id]: value }; setValues(next); setText(JSON.stringify(next, null, 2)); setNotice(''); };
     /** The default removes the switch's environment entries, the other state writes them: the model's file then carries nothing for a default launch. */
     const changeSwitch = (sw: SpeedSwitch, on: boolean) => { const env = { ...(values.env ?? {}) }; const write = on !== (sw.default === 'on'); for (const [name, value] of Object.entries(sw.env)) { if (write) env[name] = value; else delete env[name]; } if (!write) for (const name of Object.keys(sw.legacy ?? {})) delete env[name]; change('env', env); };
     async function save() {
@@ -90,14 +91,14 @@ export function NativeSettings({ model }: {
             const parsed = nativeSettingsValues(tab === 'json' ? JSON.parse(text) : values);
             const tools = JSON.parse(mcp);
             const input = await api.patch<{
-                values: Record<string, any>;
-                mcp: Record<string, any>;
+                values: Record<string, unknown>;
+                mcp: Record<string, unknown>;
                 refused?: Record<string, string>;
                 notApplicable?: Record<string, string>;
             }>(`/api/native/models/${model}/settings`, { values: parsed, mcp: tools });
             setRefused({ ...(input.refused ?? {}), ...(input.notApplicable ?? {}) });
             const result = nativeSettingsResponse(input);
-            setValues(result.values);
+            setValues(result.values as NativeSettingsMap);
             setMcp(JSON.stringify(result.mcp, null, 2));
             setText(JSON.stringify(result.values, null, 2));
             setOriginal(JSON.stringify({ values: result.values, mcp: result.mcp }));
@@ -114,7 +115,7 @@ export function NativeSettings({ model }: {
     function chooseTab(next: string) {
         if (tab === 'json') {
             try {
-                setValues(nativeSettingsValues(JSON.parse(text)));
+                setValues(nativeSettingsValues(JSON.parse(text)) as NativeSettingsMap);
             }
             catch {
                 setError('Fix the JSON before changing tabs.');
@@ -147,21 +148,21 @@ export function NativeSettings({ model }: {
 }
 function NativeFieldInput({ field, value, onChange }: {
     field: NativeField;
-    value: any;
-    onChange: (v: any) => void;
+    value: unknown;
+    onChange: (v: unknown) => void;
 }) {
     if (field.type === 'array')
         return <NativeAliases field={field} value={value} onChange={onChange}/>;
     if (field.type === 'boolean')
         return <Select disabled={field.supported === false} ariaLabel={tr(field.label)} value={value === null || value === undefined ? '' : String(value)} options={[{ value: '', label: 'Default' }, { value: 'true', label: 'On' }, { value: 'false', label: 'Off' }]} onChange={v => onChange(v === '' ? null : v === 'true')}/>;
     if (field.type === 'enum')
-        return <Select disabled={field.supported === false} ariaLabel={tr(field.label)} value={value ?? ''} options={[{ value: '', label: 'Default' }, ...(field.choices ?? []).map(v => ({ value: v, label: v }))]} onChange={v => onChange(v || null)}/>;
+        return <Select disabled={field.supported === false} ariaLabel={tr(field.label)} value={value === null || value === undefined ? '' : String(value)} options={[{ value: '', label: 'Default' }, ...(field.choices ?? []).map(v => ({ value: v, label: v }))]} onChange={v => onChange(v || null)}/>;
     if (field.type === 'number')
         return <DecimalInput disabled={field.supported === false} ariaLabel={tr(field.label)} placeholder={tr("Default")} value={value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value)} onChange={onChange}/>;
-    return <input disabled={field.supported === false} className="ns-input" aria-label={tr(field.label)} placeholder={tr("Default")} value={Array.isArray(value) ? value.join(', ') : value ?? ''} onChange={e => onChange(e.target.value === '' ? null : field.type === 'array' ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : field.type === 'number' ? Number(e.target.value) : e.target.value)}/>;
+    return <input disabled={field.supported === false} className="ns-input" aria-label={tr(field.label)} placeholder={tr("Default")} value={Array.isArray(value) ? value.join(', ') : typeof value === 'string' || typeof value === 'number' ? value : value == null ? '' : String(value)} onChange={e => onChange(e.target.value === '' ? null : field.type === 'array' ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : field.type === 'number' ? Number(e.target.value) : e.target.value)}/>;
 }
 function NativeAliases({ field, value, onChange }: {
     field: NativeField;
-    value: any;
-    onChange: (value: any) => void;
+    value: unknown;
+    onChange: (value: unknown) => void;
 }) { const [draft, setDraft] = useState(Array.isArray(value) ? value.join(', ') : ''); useEffect(() => setDraft(Array.isArray(value) ? value.join(', ') : ''), [JSON.stringify(value)]); return <input className="ns-input" aria-label={tr(field.label)} disabled={field.supported === false} placeholder={tr("chat, coding")} value={draft} onChange={e => setDraft(e.target.value)} onBlur={() => onChange(draft.trim() ? draft.split(',').map(v => v.trim()).filter(Boolean) : null)}/>; }

@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentEnvironment } from './safe-env.mjs';
 import { utf8Script } from '../powershell-utf8.mjs';
+import { redact } from './redact.mjs';
 
 export { agentEnvironment };
 
@@ -148,11 +149,4 @@ export function stopStaleAgent(pidFile) {
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
   else { try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ } }
   return pid;
-}
-
-/** Remove any occurrence of a secret value from text bound for a log. */
-export function redact(text, secrets) {
-  let out = String(text);
-  for (const s of secrets) if (typeof s === 'string' && s.length >= 6) out = out.split(s).join('[redacted]');
-  return out.replace(/token=[A-Za-z0-9_-]+/g, 'token=[redacted]');
 }

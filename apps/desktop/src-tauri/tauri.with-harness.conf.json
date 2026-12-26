@@ -1,7 +1,7 @@
 {
   "bundle": {
     "resources": {
-      "resources/harness": null
+      "resources/harness": "harness"
     }
   }
 }

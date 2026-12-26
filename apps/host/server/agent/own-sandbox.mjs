@@ -1,0 +1,607 @@
+/**
+ * Disposable-mirror sandbox for project checks and direct Node/Python scripts on the own runtime.
+ *
+ * Each run gets a temporary mirror of the chat workspace without secret files, .git or
+ * node_modules. Python scripts (including `python -c`), Make targets, canonical shell checks and
+ * direct Node scripts run inside a real kernel sandbox built with bubblewrap: on Linux directly,
+ * and on Windows through WSL2 + bubblewrap. Bubblewrap creates new user, mount, PID, network, IPC
+ * and UTS namespaces, drops all capabilities, mounts a minimal read-only root with only /workspace
+ * (the mirror) writable and a private ephemeral /tmp, and exits with its parent. The real workspace,
+ * its .env files and the host network and process list are not mounted or visible, so a check
+ * cannot read secrets, write outside the mirror, open a network connection or see/signal host
+ * processes. Direct Node scripts use Node's permission model as a fallback only when no Linux Node
+ * runtime is available inside the kernel sandbox. Rust canonical checks (`cargo test`, `check`,
+ * `clippy`, `build`) run in the kernel sandbox when a Linux Rust toolchain with cargo and rustc is
+ * available, and Go canonical checks (`go test`, `vet`, `build`) when a Linux Go toolchain is
+ * available; each toolchain directory is mounted read-only. Maven/Gradle, uv/poetry/pipenv run
+ * and Rust or Go without a Linux toolchain fail closed: runProjectVerification and the shell tool
+ * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed after the run.
+ */
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join, resolve } from 'node:path';
+import { isSecretPath } from './secret-paths.mjs';
+import { cleanEnvironment } from './safe-env.mjs';
+import { classifyVerificationCommand } from './own-verification-evidence.mjs';
+
+export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
+const SKIP_TOP = new Set(['.git', 'node_modules']);
+const NODE_FLAGS = ['--permission', '--no-addons'];
+const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+const UNSUPPORTED_ECOSYSTEM = /^(?:mvn|gradle|gradlew)\b/i;
+const UNSUPPORTED_RUNNER = /^(?:uv|poetry|pipenv)\s+run\b/i;
+let kernelProbe = null;
+let kernelNodeProbe = null;
+let kernelRustProbe = null;
+let kernelGoProbe = null;
+
+const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
+
+/**
+ * Remove a temporary sandbox folder. Retries a failed rmSync and reports a warning when the
+ * folder still cannot be removed. Returns true only when the folder is gone.
+ */
+export function removeSandboxDir(dir, { attempts = 3, remove = rmSync, warn = message => console.warn(message) } = {}) {
+  if (!dir) return true;
+  const total = Math.max(1, Number.isInteger(attempts) ? attempts : 3);
+  let lastError = null;
+  for (let attempt = 1; attempt <= total; attempt += 1) {
+    try {
+      remove(dir, { recursive: true, force: true, maxRetries: 5 });
+      return true;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  try {
+    warn(`[nostroma-sandbox] could not remove the temporary sandbox folder after ${total} attempts: ${dir} (${lastError?.message ?? lastError})`);
+  } catch { /* logging must never fail cleanup */ }
+  return false;
+}
+
+function cleanupFor(dir) {
+  let cleaned = false;
+  return () => {
+    if (cleaned) return true;
+    cleaned = removeSandboxDir(dir);
+    return cleaned;
+  };
+}
+
+/** True for a command that starts with the Node binary (optionally with simple arguments). */
+export function isNodeCommand(command) {
+  const raw = String(command ?? '').trim();
+  if (!raw) return false;
+  if (/[\r\n]/.test(raw)) return false;
+  return /^(?:node|node\.exe)(?:\s|$)/i.test(raw);
+}
+
+/** True for a Python command this module can launch in its kernel sandbox. */
+export function isPythonCommand(command) {
+  const raw = String(command ?? '').trim();
+  if (!raw || /[\r\n]/.test(raw)) return false;
+  return /^(?:python|python3|py)(?:\.exe)?(?:\s|$)/i.test(raw)
+    || /^pytest(?:\.exe)?(?:\s|$)/i.test(raw);
+}
+
+/** True for a verification command whose ecosystem has no kernel sandbox here. */
+export function isUnsupportedEcosystemCommand(command, platform = process.platform) {
+  const raw = String(command ?? '').trim();
+  if (!raw) return false;
+  if (UNSUPPORTED_RUNNER.test(raw)) return true;
+  const info = classifyVerificationCommand(raw);
+  const canonical = info?.canonical ?? raw;
+  if (UNSUPPORTED_ECOSYSTEM.test(canonical)) return true;
+  if (/^cargo(?:\s|$)/i.test(raw) || /^cargo\s/.test(canonical)) {
+    return !(info && kernelRustToolchain(platform).ok);
+  }
+  if (/^go(?:\s|$)/i.test(raw) || /^go\s/.test(canonical)) {
+    return !(info && kernelGoToolchain(platform).ok);
+  }
+  return false;
+}
+
+/** True for a canonical verification command supported by the kernel sandbox. */
+export function isCanonicalCheckCommand(command, platform = process.platform) {
+  const info = classifyVerificationCommand(String(command ?? '').trim());
+  if (!info) return false;
+  if (UNSUPPORTED_ECOSYSTEM.test(info.canonical)) return false;
+  if (/^cargo\s/.test(info.canonical)) return kernelRustToolchain(platform).ok;
+  if (/^go\s/.test(info.canonical)) return kernelGoToolchain(platform).ok;
+  return true;
+}
+
+/** True for a direct command that can run inside one of the supported sandboxes. */
+export function isSandboxedCommand(command, platform = process.platform) {
+  return isNodeCommand(command) || isPythonCommand(command) || isCanonicalCheckCommand(command, platform);
+}
+
+/** First shell-like word of a command, lowercased, quoted parts kept simple. */
+export function isPnpmWorkspaceScript(script) {
+  const raw = String(script ?? '').trim();
+  return /^(?:pnpm|yarn|bun|npm)(?:\s|$)/i.test(raw);
+}
+
+/**
+ * Check whether a package script can run under a supported sandbox. Direct Node, Python and
+ * canonical checks can. Package scripts run in the kernel shell sandbox when requested by the
+ * automatic check; unsupported ecosystems (Maven/Gradle, uv/poetry/pipenv run, Rust or Go without a
+ * Linux toolchain and similar) always fail closed.
+ */
+export function sandboxableScript(script, { packageScript = false } = {}) {
+  const raw = String(script ?? '').trim();
+  if (!raw) return false;
+  if (isUnsupportedEcosystemCommand(raw)) return false;
+  if (isNodeCommand(raw) || isPythonCommand(raw) || isCanonicalCheckCommand(raw)) return true;
+  return packageScript === true;
+}
+
+/**
+ * Detect the real kernel sandbox: bubblewrap on Linux, or WSL2 + bubblewrap on Windows.
+ * The result is cached for the process. Other platforms fail closed.
+ */
+export function kernelSandboxBackend(platform = process.platform) {
+  if (platform !== 'linux' && platform !== 'win32') {
+    return { ok: false, kind: 'unsupported', reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelProbe?.platform === platform) return kernelProbe.backend;
+  let backend;
+  try {
+    if (platform === 'win32') {
+      let probe = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        probe = spawnSync('wsl.exe', ['-e', 'bwrap', '--version'], {
+          encoding: 'utf8', windowsHide: true, timeout: 60_000,
+        });
+        if (!probe.error && probe.status === 0) break;
+      }
+      if (probe.error || probe.status !== 0) {
+        backend = { ok: false, kind: 'wsl-bwrap', reason: 'WSL2 with bubblewrap (bwrap) is not available' };
+      } else {
+        const kernel = spawnSync('wsl.exe', ['-e', 'uname', '-r'], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+        backend = {
+          ok: true,
+          kind: 'wsl-bwrap',
+          version: cleanOutput(probe.stdout),
+          kernel: kernel.status === 0 ? cleanOutput(kernel.stdout) : '',
+        };
+      }
+    } else {
+      const probe = spawnSync('bwrap', ['--version'], { encoding: 'utf8', timeout: 5_000 });
+      if (probe.error || probe.status !== 0) {
+        backend = { ok: false, kind: 'bwrap', reason: 'bubblewrap (bwrap) is not installed' };
+      } else {
+        const kernel = spawnSync('uname', ['-r'], { encoding: 'utf8', timeout: 5_000 });
+        backend = {
+          ok: true,
+          kind: 'bwrap',
+          version: cleanOutput(probe.stdout),
+          kernel: kernel.status === 0 ? cleanOutput(kernel.stdout) : '',
+        };
+      }
+    }
+  } catch (error) {
+    backend = { ok: false, kind: platform === 'win32' ? 'wsl-bwrap' : 'bwrap', reason: error?.message ?? 'sandbox probe failed' };
+  }
+  kernelProbe = { platform, backend };
+  return backend;
+}
+
+/** True when a Linux Node runtime can run inside the kernel sandbox on this platform. */
+function kernelNodeAvailable(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') return false;
+  if (kernelNodeProbe?.platform === platform) return kernelNodeProbe.ok;
+  let ok = false;
+  try {
+    if (platform === 'win32') {
+      const probe = spawnSync('wsl.exe', ['-e', 'node', '--version'], {
+        encoding: 'utf8', windowsHide: true, timeout: 15_000,
+      });
+      ok = !probe.error && probe.status === 0;
+    } else {
+      ok = existsSync('/usr/bin/node') || existsSync('/usr/local/bin/node');
+    }
+  } catch { ok = false; }
+  kernelNodeProbe = { platform, ok };
+  return ok;
+}
+
+/**
+ * Linux Rust toolchain that a kernel sandbox can mount read-only, or a reason it cannot.
+ * On Windows it probes the WSL2 user's rustc sysroot; on Linux, the host rustc. Cached.
+ */
+export function kernelRustToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelRustProbe?.platform === platform) return kernelRustProbe.toolchain;
+  const probeCommand = 'sysroot=$(rustc --print sysroot 2>/dev/null) && test -x "$sysroot/bin/cargo" && test -x "$sysroot/bin/rustc" && printf %s "$sysroot"';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const sysroot = cleanOutput(probe.stdout);
+    toolchain = !probe.error && probe.status === 0 && sysroot.startsWith('/')
+      ? { ok: true, sysroot }
+      : { ok: false, reason: 'no Linux Rust toolchain (cargo and rustc) is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'Rust toolchain probe failed' };
+  }
+  kernelRustProbe = { platform, toolchain };
+  return toolchain;
+}
+
+/**
+ * Linux Go toolchain that a kernel sandbox can mount read-only, or a reason it cannot.
+ * On Windows it probes the WSL2 user's Go install; on Linux, the host Go. Cached.
+ */
+export function kernelGoToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelGoProbe?.platform === platform) return kernelGoProbe.toolchain;
+  const probeCommand = 'command -v go >/dev/null 2>&1 && goroot=$(go env GOROOT 2>/dev/null) && test -x "$goroot/bin/go" && printf %s "$goroot"';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const root = cleanOutput(probe.stdout);
+    toolchain = !probe.error && probe.status === 0 && root.startsWith('/')
+      ? { ok: true, root }
+      : { ok: false, reason: 'no Linux Go toolchain is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'Go toolchain probe failed' };
+  }
+  kernelGoProbe = { platform, toolchain };
+  return toolchain;
+}
+
+function toLinuxPath(value, platform) {
+  const absolute = resolve(String(value ?? ''));
+  if (platform !== 'win32') return absolute.replace(/\\/g, '/');
+  const match = /^([A-Za-z]):[\\/](.*)$/.exec(absolute);
+  if (!match) return absolute.replace(/\\/g, '/');
+  return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
+}
+
+function kernelEnvArgs(rust = null, go = null) {
+  const env = {
+    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
+    HOME: '/tmp',
+    TMPDIR: '/tmp',
+    TMP: '/tmp',
+    TEMP: '/tmp',
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    TERM: 'dumb',
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONDONTWRITEBYTECODE: '1',
+    PYTHONNOUSERSITE: '1',
+    npm_config_update_notifier: 'false',
+    npm_config_audit: 'false',
+    npm_config_fund: 'false',
+    npm_config_cache: '/tmp/.npm',
+    XDG_CACHE_HOME: '/tmp/.cache',
+    CI: '1',
+  };
+  if (rust?.ok) env.CARGO_HOME = '/tmp/.cargo';
+  if (go?.ok) {
+    env.GOCACHE = '/tmp/.gocache';
+    env.GOPATH = '/tmp/go';
+    env.GOMODCACHE = '/tmp/go/pkg/mod';
+    env.GOPROXY = 'off';
+    env.GOSUMDB = 'off';
+    env.GOTOOLCHAIN = 'local';
+    env.CGO_ENABLED = '0';
+  }
+  const args = [];
+  for (const [name, value] of Object.entries(env)) args.push('--setenv', name, value);
+  return args;
+}
+
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null }) {
+  // --tmpfs / starts an empty root; the system directories are read-only and the root is
+  // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
+  // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
+  const args = [
+    '--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL',
+    '--tmpfs', '/',
+    '--ro-bind', '/usr', '/usr',
+    '--ro-bind-try', '/etc/passwd', '/etc/passwd',
+    '--ro-bind-try', '/etc/group', '/etc/group',
+    '--ro-bind-try', '/etc/nsswitch.conf', '/etc/nsswitch.conf',
+    '--ro-bind-try', '/etc/os-release', '/etc/os-release',
+    '--ro-bind-try', '/etc/alternatives', '/etc/alternatives',
+    '--symlink', 'usr/bin', '/bin',
+    '--symlink', 'usr/sbin', '/sbin',
+    '--symlink', 'usr/lib', '/lib',
+    '--symlink', 'usr/lib64', '/lib64',
+    '--proc', '/proc',
+    '--dev', '/dev',
+    '--tmpfs', '/tmp',
+    '--bind', toLinuxPath(mirror, platform), '/workspace',
+  ];
+  if (rust?.ok || go?.ok) args.push('--dir', '/toolchain');
+  if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
+  if (go?.ok) args.push('--ro-bind', go.root, '/toolchain/go');
+  if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go), ...inner);
+  return args;
+}
+
+function realNodePath() {
+  try { return realpathSync(process.execPath); } catch { return process.execPath; }
+}
+
+function copyMirror(workspace, mirror) {
+  const root = resolve(workspace);
+  cpSync(root, mirror, {
+    recursive: true,
+    force: true,
+    dereference: false,
+    filter(source) {
+      const rel = resolve(source).slice(root.length).replace(/^[\\/]+/, '').replace(/\\/g, '/');
+      if (!rel) return true;
+      const parts = rel.split('/');
+      if (parts.some(part => part === '.git' || part === 'node_modules')) return false;
+      if (parts.length === 1 && SKIP_TOP.has(parts[0])) return false;
+      if (isSecretPath(rel)) return false;
+      try {
+        const stat = lstatSync(source);
+        if (stat.isSymbolicLink()) return false;
+      } catch { return false; }
+      return true;
+    },
+  });
+}
+
+function linkNodeModules(workspace, mirror) {
+  const source = join(resolve(workspace), 'node_modules');
+  if (!existsSync(source)) return null;
+  const target = join(mirror, 'node_modules');
+  try {
+    symlinkSync(source, target, process.platform === 'win32' ? 'junction' : 'dir');
+    return source;
+  } catch { return null; }
+}
+
+function quoteSh(value) {
+  return `'${String(value).replace(/'/g, `'\\''`)}'`;
+}
+
+function writeShim(shimDir, nodePath, permissionArgs) {
+  mkdirSync(shimDir, { recursive: true });
+  if (process.platform === 'win32') {
+    // Use a small Node script instead of node.cmd: batch files lose quoting for node -e.
+    const quoted = permissionArgs.map(arg => JSON.stringify(String(arg))).join(', ');
+    writeFileSync(join(shimDir, 'node.cjs'), [
+      "const { spawnSync } = require('node:child_process');",
+      `const args = [${quoted}, ...process.argv.slice(2)];`,
+      `const r = spawnSync(${JSON.stringify(nodePath)}, args, { stdio: 'inherit' });`,
+      'process.exit(r.status ?? 1);',
+      '',
+    ].join('\r\n'));
+    writeFileSync(join(shimDir, 'node.cmd'), `@echo off\r\n"${nodePath}" "%~dp0node.cjs" %*\r\n`);
+  } else {
+    const quoted = permissionArgs.map(quoteSh).join(' ');
+    const file = join(shimDir, 'node');
+    writeFileSync(file, `#!/bin/sh\nexec ${quoteSh(nodePath)} ${quoted} "$@"\n`);
+    try { chmodSync(file, 0o755); } catch { /* best effort */ }
+  }
+}
+
+function permissionArgsFor(reads, writes) {
+  const args = [...NODE_FLAGS];
+  for (const path of reads) args.push(`--allow-fs-read=${path}`);
+  for (const path of writes) args.push(`--allow-fs-write=${path}`);
+  return args;
+}
+
+/** Split a simple command line into arguments; null when unquoted shell syntax is present. */
+function splitDirectArgs(body) {
+  const args = [];
+  let current = '';
+  let quote = null;
+  let token = false;
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i];
+    if (quote) {
+      if (ch === quote) { quote = null; continue; }
+      if (quote === '"' && ch === '\\' && i + 1 < body.length && ['"', '\\'].includes(body[i + 1])) {
+        current += body[i + 1]; i += 1; continue;
+      }
+      current += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; token = true; continue; }
+    if (ch === '\\' && i + 1 < body.length && body[i + 1] === ' ') { current += ' '; i += 1; token = true; continue; }
+    if (/\s/.test(ch)) {
+      if (token) { args.push(current); current = ''; token = false; }
+      continue;
+    }
+    if ('|&;<>()`^'.includes(ch) || ch === '\n' || ch === '\r') return null;
+    if (ch === '%' && !token) return null;
+    current += ch;
+    token = true;
+  }
+  if (quote) return null;
+  if (token) args.push(current);
+  return args;
+}
+
+function directNodeArgs(command) {
+  return splitDirectArgs(String(command).replace(/^\s*(?:node|node\.exe)(?:\s+|$)/i, ''));
+}
+
+/** Parse a Python command into a runner invocation; null when it is not safely sandboxable. */
+function pythonInvocation(command) {
+  const raw = String(command ?? '').trim();
+  if (!raw || /[\r\n]/.test(raw)) return null;
+  const defaultPython = process.platform === 'win32' ? 'python' : 'python3';
+  if (/^pytest(?:\.exe)?(?:\s|$)/i.test(raw)) {
+    const args = splitDirectArgs(raw.replace(/^\s*pytest(?:\.exe)?(?:\s+|$)/i, ''));
+    if (!args) return null;
+    return { bin: defaultPython, mode: 'module', target: 'pytest', args };
+  }
+  const match = /^\s*(python|python3|py)(?:\.exe)?(?:\s+|$)/i.exec(raw);
+  if (!match) return null;
+  const parts = splitDirectArgs(raw.slice(match[0].length));
+  if (!parts || !parts.length) return null;
+  let index = 0;
+  while (index < parts.length && /^-(?:u|B|I|s|E|O|OO)$/.test(parts[index])) index += 1;
+  const rest = parts.slice(index);
+  if (!rest.length) return null;
+  if (rest[0] === '-m') {
+    const module = rest[1];
+    if (!module || !['pytest', 'unittest'].includes(module)) return null;
+    return { bin: match[1].toLowerCase(), mode: 'module', target: module, args: rest.slice(2) };
+  }
+  if (rest[0] === '-c') {
+    if (rest.length < 2 || !rest[1].trim()) return null;
+    return { bin: match[1].toLowerCase(), mode: 'code', code: rest[1], args: rest.slice(2) };
+  }
+  if (!/\.py$/i.test(rest[0])) return null;
+  return { bin: match[1].toLowerCase(), mode: 'script', target: rest[0], args: rest.slice(1) };
+}
+
+function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null } = {}) {
+  const backend = kernelSandboxBackend(platform);
+  if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), 'nostroma-kernel-sandbox-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(workspace, mirror);
+    const nodeModulesPath = join(resolve(workspace), 'node_modules');
+    const nodeModules = existsSync(nodeModulesPath) ? nodeModulesPath : null;
+    const inner = kind === 'python'
+      ? (invocation.mode === 'module'
+        ? ['python3', '-m', invocation.target, ...invocation.args]
+        : invocation.mode === 'code'
+          ? ['python3', '-c', invocation.code, ...invocation.args]
+          : ['python3', invocation.target, ...invocation.args])
+      : ['/bin/bash', '-lc', String(command)];
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust: kernelRustToolchain(platform), go: kernelGoToolchain(platform) });
+    const launch = platform === 'win32'
+      ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
+      : { file: 'bwrap', args: bwrapArgs };
+    const cleanEnv = cleanEnvironment(env);
+    const pathValue = cleanEnv.PATH ?? cleanEnv.Path ?? process.env.PATH ?? KERNEL_PATH;
+    const hostEnv = { ...cleanEnv, PATH: pathValue, Path: pathValue };
+    const cleanup = cleanupFor(dir);
+    return {
+      ok: true, dir, mirror, cwd: mirror, env: hostEnv, cleanup, launch,
+      backend: backend.kind, kernel: backend.kernel,
+    };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform } = {}) {
+  const root = String(workspace ?? '').trim();
+  if (!root) return { ok: false, error: 'no_workspace' };
+  const invocation = pythonInvocation(command);
+  if (!invocation) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  return prepareKernelSandbox(root, { command, env, platform, kind: 'python', invocation });
+}
+
+/**
+ * Prepare a disposable mirror and the command to run inside it.
+ * @returns {{ok:true, dir:string, mirror:string, cwd:string, env:NodeJS.ProcessEnv, cleanup:()=>boolean, launch:{file:string,args:string[]}}} | {ok:false, error:string}
+ */
+export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false } = {}) {
+  const root = String(workspace ?? '').trim();
+  if (!root) return { ok: false, error: 'no_workspace' };
+  const raw = String(command ?? '').trim();
+  if (!raw) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform });
+  if (isCanonicalCheckCommand(raw)) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+  if (isNodeCommand(raw) && kernelNodeAvailable(platform) && kernelSandboxBackend(platform).ok) {
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+  }
+  if (!isNodeCommand(raw)) {
+    if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+    return { ok: false, error: SANDBOX_UNSUPPORTED };
+  }
+  // Without Linux Node inside the kernel sandbox, run Node's permission sandbox instead.
+  // Node's test runner normally starts a child process for each file. Run it in-process
+  // instead so the sandbox can keep --allow-child-process off.
+  const sandboxCommand = raw.replace(/^(\s*(?:node|node\.exe))\s+--test(?=\s|$)/i, '$1 --test --test-isolation=none')
+    .replace(/^(\s*(?:node|node\.exe))\s+-e(?=\s|$)/i, '$1 --eval');
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), 'nostroma-sandbox-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(root, mirror);
+    const nodeModules = linkNodeModules(root, mirror);
+    const temp = join(dir, 'tmp');
+    mkdirSync(temp, { recursive: true });
+    const shimDir = join(dir, 'bin');
+    const nodePath = realNodePath();
+    const reads = [mirror, dir, dirname(nodePath)];
+    if (nodeModules) reads.push(nodeModules);
+    const writes = [dir];
+    const permissionArgs = permissionArgsFor(reads, writes);
+    writeShim(shimDir, nodePath, permissionArgs);
+    const safeEnv = cleanEnvironment(env);
+    const pathValue = `${shimDir}${delimiter}${safeEnv.PATH ?? safeEnv.Path ?? ''}`;
+    const cleanEnv = {
+      ...safeEnv,
+      PATH: pathValue,
+      Path: pathValue,
+      TMP: temp, TEMP: temp, TMPDIR: temp,
+      NODE_OPTIONS: '',
+    };
+    const parsedArgs = directNodeArgs(sandboxCommand);
+    const launch = parsedArgs
+      ? { file: nodePath, args: [...permissionArgs, ...parsedArgs] }
+      : platform === 'win32'
+        ? { file: 'cmd.exe', args: ['/d', '/s', '/c', sandboxCommand] }
+        : { file: '/bin/sh', args: ['-c', sandboxCommand] };
+    const cleanup = cleanupFor(dir);
+    return { ok: true, dir, mirror, cwd: mirror, env: cleanEnv, cleanup, launch };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+/** Run a short Node command in a fresh sandbox and collect its result. Used by tests and probes. */
+export function runSandboxedSync(workspace, command, { timeoutMs = 30_000, env = process.env, platform = process.platform } = {}) {
+  const prepared = prepareSandbox(workspace, { command, env, platform });
+  if (!prepared.ok) return { ok: false, error: prepared.error, exitCode: null, output: '' };
+  try {
+    const result = spawnSync(prepared.launch.file, prepared.launch.args, {
+      cwd: prepared.cwd,
+      env: prepared.env,
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      windowsHide: true,
+      shell: false,
+    });
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+    return {
+      ok: !result.error && result.status === 0,
+      exitCode: Number.isInteger(result.status) ? result.status : null,
+      output,
+      error: result.error?.code ?? null,
+    };
+  } finally {
+    prepared.cleanup();
+  }
+}
+
+/** Read a file from the mirror during a run, mostly for diagnostics. */
+export function readMirrorFile(prepared, rel) {
+  try { return readFileSync(join(prepared.mirror, rel), 'utf8'); } catch { return null; }
+}

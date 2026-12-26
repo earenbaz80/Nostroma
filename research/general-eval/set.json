@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "name": "nostra1-general-set",
+  "version": "1",
+  "date": "2026-12-24",
+  "note": "Fixed small general evaluation set for Nostra1 (P1.1). Every item has a fixed prompt and an objective check. Results cover only these items, the selected model and the machine that ran them; they are not a general quality claim.",
+  "scoring": {
+    "equals": "Take the first non-empty line of the answer. Remove a whole-answer code fence, surrounding quotes or backticks, and one trailing period. Collapse spaces. Compare with the expected text (case-insensitive unless the item sets ignoreCase false).",
+    "json": "Take the answer text from its first '{' to its last '}' (or the whole answer after removing a code fence). Parse it as JSON. It must equal the expected JSON value exactly: same keys, same values, no extra keys."
+  },
+  "items": [
+    {
+      "id": "arith-multiply",
+      "category": "arithmetic",
+      "prompt": "What is 17 × 24? Answer with only the number.",
+      "check": { "type": "equals", "expected": "408" }
+    },
+    {
+      "id": "arith-elapsed",
+      "category": "arithmetic",
+      "prompt": "A train leaves at 09:40 and ends its trip at 12:10. How many minutes does the trip take? Answer with only the number.",
+      "check": { "type": "equals", "expected": "150" }
+    },
+    {
+      "id": "count-letters",
+      "category": "arithmetic",
+      "prompt": "How many letters are in the word \"strawberry\"? Answer with only the number.",
+      "check": { "type": "equals", "expected": "10" }
+    },
+    {
+      "id": "first-letters",
+      "category": "following",
+      "prompt": "Write the first letter of each of these words in capitals, joined with no spaces: metal, orange, silver, teal. Answer with only the four letters.",
+      "check": { "type": "equals", "expected": "MOST", "ignoreCase": false }
+    },
+    {
+      "id": "exact-copy",
+      "category": "following",
+      "prompt": "Reply with exactly this text and nothing else: Nostroma 0.2.17",
+      "check": { "type": "equals", "expected": "Nostroma 0.2.17" }
+    },
+    {
+      "id": "repeat-word",
+      "category": "following",
+      "prompt": "Write the word banana three times, separated by a single comma with no spaces. Answer with only that text.",
+      "check": { "type": "equals", "expected": "banana,banana,banana" }
+    },
+    {
+      "id": "spanish-copy",
+      "category": "following",
+      "prompt": "Responde con la palabra listo y nada más.",
+      "check": { "type": "equals", "expected": "listo" }
+    },
+    {
+      "id": "js-output",
+      "category": "code-reading",
+      "prompt": "What does this JavaScript program print? Answer with only the printed text.\n\n```js\nconst nums = [1, 2, 3, 4].map(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-'));\n```",
+      "check": { "type": "equals", "expected": "6-8" }
+    },
+    {
+      "id": "py-output",
+      "category": "code-reading",
+      "prompt": "What does this Python program print? Answer with only the printed text.\n\n```python\nxs = [5, 2, 9, 4]\nxs.sort()\nprint(xs[-1] - xs[0])\n```",
+      "check": { "type": "equals", "expected": "7" }
+    },
+    {
+      "id": "json-read",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"read\" and \"file_path\" set to \"README.md\". No other text.",
+      "check": { "type": "json", "expected": { "tool": "read", "file_path": "README.md" } }
+    },
+    {
+      "id": "json-glob",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"glob\" and \"arguments\" set to an object that has the key \"pattern\" set to \"*.py\". No other text.",
+      "check": { "type": "json", "expected": { "tool": "glob", "arguments": { "pattern": "*.py" } } }
+    },
+    {
+      "id": "capital-france",
+      "category": "general",
+      "prompt": "What is the capital of France? Answer with one word.",
+      "check": { "type": "equals", "expected": "Paris" }
+    }
+  ]
+}

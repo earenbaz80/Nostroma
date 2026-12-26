@@ -81,7 +81,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Moteur de l’agent de code',
-        text: 'Les nouvelles conversations utilisent la boucle de code propre à Nostroma. Le Harness de DeepSeek est facultatif : choisissez-le avec NOSTROMA_AGENT=harness puis redémarrez Nostroma ; sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.',
+        text: 'Les nouvelles conversations utilisent la boucle de code propre à Nostroma. L’installateur n’inclut pas le Harness de DeepSeek facultatif ; pour l’utiliser, construisez l’installateur avec la surcouche Harness (ou installez le composant séparément), définissez NOSTROMA_AGENT=harness et redémarrez Nostroma. Sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.',
       },
       'Skills': {
         name: "Compétences",
@@ -518,6 +518,14 @@ export const GUIDE_FR: GuideTranslation = {
       'Tools': {
         name: "Outils",
         text: "Les programmes locaux et serveurs HTTP que l’assistant peut appeler comme outils, chacun activé ou désactivé. Un outil n’atteint que les dossiers et adresses nommés dans sa propre configuration.",
+      },
+      'Project checks': {
+        name: "Vérifications du projet",
+        text: "Après que l’assistant a modifié un fichier, il exécute les vérifications déjà définies par votre projet et lit le résultat. Activé par défaut ; désactivez-le dans Paramètres → Outils. Un tour qui modifie du code ne peut pas se terminer comme vérifié sans une vérification récente réussie.",
+      },
+      'Structured plans': {
+        name: "Plans structurés",
+        text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",
       },
       'GitHub: OAuth App client ID': {
         name: "GitHub : ID client de l’application OAuth",

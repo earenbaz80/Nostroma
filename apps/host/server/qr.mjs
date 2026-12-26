@@ -74,7 +74,7 @@ const ALIGN = [
 const MASKS = [
   (x, y) => (x + y) % 2 === 0,
   (x, y) => y % 2 === 0,
-  (x, y) => x % 3 === 0,
+  (x, _y) => x % 3 === 0,
   (x, y) => (x + y) % 3 === 0,
   (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0,
   (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,

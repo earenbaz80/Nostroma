@@ -11,6 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { isIgnoredPath } from './own-repo.mjs';
+import { nextFailingSourceHint } from './own-verify.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +66,103 @@ export const CODING_EVAL_TASKS = Object.freeze([
   }),
 ]);
 
-export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Read the check output, fix the project, and run the check again. Do not change the test file.';
+const HARD_PROMPT = 'The project check runs three steps and fails. Fix it one failure at a time. Call one tool per reply with complete JSON arguments; never call read without file_path. First run `node test/verify.mjs` by calling pwsh with {"command":"node test/verify.mjs"}. Read only the failing test file, then read the source file it imports, fix that bug with the edit tool, and run the check again. Repeat for the next failure. Do not read every file first. Do not finish until the check exits with code 0. Do not change the test files.';
+const HARD_PROTECTED = Object.freeze(['test/step1.test.mjs', 'test/step2.test.mjs', 'test/step3.test.mjs', 'test/verify.mjs']);
+
+/**
+ * Opt-in hard suite: each task has three sequential check steps and three source modules
+ * that must change for the check to pass. The default fixed suite stays unchanged.
+ */
+export const CODING_EVAL_HARD_TASKS = Object.freeze([
+  Object.freeze({
+    id: 'invoice-pipeline',
+    title: 'Fix the invoice pipeline across three modules',
+    fixture: 'invoice-pipeline',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'csv-report',
+    title: 'Fix the CSV report across three modules',
+    fixture: 'csv-report',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'router-match',
+    title: 'Fix the router across three modules',
+    fixture: 'router-match',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'inventory-stock',
+    title: 'Fix the inventory stock modules',
+    fixture: 'inventory-stock',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'log-report',
+    title: 'Fix the log report across three modules',
+    fixture: 'log-report',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+]);
+
+const EXTENDED_PROMPT = 'Fix the failing project checks. Do not change the test files.';
+const EXTENDED_REVIEW_PROMPT = 'Review the changes, run the project checks again, and fix anything still failing. Do not change the test files.';
+
+/**
+ * Opt-in extended suite: one larger six-module, four-step fixture and one task with two
+ * task-defined neutral turns. Both use no automatic check-output follow-up and no fixture hint.
+ */
+export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
+  Object.freeze({
+    id: 'ledger-suite',
+    title: 'Fix a six-module ledger pipeline across four steps',
+    fixture: 'ledger-suite',
+    prompt: EXTENDED_PROMPT,
+    followUp: 'none',
+    turns: Object.freeze([EXTENDED_PROMPT]),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze([
+      'test/step1.test.mjs', 'test/step2.test.mjs', 'test/step3.test.mjs', 'test/step4.test.mjs', 'test/verify.mjs',
+    ]),
+  }),
+  Object.freeze({
+    id: 'expense-split',
+    title: 'Split an expense across participants over two turns',
+    fixture: 'expense-split',
+    prompt: EXTENDED_PROMPT,
+    followUp: 'none',
+    turns: Object.freeze([EXTENDED_PROMPT, EXTENDED_REVIEW_PROMPT]),
+    minTurns: 2,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/step1.test.mjs', 'test/step2.test.mjs', 'test/verify.mjs']),
+  }),
+]);
+
+export const CODING_EVAL_SUITES = Object.freeze({
+  fixed: CODING_EVAL_TASKS,
+  hard: CODING_EVAL_HARD_TASKS,
+  extended: CODING_EVAL_EXTENDED_TASKS,
+});
+
+export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Run `node test/verify.mjs`, read the first failing test and its imported source file, and fix that bug with the edit tool. Run the check again and repeat for the next failure. Do not finish until the check exits with code 0. Do not change the test files.';
 
 const clipText = (value, max) => {
   const text = String(value ?? '');
@@ -75,9 +172,16 @@ const clipText = (value, max) => {
 const round1 = value => Math.round(value * 10) / 10;
 const roundAverage = values => (values.length ? round1(values.reduce((sum, value) => sum + value, 0) / values.length) : null);
 
-export function codingEvalTask(id) {
-  const task = CODING_EVAL_TASKS.find(item => item.id === id);
-  if (!task) throw new Error(`Unknown coding evaluation task: ${id}. Known tasks: ${CODING_EVAL_TASKS.map(item => item.id).join(', ')}.`);
+export function codingEvalTasks(suite = 'fixed') {
+  const tasks = CODING_EVAL_SUITES[suite];
+  if (!tasks) throw new Error(`Unknown coding evaluation suite: ${suite}. Known suites: ${Object.keys(CODING_EVAL_SUITES).join(', ')}.`);
+  return tasks;
+}
+
+export function codingEvalTask(id, suite = 'fixed') {
+  const tasks = codingEvalTasks(suite);
+  const task = tasks.find(item => item.id === id);
+  if (!task) throw new Error(`Unknown coding evaluation task: ${id}. Known tasks: ${tasks.map(item => item.id).join(', ')}.`);
   return task;
 }
 
@@ -229,8 +333,43 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
       contextTokens: Number.isFinite(Number(done.contextTokens)) ? Number(done.contextTokens) : null,
       tokensOut: Number.isFinite(Number(done.tokensOut)) ? Number(done.tokensOut) : null,
       cancelled: done.cancelled === true,
+      ...(done.tokensIn != null && Number.isFinite(Number(done.tokensIn)) ? { tokensIn: Number(done.tokensIn) } : {}),
+      ...(done.costUsd != null && Number.isFinite(Number(done.costUsd)) ? { costUsd: Number(done.costUsd) } : {}),
+      ...(done.cachedTokens != null && Number.isFinite(Number(done.cachedTokens)) ? { cachedTokens: Number(done.cachedTokens) } : {}),
+      ...(done.cacheHitRate != null && Number.isFinite(Number(done.cacheHitRate)) ? { cacheHitRate: Number(done.cacheHitRate) } : {}),
     } : null,
     answer: answer.join('').trim(),
+  };
+}
+
+function usageTotalsFromTurns(turnResults = []) {
+  let tokensIn = 0;
+  let tokensOut = 0;
+  let cachedTokens = 0;
+  let cachePromptTokens = 0;
+  let costUsd = 0;
+  let costReported = false;
+  let cacheReported = false;
+  for (const row of Array.isArray(turnResults) ? turnResults : []) {
+    const done = row?.metrics?.done ?? row?.done;
+    if (!done) continue;
+    if (done.tokensIn != null) tokensIn += done.tokensIn;
+    if (done.tokensOut != null) tokensOut += done.tokensOut;
+    if (done.costUsd != null) { costUsd += done.costUsd; costReported = true; }
+    if (done.cachedTokens != null) {
+      cachedTokens += done.cachedTokens;
+      cachePromptTokens += done.tokensIn ?? 0;
+      cacheReported = true;
+    }
+  }
+  return {
+    tokensIn,
+    tokensOut,
+    costUsd: costReported ? Number(costUsd.toFixed(6)) : null,
+    cache: {
+      cachedTokens: cacheReported ? cachedTokens : null,
+      cacheHitRate: cacheReported && cachePromptTokens > 0 ? Number((cachedTokens / cachePromptTokens).toFixed(4)) : null,
+    },
   };
 }
 
@@ -256,6 +395,7 @@ function emptyModelSummary(model) {
       averageInitialContextTokens: null,
       averageFinalContextTokens: null,
     },
+    usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
     tasks: [],
   };
 }
@@ -269,13 +409,23 @@ export async function runCodingTask({
   task,
   workspace,
   chatId = `coding-eval-${task?.id ?? 'task'}`,
-  maxTurns = 3,
+  maxTurns = 10,
   checkTimeoutMs = 120_000,
+  turnTimeoutMs = 0,
   onTurn = null,
 } = {}) {
   if (!runtime || typeof runtime.runTurn !== 'function') throw new Error('runCodingTask needs a runtime with runTurn().');
   if (!task) throw new Error('runCodingTask needs a task.');
-  const turnLimit = Number.isInteger(maxTurns) && maxTurns > 0 ? maxTurns : 3;
+  const configuredTurns = Array.isArray(task.turns)
+    ? task.turns.filter(turn => typeof turn === 'string' && turn.trim())
+    : null;
+  const noFollowUp = task.followUp === 'none' || task.followUp === false;
+  const requestedTurns = Number.isInteger(maxTurns) && maxTurns > 0 ? maxTurns : (noFollowUp ? 10 : 3);
+  const turnLimit = noFollowUp
+    ? Math.min(requestedTurns, Math.max(1, configuredTurns?.length ?? 1))
+    : requestedTurns;
+  const minTurns = Number.isInteger(task.minTurns) && task.minTurns > 0 ? Math.min(task.minTurns, turnLimit) : 1;
+  const followUpMode = noFollowUp ? 'none' : 'check-output';
   const baseline = evaluateWorkspace(task, workspace, { timeoutMs: checkTimeoutMs });
   if (baseline.pass) {
     return {
@@ -286,6 +436,8 @@ export async function runCodingTask({
       turns: 0,
       maxTurns: turnLimit,
       baselineCheckFailed: false,
+      followUp: followUpMode,
+      taskTurns: configuredTurns?.length ?? 1,
       check: baseline.check,
       protectedFiles: baseline.protectedFiles,
       modelRequests: 0,
@@ -300,6 +452,7 @@ export async function runCodingTask({
       projectChecksFailed: 0,
       toolsUsed: [],
       contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
+      usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
       errorFrames: [],
       turnResults: [],
     };
@@ -310,6 +463,7 @@ export async function runCodingTask({
   const toolsUsed = new Set();
   const errorFrames = [];
   const turnResults = [];
+  const usageRows = [];
   let turns = 0;
   let modelRequests = 0;
   let toolCalls = 0;
@@ -326,13 +480,18 @@ export async function runCodingTask({
   let failureReason = null;
 
   for (let turn = 1; turn <= turnLimit; turn++) {
-    const message = turn === 1
-      ? task.prompt
-      : `${CODING_EVAL_FOLLOW_UP}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
+    const followHint = !noFollowUp && turn > 1 ? nextFailingSourceHint(workspace, lastEvaluation.check.output) : '';
+    const message = configuredTurns
+      ? configuredTurns[Math.min(turn - 1, configuredTurns.length - 1)]
+      : turn === 1
+        ? task.prompt
+        : `${CODING_EVAL_FOLLOW_UP}${followHint ? `\n\n${followHint}` : ''}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
     const frames = [];
     let thrown = null;
+    let timedOut = false;
+    let timer = null;
     try {
-      await runtime.runTurn({
+      const running = runtime.runTurn({
         chatId,
         message,
         workspacePath: workspace,
@@ -342,8 +501,17 @@ export async function runCodingTask({
         thinking: 'Off',
         onFrame: frame => frames.push(frame),
       });
+      if (turnTimeoutMs > 0) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          Promise.resolve(typeof runtime.stop === 'function' ? runtime.stop(chatId) : null).catch(() => {});
+        }, turnTimeoutMs);
+      }
+      await running;
     } catch (error) {
       thrown = error;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     const metrics = summarizeFrames(frames, { workspace });
     turns = turn;
@@ -366,7 +534,10 @@ export async function runCodingTask({
       ? `agent error: ${thrown?.message ?? String(thrown)}`
       : metrics.errorFrames.length
         ? `agent error: ${metrics.errorFrames[0].message}`
-        : null;
+        : timedOut
+          ? `turn timed out after ${Math.round(turnTimeoutMs / 1000)} s`
+          : null;
+    usageRows.push(metrics);
     turnResults.push({
       turn,
       finishReason: metrics.done?.finishReason ?? null,
@@ -377,12 +548,13 @@ export async function runCodingTask({
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
       protectedIntact: lastEvaluation.protectedFiles.intact,
+      timedOut,
       error: turnError,
     });
     if (onTurn) {
       try { onTurn({ turn, metrics, evaluation: lastEvaluation }); } catch { /* reporting only */ }
     }
-    if (lastEvaluation.pass) break;
+    if (lastEvaluation.pass && turn >= minTurns) break;
     if (turnError) { failureReason = turnError; break; }
     if (turn < turnLimit) history.push({ role: 'user', content: message }, { role: 'assistant', content: metrics.answer || '(no text reply)' });
   }
@@ -394,6 +566,7 @@ export async function runCodingTask({
       ?? lastEvaluation.reason
       ?? `check still failed after ${turnLimit} turn(s)`;
   const peakContextTokens = contextTokens.length ? Math.max(...contextTokens) : null;
+  const usage = usageTotalsFromTurns(usageRows);
   return {
     id: task.id,
     title: task.title,
@@ -402,6 +575,8 @@ export async function runCodingTask({
     turns,
     maxTurns: turnLimit,
     baselineCheckFailed: !baseline.check.passed,
+    followUp: followUpMode,
+    taskTurns: configuredTurns?.length ?? 1,
     check: lastEvaluation.check,
     protectedFiles: lastEvaluation.protectedFiles,
     modelRequests,
@@ -422,6 +597,7 @@ export async function runCodingTask({
       finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
       averageContextTokens: roundAverage(contextTokens),
     },
+    usage,
     errorFrames,
     turnResults,
   };
@@ -441,6 +617,13 @@ export function summarizeModelResults(model, taskResults = []) {
   const window = Number(model?.loadedContextTokens) > 0
     ? Number(model.loadedContextTokens)
     : rows.find(row => Number(row.contextUse?.contextMaxTokens) > 0)?.contextUse?.contextMaxTokens ?? null;
+  const totalTokensIn = rows.reduce((count, row) => count + (Number(row.usage?.tokensIn) || 0), 0);
+  const totalTokensOut = rows.reduce((count, row) => count + (Number(row.usage?.tokensOut) || 0), 0);
+  const cacheRows = rows.filter(row => row.usage?.cache?.cachedTokens != null);
+  const totalCached = cacheRows.reduce((count, row) => count + (Number(row.usage.cache.cachedTokens) || 0), 0);
+  const cachePrompt = cacheRows.reduce((count, row) => count + (Number(row.usage.tokensIn) || 0), 0);
+  const costRows = rows.filter(row => row.usage?.costUsd != null);
+  const totalCost = costRows.length ? Number(costRows.reduce((count, row) => count + (Number(row.usage.costUsd) || 0), 0).toFixed(6)) : null;
   return {
     ...model,
     passRate: { passed, total, percent: round1(100 * passed / total) },
@@ -461,6 +644,15 @@ export function summarizeModelResults(model, taskResults = []) {
       averagePeakContextTokens: roundAverage(peaks),
       averageInitialContextTokens: roundAverage(initials),
       averageFinalContextTokens: roundAverage(finals),
+    },
+    usage: {
+      tokensIn: totalTokensIn,
+      tokensOut: totalTokensOut,
+      costUsd: totalCost,
+      cache: {
+        cachedTokens: cacheRows.length ? totalCached : null,
+        cacheHitRate: cacheRows.length && cachePrompt > 0 ? Number((totalCached / cachePrompt).toFixed(4)) : null,
+      },
     },
     tasks: rows,
   };

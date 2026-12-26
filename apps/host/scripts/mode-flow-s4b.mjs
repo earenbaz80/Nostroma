@@ -16,7 +16,6 @@ let failed = false; const check = (ok, label) => { console.log(`${ok ? 'ok  ' : 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 const shot = async name => { await page.screenshot({ path: join(SHOTS, `${name}.png`) }); console.log(`shot ${name}.png`); };
-const idle = async (ms = 600000) => page.waitForFunction(() => document.documentElement.dataset.streaming !== 'true', null, { timeout: ms });
 try {
   await page.goto(`${BASE}/#/chat`); await page.waitForTimeout(2000);
   await skipOnboarding(page, { settle: 500 });

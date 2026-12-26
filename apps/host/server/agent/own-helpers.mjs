@@ -16,6 +16,7 @@ import { friendlyFailure } from './events.mjs';
 import { PLAN_REFUSAL } from './gate-policy.mjs';
 import { modelProblem, resolveModel, routeList } from './model-routes.mjs';
 import { listOwnRoutes, resolveOwnRoute } from './own-model.mjs';
+import { providerFor } from './own-providers.mjs';
 import { repairToolArguments } from './own-local.mjs';
 import { SUBAGENT_GUIDANCE } from './plugins/nostroma-models.mjs';
 
@@ -107,14 +108,15 @@ export function createOwnHelpers({
   emit,
   askApproval,
   gateFor,
+  hooks = null,
+  checkpoint = null,
   allowWeb = () => {},
+  onEdit = null,
   canAskNow = () => true,
   redactText = value => String(value ?? ''),
   redactCard = card => card,
   systemPrompt = '',
-  workspace = null,
   toolContext = {},
-  thinking = null,
   now = () => Date.now(),
   log = () => {},
 }) {
@@ -277,13 +279,14 @@ export function createOwnHelpers({
           return finishHelper(child, { kind: 'failed', error: new Error('The helper’s tool call was cut off before it finished.') });
         }
 
+        const provider = providerFor(target);
         const calls = rawCalls.map((raw, index) => {
           const rawName = typeof raw?.name === 'string' ? raw.name : '';
-          const name = target.kind === 'local' ? rawName.trim().replace(/^functions\./, '') : rawName;
+          const name = provider.local ? rawName.trim().replace(/^functions\./, '') : rawName;
           const rawArgsText = typeof raw?.arguments === 'string'
             ? raw.arguments
             : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
-          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local' }) : { ok: false };
+          const repaired = name && provider.repairsToolArguments ? repairToolArguments(rawArgsText, { local: true }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `hcall_${rounds}_${index}_${randomUUID().slice(0, 8)}`;
           return { id, name, argsText };
@@ -317,7 +320,7 @@ export function createOwnHelpers({
 
           if (decision.action === 'deny') {
             const reason = redactText(decision.reason);
-            const code = decision.reason === PLAN_REFUSAL ? 'plan-refused' : 'tool-denied';
+            const code = decision.secret === true ? 'secret_blocked' : decision.reason === PLAN_REFUSAL ? 'plan-refused' : 'tool-denied';
             const raw = failResult(reason, code);
             feedResult(child, call.id, raw, true);
             messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
@@ -356,17 +359,42 @@ export function createOwnHelpers({
             }
           }
 
+          const hookArgs = prepared.args && typeof prepared.args === 'object' ? prepared.args : {};
+          const hookCallId = `${child.id}:${call.id}`;
+          if (hooks?.preToolUse) {
+            let pre;
+            try { pre = await hooks.preToolUse({ name: call.name, args: hookArgs, callId: hookCallId }); }
+            catch (error) { pre = { allow: false, reason: `The hook failed: ${error?.message ?? error}` }; }
+            if (!pre?.allow) {
+              const raw = failResult(`A hook blocked this tool call: ${pre?.reason ?? 'no reason was given'}`, 'hook_blocked');
+              feedResult(child, call.id, raw, true);
+              messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
+              continue;
+            }
+          }
+          if (checkpoint) { try { checkpoint({ name: call.name, args: hookArgs }); } catch { /* restore point is best effort */ } }
           let raw;
           try {
             raw = await registry.runTool(call.name, call.argsText, {
-              ...helperContext, callId: `${child.id}:${call.id}`,
+              ...helperContext, callId: hookCallId,
               ...(protectedApproved ? { protectedWriteApproved: true } : {}),
             });
           } catch (error) {
             raw = failResult(error?.message ?? 'The tool failed.', 'tool_error');
           }
+          if (hooks?.postToolUse) {
+            try { await hooks.postToolUse({ name: call.name, args: hookArgs, callId: hookCallId, result: raw }); }
+            catch { /* a post hook cannot undo the call */ }
+          }
           if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
           const failed = resultFailed(raw);
+          if (!failed && onEdit && (call.name === 'write' || call.name === 'edit')) {
+            try {
+              const parsed = JSON.parse(String(raw ?? ''));
+              const editedPath = String(prepared.args?.file_path ?? prepared.args?.path ?? '');
+              if (parsed?.ok === true && editedPath) onEdit({ name: call.name, path: editedPath });
+            } catch { /* keep the tool result */ }
+          }
           feedResult(child, call.id, raw, failed);
           messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
         }

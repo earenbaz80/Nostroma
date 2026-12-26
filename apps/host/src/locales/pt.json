@@ -3977,5 +3977,9 @@
   "s9953": "Há uma nova versão disponível ({0}).",
   "s9954": "Você tem a versão mais recente.",
   "s9955": "Ainda não há uma versão publicada no GitHub.",
-  "s9956": "Não foi possível verificar a versão mais recente."
+  "s9956": "Não foi possível verificar a versão mais recente.",
+  "s9957": "Planos estruturados",
+  "s9958": "Escrever e atualizar um plano estruturado",
+  "s9959": "O assistente pode criar um plano e marcar as etapas enquanto trabalha. Desativado a menos que você o ative. Manual pergunta antes de alterar o plano; o modo Plano recusa.",
+  "s9960": "Depois que o assistente altera um arquivo, execute as verificações que o seu projeto já define. Ativado a menos que você o desative."
 }

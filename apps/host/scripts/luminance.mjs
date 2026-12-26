@@ -22,9 +22,6 @@
  * Requires the dev server.
  */
 import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
 import { envVar } from '../server/env-compat.mjs';

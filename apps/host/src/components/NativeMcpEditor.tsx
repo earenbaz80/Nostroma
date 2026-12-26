@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Btn, Dialog, ErrorNotice, IconBtn, Select } from './ui';
 import { Help } from './Help';
 import { MCP_NAME_HELP, validMcpName } from '../lib/mcp-names';
+type McpServer = { url?: string; command?: string; args?: string[]; disabled?: boolean; [key: string]: unknown };
 export function NativeMcpEditor({ text, onChange }: {
     text: string;
     onChange: (text: string) => void;
 }) {
     const [editing, setEditing] = useState<string | null>(null), [name, setName] = useState(''), [transport, setTransport] = useState('command'), [address, setAddress] = useState(''), [args, setArgs] = useState(''), [advanced, setAdvanced] = useState('{}'), [error, setError] = useState('');
-    let servers: Record<string, any> = {}, parseError = '';
+    let servers: Record<string, McpServer> = {}, parseError = '';
     try {
         const parsed = JSON.parse(text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some(s => !s || typeof s !== 'object' || Array.isArray(s)))
@@ -18,7 +19,7 @@ export function NativeMcpEditor({ text, onChange }: {
     catch (e) {
         parseError = e instanceof Error ? e.message : 'Fix the tool configuration JSON.';
     }
-    function open(id: string) { const server = servers[id] ?? {}; setEditing(id); setName(id); setTransport(server.url ? 'url' : 'command'); setAddress(server.url ?? server.command ?? ''); setArgs((server.args ?? []).join('\n')); setAdvanced(JSON.stringify(Object.fromEntries(Object.entries(server).filter(([k]) => !['url', 'command', 'args', 'disabled'].includes(k))), null, 2)); setError(''); }
+    function open(id: string) { const server: McpServer = servers[id] ?? {}; setEditing(id); setName(id); setTransport(server.url ? 'url' : 'command'); setAddress(server.url ?? server.command ?? ''); setArgs((server.args ?? []).join('\n')); setAdvanced(JSON.stringify(Object.fromEntries(Object.entries(server).filter(([k]) => !['url', 'command', 'args', 'disabled'].includes(k))), null, 2)); setError(''); }
     function save() {
         try {
             if (!validMcpName(name))
