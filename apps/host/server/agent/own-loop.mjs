@@ -481,7 +481,7 @@ export function createOwnRuntime({
       const { prompt, projectInstructionsOn, messages: preparedMessages } = context;
       checksAfterEditOn = context.checksAfterEditOn;
       messages = preparedMessages;
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: provider.local };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, reviewTurn: currentToolsView()?.reviewTurn === true, local: provider.local };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, syntheticUser(catalogMessage));
       if (Array.isArray(resumeState?.messages) && resumeState.messages.length) {

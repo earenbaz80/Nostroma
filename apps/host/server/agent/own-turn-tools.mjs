@@ -10,7 +10,7 @@ import { repairToolArguments } from './own-local.mjs';
 import { pruneTurnResults } from './own-budget.mjs';
 import { redact } from './redact.mjs';
 import {
-  gateErrorCode, gateErrorJson, parseObject, runPool, syntheticUser, workspaceFileHint,
+  gateErrorCode, gateErrorJson, parseObject, runPool, shouldSteerLocalEdits, syntheticUser, workspaceFileHint,
 } from './own-loop-support.mjs';
 import {
   classifyVerificationCommand, invalidateVerification, isCodePath, noteCodeEditPaths,
@@ -310,7 +310,7 @@ export function createTurnTools({
     loopGuard.commitRound();
     appendRound();
     incrementRound();
-    if (provider.local && checksAfterEditOn) {
+    if (provider.local && checksAfterEditOn && toolContext?.mode !== 'plan' && toolContext?.reviewTurn !== true && shouldSteerLocalEdits(getMessages())) {
       const inspectedOnly = calls.length > 0
         && calls.every(call => call.lookOnly && READ_ONLY_INSPECTION_TOOLS.has(call.name));
       if (hasCodeEdit?.()) {
