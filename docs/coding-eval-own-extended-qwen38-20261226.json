@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "task": "P5.2-extended",
+  "result": "fail",
+  "allTasksPassed": false,
+  "note": "Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-26T18:03:03.270Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite extended --max-turns 2 --max-output-tokens 2048 --turn-timeout 90 --checks-after-edit --report ../../docs/coding-eval-own-extended-qwen38-20261226.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "extended",
+    "tasks": [
+      "ledger-suite",
+      "expense-split"
+    ],
+    "maxTurns": 2,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "none",
+    "turnTimeoutSec": 90,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 2,
+        "percent": 50
+      },
+      "turns": {
+        "total": 3,
+        "average": 1.5
+      },
+      "modelRequests": {
+        "total": 34,
+        "average": 17
+      },
+      "toolCalls": 44,
+      "toolErrors": 0,
+      "readCalls": 21,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "projectChecks": 8,
+      "projectChecksPassed": 1,
+      "projectChecksFailed": 7,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 7936,
+        "averagePeakContextTokens": 7097.5,
+        "averageInitialContextTokens": 4075.5,
+        "averageFinalContextTokens": 6865.5
+      },
+      "usage": {
+        "tokensIn": 178011,
+        "tokensOut": 2046,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 156810,
+          "cacheHitRate": 0.8809
+        }
+      },
+      "tasks": [
+        {
+          "id": "ledger-suite",
+          "title": "Fix a six-module ledger pipeline across four steps",
+          "pass": false,
+          "reason": "turn timed out after 90 s",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n+ actual - expected\r\n\r\n+ '$1234.00'\r\n- '$12.34'\r\n      ^\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen3.8-flash-next-iq3_s-ledger-suite/workspace/test/step1.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: '$1234.00',\r\n  expected: '$12.34',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 16,
+          "toolCalls": 21,
+          "toolErrors": 0,
+          "readCalls": 9,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 5,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 5,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 7936,
+            "initialContextTokens": 4075,
+            "finalContextTokens": 7936,
+            "averageContextTokens": 5753.3
+          },
+          "usage": {
+            "tokensIn": 91299,
+            "tokensOut": 754,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 84102,
+              "cacheHitRate": 0.9212
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "aborted",
+              "modelRequests": 16,
+              "toolCalls": 21,
+              "toolErrors": 0,
+              "contextTokens": 7936,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": true,
+              "error": "turn timed out after 90 s"
+            }
+          ],
+          "systemPromptChars": 2358
+        },
+        {
+          "id": "expense-split",
+          "title": "Split an expense across participants over two turns",
+          "pass": true,
+          "reason": null,
+          "turns": 2,
+          "maxTurns": 2,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 2,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "expense step 1 passed\nexpense step 2 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 18,
+          "toolCalls": 23,
+          "toolErrors": 0,
+          "readCalls": 12,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6259,
+            "initialContextTokens": 4076,
+            "finalContextTokens": 5795,
+            "averageContextTokens": 4889.1
+          },
+          "usage": {
+            "tokensIn": 86712,
+            "tokensOut": 1292,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 72708,
+              "cacheHitRate": 0.8385
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 12,
+              "toolCalls": 14,
+              "toolErrors": 0,
+              "contextTokens": 3227,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 6,
+              "toolCalls": 9,
+              "toolErrors": 0,
+              "contextTokens": 5795,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2359
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "qwen3.8-flash-next-iq3_s/ledger-suite: turn timed out after 90 s"
+  ]
+}
