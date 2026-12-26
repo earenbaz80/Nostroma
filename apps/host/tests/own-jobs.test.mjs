@@ -294,7 +294,7 @@ test('own jobs: a background command starts, streams, lists, waits, and job_kill
   assert.equal(rig.requests[0].tools.includes(SHELL), true);
 
   const readStart = Date.now();
-  const readOut = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 1500 });
+  const readOut = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
   assert.equal(readOut.ok, true);
   assert.ok(Date.now() - readStart >= 160, 'wait:true waits for the timeout');
   assert.equal(readOut.job.status, 'running');
