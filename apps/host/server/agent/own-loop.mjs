@@ -12,7 +12,7 @@ import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own
 import { startFrame, toolVerb, toolScope } from './events.mjs';
 import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
 import { createOwnGoals, createGoalTools, describeGoal, plainGoalError } from './own-goals.mjs';
-import { PlanStore, planView, parsePlan } from './plan.mjs';
+import { PlanStore, planView } from './plan.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
 import { createReviewTools } from './own-review.mjs';
 import { memoryPrompt } from '../memory.mjs';
@@ -40,7 +40,7 @@ import {
   hasFreshPass, invalidateVerification, isCodePath, noteCodeEditPaths,
 } from './own-verification-evidence.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
-import { TurnGuard, guardNote } from './turn-guard.mjs';
+import { TurnGuard } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
@@ -56,6 +56,7 @@ import { createTurnCards } from './own-turn-cards.mjs';
 import { createTurnVerify } from './own-turn-verify.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
+import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability, costUsdFor } from './own-observability.mjs';
 import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
@@ -1189,53 +1190,13 @@ export function createOwnRuntime({
         if (toolFlow.action === 'return') return toolFlow.value;
       }
 
-      goalsFlow.endPlanRun();
-      if (planTask && !guardStopped && finalReason !== 'length' && !turn.goalRun) {
-        const request = typeof planTask === 'string' ? planTask : String(planTask?.task ?? planTask?.title ?? '');
-        const parsed = parsePlan(capture.content, request);
-        if (parsed) {
-          const plan = planStore.create(chatId, { title: parsed.title, steps: parsed.steps, request, source: 'plan', state: 'proposed' });
-          emitPlan('proposed', plan);
-        }
-      }
-      if (turn.helpers) await turn.helpers.stopAll();
-      if (cards.toolsRan) {
-        try {
-          for (const deliverable of tracker.sweep()) {
-            noteDeliverable(deliverable);
-            emit(deliverable);
-          }
-        } catch { /* never blocks the end of a turn */ }
-      }
-      if (!guardStopped && finalReason !== 'length' && !turn.goalRun) {
-        tripGuard(guard.silent({
-          ended: { kind: 'completed' }, wrote: answerTextSeen, acted: cards.anyCard, contextTokens: turn.contextTokens,
-        }));
-      }
-      if (guardStopped) {
-        if (turn.goalRun) {
-          const current = goals.get(chatId);
-          if (current && current.phase === 'active') { goals.pause(chatId); announceGoal(chatId); }
-        }
-        const note = guardNote(guardStopped);
-        if (note) emit(note);
-      }
-      if (finalReason !== 'verification-blocked' && hasUnverifiedEdit()
-        && (guardStopped || toolRounds >= MAX_TOOL_ROUNDS)) {
-        await autoRollback('verification-blocked');
-        emit({ type: 'delta', text: `\n\n${VERIFY_BLOCKED_TEXT}` });
-        finalReason = 'verification-blocked';
-      }
-      clearGoalStatus();
-      journalStatus = 'done';
-      turn.finalReason = finalReason;
-      const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt, cut: finalCut });
-      emit(frame);
-      return {
-        tokensOut: frame.tokensOut, durationMs: frame.durationMs,
-        ...(finalReason === 'length' || finalReason === 'verification-blocked' ? { finishReason: finalReason } : {}),
-        changedFiles: [...changed.values()],
-      };
+      return await completeTurn({
+        goalsFlow, planTask, guardStopped, getGuardStopped: () => guardStopped, finalReason, turn, planStore, chatId, capture, emitPlan,
+        emit, cards, tracker, noteDeliverable, tripGuard, guard, answerTextSeen, goals, announceGoal,
+        autoRollback, hasUnverifiedEdit, toolRounds, maxToolRounds: MAX_TOOL_ROUNDS,
+        verifyBlockedText: VERIFY_BLOCKED_TEXT, clearGoalStatus, doneFrame, target, now, startedAt,
+        finalCut, changed, setJournalStatus: status => { journalStatus = status; },
+      });
     } catch (e) {
       if (turn.helpers) await turn.helpers.stopAll();
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
@@ -1263,42 +1224,10 @@ export function createOwnRuntime({
       });
       return { error: failure.message };
     } finally {
-      try {
-        const status = journalStatus === 'running' ? (turn.stopping || turn.controller.signal.aborted ? 'cancelled' : 'error') : journalStatus;
-        if (!preserveJournal && record?.sessionId && Array.isArray(messages)) {
-          persistTurn(status, {
-            pendingRound: null, content: capture.content, reasoning: capture.reasoning,
-            terminal: capture.terminal, finishReason: turn.finalReason ?? null,
-          });
-        }
-        if (!preserveJournal) {
-          traces.record(record?.sessionId, {
-            kind: 'turn', chatId, requestId, status, durationMs: Math.max(0, now() - startedAt),
-            tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null,
-            retries: turn.retries ?? 0,
-            costUsd: costUsdFor({ target, tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null, prices }),
-            ...(turn.cacheReadTokens != null ? { cachedTokens: turn.cacheReadTokens, cacheHitRate: turn.cacheHitRate } : {}),
-          });
-        }
-      } catch { /* journal and trace writes never break the end of a turn */ }
-      endTracker();
-      cancelPendingForTurn(turn);
-      try { turn.helpers?.dispose(); } catch { /* already gone */ }
-      turn.finished = true;
-      if (turns.get(chatId) === turn) turns.delete(chatId);
-      if (turn.usageSeen && turn.contextTokens != null) contextByChat.set(chatId, turn.contextTokens);
-      lasts.delete(chatId);
-      lasts.set(chatId, {
-        requestId, sessionId: turn.sessionId, mode: turn.mode, model: turn.model,
-        contextMax: turn.contextMax, remoteModel: turn.remoteModel, planning: turn.planning,
-        content: capture.content, reasoning: capture.reasoning,
-        cards: [...capture.cards.values()], terminal: capture.terminal,
-      });
-      while (lasts.size > 64) { const oldest = lasts.keys().next().value; if (oldest === undefined) break; lasts.delete(oldest); }
-      onTurn(chatId, 'ended');
-      turn.ended.resolve({
-        reason: { kind: turn.stopping ? 'aborted' : 'completed' },
-        tokensOut: turn.usageSeen ? turn.tokensOut : null,
+      finishTurn({
+        journalStatus, preserveJournal, record, messages, persistTurn, capture, turn, traces, chatId,
+        requestId, now, startedAt, target, prices, endTracker, cancelPendingForTurn, turns, contextByChat,
+        lasts, onTurn,
       });
     }
   }
