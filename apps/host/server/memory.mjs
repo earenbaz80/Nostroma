@@ -9,7 +9,8 @@
  * The format is one JSON file beside the chats. A write goes to a temporary file and is renamed over the old one, so a
  * crash or a full disk leaves the earlier notes whole.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from './atomic-write.mjs';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -57,7 +58,7 @@ function writeMemory(file, entries) {
   mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync(temp, JSON.stringify({ v: MEMORY_FORMAT, entries }, null, 2));
-  renameSync(temp, file);
+  replaceFileSync(temp, file);
 }
 
 export function memoryChars(entries) {

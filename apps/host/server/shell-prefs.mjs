@@ -7,7 +7,8 @@
  *
  * Port 0 is the default: the shell asks for 47831 and takes a free port when that one is busy.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from './atomic-write.mjs';
 import { dirname, join } from 'node:path';
 import { componentsDirectory } from './control-runtime.mjs';
 
@@ -48,7 +49,7 @@ export function writeShellPrefs(patch, file = shellPrefsFile()) {
   mkdirSync(dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, JSON.stringify(next, null, 2) + '\n');
-  renameSync(temporary, file);
+  replaceFileSync(temporary, file);
   return next;
 }
 

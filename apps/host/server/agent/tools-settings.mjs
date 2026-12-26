@@ -10,7 +10,8 @@
  * (runs the person's command; asks first in Manual and is refused in Plan). A person's own tool server (a web address or a program)
  * is added as `mcp__custom-<name>__...` and asks first in Manual like any connected tool.
  */
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from '../atomic-write.mjs';
 import { join } from 'node:path';
 import { GROUP_IDS, TOOL_GROUPS } from './tools-catalog.mjs';
 import { SHELLS, clampTimeoutSec } from './custom-command-run.mjs';
@@ -133,7 +134,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
     mkdirSync(join(dataDir, 'agent'), { recursive: true });
     const tmp = `${filePath}.tmp`;
     writeFileSync(tmp, JSON.stringify({ instructions, commands }, null, 1));
-    renameSync(tmp, filePath);
+    replaceFileSync(tmp, filePath);
     return { instructions: Object.keys(instructions).length, commands: Object.keys(commands).length };
   }
 

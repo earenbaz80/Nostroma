@@ -9,7 +9,8 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync, realpathSync } from 'node:fs';
+import { replaceFileSync } from './atomic-write.mjs';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { externalEnvironment } from './external-env.mjs';
@@ -36,7 +37,7 @@ export function createChatFolders({ file }) {
   let table = {};
   try { const parsed = JSON.parse(readFileSync(file, 'utf8')); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) table = parsed; } catch { /* first run */ }
   const save = () => {
-    try { mkdirSync(dirname(file), { recursive: true }); const tmp = file + '.tmp'; writeFileSync(tmp, JSON.stringify(table, null, 2)); renameSync(tmp, file); } catch { /* kept in memory */ }
+    try { mkdirSync(dirname(file), { recursive: true }); const tmp = file + '.tmp'; writeFileSync(tmp, JSON.stringify(table, null, 2)); replaceFileSync(tmp, file); } catch { /* kept in memory */ }
   };
   const alive = p => { try { return statSync(p).isDirectory(); } catch { return false; } };
   return {

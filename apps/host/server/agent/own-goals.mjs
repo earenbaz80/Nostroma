@@ -8,7 +8,8 @@
  * The public view matches what the Harness bridge sends to the page and the goal bar:
  * { objective, phase, round, maxRounds, blocked? }.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from '../atomic-write.mjs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -108,7 +109,7 @@ export function createOwnGoals(dir) {
     mkdirSync(dir, { recursive: true });
     const temp = `${file}.${randomUUID()}.tmp`;
     writeFileSync(temp, JSON.stringify(records, null, 2));
-    renameSync(temp, file);
+    replaceFileSync(temp, file);
   };
   const stamp = () => new Date().toISOString();
   const checkRef = (current, ref) => {

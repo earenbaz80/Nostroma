@@ -10,7 +10,8 @@
  *   made (exFAT, FAT, a network share) the models simply go in `<data>/models`.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { replaceFileSync } from './atomic-write.mjs';
 import { homedir } from 'node:os';
 import { dirname, join, parse, resolve } from 'node:path';
 
@@ -81,7 +82,7 @@ export function rememberDataFolder(file, folder, at = Date.now() / 1000, touch =
     mkdirSync(dirname(file), { recursive: true });
     const temp = `${file}.${process.pid}.tmp`;
     writeFileSync(temp, JSON.stringify({ ...current, data_dir: folder, data_dir_at: at }, null, 1) + '\n', { mode: 0o600 });
-    renameSync(temp, file);
+    replaceFileSync(temp, file);
     return true;
   } catch { return false; }
 }

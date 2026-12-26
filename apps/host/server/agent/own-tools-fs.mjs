@@ -10,8 +10,9 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
+import { replaceFileSync } from '../atomic-write.mjs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { nearestNestedInstruction, walkRepoFiles } from './own-repo.mjs';
 import { protectedInstructionPath } from './gate-policy.mjs';
@@ -210,7 +211,7 @@ export function createFileTools({ platform = process.platform } = {}) {
     const temp = join(realDir, `.${basename(realPath)}.${randomUUID()}.tmp`);
     try {
       writeFileSync(temp, content, 'utf8');
-      renameSync(temp, target);
+      replaceFileSync(temp, target);
     } catch (e) {
       try { rmSync(temp, { force: true }); } catch { /* already gone */ }
       throw new FsError('write_failed', `"${rel}" could not be written.`);

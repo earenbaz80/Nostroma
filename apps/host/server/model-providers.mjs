@@ -2,7 +2,8 @@
 import { MODELS_DEV_PROVIDERS, MODELS_DEV_DOCS } from './provider-catalog.mjs';
 import { modelReadsPictures, modelSupportsReasoning } from './vision-probe.mjs';
 import { isOpenRouter, OPENROUTER_EFFORTS, nostromaEffort } from './agent/profile.mjs';
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { replaceFileSync } from './atomic-write.mjs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makePrivate } from './private-file.mjs';
@@ -84,7 +85,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
   function persist(next) {
     const temp = `${file}.${randomUUID()}.tmp`;
     writeFileSync(temp, JSON.stringify(next, null, 2), { mode: 0o600 });
-    makePrivate(temp); renameSync(temp, file); makePrivate(file);
+    makePrivate(temp); replaceFileSync(temp, file); makePrivate(file);
     connections = next; changed(list()); return list();
   }
   function draft(body) {
