@@ -2,16 +2,17 @@
  * Disposable-mirror sandbox for project checks and direct Node/Python scripts on the own runtime.
  *
  * Each run gets a temporary mirror of the chat workspace without secret files, .git or
- * node_modules. Python scripts and canonical shell checks run inside a real kernel sandbox built
- * with bubblewrap: on Linux directly, and on Windows through WSL2 + bubblewrap. Bubblewrap creates
- * new user, mount, PID, network, IPC and UTS namespaces, drops all capabilities, mounts a minimal
- * read-only root with only /workspace (the mirror) writable and a private ephemeral /tmp, and
- * exits with its parent. The real workspace, its .env files and the host network and process list
- * are not mounted or visible, so a check cannot read secrets, write outside the mirror, open a
- * network connection or see/signal host processes. Direct Node scripts use Node's permission model
- * inside the same kind of mirror. Go, Rust, Make and other unsupported ecosystems fail closed:
- * runProjectVerification and the shell tool return sandbox_unsupported instead of running them
- * without a sandbox. The mirror is removed after the run.
+ * node_modules. Python scripts (including `python -c`), Make targets, canonical shell checks and
+ * direct Node scripts run inside a real kernel sandbox built with bubblewrap: on Linux directly,
+ * and on Windows through WSL2 + bubblewrap. Bubblewrap creates new user, mount, PID, network, IPC
+ * and UTS namespaces, drops all capabilities, mounts a minimal read-only root with only /workspace
+ * (the mirror) writable and a private ephemeral /tmp, and exits with its parent. The real workspace,
+ * its .env files and the host network and process list are not mounted or visible, so a check
+ * cannot read secrets, write outside the mirror, open a network connection or see/signal host
+ * processes. Direct Node scripts use Node's permission model as a fallback only when no Linux Node
+ * runtime is available inside the kernel sandbox. Go, Rust, Maven/Gradle, uv/poetry/pipenv run and
+ * other unsupported ecosystems fail closed: runProjectVerification and the shell tool return
+ * sandbox_unsupported instead of running them without a sandbox. The mirror is removed after the run.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -27,9 +28,10 @@ export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
 const SKIP_TOP = new Set(['.git', 'node_modules']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
-const UNSUPPORTED_ECOSYSTEM = /^(?:go|cargo|make|gmake|mvn|gradle|gradlew)\b/i;
+const UNSUPPORTED_ECOSYSTEM = /^(?:go|cargo|mvn|gradle|gradlew)\b/i;
 const UNSUPPORTED_RUNNER = /^(?:uv|poetry|pipenv)\s+run\b/i;
 let kernelProbe = null;
+let kernelNodeProbe = null;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
 
@@ -110,7 +112,7 @@ export function isPnpmWorkspaceScript(script) {
 /**
  * Check whether a package script can run under a supported sandbox. Direct Node, Python and
  * canonical checks can. Package scripts run in the kernel shell sandbox when requested by the
- * automatic check; unsupported ecosystems (Go, Rust, Make and similar) always fail closed.
+ * automatic check; unsupported ecosystems (Go, Rust, Maven/Gradle, uv/poetry/pipenv run and similar) always fail closed.
  */
 export function sandboxableScript(script, { packageScript = false } = {}) {
   const raw = String(script ?? '').trim();
@@ -169,6 +171,25 @@ export function kernelSandboxBackend(platform = process.platform) {
   }
   kernelProbe = { platform, backend };
   return backend;
+}
+
+/** True when a Linux Node runtime can run inside the kernel sandbox on this platform. */
+function kernelNodeAvailable(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') return false;
+  if (kernelNodeProbe?.platform === platform) return kernelNodeProbe.ok;
+  let ok = false;
+  try {
+    if (platform === 'win32') {
+      const probe = spawnSync('wsl.exe', ['-e', 'node', '--version'], {
+        encoding: 'utf8', windowsHide: true, timeout: 15_000,
+      });
+      ok = !probe.error && probe.status === 0;
+    } else {
+      ok = existsSync('/usr/bin/node') || existsSync('/usr/local/bin/node');
+    }
+  } catch { ok = false; }
+  kernelNodeProbe = { platform, ok };
+  return ok;
 }
 
 function toLinuxPath(value, platform) {
@@ -357,7 +378,11 @@ function pythonInvocation(command) {
     if (!module || !['pytest', 'unittest'].includes(module)) return null;
     return { bin: match[1].toLowerCase(), mode: 'module', target: module, args: rest.slice(2) };
   }
-  if (rest[0] === '-c' || !/\.py$/i.test(rest[0])) return null;
+  if (rest[0] === '-c') {
+    if (rest.length < 2 || !rest[1].trim()) return null;
+    return { bin: match[1].toLowerCase(), mode: 'code', code: rest[1], args: rest.slice(2) };
+  }
+  if (!/\.py$/i.test(rest[0])) return null;
   return { bin: match[1].toLowerCase(), mode: 'script', target: rest[0], args: rest.slice(1) };
 }
 
@@ -375,7 +400,9 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const inner = kind === 'python'
       ? (invocation.mode === 'module'
         ? ['python3', '-m', invocation.target, ...invocation.args]
-        : ['python3', invocation.target, ...invocation.args])
+        : invocation.mode === 'code'
+          ? ['python3', '-c', invocation.code, ...invocation.args]
+          : ['python3', invocation.target, ...invocation.args])
       : ['/bin/bash', '-lc', String(command)];
     const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner });
     const launch = platform === 'win32'
@@ -415,10 +442,14 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
   if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
   if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform });
   if (isCanonicalCheckCommand(raw)) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+  if (isNodeCommand(raw) && kernelNodeAvailable(platform) && kernelSandboxBackend(platform).ok) {
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+  }
   if (!isNodeCommand(raw)) {
     if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
     return { ok: false, error: SANDBOX_UNSUPPORTED };
   }
+  // Without Linux Node inside the kernel sandbox, run Node's permission sandbox instead.
   // Node's test runner normally starts a child process for each file. Run it in-process
   // instead so the sandbox can keep --allow-child-process off.
   const sandboxCommand = raw.replace(/^(\s*(?:node|node\.exe))\s+--test(?=\s|$)/i, '$1 --test --test-isolation=none')

@@ -281,6 +281,10 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
       let text = output
         .split(prepared.mirror).join(workspace)
         .split(mirrorForward).join(workspaceForward);
+      if (prepared.backend) {
+        const prefix = workspaceForward.endsWith('/') ? workspaceForward : `${workspaceForward}/`;
+        text = text.split('/workspace/').join(prefix);
+      }
       if (truncated) text = `${text.slice(0, Math.max(0, OUTPUT_LIMIT - TRUNCATION_MARKER.length))}${TRUNCATION_MARKER}`;
       resolve({
         ...base,
@@ -391,7 +395,7 @@ export function failingSourceLine(output, workspace, { maxChars = 300 } = {}) {
   let realRoot;
   try { realRoot = resolve(root); } catch { return null; }
   for (const line of cleanLines(output)) {
-    const match = /(?:file:\/\/\/)?([A-Za-z]:[\\/][^:\n]+|\/[^:\n]+):(\d+):(\d+)/.exec(line);
+    const match = /(?:file:\/\/)?([A-Za-z]:[\\/][^:\n]+|\/[^:\n]+):(\d+):(\d+)/.exec(line);
     if (!match) continue;
     let filePath = match[1];
     try { filePath = decodeURIComponent(filePath); } catch { /* keep raw path */ }

@@ -4,10 +4,12 @@
  * The tool name follows the configured platform: `pwsh` on Windows (powershell.exe with
  * -NoProfile -NonInteractive) and `bash` elsewhere (bash -lc when present, else /bin/sh -c). The
  * command always runs in the chat workspace, with the cleaned allow-list environment from
- * safe-env.mjs. Direct Node scripts run in Node's permission sandbox; direct Python scripts and
- * canonical project checks run in the real kernel sandbox (bubblewrap on Linux, WSL2 + bubblewrap
- * on Windows). Unsupported ecosystems (Go, Rust, Make and similar) fail closed with
- * sandbox_unsupported. Other shell commands are governed by the workspace shell policy. Foreground output is capped;
+ * safe-env.mjs. Direct Node scripts, direct Python scripts (including `python -c`), Make targets
+ * and canonical project checks run in the real kernel sandbox (bubblewrap on Linux, WSL2 +
+ * bubblewrap on Windows) when available; direct Node scripts use Node's permission sandbox as a
+ * fallback when no Linux Node runtime is available. Unsupported ecosystems (Go, Rust,
+ * Maven/Gradle, uv/poetry/pipenv run and similar) fail closed with sandbox_unsupported. Other
+ * shell commands are governed by the workspace shell policy. Foreground output is capped;
  * a timeout or an abort signal kills the whole
  * child tree, and a timed-out foreground command never moves to a background job. A background
  * command returns a job id immediately, streams stdout and stderr into the job registry, has no
@@ -123,7 +125,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   if (isUnsupportedEcosystemCommand(command)) {
     return {
       ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
-      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (Go, Rust, Make or similar). Nothing ran.' },
+      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (Go, Rust, Maven/Gradle, uv/poetry/pipenv run or similar). Nothing ran.' },
     };
   }
   const sandboxCommand = isSandboxedCommand(command);

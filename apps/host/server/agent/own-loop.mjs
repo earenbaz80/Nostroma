@@ -26,7 +26,6 @@ import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { buildAnswer } from './user-questions.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
 import { workspaceShellPolicy } from './own-shell-policy.mjs';
-import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './redact.mjs';
 import { budgetLimits, shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
@@ -49,8 +48,7 @@ import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } fr
 import { cleanOwnHistory, userContent } from './own-request.mjs';
 import { providerFor } from './own-providers.mjs';
 import { repairToolArguments } from './own-local.mjs';
-import { walkRepoFiles } from './own-repo.mjs';
-import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
+import { checkOwnFit, fitThreshold, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
 import {
   applyCompactionState, compactOwnMessages, estimateOwnTokens, markerOf, measureOwnTranscript,
@@ -60,8 +58,13 @@ import { createHooks } from './hooks.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability, costUsdFor } from './own-observability.mjs';
 import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
+import {
+  NO_ANSWER_TEXT, deferred, parseObject, workspaceFileList, workspaceFileHint, toolCardText, redactCard,
+  gateErrorJson, gateErrorCode, unportedGroupNames, addUsage, runPool, buildDoneFrame,
+} from './own-loop-support.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
+export { cleanHistory } from './own-loop-support.mjs';
 
 /** Tool rounds in one turn, followed by one final no-tools call. */
 export const MAX_TOOL_ROUNDS = 64;
@@ -95,9 +98,7 @@ export { MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT
 
 const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
-const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers', 'goals', 'jobs']);
 /** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
 const SEARCH_SERVICE_NAMES = Object.freeze({
   builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
@@ -111,123 +112,6 @@ export class OwnAgentError extends Error {
     this.code = code;
     this.details = details;
   }
-}
-
-const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
-
-const CARD_RESULT_LIMIT = 4000;
-const clipText = (value, max) => {
-  const text = String(value ?? '');
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-};
-const parseObject = text => {
-  try {
-    const value = JSON.parse(text);
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-  } catch { return null; }
-};
-
-/** Short list of workspace files for a local model, or empty when the folder cannot be read. */
-function workspaceFileList(workspace) {
-  if (!workspace) return '';
-  try {
-    const found = walkRepoFiles(workspace, workspace, { maxEntries: 400 });
-    const files = found.files.slice(0, 20).map(file => file.rel);
-    if (!files.length) return '';
-    const more = found.files.length > files.length || found.truncated ? ', and more' : '';
-    return `${files.join(', ')}${more}`;
-  } catch { return ''; }
-}
-
-/** Short list of workspace files for a local call that left out its file_path. */
-function workspaceFileHint(workspace, message) {
-  const text = String(message ?? '');
-  if (!workspace || !/file_path/.test(text)) return '';
-  const list = workspaceFileList(workspace);
-  return list ? `Files in this folder: ${list}. Call the tool again with one of these paths.` : '';
-}
-
-/** Text for one tool card: a tool error's own sentence, or a command's output, else the JSON result. */
-function toolCardText(raw) {
-  const parsed = parseObject(raw);
-  const failed = parsed?.ok === false;
-  const text = failed
-    ? (typeof parsed?.error?.message === 'string' && parsed.error.message ? parsed.error.message : raw)
-    : parsed?.steered && typeof parsed.message === 'string' && parsed.message
-      ? parsed.message
-      : typeof parsed?.output === 'string' && parsed.output.length ? parsed.output : raw;
-  return { failed, text: clipText(text, CARD_RESULT_LIMIT) };
-}
-
-/** Redact every string in a display value; execution arguments stay untouched. */
-function redactValue(value, secrets) {
-  if (typeof value === 'string') return redact(value, secrets);
-  if (Array.isArray(value)) return value.map(item => redactValue(item, secrets));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactValue(item, secrets)]));
-  }
-  return value;
-}
-
-/** A card only shows redacted arguments and redacted words; secrets never reach the page. */
-function redactCard(card, secrets) {
-  const out = { ...card };
-  if (out.args && typeof out.args === 'object') out.args = redactValue(out.args, secrets);
-  for (const key of ['preview', 'effect', 'target', 'ask', 'result']) {
-    if (typeof out[key] === 'string') out[key] = redact(out[key], secrets);
-  }
-  if (out.proposal && typeof out.proposal === 'object') out.proposal = redactValue(out.proposal, secrets);
-  return out;
-}
-
-const gateErrorJson = (message, code) => JSON.stringify({ ok: false, error: { code, message } });
-const gateErrorCode = (reason, secret = false) => (secret ? 'secret_blocked' : reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : reason === WEB_REFUSAL ? 'web-refused' : 'tool-denied');
-
-/** Names of enabled Settings -> Tools groups the own loop does not run yet. */
-function unportedGroupNames(view) {
-  if (!view || typeof view !== 'object') return [];
-  const off = view.off instanceof Set ? view.off : new Set(Array.isArray(view.off) ? view.off : []);
-  return TOOL_GROUPS.filter(group => !SUPPORTED_GROUPS.has(group.id) && !off.has(group.id)).map(group => group.name);
-}
-
-/** Add one measured usage report to the turn and return it (null when there is no usable figure). */
-function addUsage(turn, usage) {
-  const measured = measureOwnUsage(usage);
-  if (!measured) return null;
-  turn.usageSeen = true;
-  if (measured.prompt != null) turn.tokensIn = (turn.tokensIn ?? 0) + measured.prompt;
-  if (measured.completion != null) turn.tokensOut = (turn.tokensOut ?? 0) + measured.completion;
-  if (measured.prompt != null && measured.cacheRead != null) {
-    turn.cachedTokens = (turn.cachedTokens ?? 0) + (measured.cached ?? 0);
-    turn.cacheReadTokens = (turn.cacheReadTokens ?? 0) + measured.cacheRead;
-    turn.cacheWriteTokens = (turn.cacheWriteTokens ?? 0) + (measured.cacheWrite ?? 0);
-    turn.cachePromptTokens = (turn.cachePromptTokens ?? 0) + measured.prompt;
-    turn.cacheHitRate = turn.cachePromptTokens > 0
-      ? Number((turn.cachedTokens / turn.cachePromptTokens).toFixed(4))
-      : null;
-  }
-  turn.contextTokens = measured.context;
-  return measured;
-}
-
-async function runPool(items, limit, worker) {
-  let cursor = 0;
-  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for (;;) {
-      const index = cursor++;
-      if (index >= items.length) return;
-      await worker(items[index]);
-    }
-  });
-  await Promise.all(runners);
-}
-
-/** Clean host history: user and assistant text only, bounded. */
-export function cleanHistory(history) {
-  return (Array.isArray(history) ? history : [])
-    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .slice(-12)
-    .map(m => ({ role: m.role, content: m.content.length > 8000 ? `${m.content.slice(0, 7999)}…` : m.content }));
 }
 
 export function createOwnRuntime({
@@ -420,32 +304,7 @@ export function createOwnRuntime({
     };
   }
 
-  function doneFrame(turn, target, { cancelled = false, finishReason = 'stop', durationMs = 0, cut = null } = {}) {
-    const promptTokens = turn.usageSeen ? turn.tokensIn : null;
-    const completionTokens = turn.usageSeen ? turn.tokensOut : null;
-    const total = turn.usageSeen ? turn.contextTokens : null;
-    const elapsed = Math.max(0, durationMs);
-    const genMs = Math.max(1, elapsed - (turn.ttftMs ?? 0));
-    const tps = completionTokens != null && elapsed > 0 ? Number((completionTokens / (genMs / 1000)).toFixed(1)) : null;
-    return {
-      type: 'done',
-      finishReason: cancelled ? 'aborted' : finishReason === 'length' ? 'length' : finishReason === 'verification-blocked' ? 'verification-blocked' : 'stop',
-      ...(cancelled ? { cancelled: true } : {}),
-      ...(finishReason === 'length' && cut ? { cut } : {}),
-      tokensIn: promptTokens,
-      tokensOut: completionTokens,
-      usageSource: turn.usageSeen ? 'reported' : 'unavailable',
-      durationMs: elapsed,
-      model: target?.name ?? '',
-      contextMax: target?.contextMax ?? 0,
-      contextTokens: total,
-      tps,
-      ttftMs: turn.ttftMs ?? 0,
-      retries: turn.retries ?? 0,
-      costUsd: costUsdFor({ target, tokensIn: promptTokens, tokensOut: completionTokens, prices }),
-      ...(turn.cacheReadTokens != null ? { cachedTokens: turn.cacheReadTokens, cacheHitRate: turn.cacheHitRate } : {}),
-    };
-  }
+  const doneFrame = (turn, target, options = {}) => buildDoneFrame(turn, target, prices, options);
 
   /**
    * Start one turn. `signal` means the page left: the turn keeps running for a later attach.

@@ -218,6 +218,56 @@ test('own shell: direct Python scripts run in the kernel sandbox and cannot touc
   assert.equal(result.output.includes(secret) || result.output.includes('OUTSIDE_SECRET'), false);
 });
 
+test('own shell: python -c runs inside the kernel sandbox with the same containment as a script', t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  const secret = 'sk-live-PYTHONCODE1234567890';
+  writeFiles(workspace, { '.env': `API_TOKEN=${secret}\n` });
+  const basic = runSandboxedSync(workspace, 'python -c "print(6 * 7)"');
+  assert.equal(basic.ok, true, JSON.stringify(basic));
+  assert.equal(basic.output.trim(), '42');
+  const attack = runSandboxedSync(workspace, 'python -c "import os; print(os.path.exists(\'.env\'), os.path.exists(\'/etc/shadow\')); open(\'/pwned.txt\', \'w\').write(\'x\')"');
+  assert.equal(attack.ok, false, 'the root filesystem is read-only');
+  assert.match(attack.output, /False False/);
+  assert.match(attack.output, /Read-only file system|PermissionError|OSError/);
+  assert.equal(existsSync(join(base, 'pwned.txt')), false);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false);
+  assert.equal(attack.output.includes(secret), false);
+});
+
+test('own verify: a Make check runs in the kernel sandbox and reports its real exit code', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const base = tempDir(t);
+  const workspace = join(base, 'make-project');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=sk-live-MAKESECRET1234567890\n',
+    'Makefile': "test:\n\t@printf 'make-ok\\n'\n",
+  });
+  const discovered = discoverProjectCheck(workspace);
+  assert.equal(discovered.found, true);
+  assert.ok(discovered.checks.some(check => /^make\b/.test(check.command)), JSON.stringify(discovered.checks));
+  const ok = await runProjectVerification({ workspace });
+  if (ok.ran && ok.exitCode === 127) {
+    t.skip('make is not installed inside the kernel sandbox');
+    return;
+  }
+  assert.equal(ok.ran, true, JSON.stringify(ok));
+  assert.equal(ok.passed, true, JSON.stringify(ok));
+  assert.equal(ok.exitCode, 0);
+  assert.equal(ok.checks[0].sandboxed, true);
+  assert.equal(ok.output.includes('sk-live-MAKESECRET'), false);
+
+  writeFileSync(join(workspace, 'Makefile'), "test:\n\t@printf 'make-fail\\n'; exit 3\n");
+  const failed = await runProjectVerification({ workspace });
+  assert.equal(failed.ran, true, JSON.stringify(failed));
+  assert.equal(failed.passed, false, JSON.stringify(failed));
+  assert.equal(failed.exitCode, 2, 'GNU make exits 2 when a recipe command fails');
+  assert.match(failed.output, /make-fail/);
+});
+
 test('own sandbox: Python and shell command classification, kernel requirement and unsupported ecosystems fail closed', t => {
   const workspace = tempDir(t);
   assert.equal(isPythonCommand('python -m pytest'), true);
@@ -226,22 +276,33 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(isPythonCommand('go test ./...'), false);
   assert.equal(isUnsupportedEcosystemCommand('go test ./...'), true);
   assert.equal(isUnsupportedEcosystemCommand('cargo test'), true);
-  assert.equal(isUnsupportedEcosystemCommand('make test'), true);
+  assert.equal(isUnsupportedEcosystemCommand('make test'), false, 'Make checks run in the kernel sandbox');
   assert.equal(isUnsupportedEcosystemCommand('npm test'), false);
   assert.equal(isCanonicalCheckCommand('npm test'), true);
+  assert.equal(isCanonicalCheckCommand('make test'), true);
   assert.equal(isCanonicalCheckCommand('go test ./...'), false);
   assert.equal(isSandboxedCommand('node check.mjs'), true);
   assert.equal(isSandboxedCommand('python test.py'), true);
+  assert.equal(isSandboxedCommand('python -c "print(1)"'), true);
+  assert.equal(isSandboxedCommand('make test'), true);
   assert.equal(isSandboxedCommand('npm test'), true, 'canonical package checks go to the kernel sandbox');
   assert.equal(isSandboxedCommand('go test ./...'), false);
   assert.equal(sandboxableScript('python -m unittest discover -s tests'), true);
+  assert.equal(sandboxableScript('python -c "print(1)"'), true);
+  assert.equal(sandboxableScript('make test'), true);
   assert.equal(sandboxableScript('go test ./...'), false);
   assert.equal(sandboxableScript('cargo test'), false);
   assert.equal(sandboxableScript('echo ok'), false);
   assert.equal(sandboxableScript('echo ok', { packageScript: true }), true);
   assert.equal(prepareSandbox(workspace, { command: 'go test ./...' }).error, SANDBOX_UNSUPPORTED);
   assert.equal(prepareSandbox(workspace, { command: 'cargo test' }).error, SANDBOX_UNSUPPORTED);
-  assert.equal(prepareSandbox(workspace, { command: 'python -c "print(1)"' }).error, SANDBOX_UNSUPPORTED);
+  const pythonCode = prepareSandbox(workspace, { command: 'python -c "print(1)"' });
+  if (kernelSandboxBackend().ok) {
+    assert.equal(pythonCode.ok, true, JSON.stringify(pythonCode));
+    pythonCode.cleanup();
+  } else {
+    assert.equal(pythonCode.error, SANDBOX_UNSUPPORTED);
+  }
   assert.equal(prepareSandbox(workspace, { command: 'echo ok' }).error, SANDBOX_UNSUPPORTED);
   assert.equal(prepareSandbox(workspace, { command: 'python attack.py', platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);
   assert.equal(prepareSandbox(workspace, { command: 'npm test', platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);

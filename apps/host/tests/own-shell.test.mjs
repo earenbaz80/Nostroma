@@ -34,6 +34,7 @@ const bashWorks = () => {
   return !probe.error && probe.status === 0;
 };
 const powershellWorks = () => {
+  if (process.platform !== 'win32') return false;
   const probe = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'], { stdio: 'ignore', windowsHide: true });
   return !probe.error && probe.status === 0;
 };
@@ -46,6 +47,7 @@ const variants = [
     envDumpCommand: 'Get-ChildItem Env: | ForEach-Object { $_.Name + "=" + $_.Value }',
     exitCommand: 'exit 7',
     floodCommand: 'node -e "process.stdout.write(\'x\'.repeat(80000))"',
+    pauseCommand: "Write-Output ('PID=' + $PID); Start-Sleep -Seconds 30",
   },
   {
     label: 'POSIX shell', platform: process.platform === 'win32' ? 'linux' : process.platform, tool: 'bash',
@@ -54,6 +56,7 @@ const variants = [
     envDumpCommand: 'env',
     exitCommand: 'exit 7',
     floodCommand: "node -e 'process.stdout.write(\"x\".repeat(80000))'",
+    pauseCommand: 'echo PID=$$; sleep 30',
   },
 ];
 
@@ -144,7 +147,11 @@ for (const variant of variants) {
     writeFileSync(join(workspace, 'spawn-child.cjs'), SPAWN_CHILD);
     const registry = createOwnTools({ definitions: createShellTools({ platform: variant.platform }), tools: () => ({ off: new Set() }) });
     const call = async (args, extra = {}) => JSON.parse(await registry.runTool(variant.tool, args, { workspace, sessionId: 's', ...extra }));
-    const childCommand = 'node spawn-child.cjs';
+    // The PowerShell branch prints its own host PID. On POSIX the bash PID is visible on Linux;
+    // Git Bash on Windows reports an MSYS PID, so that one keeps the Node script fallback.
+    const childCommand = process.platform === 'win32' && variant.platform !== 'win32'
+      ? 'node spawn-child.cjs'
+      : variant.pauseCommand;
     const pidFrom = text => {
       const match = /PID=(\d+)/.exec(String(text ?? ''));
       const pid = match ? Number(match[1]) : null;
