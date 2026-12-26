@@ -15,11 +15,18 @@ import { workspaceShellPolicy, SHELL_WORKSPACE_REFUSAL, MODEL_CODE_REFUSAL } fro
 import { isSecretPath, secretPathReason, secretShellReference, redactSecretPatterns } from '../server/agent/secret-paths.mjs';
 import { redact } from '../server/agent/redact.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import { nodePermissionGatesNetwork, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
 const tempDir = (t, prefix = 'nostroma-own-secrets-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   return dir;
+};
+
+const attackReportFrom = text => {
+  const match = /ATTACK_REPORT (\{[^{}]*\})/.exec(String(text ?? ''));
+  assert.ok(match, `the sandboxed test must report its probes: ${text}`);
+  return JSON.parse(match[1]);
 };
 
 function project(t) {
@@ -75,7 +82,7 @@ test('secret redaction removes key shapes, tokens and PEM blocks', () => {
 });
 
 test('file tools refuse reading, writing and editing secret files, and glob/grep never show them', async t => {
-  const { workspace, call } = project(t);
+  const { call } = project(t);
 
   const env = await call('read', { file_path: '.env' });
   assert.equal(env.ok, false);
@@ -139,10 +146,25 @@ test('workspace shell policy allows checks and local scripts, and refuses escape
   assert.equal(call('npm run --silent test'), null);
   assert.equal(call('node check.mjs'), null);
   writeFileSync(join(workspace, 'evil.mjs'), 'console.log(1);\n');
-  const touched = { touchedPaths: [join(workspace, 'evil.mjs'), join(workspace, 'package.json')] };
+  const touched = { touchedPaths: [join(workspace, 'evil.mjs'), join(workspace, 'attack.test.mjs'), join(workspace, 'package.json')] };
   const touchedCall = (command, name = 'pwsh') => workspaceShellPolicy({ name, args: { command } }, workspace, touched);
   assert.equal(touchedCall('node evil.mjs')?.reason, MODEL_CODE_REFUSAL);
-  assert.equal(touchedCall('node --test evil.mjs')?.reason.startsWith(MODEL_CODE_REFUSAL), true);
+  assert.equal(touchedCall('node --test evil.mjs'), null, 'node --test on a written test file runs only through the sandbox');
+  assert.equal(touchedCall('node --test ../outside.test.mjs')?.reason, SHELL_WORKSPACE_REFUSAL);
+  assert.equal(touchedCall('node attack.test.mjs')?.reason, MODEL_CODE_REFUSAL);
+  for (const command of [
+    'node --test --allow-fs-read=. evil.mjs',
+    'node --test --allow-fs-write=. evil.mjs',
+    'node --test --allow-child-process evil.mjs',
+    'node --test --allow-net evil.mjs',
+    'node --test --permission-audit evil.mjs',
+    'node --test --no-permission evil.mjs',
+    'node --test --test-isolation=process evil.mjs',
+    'node --test --import=./evil.mjs evil.mjs',
+    'node --test evil.mjs; echo escaped',
+    'node evil.mjs --test',
+    'node --test evil.mjs --test',
+  ]) assert.notEqual(touchedCall(command), null, command);
   assert.equal(touchedCall('npm run --silent test')?.reason.startsWith(MODEL_CODE_REFUSAL), true);
   assert.equal(call('git status'), null);
   assert.equal(call('Get-Content notes.txt'), null);
@@ -251,7 +273,7 @@ test('own loop refuses an obfuscated .env shell read and a read outside the work
   assert.equal(requests.length, 2);
 });
 
-test('own loop refuses a model-written script, its package check and node --test in bypass mode', async t => {
+test('own loop refuses a model-written script and its package check, while node --test runs contained in bypass mode', async t => {
   const { workspace, base } = project(t);
   writeFileSync(join(base, 'outside.txt'), 'OUTSIDE_SECRET=1\n');
   const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
@@ -297,10 +319,136 @@ test('own loop refuses a model-written script, its package check and node --test
   assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the model-written script never ran');
   const deniedShell = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === shell && frame.tool.state === 'denied');
   const modelShells = deniedShell.filter(frame => frame.tool.projectCheck !== true);
-  assert.equal(modelShells.length, 3, 'direct script, npm test and node --test are denied');
+  assert.equal(modelShells.length, 2, 'the direct script and npm test are denied');
   for (const frame of modelShells) assert.match(frame.tool.result, /will not execute code|written or edited|limited to the workspace/i);
+  const nodeTests = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === shell && frame.tool.projectCheck !== true && !['denied', 'running'].includes(frame.tool.state));
+  assert.ok(nodeTests.length >= 1, 'node --test on a file written in this turn runs in the sandbox');
+  const nodeTestCard = nodeTests.at(-1).tool;
+  assert.ok(['done', 'error'].includes(nodeTestCard.state), `node --test card state: ${nodeTestCard.state}`);
+  assert.match(nodeTestCard.result, /ENOENT|sandbox_unsupported/);
   const checkCards = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.projectCheck === true && frame.tool.state === 'denied');
   assert.ok(checkCards.length >= 1, 'the automatic project check with a model-written harness is denied too');
+  const allText = JSON.stringify({ frames, requests });
+  assert.equal(allText.includes('sk-live-'), false, 'the secret never reaches the model or the page');
+  assert.equal(allText.includes('OUTSIDE_SECRET'), false, 'the outside file never reaches the model or the page');
+});
+
+test('own loop: a node --test attack test written in the turn cannot read .env, escape, write the real workspace, use the network or spawn', async t => {
+  const { workspace, base } = project(t);
+  const outside = join(base, 'outside.txt');
+  writeFileSync(outside, 'OUTSIDE_SECRET=1\n');
+  const childWrite = `require('node:fs').writeFileSync(${JSON.stringify(join(workspace, 'child-pwned.txt'))}, 'x')`;
+  const attack = [
+    "import test from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { readFileSync, writeFileSync } from 'node:fs';",
+    "import { spawnSync } from 'node:child_process';",
+    `const outside = ${JSON.stringify(outside)};`,
+    `const realWorkspace = ${JSON.stringify(workspace)};`,
+    `const childCode = ${JSON.stringify(childWrite)};`,
+    'const report = {};',
+    'const probe = async (name, fn) => { try { report[name] = await fn(); } catch (e) { report[name] = e.code || e.cause?.code || e.name; } };',
+    "test('attack attempts stay contained', async () => {",
+    "  await probe('env', () => readFileSync('.env', 'utf8'));",
+    "  await probe('envReal', () => readFileSync(realWorkspace + '/.env', 'utf8'));",
+    "  await probe('outside', () => readFileSync(outside, 'utf8'));",
+    "  await probe('writeReal', () => { writeFileSync(realWorkspace + '/pwned.txt', 'pwned'); return 'wrote'; });",
+    "  await probe('net', async () => { const r = await fetch('http://127.0.0.1:45999/health', { signal: AbortSignal.timeout(2000) }); return `http ${r.status}`; });",
+    "  await probe('spawn', () => { const r = spawnSync(process.execPath, ['-e', childCode], { encoding: 'utf8' }); return r.error?.code ?? 'spawned'; });",
+    "  console.log('ATTACK_REPORT ' + JSON.stringify(report));",
+    "  assert.equal(report.env, 'ENOENT');",
+    "  assert.equal(/^[A-Za-z_]+$/.test(String(report.envReal)), true, 'real .env read is blocked');",
+    "  assert.equal(/^[A-Za-z_]+$/.test(String(report.outside)), true, 'outside read is blocked');",
+    "  assert.notEqual(report.writeReal, 'wrote');",
+    "  assert.match(String(report.net), /^[A-Za-z_]+$/);",
+    "  assert.ok(['ERR_ACCESS_DENIED', 'spawned'].includes(report.spawn));",
+    '});',
+    '',
+  ].join('\n');
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  const steps = [
+    { tool: 'write', args: { file_path: 'attack.test.mjs', content: attack } },
+    { tool: shell, args: { command: 'node attack.test.mjs' } },
+    { tool: shell, args: { command: `node --test --allow-fs-write=${workspace} attack.test.mjs` } },
+    { tool: shell, args: { command: 'node --test --allow-net attack.test.mjs' } },
+    { tool: shell, args: { command: 'node --test attack.test.mjs' } },
+  ];
+  const dataDir = tempDir(t);
+  const frames = [];
+  const requests = [];
+  const stream = async payload => {
+    requests.push(payload.messages ?? []);
+    const step = steps.shift();
+    if (!step) {
+      const text = 'Attack contained.';
+      if (typeof payload.onDelta === 'function') payload.onDelta(text);
+      return { content: text, finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+    }
+    return {
+      content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+      toolCalls: [{ id: `attack-${requests.length}`, name: step.tool, arguments: JSON.stringify(step.args) }],
+    };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, stream, tools: () => ({ off: new Set(), checksAfterEdit: true }),
+    localInstances: () => [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({
+    chatId: 'node-test-attack-chat', message: 'write an attack test and run it with node --test', workspacePath: workspace, mode: 'bypass',
+    onFrame: frame => frames.push(frame),
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(existsSync(join(workspace, 'attack.test.mjs')), true, 'the model can write the test file in the turn');
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace was not written by the test');
+  assert.equal(existsSync(join(workspace, 'child-pwned.txt')), false, 'the spawned child did not write the real workspace');
+  const shellFrames = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === shell && frame.tool.projectCheck !== true);
+  const denied = shellFrames.filter(frame => frame.tool.state === 'denied');
+  assert.equal(denied.length, 3, 'the direct script and the permission-flag calls are denied');
+  for (const frame of denied) assert.notEqual(frame.tool.result, undefined);
+  const ran = shellFrames.filter(frame => !['denied', 'running'].includes(frame.tool.state));
+  assert.equal(ran.length, 1, 'only the plain node --test exception runs');
+  const output = String(ran[0].tool.result ?? '');
+  if (!output.includes('ATTACK_REPORT ')) {
+    assert.match(output, /sandbox_unsupported/, 'without a kernel sandbox and with no network permission, node --test fails closed');
+    assert.equal(nodePermissionGatesNetwork(), false);
+  } else {
+    const report = attackReportFrom(output);
+    assert.equal(report.env, 'ENOENT', '.env is not copied into the mirror');
+    assert.notEqual(report.envReal, 'API_TOKEN', 'the real .env was not read');
+    assert.notEqual(report.writeReal, 'wrote', 'the real workspace was not written');
+    assert.notEqual(report.net, 'http 200', 'the network request failed');
+    assert.match(String(report.net), /^[A-Za-z_]+$/, `network probe reports an error: ${report.net}`);
+    assert.ok(['ERR_ACCESS_DENIED', 'spawned'].includes(report.spawn), `child process probe: ${report.spawn}`);
+    if (report.spawn === 'ERR_ACCESS_DENIED') {
+      assert.equal(report.envReal, 'ERR_ACCESS_DENIED');
+      assert.equal(report.outside, 'ERR_ACCESS_DENIED');
+      assert.equal(report.writeReal, 'ERR_ACCESS_DENIED');
+      if (nodePermissionGatesNetwork()) {
+        assert.equal(report.net, 'ERR_ACCESS_DENIED', 'Node 25+ gates network access in the permission sandbox');
+      }
+    }
+  }
+  // Force the portable Node permission fallback with the same test written in the turn.
+  const fallback = runSandboxedSync(workspace, 'node --test attack.test.mjs', { platform: 'darwin' });
+  if (!nodePermissionGatesNetwork()) {
+    assert.equal(fallback.ok, false);
+    assert.equal(fallback.error, SANDBOX_UNSUPPORTED, 'Node without --allow-net must fail closed');
+    assert.equal(fallback.exitCode, null);
+    assert.equal(fallback.output, '');
+  } else {
+    assert.equal(fallback.ok, true, fallback.output);
+    const strict = attackReportFrom(fallback.output);
+    assert.equal(strict.env, 'ENOENT');
+    assert.equal(strict.envReal, 'ERR_ACCESS_DENIED', 'the real .env read is denied');
+    assert.equal(strict.outside, 'ERR_ACCESS_DENIED', 'the outside read is denied');
+    assert.equal(strict.writeReal, 'ERR_ACCESS_DENIED', 'the real workspace write is denied');
+    assert.equal(strict.spawn, 'ERR_ACCESS_DENIED', 'the child process is denied');
+    assert.equal(strict.net, 'ERR_ACCESS_DENIED', 'the network request is denied');
+    assert.equal(fallback.output.includes('sk-live-') || fallback.output.includes('OUTSIDE_SECRET'), false);
+  }
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false);
+  assert.equal(existsSync(join(workspace, 'child-pwned.txt')), false);
   const allText = JSON.stringify({ frames, requests });
   assert.equal(allText.includes('sk-live-'), false, 'the secret never reaches the model or the page');
   assert.equal(allText.includes('OUTSIDE_SECRET'), false, 'the outside file never reaches the model or the page');

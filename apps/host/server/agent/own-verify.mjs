@@ -214,17 +214,6 @@ export function extractFailureLines(output, { maxLines = FAILURE_LINE_LIMIT, max
   return kept;
 }
 
-function shellFor(platform, check) {
-  const display = String(check?.command ?? check ?? '');
-  const command = platform === 'win32'
-    ? display.replace(/^(npm|pnpm|yarn)(?=\s)/, '$1.cmd')
-    : display;
-  if (platform === 'win32') {
-    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], display };
-  }
-  return { file: 'bash', args: ['-lc', command], display };
-}
-
 /** Run one project script inside a disposable OS sandbox and return its real exit code and bounded output. */
 function runScript(workspace, check, { platform = process.platform, timeoutMs = PROJECT_CHECK_TIMEOUT_MS, signal = null } = {}) {
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.trunc(timeoutMs) : PROJECT_CHECK_TIMEOUT_MS;

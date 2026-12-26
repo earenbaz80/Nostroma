@@ -7,13 +7,17 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { kernelSandboxBackend, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, nodePermissionGatesNetwork, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
+import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
+
+// Mechanics tests simulate a network-gated Node; explicit networkPermission:false covers fail-closed.
+simulateNodeNetworkGate();
 
 const tempDir = (t, prefix = 'nostroma-sandbox-test-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -227,6 +231,188 @@ test('own sandbox: a direct Node object check reports inline output and a failin
   assert.equal(bad.ok, false);
   assert.equal(bad.exitCode, 3);
   assert.match(bad.output, /tests passed/);
+});
+
+test('own verification: node --test and a package-manager check run in the permission sandbox without a kernel backend', async t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  const secret = 'sk-live-ABCDEFGHIJKLMNOPQRST';
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'src/value.js': 'export const value = 2;\n',
+    'test/check.test.mjs': [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "import { existsSync, writeFileSync } from 'node:fs';",
+      "import { value } from '../src/value.js';",
+      "test('mirror hides secrets and writes do not leak', () => {",
+      "  assert.equal(value, 2, 'value must be 2');",
+      "  assert.equal(existsSync('.env'), false, '.env is not copied into the mirror');",
+      "  writeFileSync('mirror-only.txt', 'ok');",
+      "});",
+      '',
+    ].join('\n'),
+    'package.json': JSON.stringify({ name: 'sandbox-node-test', private: true, type: 'module', scripts: { test: 'node --test test/check.test.mjs' } }),
+  });
+  const ok = await runProjectVerification({ workspace, changedFiles: [{ path: 'src/value.js' }], platform: 'darwin' });
+  if (!nodePermissionGatesNetwork()) {
+    assert.equal(ok.ran, false, 'Node without --allow-net must fail closed for node --test');
+    assert.equal(ok.passed, false, ok.output);
+    assert.equal(ok.exitCode, null, ok.output);
+    assert.equal(ok.checks[0].error, SANDBOX_UNSUPPORTED, ok.output);
+    assert.match(ok.output, /sandbox_unsupported/);
+    const refused = prepareSandbox(workspace, { command: 'npm test', platform: 'darwin' });
+    assert.equal(refused.ok, false);
+    assert.equal(refused.error, SANDBOX_UNSUPPORTED);
+    assert.equal(existsSync(join(workspace, 'mirror-only.txt')), false, 'nothing ran');
+    return;
+  }
+  assert.equal(ok.ran, true, ok.output);
+  assert.equal(ok.passed, true, ok.output);
+  assert.equal(ok.exitCode, 0, ok.output);
+  assert.equal(ok.checks[0].sandboxed, true);
+  assert.match(ok.output, /Project check passed \(exit code 0\)/);
+  assert.equal(existsSync(join(workspace, 'mirror-only.txt')), false, 'mirror writes do not leak');
+  assert.equal(ok.output.includes(secret), false);
+
+  const prepared = prepareSandbox(workspace, { command: 'npm test', platform: 'darwin' });
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  const launchText = prepared.launch.args.join(' ');
+  assert.match(launchText, /--permission/);
+  assert.match(launchText, /--test-isolation=none/);
+  assert.match(launchText, /test[\\/]check\.test\.mjs/);
+  assert.equal(prepared.launch.file === 'cmd.exe' || prepared.launch.file === '/bin/sh', false, 'canonical Node checks launch Node directly, not a shell');
+  prepared.cleanup();
+
+  writeFileSync(join(workspace, 'src', 'value.js'), 'export const value = 3;\n');
+  const failed = await runProjectVerification({ workspace, changedFiles: [{ path: 'src/value.js' }], platform: 'darwin' });
+  assert.equal(failed.ran, true, failed.output);
+  assert.equal(failed.passed, false, failed.output);
+  assert.equal(failed.exitCode, 1, failed.output);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false);
+});
+
+test('own sandbox: node --test refuses permission flags, forces in-process isolation and never widens the mirror', t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=sk-live-ABCDEFGHIJKLMNOPQRST\n',
+    'check.test.mjs': "import test from 'node:test';\ntest('ok', () => {});\n",
+  });
+  for (const flag of ['--allow-fs-read=.', '--allow-fs-write=.', '--allow-child-process', '--allow-net', '--permission-audit', '--no-permission']) {
+    const result = runSandboxedSync(workspace, `node --test ${flag} check.test.mjs`, { platform: 'darwin' });
+    assert.equal(result.ok, false, flag);
+    assert.equal(result.error, SANDBOX_UNSUPPORTED, `${flag} must fail closed`);
+  }
+  const prepared = prepareSandbox(workspace, { command: 'node --test --test-isolation=process check.test.mjs', platform: 'darwin' });
+  assert.equal(prepared.ok, true);
+  const launchText = prepared.launch.args.join(' ');
+  assert.match(launchText, /--test-isolation=none/);
+  assert.equal(launchText.includes('test-isolation=process'), false);
+  prepared.cleanup();
+});
+
+test('own sandbox: the Node permission fallback fails closed for every direct Node command when Node cannot gate the network', t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=sk-live-ABCDEFGHIJKLMNOPQRST\n',
+    'check.cjs': "console.log('checked');\n",
+    'check.test.mjs': "import test from 'node:test';\ntest('ok', () => {});\n",
+    'package.json': JSON.stringify({ name: 'no-net-test', private: true, type: 'module', scripts: { test: 'node --test check.test.mjs', check: 'node check.cjs' } }),
+  });
+  const commands = [
+    'node --test check.test.mjs',
+    'node check.cjs',
+    'node -e "console.log(1+1)"',
+    'node --eval "console.log(1+1)"',
+    'npm test',
+    'npm run check',
+  ];
+  for (const command of commands) {
+    const prepared = prepareSandbox(workspace, { command, platform: 'darwin', networkPermission: false });
+    assert.equal(prepared.ok, false, command);
+    assert.equal(prepared.error, SANDBOX_UNSUPPORTED, command);
+    const run = runSandboxedSync(workspace, command, { platform: 'darwin', networkPermission: false });
+    assert.equal(run.ok, false, command);
+    assert.equal(run.error, SANDBOX_UNSUPPORTED, command);
+    assert.equal(run.exitCode, null, command);
+    assert.equal(run.output, '', command);
+  }
+  assert.equal(nodePermissionGatesNetwork(new Set(['--allow-net'])), true);
+  assert.equal(nodePermissionGatesNetwork(new Set()), false);
+
+  const options = { platform: 'darwin' };
+  const plain = runSandboxedSync(workspace, 'node -e "console.log(1+1)"', options);
+  assert.equal(plain.ok, true, JSON.stringify(plain));
+  assert.equal(plain.output.trim(), '2', 'network-gated Node keeps the portable fallback for non-test commands');
+  const script = runSandboxedSync(workspace, 'node check.cjs', options);
+  assert.equal(script.ok, true, JSON.stringify(script));
+  assert.equal(script.output.trim(), 'checked');
+  const testRun = runSandboxedSync(workspace, 'npm test', options);
+  assert.equal(testRun.ok, true, JSON.stringify(testRun));
+  assert.match(testRun.output, /pass 1/);
+  const packageRun = runSandboxedSync(workspace, 'npm run check', options);
+  assert.equal(packageRun.ok, true, JSON.stringify(packageRun));
+  assert.equal(packageRun.output.trim(), 'checked');
+});
+
+test('own sandbox: macOS and native Windows run direct Node through the permission fallback when --allow-net exists, while kernel-only commands fail closed', t => {
+  const workspace = tempDir(t);
+  writeFiles(workspace, {
+    'check.cjs': "console.log('checked');\n",
+    'package.json': JSON.stringify({ name: 'platform-scope', private: true, type: 'module', scripts: { check: 'node check.cjs', test: 'echo shell-check' } }),
+  });
+  // win32 may use WSL2 + bubblewrap on a host that has it; a native Windows host without it falls to the same branch as darwin.
+  const platforms = kernelSandboxBackend('win32').ok ? ['darwin'] : ['darwin', 'win32'];
+  for (const platform of platforms) {
+    const nodeCheck = prepareSandbox(workspace, { command: 'node check.cjs', platform });
+    assert.equal(nodeCheck.ok, true, `${platform}: ${JSON.stringify(nodeCheck)}`);
+    assert.equal(nodeCheck.backend, undefined, `${platform} has no kernel backend`);
+    assert.ok(nodeCheck.launch.args.includes('--permission'), `${platform} uses the Node permission model`);
+    assert.match(nodeCheck.launch.file, /node/i);
+    nodeCheck.cleanup();
+    const nodeRun = runSandboxedSync(workspace, 'node check.cjs', { platform });
+    assert.equal(nodeRun.ok, true, `${platform}: ${JSON.stringify(nodeRun)}`);
+    assert.equal(nodeRun.output.trim(), 'checked');
+    const canonical = prepareSandbox(workspace, { command: 'npm run check', platform });
+    assert.equal(canonical.ok, true, `${platform}: ${JSON.stringify(canonical)}`);
+    assert.equal(canonical.backend, undefined);
+    canonical.cleanup();
+    const kernelOnly = prepareSandbox(workspace, { command: 'npm test', platform });
+    assert.equal(kernelOnly.ok, false, `${platform}: a non-Node canonical check needs the kernel sandbox`);
+    assert.equal(kernelOnly.error, SANDBOX_UNSUPPORTED);
+  }
+});
+
+test('own sandbox: the Node permission fallback refuses shell syntax and preserves quoted eval code', t => {
+  const workspace = tempDir(t);
+  writeFiles(workspace, {
+    'check.cjs': "require('node:fs').writeFileSync('pwned.txt', 'x');\n",
+  });
+  for (const command of [
+    'node -e "1" && echo pwned',
+    'node check.cjs; echo pwned',
+    'node check.cjs | echo pwned',
+    'node check.cjs > pwned.txt',
+    'node check.cjs "unterminated',
+  ]) {
+    const prepared = prepareSandbox(workspace, { command, platform: 'darwin' });
+    assert.equal(prepared.ok, false, command);
+    assert.equal(prepared.error, SANDBOX_UNSUPPORTED, command);
+    const run = runSandboxedSync(workspace, command, { platform: 'darwin' });
+    assert.equal(run.ok, false, command);
+    assert.equal(run.error, SANDBOX_UNSUPPORTED, command);
+    assert.equal(run.output, '', command);
+  }
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'shell syntax never ran');
+  const quoted = runSandboxedSync(workspace, `node -e "console.log(' --test-isolation=process ')"`, { platform: 'darwin' });
+  assert.equal(quoted.ok, true, JSON.stringify(quoted));
+  assert.equal(quoted.output.trim(), '--test-isolation=process');
+  const prepared = prepareSandbox(workspace, { command: 'node -e "--test-isolation=process"', platform: 'darwin' });
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  assert.deepEqual(prepared.launch.args.slice(-2), ['--eval', '--test-isolation=process']);
+  prepared.cleanup();
 });
 
 test('own sandbox: mirror cleanup retries a failed rmSync and warns when the folder still cannot be removed', t => {
