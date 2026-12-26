@@ -11,7 +11,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
+import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+
+simulateNodeNetworkGate();
 import {
   CODING_EVAL_EXTENDED_TASKS, CODING_EVAL_FIXTURES_DIR, CODING_EVAL_FOLLOW_UP, CODING_EVAL_HARD_TASKS,
   CODING_EVAL_SUITES, CODING_EVAL_TASKS, codingEvalTask, codingEvalTasks, copyTaskFixture,
