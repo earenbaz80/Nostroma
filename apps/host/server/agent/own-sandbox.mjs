@@ -18,9 +18,15 @@
  * `gradlew` with test, verify, package, build or compile) when a Linux Gradle toolchain with
  * gradle and java is available; each toolchain directory is mounted read-only and Maven/Gradle
  * run offline with caches under /tmp. The cached Maven repository is copied into /tmp/.m2.
- * uv/poetry/pipenv run and Go, Rust, Maven or Gradle without a Linux toolchain fail closed:
- * runProjectVerification and the shell tool return sandbox_unsupported instead of running them
- * without a sandbox. The mirror is removed after the run.
+ * uv, poetry and pipenv run checks also run in the kernel sandbox when the runner is installed
+ * under /usr on the Linux side: uv runs offline with a copy of the host uv cache under
+ * /tmp/.cache/uv and its virtualenv under /tmp/.venv, poetry runs with
+ * POETRY_VIRTUALENVS_CREATE=false against the system Python
+ * environment (pytest must be installed under /usr), and pipenv creates a fresh virtualenv
+ * under /tmp without network. Without such a toolchain, or for Go, Rust, Maven or Gradle
+ * without a Linux toolchain, checks fail closed: runProjectVerification and the shell tool
+ * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed
+ * after the run.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -37,13 +43,16 @@ const SKIP_TOP = new Set(['.git', 'node_modules']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 const UNSUPPORTED_ECOSYSTEM = /^(?:mvn|gradle|gradlew)\b/i;
-const UNSUPPORTED_RUNNER = /^(?:uv|poetry|pipenv)\s+run\b/i;
+const RUNNER_COMMAND = /^(uv|poetry|pipenv)\s+run\b/i;
 let kernelProbe = null;
 let kernelNodeProbe = null;
 let kernelRustProbe = null;
 let kernelGoProbe = null;
 let kernelMavenProbe = null;
 let kernelGradleProbe = null;
+let kernelUvProbe = null;
+let kernelPoetryProbe = null;
+let kernelPipenvProbe = null;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
 
@@ -98,8 +107,12 @@ export function isPythonCommand(command) {
 export function isUnsupportedEcosystemCommand(command, platform = process.platform) {
   const raw = String(command ?? '').trim();
   if (!raw) return false;
-  if (UNSUPPORTED_RUNNER.test(raw)) return true;
   const info = classifyVerificationCommand(raw);
+  const runner = RUNNER_COMMAND.exec(raw)?.[1]?.toLowerCase();
+  if (runner) {
+    if (!info) return true;
+    return !kernelRunnerToolchain(runner, platform).ok;
+  }
   const canonical = info?.canonical ?? raw;
   if (UNSUPPORTED_ECOSYSTEM.test(canonical)) {
     if (!info) return true;
@@ -117,8 +130,11 @@ export function isUnsupportedEcosystemCommand(command, platform = process.platfo
 
 /** True for a canonical verification command supported by the kernel sandbox. */
 export function isCanonicalCheckCommand(command, platform = process.platform) {
-  const info = classifyVerificationCommand(String(command ?? '').trim());
+  const raw = String(command ?? '').trim();
+  const info = classifyVerificationCommand(raw);
   if (!info) return false;
+  const runner = RUNNER_COMMAND.exec(raw)?.[1]?.toLowerCase();
+  if (runner && !kernelRunnerToolchain(runner, platform).ok) return false;
   if (/^mvn\b/i.test(info.canonical)) return kernelMavenToolchain(platform).ok;
   if (/^(?:gradle|gradlew)\b/i.test(info.canonical)) return kernelGradleToolchain(platform).ok;
   if (/^cargo\s/.test(info.canonical)) return kernelRustToolchain(platform).ok;
@@ -140,8 +156,9 @@ export function isPnpmWorkspaceScript(script) {
 /**
  * Check whether a package script can run under a supported sandbox. Direct Node, Python and
  * canonical checks can. Package scripts run in the kernel shell sandbox when requested by the
- * automatic check; unsupported ecosystems (uv/poetry/pipenv run, or Go, Rust, Maven or Gradle
- * without a Linux toolchain, and similar) always fail closed.
+ * automatic check; unsupported ecosystems (uv/poetry/pipenv run without the runner installed
+ * under /usr on Linux, or Go, Rust, Maven or Gradle without a Linux toolchain, and similar)
+ * always fail closed.
  */
 export function sandboxableScript(script, { packageScript = false } = {}) {
   const raw = String(script ?? '').trim();
@@ -331,6 +348,94 @@ export function kernelGradleToolchain(platform = process.platform) {
   return toolchain;
 }
 
+function kernelRunnerToolchain(name, platform) {
+  if (name === 'uv') return kernelUvToolchain(platform);
+  if (name === 'poetry') return kernelPoetryToolchain(platform);
+  return kernelPipenvToolchain(platform);
+}
+
+/**
+ * Linux uv toolchain that a kernel sandbox can use, or a reason it cannot. uv must be installed
+ * under /usr so the sandbox sees it read-only; the host uv cache (when it exists) is reported so
+ * the sandbox can mount it read-only and copy it into /tmp. Cached.
+ */
+export function kernelUvToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelUvProbe?.platform === platform) return kernelUvProbe.toolchain;
+  const probeCommand = 'bin=$(command -v uv 2>/dev/null) && real=$(readlink -f "$bin") && case "$real" in /usr/*) ;; *) exit 1;; esac && printf "%s\\n" "$(dirname "$real")" && cache="${HOME:-/root}/.cache/uv" && if test -d "$cache"; then printf "cache=%s\\n" "$cache"; fi';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const lines = String(probe.stdout ?? '').replace(/\r/g, '').trim().split('\n').filter(Boolean);
+    const bin = lines[0] ?? '';
+    const cache = (lines.find(line => line.startsWith('cache=')) ?? '').slice(6);
+    toolchain = !probe.error && probe.status === 0 && bin.startsWith('/usr/')
+      ? { ok: true, bin, cache: cache.startsWith('/') ? cache : '' }
+      : { ok: false, reason: 'no Linux uv toolchain installed under /usr is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'uv toolchain probe failed' };
+  }
+  kernelUvProbe = { platform, toolchain };
+  return toolchain;
+}
+
+/**
+ * Linux poetry toolchain that a kernel sandbox can use, or a reason it cannot. Requires poetry
+ * and pytest installed under /usr; poetry runs with virtualenv creation disabled against the
+ * system environment. Cached.
+ */
+export function kernelPoetryToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelPoetryProbe?.platform === platform) return kernelPoetryProbe.toolchain;
+  const probeCommand = 'command -v pytest >/dev/null 2>&1 && p=$(readlink -f "$(command -v pytest)") && case "$p" in /usr/*) ;; *) exit 1;; esac && bin=$(command -v poetry 2>/dev/null) && real=$(readlink -f "$bin") && case "$real" in /usr/*) ;; *) exit 1;; esac && printf "%s\\n" "$(dirname "$real")"';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const bin = cleanOutput(probe.stdout);
+    toolchain = !probe.error && probe.status === 0 && bin.startsWith('/usr/')
+      ? { ok: true, bin }
+      : { ok: false, reason: 'no Linux poetry toolchain with pytest installed under /usr is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'poetry toolchain probe failed' };
+  }
+  kernelPoetryProbe = { platform, toolchain };
+  return toolchain;
+}
+
+/**
+ * Linux pipenv toolchain that a kernel sandbox can use, or a reason it cannot. Requires pipenv
+ * installed under /usr. Cached.
+ */
+export function kernelPipenvToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelPipenvProbe?.platform === platform) return kernelPipenvProbe.toolchain;
+  const probeCommand = 'bin=$(command -v pipenv 2>/dev/null) && real=$(readlink -f "$bin") && case "$real" in /usr/*) ;; *) exit 1;; esac && printf "%s\\n" "$(dirname "$real")"';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const bin = cleanOutput(probe.stdout);
+    toolchain = !probe.error && probe.status === 0 && bin.startsWith('/usr/')
+      ? { ok: true, bin }
+      : { ok: false, reason: 'no Linux pipenv toolchain installed under /usr is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'pipenv toolchain probe failed' };
+  }
+  kernelPipenvProbe = { platform, toolchain };
+  return toolchain;
+}
+
 function toLinuxPath(value, platform) {
   const absolute = resolve(String(value ?? ''));
   if (platform !== 'win32') return absolute.replace(/\\/g, '/');
@@ -339,9 +444,9 @@ function toLinuxPath(value, platform) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
 }
 
-function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null) {
+function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null) {
   const env = {
-    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}${maven?.ok ? toolchainBin(maven.home, '/toolchain/maven') : ''}${gradle?.ok ? toolchainBin(gradle.home, '/toolchain/gradle') : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
+    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}${maven?.ok ? toolchainBin(maven.home, '/toolchain/maven') : ''}${gradle?.ok ? toolchainBin(gradle.home, '/toolchain/gradle') : ''}${uv?.ok ? `${uv.bin}:` : ''}${poetry?.ok ? `${poetry.bin}:` : ''}${pipenv?.ok ? `${pipenv.bin}:` : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
     HOME: '/tmp',
     TMPDIR: '/tmp',
     TMP: '/tmp',
@@ -362,6 +467,24 @@ function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null) {
   if (rust?.ok) env.CARGO_HOME = '/tmp/.cargo';
   if (gradle?.ok) env.GRADLE_USER_HOME = '/tmp/.gradle';
   if (maven?.ok) env.MAVEN_OPTS = '-Dmaven.repo.local=/tmp/.m2';
+  if (uv?.ok) {
+    env.UV_CACHE_DIR = '/tmp/.cache/uv';
+    env.UV_PROJECT_ENVIRONMENT = '/tmp/.venv';
+    env.UV_OFFLINE = '1';
+    env.UV_PYTHON_DOWNLOADS = 'never';
+  }
+  if (poetry?.ok) {
+    env.POETRY_VIRTUALENVS_CREATE = 'false';
+    env.POETRY_CACHE_DIR = '/tmp/.cache/pypoetry';
+    env.POETRY_CONFIG_DIR = '/tmp/.config/pypoetry';
+    env.POETRY_DATA_DIR = '/tmp/.local/share/pypoetry';
+  }
+  if (pipenv?.ok) {
+    env.PIPENV_IGNORE_VIRTUALENVS = '1';
+    env.PIPENV_NOSPIN = '1';
+    env.PIPENV_QUIET = '1';
+    env.PIPENV_DONT_USE_PYENV = '1';
+  }
   if (go?.ok) {
     env.GOCACHE = '/tmp/.gocache';
     env.GOPATH = '/tmp/go';
@@ -386,7 +509,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -408,18 +531,19 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go
     '--tmpfs', '/tmp',
     '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
-  const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle);
+  const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle) || (uv?.ok && uv.cache);
   if (toolchainDir) args.push('--dir', '/toolchain');
   if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
   if (go?.ok) args.push('--ro-bind', go.root, '/toolchain/go');
   if (needsToolchainMount(maven)) args.push('--ro-bind', maven.home, '/toolchain/maven');
   if (maven?.ok && maven.repo) args.push('--ro-bind', maven.repo, '/toolchain/m2');
   if (needsToolchainMount(gradle)) args.push('--ro-bind', gradle.home, '/toolchain/gradle');
+  if (uv?.ok && uv.cache) args.push('--ro-bind-try', uv.cache, '/toolchain/uv-cache');
   if (maven?.ok || gradle?.ok) args.push('--ro-bind-try', '/etc/maven', '/etc/maven');
   if (maven?.ok && maven.javaConf) args.push('--ro-bind-try', maven.javaConf, maven.javaConf);
   if (gradle?.ok && gradle.javaConf) args.push('--ro-bind-try', gradle.javaConf, gradle.javaConf);
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
-  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle), ...inner);
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle, uv, poetry, pipenv), ...inner);
   return args;
 }
 
@@ -559,13 +683,15 @@ function pythonInvocation(command) {
 }
 
 /** Bash line run inside the kernel sandbox: cached Maven copy and offline flags when supported. */
-function kernelShellCommand(command, maven = null, gradle = null) {
+function kernelShellCommand(command, maven = null, gradle = null, uv = null) {
   let line = String(command ?? '');
   if (maven?.ok && /^\s*mvn(?=\s|$)/i.test(line)) line = line.replace(/^(\s*mvn)/i, '$1 -o');
   else if (gradle?.ok && /^\s*(?:\.\/)?(?:gradle|gradlew)(?=\s|$)/i.test(line)) {
     line = line.replace(/^(\s*(?:\.\/)?(?:gradle|gradlew))/i, '$1 --offline --no-daemon');
+  } else if (uv?.ok && /^\s*uv\s+run(?=\s|$)/i.test(line)) {
+    line = line.replace(/^(\s*uv\s+run)/i, '$1 --offline');
   }
-  const warm = maven?.ok && maven.repo ? 'mkdir -p /tmp/.m2 && cp -a /toolchain/m2/. /tmp/.m2/ 2>/dev/null; ' : '';
+  const warm = `${maven?.ok && maven.repo ? 'mkdir -p /tmp/.m2 && cp -a /toolchain/m2/. /tmp/.m2/ 2>/dev/null; ' : ''}${uv?.ok && uv.cache ? 'mkdir -p /tmp/.cache/uv && cp -a /toolchain/uv-cache/. /tmp/.cache/uv/ 2>/dev/null; ' : ''}`;
   return `${warm}${line}`;
 }
 
@@ -584,14 +710,17 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const go = kernelGoToolchain(platform);
     const maven = kernelMavenToolchain(platform);
     const gradle = kernelGradleToolchain(platform);
+    const uv = kernelUvToolchain(platform);
+    const poetry = kernelPoetryToolchain(platform);
+    const pipenv = kernelPipenvToolchain(platform);
     const inner = kind === 'python'
       ? (invocation.mode === 'module'
         ? ['python3', '-m', invocation.target, ...invocation.args]
         : invocation.mode === 'code'
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
-      : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle });
+      : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle, uv)];
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle, uv, poetry, pipenv });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };

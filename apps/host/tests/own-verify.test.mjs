@@ -24,6 +24,7 @@ import {
   buildVerifyStopNudge, classifyVerificationCommand, createVerificationState, hasFreshPass,
   invalidateVerification, isCodePath, noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
 } from '../server/agent/own-verification-evidence.mjs';
+import { kernelUvToolchain, kernelPoetryToolchain } from '../server/agent/own-sandbox.mjs';
 
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
 const tempDir = (t, prefix = 'nostroma-own-verify-') => {
@@ -567,14 +568,24 @@ test('own verify: Go, Rust, Python pytest and Make recipes are discovered', asyn
   assert.deepEqual([uvCheck.script, uvCheck.command], ['uv run pytest', 'uv run pytest']);
   const uvRun = await runProjectVerification({ workspace: uv });
   assert.equal(uvRun.checks[0].command, 'uv run pytest');
-  assert.equal(uvRun.checks[0].error, 'sandbox_unsupported', 'uv runner fails closed instead of running bare pytest');
+  if (kernelUvToolchain().ok) {
+    assert.notEqual(uvRun.checks[0].error, 'sandbox_unsupported', 'uv runner runs in the kernel sandbox when a Linux uv toolchain exists');
+    assert.equal(uvRun.checks[0].sandboxed, true);
+  } else {
+    assert.equal(uvRun.checks[0].error, 'sandbox_unsupported', 'uv runner fails closed instead of running bare pytest');
+  }
 
   const poetry = tempDir(t);
   writeFiles(poetry, { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'poetry.lock': '', 'tests/test_ok.py': 'def test_ok():\n    assert True\n' });
   const poetryCheck = discoverProjectCheck(poetry).checks[0];
   assert.deepEqual([poetryCheck.script, poetryCheck.command], ['poetry run pytest', 'poetry run pytest']);
   const poetryRun = await runProjectVerification({ workspace: poetry });
-  assert.equal(poetryRun.checks[0].error, 'sandbox_unsupported', 'poetry runner fails closed instead of running bare pytest');
+  if (kernelPoetryToolchain().ok) {
+    assert.notEqual(poetryRun.checks[0].error, 'sandbox_unsupported', 'poetry runner runs in the kernel sandbox when a Linux poetry toolchain exists');
+    assert.equal(poetryRun.checks[0].sandboxed, true);
+  } else {
+    assert.equal(poetryRun.checks[0].error, 'sandbox_unsupported', 'poetry runner fails closed instead of running bare pytest');
+  }
 
   const make = tempDir(t);
   writeFiles(make, { Makefile: 'check:\n\techo ok\ntest:\n\techo ok\n' });
