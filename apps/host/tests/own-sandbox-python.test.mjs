@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
-  kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
+  kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
   isUnsupportedEcosystemCommand, isSandboxedCommand, sandboxableScript, SANDBOX_UNSUPPORTED,
 } from '../server/agent/own-sandbox.mjs';
 import { discoverProjectCheck, runProjectVerification } from '../server/agent/own-verify.mjs';
@@ -276,6 +276,13 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(isPythonCommand('go test ./...'), false);
   const rust = kernelRustToolchain();
   const go = kernelGoToolchain();
+  const maven = kernelMavenToolchain();
+  const gradle = kernelGradleToolchain();
+  assert.equal(isUnsupportedEcosystemCommand('mvn test'), !maven.ok, 'Maven checks need a Linux Maven toolchain');
+  assert.equal(isUnsupportedEcosystemCommand('gradle test'), !gradle.ok, 'Gradle checks need a Linux Gradle toolchain');
+  assert.equal(isUnsupportedEcosystemCommand('./gradlew test'), !gradle.ok, 'Gradle wrapper checks need a Linux Gradle toolchain');
+  assert.equal(isUnsupportedEcosystemCommand('mvn deploy'), true, 'only canonical Maven checks are allowed');
+  assert.equal(isUnsupportedEcosystemCommand('gradle tasks'), true, 'only canonical Gradle checks are allowed');
   assert.equal(isUnsupportedEcosystemCommand('go test ./...'), !go.ok, 'Go checks need a Linux Go toolchain');
   assert.equal(isUnsupportedEcosystemCommand('go fmt ./...'), true, 'only canonical Go checks are allowed');
   assert.equal(isUnsupportedEcosystemCommand('cargo test'), !rust.ok, 'Rust checks need a Linux Rust toolchain');
@@ -285,6 +292,9 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(isCanonicalCheckCommand('npm test'), true);
   assert.equal(isCanonicalCheckCommand('make test'), true);
   assert.equal(isCanonicalCheckCommand('go test ./...'), go.ok);
+  assert.equal(isCanonicalCheckCommand('mvn test'), maven.ok);
+  assert.equal(isCanonicalCheckCommand('gradle test'), gradle.ok);
+  assert.equal(isCanonicalCheckCommand('gradlew test'), gradle.ok);
   assert.equal(isSandboxedCommand('node check.mjs'), true);
   assert.equal(isSandboxedCommand('python test.py'), true);
   assert.equal(isSandboxedCommand('python -c "print(1)"'), true);
@@ -296,6 +306,8 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(sandboxableScript('make test'), true);
   assert.equal(sandboxableScript('go test ./...'), go.ok);
   assert.equal(sandboxableScript('cargo test'), rust.ok);
+  assert.equal(sandboxableScript('mvn test'), maven.ok);
+  assert.equal(sandboxableScript('gradle test'), gradle.ok);
   assert.equal(sandboxableScript('echo ok'), false);
   assert.equal(sandboxableScript('echo ok', { packageScript: true }), true);
   const goCheck = prepareSandbox(workspace, { command: 'go test ./...' });
@@ -311,6 +323,20 @@ test('own sandbox: Python and shell command classification, kernel requirement a
     cargoCheck.cleanup();
   } else {
     assert.equal(cargoCheck.error, SANDBOX_UNSUPPORTED);
+  }
+  const mavenCheck = prepareSandbox(workspace, { command: 'mvn test' });
+  if (maven.ok && kernelSandboxBackend().ok) {
+    assert.equal(mavenCheck.ok, true, JSON.stringify(mavenCheck));
+    mavenCheck.cleanup();
+  } else {
+    assert.equal(mavenCheck.error, SANDBOX_UNSUPPORTED);
+  }
+  const gradleCheck = prepareSandbox(workspace, { command: 'gradle test' });
+  if (gradle.ok && kernelSandboxBackend().ok) {
+    assert.equal(gradleCheck.ok, true, JSON.stringify(gradleCheck));
+    gradleCheck.cleanup();
+  } else {
+    assert.equal(gradleCheck.error, SANDBOX_UNSUPPORTED);
   }
   const pythonCode = prepareSandbox(workspace, { command: 'python -c "print(1)"' });
   if (kernelSandboxBackend().ok) {

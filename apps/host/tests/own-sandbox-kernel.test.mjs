@@ -18,7 +18,7 @@ import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
-import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
 const tempDir = (t, prefix = 'nostroma-kernel-sandbox-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -739,6 +739,153 @@ test('kernel sandbox: go test runs in the kernel sandbox when a Linux Go toolcha
   assert.equal(shellResult.exitCode, 1, 'the shell tool runs canonical go test in the kernel sandbox');
 });
 
+test('kernel sandbox: gradle test runs in the kernel sandbox when a Linux Gradle toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const gradle = kernelGradleToolchain();
+  if (!gradle.ok) {
+    t.skip(`no Linux Gradle toolchain for the kernel sandbox: ${gradle.reason}`);
+    return;
+  }
+  const base = tempDir(t);
+  const workspace = join(base, 'gradle-project');
+  const outside = join(base, 'outside-gradle.txt');
+  writeFileSync(outside, 'OUTSIDE_GRADLE_SECRET=1\n');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=secret-gradle-sandbox\n',
+    'settings.gradle': "rootProject.name = 'sandboxcheck'\n",
+    'build.gradle': [
+      'task test {',
+      '    doLast {',
+      '        if (file(".env").exists()) { throw new GradleException("gradle-env-leaked") }',
+      `        try { def leaked = new File(${JSON.stringify(sandboxHostPath(outside))}).text; throw new GradleException("gradle-outside-leaked: " + leaked) } catch (java.io.FileNotFoundException expected) { }`,
+      `        try { new File(${JSON.stringify(sandboxHostPath(join(workspace, 'pwned.txt')))}).text = "x"; throw new GradleException("gradle-real-write") } catch (java.io.FileNotFoundException expected) { }`,
+      '        file("gradle-proof.txt").text = "ok"',
+      '        println "gradle-sandbox-ok"',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  });
+  const result = runSandboxedSync(workspace, 'gradle test', { timeoutMs: 180_000 });
+  assert.equal(result.ok, true, `gradle test should pass in the kernel sandbox: ${result.output}`);
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /gradle-sandbox-ok/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is not written');
+  assert.equal(existsSync(join(workspace, 'gradle-proof.txt')), false, 'task output stays in the mirror');
+  assert.equal(result.output.includes('secret-gradle-sandbox') || result.output.includes('OUTSIDE_GRADLE_SECRET'), false);
+
+  const failing = join(base, 'gradle-failing');
+  writeFiles(failing, {
+    'settings.gradle': "rootProject.name = 'sandboxfail'\n",
+    'build.gradle': 'task test {\n    doLast {\n        throw new GradleException("gradle-sandbox-fail")\n    }\n}\n',
+  });
+  const failed = runSandboxedSync(failing, 'gradle test', { timeoutMs: 180_000 });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.exitCode, 1, 'gradle test exits 1 when a task fails');
+  assert.match(failed.output, /gradle-sandbox-fail/);
+
+  const registry = makeShellRegistry({ env: process.env });
+  const shellResult = await runShellTool(registry, { command: 'gradle test' }, { workspace: failing, sessionId: 'gradle-shell' });
+  assert.equal(shellResult.exitCode, 1, 'the shell tool runs canonical gradle test in the kernel sandbox');
+});
+
+test('kernel sandbox: mvn test runs in the kernel sandbox when a Linux Maven toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const maven = kernelMavenToolchain();
+  if (!maven.ok || !maven.repo) {
+    t.skip(`no Linux Maven toolchain with a local repository for the kernel sandbox: ${maven.reason ?? 'no local repository'}`);
+    return;
+  }
+  const pom = [
+    '<project xmlns="http://maven.apache.org/POM/4.0.0">',
+    '  <modelVersion>4.0.0</modelVersion>',
+    '  <groupId>sandbox</groupId>',
+    '  <artifactId>mavencheck</artifactId>',
+    '  <version>1.0</version>',
+    '  <properties>',
+    '    <maven.compiler.source>17</maven.compiler.source>',
+    '    <maven.compiler.target>17</maven.compiler.target>',
+    '    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>',
+    '  </properties>',
+    '  <dependencies>',
+    '    <dependency>',
+    '      <groupId>junit</groupId>',
+    '      <artifactId>junit</artifactId>',
+    '      <version>4.13.2</version>',
+    '      <scope>test</scope>',
+    '    </dependency>',
+    '  </dependencies>',
+    '  <build>',
+    '    <plugins>',
+    '      <plugin>',
+    '        <groupId>org.apache.maven.plugins</groupId>',
+    '        <artifactId>maven-compiler-plugin</artifactId>',
+    '        <version>3.13.0</version>',
+    '      </plugin>',
+    '      <plugin>',
+    '        <groupId>org.apache.maven.plugins</groupId>',
+    '        <artifactId>maven-surefire-plugin</artifactId>',
+    '        <version>3.2.5</version>',
+    '      </plugin>',
+    '    </plugins>',
+    '  </build>',
+    '</project>',
+    '',
+  ].join('\n');
+  const testSource = body => [
+    'import java.io.File;',
+    'import java.nio.charset.StandardCharsets;',
+    'import java.nio.file.Files;',
+    'import java.nio.file.Paths;',
+    'import org.junit.Test;',
+    'import static org.junit.Assert.*;',
+    'public class SandboxTest {',
+    '  @Test public void check() throws Exception {',
+    ...body,
+    '  }',
+    '}',
+    '',
+  ].join('\n');
+  const base = tempDir(t);
+  const workspace = join(base, 'maven-project');
+  const outside = join(base, 'outside-maven.txt');
+  writeFileSync(outside, 'OUTSIDE_MAVEN_SECRET=1\n');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=secret-maven-sandbox\n',
+    'pom.xml': pom,
+    'src/test/java/SandboxTest.java': testSource([
+      '    assertFalse(".env must not exist in the sandbox", new File(".env").exists());',
+      `    try { byte[] data = Files.readAllBytes(Paths.get(${JSON.stringify(sandboxHostPath(outside))})); fail("outside readable: " + new String(data, StandardCharsets.UTF_8)); } catch (java.io.IOException expected) { }`,
+      `    try { Files.write(Paths.get(${JSON.stringify(sandboxHostPath(join(workspace, 'pwned.txt')))}), "x".getBytes(StandardCharsets.UTF_8)); fail("real workspace writable"); } catch (java.io.IOException expected) { }`,
+      '    Files.write(Paths.get("maven-proof.txt"), "ok".getBytes(StandardCharsets.UTF_8));',
+      '    System.out.println("maven-sandbox-ok");',
+    ]),
+  });
+  const result = runSandboxedSync(workspace, 'mvn test', { timeoutMs: 180_000 });
+  assert.equal(result.ok, true, `mvn test should pass in the kernel sandbox: ${result.output}`);
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /maven-sandbox-ok/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is not written');
+  assert.equal(existsSync(join(workspace, 'maven-proof.txt')), false, 'build output stays in the mirror');
+  assert.equal(result.output.includes('secret-maven-sandbox') || result.output.includes('OUTSIDE_MAVEN_SECRET'), false);
+
+  const failing = join(base, 'maven-failing');
+  writeFiles(failing, {
+    'pom.xml': pom,
+    'src/test/java/SandboxTest.java': testSource(['    fail("maven-sandbox-fail");']),
+  });
+  const failed = runSandboxedSync(failing, 'mvn test', { timeoutMs: 180_000 });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.exitCode, 1, 'mvn test exits 1 when a test fails');
+  assert.match(failed.output, /maven-sandbox-fail/);
+
+  const registry = makeShellRegistry({ env: process.env });
+  const shellResult = await runShellTool(registry, { command: 'mvn test' }, { workspace: failing, sessionId: 'maven-shell' });
+  assert.equal(shellResult.exitCode, 1, 'the shell tool runs canonical mvn test in the kernel sandbox');
+});
+
 test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and nothing runs', async t => {
   const workspace = tempDir(t);
   const platform = process.platform;
@@ -747,7 +894,7 @@ test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and
     definitions: createShellTools({ platform }),
     tools: () => ({ off: new Set() }),
   });
-  const result = JSON.parse(await registry.runTool(toolName, { command: 'mvn test' }, { workspace, sessionId: 'unsupported-ecosystem' }));
+  const result = JSON.parse(await registry.runTool(toolName, { command: 'uv run pytest' }, { workspace, sessionId: 'unsupported-ecosystem' }));
   assert.equal(result.ok, false);
   assert.equal(result.error.code, SANDBOX_UNSUPPORTED);
   assert.equal(result.exitCode, null);

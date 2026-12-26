@@ -47,6 +47,9 @@ import { createHooks } from './hooks.mjs';
 import { createTurnInit } from './own-turn-init.mjs';
 import { createTurnHelpers } from './own-turn-helpers.mjs';
 import { prepareModelRound } from './own-turn-round.mjs';
+import { createTurnFrames } from './own-turn-frames.mjs';
+import { startTurn } from './own-turn-start.mjs';
+import { createTurnPersist } from './own-turn-persist.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -57,7 +60,7 @@ import { processTurnResponse } from './own-turn-response.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import {
-  deferred, parseObject, workspaceFileList,
+  parseObject, workspaceFileList,
   unportedGroupNames, buildDoneFrame,
 } from './own-loop-support.mjs';
 
@@ -334,103 +337,26 @@ export function createOwnRuntime({
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
 
-    const capture = { content: '', reasoning: '', cards: new Map(), terminal: null };
+    const { capture, emit, reattach, setSkillsUsed } = createTurnFrames({ onFrame, signal });
     let skillsUsed = null;
     let messages = null;
     let pendingRound = null;
     let journalStatus = 'running';
     let preserveJournal = false;
     const currentText = String(message ?? '');
-    let attachToken = { send: frame => { try { onFrame?.(frame); } catch { /* page gone */ } }, open: !signal?.aborted };
-    const initialToken = attachToken;
-    if (signal) {
-      if (signal.aborted) initialToken.open = false;
-      else signal.addEventListener('abort', () => { if (attachToken === initialToken) initialToken.open = false; }, { once: true });
-    }
-    const emit = frame => {
-      if (frame.type === 'delta' && !frame.own && frame.text) {
-        if (capture.content.length < 4_000_000) capture.content += frame.text;
-      } else if (frame.type === 'reasoning' && frame.text) {
-        if (capture.reasoning.length < 2_000_000) capture.reasoning += frame.text;
-      } else if (frame.type === 'agent-tool' && frame.tool) {
-        capture.cards.set(frame.tool.id, frame.tool);
-      } else if (frame.type === 'done' || frame.type === 'error') {
-        capture.terminal = frame;
-      }
-      const token = attachToken;
-      if (token.open) {
-        try { token.send(frame); } catch { if (attachToken === token) token.open = false; }
-      }
-      if (frame.type === 'agent-tool' && frame.tool && skillsUsed) skillsUsed.card(frame.tool);
-    };
     const startedAt = now();
 
-    let record;
-    try {
-      record = store.ensure(chatId, workspacePath ?? null);
-    } catch (e) {
-      const text = 'Nostroma could not save this chat’s agent session. Check free space in the app’s data folder and try again.';
-      log(`own · session record failed: ${e?.message ?? e}`);
-      emit({ type: 'error', message: text, code: 'own-session-write' });
-      return { error: text };
-    }
-
-    const turn = {
-      chatId, sessionId: record.sessionId, requestId, startedAt, mode: modeOf(mode),
-      stopping: false, finished: false, controller: new AbortController(),
-      ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
-      model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(), helpers: null,
-      goalRun: false, statusSeq: 0, goalStatusShown: false, retries: 0, finalReason: null,
-    };
-    turn.announceQuestion = frame => emit(frame);
-    const clearGoalStatus = () => {
-      if (!turn.goalStatusShown) return;
-      turn.goalStatusShown = false;
-      emit({ type: 'status', seq: ++turn.statusSeq, phase: 'idle', code: 'idle', text: '', elapsedMs: 0 });
-    };
-    const turnNumber = (turnNumbers.get(chatId) ?? 0) + 1;
-    turnNumbers.set(chatId, turnNumber);
-    const sendTo = (token, frame) => {
-      if (!token.open) return;
-      try { token.send(frame); } catch { token.open = false; }
-    };
-    turn.reattach = ({ onFrame: nextFrame, signal: again } = {}) => {
-      const token = { send: nextFrame, open: typeof nextFrame === 'function' };
-      attachToken = token;
-      if (again) {
-        if (again.aborted) token.open = false;
-        else again.addEventListener('abort', () => { if (attachToken === token) token.open = false; }, { once: true });
-      }
-      const raw = frame => sendTo(token, frame);
-      raw(startFrame({
-        model: turn.model, contextMax: turn.contextMax, mode: turn.mode,
-        sessionId: turn.sessionId, requestId, remoteModel: turn.remoteModel,
-        resumed: true, planning: turn.planning,
-      }));
-      raw({ type: 'resync', content: capture.content, reasoning: capture.reasoning });
-      for (const card of capture.cards.values()) raw({ type: 'agent-tool', tool: card });
-      for (const [callId, items] of turn.questions) raw({ type: 'agent-question', callId, questions: items });
-    };
-    turns.set(chatId, turn);
-    onTurn(chatId, 'running', startedAt);
-    emit({ type: 'queued', requestId });
-    onStarted(turn);
-
-    const journalBase = () => ({
-      requestId, sessionId: record.sessionId, chatId, message: currentText,
-      workspacePath: workspacePath ?? record.cwd ?? null, choice: choice ?? null, mode: turn.mode,
-      startedAt, turnNumber, model: turn.model ?? '', contextMax: turn.contextMax ?? 0,
-      tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null,
+    const started = startTurn({
+      chatId, workspacePath, requestId, mode, startedAt, store, turns, turnNumbers,
+      reattach, emit, onTurn, log, onStarted,
     });
-    const persistTurn = (status = 'running', extra = {}) => {
-      if (!record?.sessionId || !Array.isArray(messages)) return;
-      journal.save(chatId, { status, ...journalBase(), messages, pendingRound, ...extra });
-    };
-    const notePendingResult = call => {
-      if (!pendingRound || !call?.id || typeof call.result !== 'string') return;
-      pendingRound.results[call.id] = call.result;
-      persistTurn('running');
-    };
+    if (started.error) return { error: started.error };
+    const { record, turn, turnNumber, clearGoalStatus } = started;
+
+    const { persistTurn, notePendingResult } = createTurnPersist({
+      journal, chatId, requestId, record, message: currentText, workspacePath, choice, startedAt, turnNumber,
+      getTurn: () => turn, getMessages: () => messages, getPendingRound: () => pendingRound,
+    });
     let target = null;
     let turnSecrets = [];
     let claimsWorkspace = null;
@@ -533,6 +459,7 @@ export function createOwnRuntime({
       const tracker = new DeliverableTracker(workspace, { ...folders, claims: folderClaims, owner: chatId });
       try { tracker.snapshot(); } catch { /* a folder that cannot be read has no deliverables */ }
       skillsUsed = new SkillsUsed({ emit: frame => emit(frame), info: skillInfoFrom(resolveSkillsDir(skillsDir)) });
+      setSkillsUsed(skillsUsed);
       if (workspace) {
         try { folderClaims.begin(workspace, chatId); claimsWorkspace = workspace; } catch { claimsWorkspace = null; }
       }
