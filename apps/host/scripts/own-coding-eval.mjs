@@ -6,7 +6,7 @@
  * loaded models:
  *
  *   node scripts/own-coding-eval.mjs
- *   node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl
+ *   node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen3.8-flash-next-iq3_s
  *   node scripts/own-coding-eval.mjs --model model-a --model model-b --report docs/coding-eval.json
  *   node scripts/own-coding-eval.mjs --runtime harness --checks-after-edit
  *   node scripts/own-coding-eval.mjs --suite hard --checks-after-edit

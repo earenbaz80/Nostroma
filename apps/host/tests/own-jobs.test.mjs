@@ -18,6 +18,9 @@ import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
+import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
+
+simulateNodeNetworkGate();
 
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
 const SHELL = process.platform === 'win32' ? 'pwsh' : 'bash';
@@ -52,12 +55,6 @@ const processAlive = (marker, pid) => {
     if (!found.error) return found.status === 0;
   }
   return pidAlive(pid);
-};
-const readPid = path => {
-  try {
-    const pid = Number(readFileSync(path, 'utf8').trim());
-    return Number.isInteger(pid) && pid > 0 ? pid : null;
-  } catch { return null; }
 };
 const waitGone = async (marker, pid, ms = 8000) => {
   const end = Date.now() + ms;

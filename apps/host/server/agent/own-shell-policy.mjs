@@ -168,12 +168,34 @@ function pathEscapeReason(workspace, rawToken) {
   return null;
 }
 
+/** Node's test runner runs a written test file only inside the permission sandbox. */
+function nodeTestDecision(command, workspace) {
+  const raw = command.trim();
+  if (/[|&;<>`$(){}[\]"'\r\n]/.test(raw)) return null;
+  const parts = raw.split(/\s+/);
+  if (parts.length < 2) return null;
+  const bin = parts[0].toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
+  const args = parts.slice(1);
+  if (bin !== 'node' || args[0] !== '--test') return null;
+  for (const token of args.slice(1)) {
+    // The exception is exactly `node --test` plus test file paths inside the workspace.
+    // Extra Node flags such as --allow-fs-read, --allow-net or --allow-child-process could
+    // widen the permission sandbox, so they are refused here.
+    if (token.startsWith('-')) return { reason: SHELL_WORKSPACE_REFUSAL };
+    if (pathEscapeReason(workspace, token)) return { reason: SHELL_WORKSPACE_REFUSAL };
+  }
+  // The mirror has no secrets, the real workspace and the network are denied, and child
+  // processes are blocked, so a new test cannot escape even when the service call fails.
+  return { allowed: true };
+}
+
 /**
  * Decide whether a direct script run (`node test/stats.test.mjs`) may run.
  * Returns null when the command is not a simple direct script run, `{ allowed: true }` when it
  * may run, or `{ reason }` when it is refused.
  */
 function directScriptDecision(command, workspace, keys) {
+  // workspaceShellPolicy already tried nodeTestDecision before this call.
   const raw = command.trim();
   if (/[|&;<>`$(){}[\]"'\r\n]/.test(raw)) return null;
   const parts = raw.split(/\s+/);
@@ -211,6 +233,8 @@ export function workspaceShellPolicy(call, workspace, context = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { reason: 'This chat has no folder, so shell commands are not available.' };
   const keys = touchedKeys(root, context?.touchedPaths);
+  const nodeTest = nodeTestDecision(command, root);
+  if (nodeTest) return nodeTest.allowed ? null : nodeTest;
   if (classifyVerificationCommand(command)) {
     const blocked = canonicalCheckBlocked(command, root, keys);
     if (blocked) return { reason: `${MODEL_CODE_REFUSAL} The project check was not run: ${blocked}.` };
