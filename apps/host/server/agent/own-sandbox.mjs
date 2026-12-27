@@ -55,6 +55,7 @@ import { cleanEnvironment } from './safe-env.mjs';
 import { classifyVerificationCommand } from './own-verification-evidence.mjs';
 import { isReadOnlyShell } from './gate-policy.mjs';
 import { translateReadOnlyPowerShell } from './own-readonly-powershell.mjs';
+import { WIN_APP_CONTAINER, WINDOWS_BACKEND_ENV, prepareWindowsAppContainer, windowsAppContainerBackend, windowsSandboxRoot } from './own-win-appcontainer.mjs';
 
 export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
 export const POWERSHELL_UNSUPPORTED = 'powershell_unsupported';
@@ -865,11 +866,54 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
   }
 }
 
-function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform } = {}) {
+function nativeWindowsRequested(platform, windowsBackend) {
+  if (platform !== 'win32') return false;
+  return windowsBackend === 'appcontainer' || process.env[WINDOWS_BACKEND_ENV] === 'appcontainer';
+}
+
+/**
+ * Native Windows AppContainer sandbox (opt-in slice): same disposable mirror and policy as the
+ * kernel sandbox, with a staged read-only Node/Python toolchain and a Job Object for the tree.
+ */
+function prepareNativeWindowsSandbox(root, { command, env = process.env, platform = 'win32', readOnly = false, packageScript = false }) {
+  const backend = windowsAppContainerBackend(platform);
+  if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  let dir;
+  try {
+    dir = mkdtempSync(join(windowsSandboxRoot(), 'run-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(root, mirror);
+    const nodeModules = linkNodeModules(root, mirror);
+    const prepared = prepareWindowsAppContainer({ dir, mirror, workspace: root, command, env, readOnly, nodeModules });
+    if (!prepared.ok) {
+      try { prepared.undo?.(); } catch { /* none */ }
+      removeSandboxDir(dir);
+      return prepared;
+    }
+    const baseCleanup = cleanupFor(dir);
+    const cleanup = () => {
+      try { prepared.undo?.(); } catch { /* keep cleaning the folder */ }
+      return baseCleanup();
+    };
+    return {
+      ok: true, dir, mirror, cwd: prepared.cwd ?? mirror, env: prepared.env, cleanup, launch: prepared.launch,
+      backend: WIN_APP_CONTAINER, kernel: '',
+    };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform, windowsBackend = null } = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { ok: false, error: 'no_workspace' };
   const invocation = pythonInvocation(command);
   if (!invocation) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  if (nativeWindowsRequested(platform, windowsBackend)) {
+    return prepareNativeWindowsSandbox(root, { command, env, platform });
+  }
   return prepareKernelSandbox(root, { command, env, platform, kind: 'python', invocation });
 }
 
@@ -980,23 +1024,26 @@ function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPer
  * Prepare a disposable mirror and the command to run inside it.
  * @returns {{ok:true, dir:string, mirror:string, cwd:string, env:NodeJS.ProcessEnv, cleanup:()=>boolean, launch:{file:string,args:string[]}}} | {ok:false, error:string}
  */
-export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false, networkPermission = nodePermissionGatesNetwork() } = {}) {
+export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false, networkPermission = nodePermissionGatesNetwork(), windowsBackend = null } = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { ok: false, error: 'no_workspace' };
   const raw = String(command ?? '').trim();
   if (!raw) return { ok: false, error: SANDBOX_UNSUPPORTED };
   if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
-  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform });
+  const nativeWin = nativeWindowsRequested(platform, windowsBackend);
+  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform, windowsBackend });
   if (isNodeCommand(raw)) {
     if (kernelNodeAvailable(platform) && kernelSandboxBackend(platform).ok) {
       return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
     }
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform });
     return prepareNodePermissionSandbox(root, raw, { env, networkPermission });
   }
   if (isCanonicalCheckCommand(raw)) {
     if (kernelSandboxBackend(platform).ok) {
       return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript });
     }
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript });
     // Native Windows/macOS have no bubblewrap. A canonical package check whose script is a
     // direct Node program still runs under the Node permission mirror instead of refusing.
     const script = packageScript ? null : resolveNodePackageScript(root, raw);
@@ -1004,9 +1051,13 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
     return { ok: false, error: SANDBOX_UNSUPPORTED };
   }
   if (isReadOnlyShell(raw)) {
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, readOnly: true });
     return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true });
   }
-  if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true });
+  if (packageScript) {
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript: true });
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true });
+  }
   return { ok: false, error: SANDBOX_UNSUPPORTED };
 }
 
