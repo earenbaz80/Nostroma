@@ -14,6 +14,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kernelSandboxBackend } from '../server/agent/own-sandbox.mjs';
+import { windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
@@ -36,7 +37,12 @@ const pidAlive = pid => {
 // Kernel-sandboxed commands print a namespace PID, not a host PID. A unique marker in the command
 // line lets each test check the real process across the host (Linux /proc) or WSL (pgrep).
 const WIN_KERNEL_NODE = process.platform === 'win32' && kernelSandboxBackend().ok
+  && process.env.NOSTROMA_SANDBOX_BACKEND !== 'appcontainer'
   && spawnSync('wsl.exe', ['-e', 'node', '--version'], { stdio: 'ignore', windowsHide: true }).status === 0;
+// Native Windows uses the AppContainer backend when WSL2 is unavailable. Its PowerShell helper
+// needs a slower warm-up than the Node permission fallback, so give the timeout test room.
+const WIN_NATIVE_APP_CONTAINER = process.platform === 'win32' && !WIN_KERNEL_NODE
+  && windowsAppContainerBackend('win32').ok;
 const newMarker = () => `nostroma-job-${randomUUID()}`;
 const processAlive = (marker, pid) => {
   if (process.platform === 'linux') {
@@ -374,7 +380,7 @@ test('own jobs: a foreground timeout kills the command and creates no background
   await warmKernel(rig);
   const chatId = 'chat-timeout';
   const marker = newMarker();
-  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Long foreground command', timeout_ms: WIN_KERNEL_NODE ? 2500 : 900 } });
+  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Long foreground command', timeout_ms: WIN_KERNEL_NODE ? 2500 : WIN_NATIVE_APP_CONTAINER ? 8000 : 900 } });
   rig.queue.push({ content: 'Timed out.' });
   const turn = await rig.turn(chatId);
   const card = jobDoneCard(turn.frames);

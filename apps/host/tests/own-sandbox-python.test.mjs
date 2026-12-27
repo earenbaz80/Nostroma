@@ -16,8 +16,11 @@ import {
   isUnsupportedEcosystemCommand, isSandboxedCommand, sandboxableScript, SANDBOX_UNSUPPORTED,
 } from '../server/agent/own-sandbox.mjs';
 import { discoverProjectCheck, runProjectVerification } from '../server/agent/own-verify.mjs';
+import { windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
+
+const appContainerAvailable = () => process.platform === 'win32' && windowsAppContainerBackend('win32').ok;
 
 const tempDir = (t, prefix = 'nostroma-python-kernel-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -364,14 +367,14 @@ test('own sandbox: Python and shell command classification, kernel requirement a
     assert.equal(prepareSandbox(workspace, { command, platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);
   }
   const pythonCode = prepareSandbox(workspace, { command: 'python -c "print(1)"' });
-  if (kernelSandboxBackend().ok) {
+  if (kernelSandboxBackend().ok || appContainerAvailable()) {
     assert.equal(pythonCode.ok, true, JSON.stringify(pythonCode));
     pythonCode.cleanup();
   } else {
     assert.equal(pythonCode.error, SANDBOX_UNSUPPORTED);
   }
   const echoCheck = prepareSandbox(workspace, { command: 'echo ok' });
-  if (kernelSandboxBackend().ok) {
+  if (kernelSandboxBackend().ok || appContainerAvailable()) {
     assert.equal(echoCheck.ok, true, JSON.stringify(echoCheck));
     echoCheck.cleanup();
   } else {

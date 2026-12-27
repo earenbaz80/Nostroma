@@ -16,6 +16,7 @@ import { createAgentTools } from '../server/agent/tools-settings.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { PROPOSE_MEMORY, PROPOSE_SKILL, TURN_REVIEW_PROMPT } from '../server/agent/turn-review.mjs';
 import { kernelSandboxBackend } from '../server/agent/own-sandbox.mjs';
+import { windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 
 const DOCS = resolve(import.meta.dirname, '..', '..', '..', 'docs', 'AGENT_ROADMAP.md');
@@ -23,6 +24,9 @@ const TESTS = import.meta.dirname;
 const fwd = path => path.replaceAll('\\', '/');
 const harness = resolveHarness({ env: process.env });
 const harnessSkip = harness.ok ? false : `Harness reference skipped: ${harness.reason}`;
+// Read-only look commands run in the kernel sandbox when present, or in the native Windows
+// AppContainer backend when WSL2 + bubblewrap is unavailable. Without either they fail closed.
+const shellSandboxAvailable = kernelSandboxBackend().ok || (process.platform === 'win32' && windowsAppContainerBackend('win32').ok);
 
 const MATRIX = [
   {
@@ -261,9 +265,9 @@ async function parityScenario(t, runtime) {
 
   const shell = await run('parity-shell', 'SCRIPT:look note.txt', { mode: 'bypass' });
   const shellCard = cards(shell).filter(tool => tool.scope === 'shell').at(-1);
-  if (runtime === 'own' && !kernelSandboxBackend().ok) {
-    // A read-only look command needs the kernel sandbox; without one it fails closed.
-    assert.equal(shellCard?.state, 'error', 'without a kernel backend, a read-only shell command fails closed');
+  if (runtime === 'own' && !shellSandboxAvailable) {
+    // A read-only look command needs a real sandbox; without one it fails closed.
+    assert.equal(shellCard?.state, 'error', 'without a sandbox backend, a read-only shell command fails closed');
     assert.match(shellCard?.result ?? '', /sandbox_unsupported/);
   } else {
     assert.equal(shellCard?.state, 'done');
@@ -312,7 +316,7 @@ async function parityScenario(t, runtime) {
 }
 
 test('parity runtime: the own runtime passes the scripted coding, mode and review scenario', async t => {
-  const expected = kernelSandboxBackend().ok
+  const expected = shellSandboxAvailable
     ? EXPECTED
     : { ...EXPECTED, cards: { ...EXPECTED.cards, shell: 'error' } };
   assert.deepEqual(await parityScenario(t, 'own'), expected);

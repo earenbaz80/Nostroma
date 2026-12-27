@@ -8,12 +8,24 @@
  * PowerShell 5.1 + C# helper that creates the profile, starts the process suspended, assigns a
  * kill-on-close Job Object, resumes it and returns the exit code with stdout/stderr captured.
  *
- * It is opt-in on this first slice: NOSTROMA_SANDBOX_BACKEND=appcontainer (or the explicit
- * `windowsBackend: 'appcontainer'` option) selects it on win32. WSL2 + bubblewrap remains the
- * default when it is available.
+ * On win32 it is selected automatically when WSL2 + bubblewrap is unavailable. WSL2 +
+ * bubblewrap stays preferred when present; NOSTROMA_SANDBOX_BACKEND=appcontainer (or the explicit
+ * `windowsBackend: 'appcontainer'` option) selects AppContainer anyway.
+ *
+ * Known limit: Node child_process pipes inside AppContainer. Node 24 and 26 bundle libuv 1.52.1,
+ * which names child stdio and IPC pipes under the global \\.\pipe\uv namespace. AppContainer only
+ * permits named pipes under \\.\pipe\LOCAL, so CreateNamedPipe fails with access denied and libuv
+ * retries forever: child_process.spawn with stdio 'pipe' or 'ipc' hangs. libuv fixed this in
+ * 1.53.0 (libuv#5181; Node issue #66374, backport PRs #66282 and #68591 are still open as of
+ * 2026-12-27). The backend cannot change the pipe namespace from outside Node: it runs
+ * `node --test` with `--test-isolation=none` through NODE_OPTIONS so the runner stays in one
+ * process, and tests that must start a child use stdio 'ignore' or 'inherit'. Other pipes stay
+ * blocked until the staged Node runtime includes libuv 1.53.0; do not grant extra AppContainer
+ * privileges to work around it.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -114,6 +126,12 @@ public static class NostromaAppContainer
     static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
 
     [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateJobObject(IntPtr hJob, uint uExitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool CloseHandle(IntPtr hObject);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -151,35 +169,50 @@ public static class NostromaAppContainer
         return h;
     }
 
-    static byte[] ReadAll(string path)
+    static void Pump(string path, ref long offset, bool toError)
     {
-        if (!File.Exists(path)) return new byte[0];
-        using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-        using (MemoryStream ms = new MemoryStream())
+        try
         {
-            fs.CopyTo(ms);
-            return ms.ToArray();
+            if (!File.Exists(path)) return;
+            using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                if (fs.Length <= offset) return;
+                fs.Seek(offset, SeekOrigin.Begin);
+                byte[] buffer = new byte[8192];
+                Stream target = toError ? Console.OpenStandardError() : Console.OpenStandardOutput();
+                int read;
+                while ((read = fs.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    target.Write(buffer, 0, read);
+                    offset += read;
+                }
+                target.Flush();
+            }
         }
+        catch { }
     }
 
-    public static int Run(string name, string commandLine, string cwd, string outPath, string errPath)
+    public static int Run(string name, string commandLine, string cwd, string outPath, string errPath, int timeoutMs)
     {
         IntPtr sid = EnsureSid(name);
         IntPtr hOut = OpenInheritable(outPath);
         IntPtr hErr = OpenInheritable(errPath);
         IntPtr attr = IntPtr.Zero;
         IntPtr scPtr = IntPtr.Zero;
+        IntPtr handlesPtr = IntPtr.Zero;
         IntPtr siexPtr = IntPtr.Zero;
         IntPtr infoPtr = IntPtr.Zero;
         IntPtr cmdPtr = IntPtr.Zero;
         IntPtr job = IntPtr.Zero;
         PROCESS_INFORMATION pi = new PROCESS_INFORMATION();
+        bool created = false;
+        bool finished = false;
         try
         {
             UIntPtr attrSize = UIntPtr.Zero;
-            InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attrSize);
+            InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref attrSize);
             attr = Marshal.AllocHGlobal((int)attrSize.ToUInt64());
-            if (!InitializeProcThreadAttributeList(attr, 1, 0, ref attrSize)) throw new Exception("InitializeProcThreadAttributeList failed");
+            if (!InitializeProcThreadAttributeList(attr, 2, 0, ref attrSize)) throw new Exception("InitializeProcThreadAttributeList failed");
 
             SECURITY_CAPABILITIES sc = new SECURITY_CAPABILITIES();
             sc.AppContainerSid = sid;
@@ -189,7 +222,15 @@ public static class NostromaAppContainer
             int scSize = Marshal.SizeOf(typeof(SECURITY_CAPABILITIES));
             scPtr = Marshal.AllocHGlobal(scSize);
             Marshal.StructureToPtr(sc, scPtr, false);
-            if (!UpdateProcThreadAttribute(attr, 0, (UIntPtr)0x00020009UL, scPtr, (UIntPtr)scSize, IntPtr.Zero, IntPtr.Zero)) throw new Exception("UpdateProcThreadAttribute failed");
+            if (!UpdateProcThreadAttribute(attr, 0, (UIntPtr)0x00020009UL, scPtr, (UIntPtr)scSize, IntPtr.Zero, IntPtr.Zero)) throw new Exception("UpdateProcThreadAttribute(appcontainer) failed");
+
+            // Inherit only the two output files. The helper's own stdio handles (Node's pipes)
+            // must never leak into the AppContainer tree, or a lingering child keeps them open.
+            int handlesSize = IntPtr.Size * 2;
+            handlesPtr = Marshal.AllocHGlobal(handlesSize);
+            Marshal.WriteIntPtr(handlesPtr, 0, hOut);
+            Marshal.WriteIntPtr(handlesPtr, IntPtr.Size, hErr);
+            if (!UpdateProcThreadAttribute(attr, 0, (UIntPtr)0x00020002UL, handlesPtr, (UIntPtr)handlesSize, IntPtr.Zero, IntPtr.Zero)) throw new Exception("UpdateProcThreadAttribute(handle list) failed");
 
             STARTUPINFOEXW siex = new STARTUPINFOEXW();
             siex.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEXW));
@@ -202,38 +243,67 @@ public static class NostromaAppContainer
             Marshal.StructureToPtr(siex, siexPtr, false);
 
             job = CreateJobObjectW(IntPtr.Zero, null);
+            if (job == IntPtr.Zero) throw new Exception("CreateJobObject failed: " + Marshal.GetLastWin32Error());
             JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
             info.BasicLimitInformation.LimitFlags = 0x00002000u;
             int infoSize = Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
             infoPtr = Marshal.AllocHGlobal(infoSize);
             Marshal.StructureToPtr(info, infoPtr, false);
-            SetInformationJobObject(job, 9, infoPtr, (uint)infoSize);
+            if (!SetInformationJobObject(job, 9, infoPtr, (uint)infoSize)) throw new Exception("SetInformationJobObject failed: " + Marshal.GetLastWin32Error());
 
             cmdPtr = Marshal.StringToHGlobalUni(commandLine);
             uint flags = 0x00080000u | 0x00000004u | 0x08000000u | 0x00000400u;
             if (!CreateProcessW(null, cmdPtr, IntPtr.Zero, IntPtr.Zero, true, flags, IntPtr.Zero, cwd, siexPtr, out pi))
                 throw new Exception("CreateProcess failed: " + Marshal.GetLastWin32Error());
-            AssignProcessToJobObject(job, pi.hProcess);
+            created = true;
+            if (!AssignProcessToJobObject(job, pi.hProcess))
+                throw new Exception("AssignProcessToJobObject failed: " + Marshal.GetLastWin32Error());
             ResumeThread(pi.hThread);
-            WaitForSingleObject(pi.hProcess, 0xFFFFFFFFu);
-            uint code;
+
+            // Wait in short slices and copy new bytes from the redirected files to this helper's
+            // stdio, so foreground timeouts and background jobs see live output before exit.
+            long started = DateTime.UtcNow.Ticks;
+            long outPos = 0;
+            long errPos = 0;
+            bool timedOut = false;
+            bool done = false;
+            while (!done)
+            {
+                long elapsed = (long)((DateTime.UtcNow.Ticks - started) / TimeSpan.TicksPerMillisecond);
+                long remaining = timeoutMs > 0 ? timeoutMs - elapsed : 1000000;
+                if (timeoutMs > 0 && remaining <= 0) { timedOut = true; break; }
+                uint slice = (uint)Math.Min(50, remaining > 0 ? remaining : 50);
+                uint waited = WaitForSingleObject(pi.hProcess, slice);
+                Pump(outPath, ref outPos, false);
+                Pump(errPath, ref errPos, true);
+                if (waited == 0x00000000u) done = true;
+            }
+            // Kill the whole tree: on timeout this stops the command, and after a normal exit it
+            // removes any child the command left behind so nothing outlives the run.
+            TerminateJobObject(job, timedOut ? 124u : 0u);
+            WaitForSingleObject(pi.hProcess, 5000u);
+            finished = true;
+            uint code = 0;
             GetExitCodeProcess(pi.hProcess, out code);
+            int exitCode = timedOut ? 124 : (int)code;
             CloseHandle(hOut); hOut = IntPtr.Zero;
             CloseHandle(hErr); hErr = IntPtr.Zero;
-
-            byte[] outBytes = ReadAll(outPath);
-            byte[] errBytes = ReadAll(errPath);
-            if (outBytes.Length > 0) { Stream stdout = Console.OpenStandardOutput(); stdout.Write(outBytes, 0, outBytes.Length); stdout.Flush(); }
-            if (errBytes.Length > 0) { Stream stderr = Console.OpenStandardError(); stderr.Write(errBytes, 0, errBytes.Length); stderr.Flush(); }
-            return (int)code;
+            Pump(outPath, ref outPos, false);
+            Pump(errPath, ref errPos, true);
+            return exitCode;
         }
         finally
         {
+            if (created && !finished && pi.hProcess != IntPtr.Zero)
+            {
+                try { TerminateProcess(pi.hProcess, 1); WaitForSingleObject(pi.hProcess, 2000u); } catch { }
+            }
+            if (job != IntPtr.Zero) CloseHandle(job);
             if (pi.hThread != IntPtr.Zero) CloseHandle(pi.hThread);
             if (pi.hProcess != IntPtr.Zero) CloseHandle(pi.hProcess);
-            if (job != IntPtr.Zero) CloseHandle(job);
             if (cmdPtr != IntPtr.Zero) Marshal.FreeHGlobal(cmdPtr);
             if (infoPtr != IntPtr.Zero) Marshal.FreeHGlobal(infoPtr);
+            if (handlesPtr != IntPtr.Zero) Marshal.FreeHGlobal(handlesPtr);
             if (siexPtr != IntPtr.Zero) Marshal.FreeHGlobal(siexPtr);
             if (scPtr != IntPtr.Zero) Marshal.FreeHGlobal(scPtr);
             if (attr != IntPtr.Zero) { DeleteProcThreadAttributeList(attr); Marshal.FreeHGlobal(attr); }
@@ -253,7 +323,9 @@ Add-Type -TypeDefinition @'
 ${CSHARP_SOURCE}
 '@
 if ($config.mode -eq 'sid') { $sid = [NostromaAppContainer]::Sid($config.name); [System.IO.File]::WriteAllText($config.out, $sid, (New-Object System.Text.UTF8Encoding($false))); exit 0 }
-exit [NostromaAppContainer]::Run($config.name, $config.commandLine, $config.cwd, $config.stdout, $config.stderr)
+$timeoutMs = 0
+if ($null -ne $config.timeoutMs) { $timeoutMs = [int]$config.timeoutMs }
+exit [NostromaAppContainer]::Run($config.name, $config.commandLine, $config.cwd, $config.stdout, $config.stderr, $timeoutMs)
 `;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
@@ -270,11 +342,46 @@ function powershellPath() {
 function helperDir() {
   const dir = join(tmpdir(), HELPER_DIR_NAME);
   mkdirSync(dir, { recursive: true });
-  const ps1 = join(dir, 'launcher.ps1');
-  let current = '';
-  try { current = readFileSync(ps1, 'utf8'); } catch { /* first run */ }
-  if (current !== PS_HELPER) writeFileSync(ps1, PS_HELPER);
+  // One immutable launcher file per helper content: concurrent host processes never rewrite the
+  // script another process is running, and a changed helper lands in a new file.
+  const hash = createHash('sha256').update(PS_HELPER).digest('hex').slice(0, 16);
+  const ps1 = join(dir, `launcher-${hash}.ps1`);
+  if (!existsSync(ps1)) {
+    const temp = join(dir, `launcher-${hash}.${process.pid}.${Date.now()}.tmp`);
+    writeFileSync(temp, PS_HELPER);
+    try { renameSync(temp, ps1); } catch { try { rmSync(temp, { force: true }); } catch { /* another process won */ } }
+  }
   return { dir, ps1 };
+}
+
+/** Cross-process lock folder shared by host processes of the current user. */
+function lockPath(name) {
+  const dir = join(tmpdir(), HELPER_DIR_NAME, 'locks');
+  mkdirSync(dir, { recursive: true });
+  return join(dir, name);
+}
+
+function acquireLock(lockDir, timeoutMs, staleMs = 10 * 60_000) {
+  const started = Date.now();
+  for (;;) {
+    try {
+      mkdirSync(lockDir);
+      return true;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') return false;
+      try {
+        const info = statSync(lockDir);
+        if (Date.now() - info.mtimeMs > staleMs) { rmSync(lockDir, { recursive: true, force: true }); continue; }
+      } catch { continue; /* lock released between calls */ }
+      if (Date.now() - started >= timeoutMs) return false;
+      sleepSync(100);
+    }
+  }
+}
+
+function releaseLock(lockDir) {
+  if (!lockDir) return;
+  try { rmSync(lockDir, { recursive: true, force: true }); } catch { /* best effort */ }
 }
 
 let rootCache = null;
@@ -292,9 +399,16 @@ export function windowsSandboxRoot() {
   mkdirSync(base, { recursive: true });
   const lock = join(base, '.locked');
   if (!existsSync(lock)) {
-    const user = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}` : (process.env.USERNAME || '');
-    const locked = spawnSync('icacls', [base, '/inheritance:r', '/grant:r', `${user}:(OI)(CI)F`, '/Q'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
-    if (!locked.error && locked.status === 0) writeFileSync(lock, '');
+    const guard = lockPath('setup');
+    if (acquireLock(guard, 60_000)) {
+      try {
+        if (!existsSync(lock)) {
+          const user = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}` : (process.env.USERNAME || '');
+          const locked = spawnSync('icacls', [base, '/inheritance:r', '/grant:r', `${user}:(OI)(CI)F`, '/Q'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+          if (!locked.error && locked.status === 0) writeFileSync(lock, '');
+        }
+      } finally { releaseLock(guard); }
+    }
   }
   rootCache = base;
   return base;
@@ -313,18 +427,23 @@ export function windowsAppContainerBackend(platform = process.platform) {
       backend = { ok: false, kind: WIN_APP_CONTAINER, reason: 'Windows PowerShell is not available' };
     } else {
       const { dir, ps1 } = helperDir();
-      const configPath = join(dir, 'probe.json');
-      const outPath = join(dir, 'sid.txt');
-      try { rmSync(outPath, { force: true }); } catch { /* none */ }
+      const stamp = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const configPath = join(dir, `probe-${stamp}.json`);
+      const outPath = join(dir, `sid-${stamp}.txt`);
       writeFileSync(configPath, JSON.stringify({ mode: 'sid', name: CONTAINER_NAME, out: outPath }));
-      const probe = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath], {
-        encoding: 'utf8', windowsHide: true, timeout: 90_000,
-      });
-      let sid = '';
-      try { sid = cleanOutput(readFileSync(outPath, 'utf8')); } catch { /* helper failed */ }
-      backend = !probe.error && probe.status === 0 && /^S-1-15-2-\d+/.test(sid)
-        ? { ok: true, kind: WIN_APP_CONTAINER, sid, version: 'AppContainer', kernel: '' }
-        : { ok: false, kind: WIN_APP_CONTAINER, reason: cleanOutput(probe.stderr) || probe.error?.message || 'AppContainer probe failed' };
+      try {
+        const probe = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath], {
+          encoding: 'utf8', windowsHide: true, timeout: 90_000,
+        });
+        let sid = '';
+        try { sid = cleanOutput(readFileSync(outPath, 'utf8')); } catch { /* helper failed */ }
+        backend = !probe.error && probe.status === 0 && /^S-1-15-2-\d+/.test(sid)
+          ? { ok: true, kind: WIN_APP_CONTAINER, sid, version: 'AppContainer', kernel: '' }
+          : { ok: false, kind: WIN_APP_CONTAINER, reason: cleanOutput(probe.stderr) || probe.error?.message || 'AppContainer probe failed' };
+      } finally {
+        try { rmSync(configPath, { force: true }); } catch { /* none */ }
+        try { rmSync(outPath, { force: true }); } catch { /* none */ }
+      }
     }
   } catch (error) {
     backend = { ok: false, kind: WIN_APP_CONTAINER, reason: error?.message ?? 'AppContainer probe failed' };
@@ -333,7 +452,11 @@ export function windowsAppContainerBackend(platform = process.platform) {
     // Keep the base traversable for the container, but owned by the current user only.
     try {
       const base = windowsSandboxRoot();
-      spawnSync('icacls', [base, '/grant', `*${backend.sid}:(OI)(CI)RX`, '/Q'], { windowsHide: true, timeout: 30_000 });
+      const guard = lockPath('base-grant');
+      if (acquireLock(guard, 60_000)) {
+        try { spawnSync('icacls', [base, '/grant', `*${backend.sid}:(OI)(CI)RX`, '/Q'], { windowsHide: true, timeout: 30_000 }); }
+        finally { releaseLock(guard); }
+      }
     } catch { /* grant failures surface when the mirror is prepared */ }
   }
   probeCache = backend;
@@ -350,17 +473,30 @@ function grant(dir, sid, perm) {
 function stageToolchain(cacheRoot, name, sourceDir, version, mainExe, sid) {
   const dest = join(cacheRoot, name);
   const marker = join(dest, '.nostroma-stage.json');
-  let current = null;
-  try { current = JSON.parse(readFileSync(marker, 'utf8')); } catch { /* not staged yet */ }
-  const valid = current && current.source === sourceDir && current.version === version && existsSync(join(dest, mainExe));
-  if (!valid) {
-    rmSync(dest, { recursive: true, force: true, maxRetries: 5 });
-    mkdirSync(dest, { recursive: true });
-    cpSync(sourceDir, dest, { recursive: true, force: true, dereference: true });
-    writeFileSync(marker, JSON.stringify({ source: sourceDir, version }));
+  // Serialize the copy and recursive grant across host processes: tests and chats can prepare
+  // sandboxes at the same time and share this cache.
+  const guard = lockPath(`stage-${name}`);
+  if (!acquireLock(guard, 300_000)) return null;
+  try {
+    let current = null;
+    try { current = JSON.parse(readFileSync(marker, 'utf8')); } catch { /* not staged yet */ }
+    const valid = current && current.source === sourceDir && current.version === version && existsSync(join(dest, mainExe));
+    if (!valid) {
+      rmSync(dest, { recursive: true, force: true, maxRetries: 5 });
+      mkdirSync(dest, { recursive: true });
+      cpSync(sourceDir, dest, { recursive: true, force: true, dereference: true });
+    }
+    // The recursive grant is slow on a full Node install, so record the SID in the marker and
+    // repeat it only when the staged tree is new or the container SID changed. Later runs rely on
+    // the inherited ACE from the sandbox root.
+    if (!valid || current?.sid !== sid) {
+      if (!grant(dest, sid, '(OI)(CI)RX')) return null;
+      writeFileSync(marker, JSON.stringify({ source: sourceDir, version, sid }));
+    }
+    return dest;
+  } finally {
+    releaseLock(guard);
   }
-  if (!grant(dest, sid, '(OI)(CI)RX')) return null;
-  return dest;
 }
 
 function stageNode(cacheRoot, sid) {
@@ -385,14 +521,60 @@ function stagePython(cacheRoot, sid) {
   return stageToolchain(cacheRoot, 'python', sourceDir, `${stat.size}:${stat.mtimeMs}`, 'python.exe', sid);
 }
 
+const SUBST_LETTERS = ['Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'];
+const SUBST_SLEEP = new Int32Array(new SharedArrayBuffer(4));
+
+function sleepSync(ms) {
+  try { Atomics.wait(SUBST_SLEEP, 0, 0, ms); } catch { /* timing hint only */ }
+}
+
+function substDriveMapped(letter) {
+  try { return existsSync(`${letter}:\\`); } catch { return false; }
+}
+
+function mapDrive(targetDir, exclude = new Set()) {
+  for (const letter of SUBST_LETTERS) {
+    if (exclude.has(letter)) continue;
+    const guard = lockPath(`subst-${letter}`);
+    const held = acquireLock(guard, 5_000);
+    if (!held) continue;
+    let keep = false;
+    try {
+      if (substDriveMapped(letter)) continue;
+      const mapped = spawnSync('subst', [`${letter}:`, targetDir], { windowsHide: true, encoding: 'utf8', timeout: 15_000 });
+      if (!mapped.error && mapped.status === 0) {
+        if (substDriveMapped(letter)) { keep = true; return { letter, guard }; }
+        spawnSync('subst', [`${letter}:`, '/D'], { windowsHide: true, timeout: 15_000 });
+      }
+    } finally {
+      if (!keep) releaseLock(guard);
+    }
+  }
+  return null;
+}
+
+/** Remove one subst unit, retrying until the drive is gone. Idempotent. */
+function unmapMirrorDrive(letter) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (!substDriveMapped(letter)) return true;
+    const unmounted = spawnSync('subst', [`${letter}:`, '/D'], { windowsHide: true, encoding: 'utf8', timeout: 15_000 });
+    if (!unmounted.error && unmounted.status === 0 && !substDriveMapped(letter)) return true;
+    sleepSync(100);
+  }
+  return !substDriveMapped(letter);
+}
+
 /**
  * Prepare the launch for one native Windows AppContainer run. The caller already created the
  * mirror and copied the workspace without secrets.
  */
-export function prepareWindowsAppContainer({ dir, mirror, workspace, command, env = process.env, readOnly = false, nodeModules = null }) {
+export function prepareWindowsAppContainer({ dir, mirror, workspace, command, env = process.env, readOnly = false, nodeModules = null, timeoutMs = 0 }) {
   const backend = windowsAppContainerBackend('win32');
   if (!backend.ok) return { ok: false, error: 'sandbox_unsupported', reason: backend.reason };
+  let undo = () => true;
   try {
+    const ps = powershellPath();
+    if (!ps) return { ok: false, error: 'sandbox_failed', reason: 'Windows PowerShell is not available' };
     const sid = backend.sid;
     const mirrorDir = resolve(mirror);
     const tmp = join(dir, 'tmp');
@@ -406,9 +588,38 @@ export function prepareWindowsAppContainer({ dir, mirror, workspace, command, en
     const pythonDir = stagePython(cacheRoot, sid);
     if (nodeModules && existsSync(nodeModules)) grant(resolve(nodeModules), sid, '(OI)(CI)RX');
 
+    // Node's realpathSync walks every ancestor with lstat; an AppContainer token cannot lstat
+    // C:\\ or the user's profile. Map the granted mirror and the staged Node folder to temporary
+    // subst drives, so relative requires, the mirror cwd and npm-cli.js resolve from a drive
+    // root without widening any host ACL. Both units always leave through undo().
+    let substDrive = null;
+    let substGuard = null;
+    let nodeDrive = null;
+    let nodeGuard = null;
+    undo = () => {
+      let ok = true;
+      if (substDrive) {
+        if (unmapMirrorDrive(substDrive)) { releaseLock(substGuard); substGuard = null; substDrive = null; }
+        else ok = false;
+      }
+      if (nodeDrive) {
+        if (unmapMirrorDrive(nodeDrive)) { releaseLock(nodeGuard); nodeGuard = null; nodeDrive = null; }
+        else ok = false;
+      }
+      return ok;
+    };
+    const mirrorMap = mapDrive(mirrorDir);
+    substDrive = mirrorMap?.letter ?? null;
+    substGuard = mirrorMap?.guard ?? null;
+    const nodeMap = mapDrive(nodeDir, substDrive ? new Set([substDrive]) : new Set());
+    nodeDrive = nodeMap?.letter ?? null;
+    nodeGuard = nodeMap?.guard ?? null;
+    const driveRootOf = letter => letter + ':' + String.fromCharCode(92);
+    const nodeRoot = nodeDrive ? driveRootOf(nodeDrive) : nodeDir;
+
     const systemRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
     const system32 = join(systemRoot, 'System32');
-    const pathParts = [nodeDir, pythonDir, join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0'), system32, systemRoot];
+    const pathParts = [nodeRoot, pythonDir, join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0'), system32, systemRoot];
     const gitCmd = 'C:\\Program Files\\Git\\cmd';
     if (existsSync(gitCmd)) pathParts.push(gitCmd);
     const pathValue = pathParts.filter(Boolean).join(';');
@@ -423,7 +634,12 @@ export function prepareWindowsAppContainer({ dir, mirror, workspace, command, en
     safe.TEMP = tmp;
     safe.TMP = tmp;
     safe.TMPDIR = tmp;
-    safe.NODE_OPTIONS = '';
+    // Node 24-26 bundles libuv 1.52, whose global named-pipe names are denied inside an
+    // AppContainer, so child processes with piped stdio hang before starting. Force the test
+    // runner in-process (as the Node permission fallback does) so node --test runs; other
+    // commands ignore the flag.
+    safe.NODE_OPTIONS = process.allowedNodeEnvironmentFlags?.has?.('--test-isolation') ? '--test-isolation=none'
+      : process.allowedNodeEnvironmentFlags?.has?.('--experimental-test-isolation') ? '--experimental-test-isolation=none' : '';
     safe.SystemRoot = systemRoot;
     safe.windir = systemRoot;
 
@@ -434,40 +650,31 @@ export function prepareWindowsAppContainer({ dir, mirror, workspace, command, en
     const { ps1 } = helperDir();
     const configPath = join(ioDir, 'job.json');
 
-    // Node's realpathSync walks every ancestor with lstat; an AppContainer token cannot open
-    // C:\ or the user's profile, so a temporary subst drive whose root is the granted mirror
-    // lets Node resolve scripts and relative requires without widening any host ACL.
-    let substDrive = null;
-    for (const letter of ['Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z']) {
-      if (existsSync(`${letter}:\\`)) continue;
-      const mapped = spawnSync('subst', [`${letter}:`, mirrorDir], { windowsHide: true, timeout: 15_000 });
-      if (!mapped.error && mapped.status === 0) { substDrive = letter; break; }
-    }
-    const childCwd = substDrive ? `${substDrive}:\\` : mirrorDir;
-    const undo = () => {
-      if (substDrive) {
-        spawnSync('subst', [`${substDrive}:`, '/D'], { windowsHide: true, timeout: 15_000 });
-        substDrive = null;
-      }
-    };
-
     let commandLine;
     if (readOnly) {
       const psExe = join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-      const encoded = Buffer.from(String(command), 'utf16le').toString('base64');
+      const quoted = `$ProgressPreference = 'SilentlyContinue'; ${command}`;
+      const encoded = Buffer.from(quoted, 'utf16le').toString('base64');
       commandLine = `"${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${encoded}`;
     } else {
       commandLine = `"${join(system32, 'cmd.exe')}" /d /s /c "${command}"`;
     }
-    writeFileSync(configPath, JSON.stringify({
-      mode: 'run', name: CONTAINER_NAME, commandLine, cwd: childCwd, stdout: stdoutPath, stderr: stderrPath,
-    }));
-    const ps = powershellPath();
-    const launch = { file: ps, args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath] };
-    return {
-      ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo,
-    };
+    const limitMs = Math.max(0, Math.trunc(Number(timeoutMs) || 0));
+
+    // Node's realpathSync walks every ancestor with lstat; an AppContainer token cannot open
+    // C:\ or the user's profile, so a temporary subst drive whose root is the granted mirror
+    // lets Node resolve scripts and relative requires without widening any host ACL. The unit
+    // is mapped last and always removed by undo(), including when the launch never starts.
+      const childCwd = substDrive ? `${substDrive}:\\` : mirrorDir;
+      writeFileSync(configPath, JSON.stringify({
+        mode: 'run', name: CONTAINER_NAME, commandLine, cwd: childCwd, stdout: stdoutPath, stderr: stderrPath, timeoutMs: limitMs,
+      }));
+      const launch = { file: ps, args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath] };
+      return {
+        ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo,
+      };
   } catch (error) {
+    try { undo(); } catch { /* keep the original error */ }
     return { ok: false, error: 'sandbox_failed', reason: error?.message ?? 'AppContainer prepare failed' };
   }
 }

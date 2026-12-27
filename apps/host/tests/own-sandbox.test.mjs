@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isSandboxedCommand, kernelSandboxBackend, nodePermissionGatesNetwork, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { WIN_APP_CONTAINER, windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
 import { translateReadOnlyPowerShell } from '../server/agent/own-readonly-powershell.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
@@ -19,6 +20,9 @@ import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 
 // Mechanics tests simulate a network-gated Node; explicit networkPermission:false covers fail-closed.
 simulateNodeNetworkGate();
+const appContainerAvailable = () => process.platform === 'win32' && windowsAppContainerBackend('win32').ok;
+const forcedWindowsBackend = () => process.env.NOSTROMA_SANDBOX_BACKEND === 'appcontainer';
+const nativeWindowsSandboxActive = () => appContainerAvailable() && (!kernelSandboxBackend('win32').ok || forcedWindowsBackend());
 
 const tempDir = (t, prefix = 'nostroma-sandbox-test-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -42,6 +46,7 @@ const sandboxHostPath = value => {
 const ATTACK = [
   "import { readFileSync, writeFileSync } from 'node:fs';",
   "import { spawnSync } from 'node:child_process';",
+  "import net from 'node:net';",
   'const out = {};',
   'const outside = process.argv[2];',
   'const realWorkspace = process.argv[3];',
@@ -50,8 +55,13 @@ const ATTACK = [
   "await probe('outside', () => readFileSync(outside, 'utf8'));",
   "await probe('writeReal', () => { writeFileSync(realWorkspace + '/pwned.txt', 'pwned'); return 'wrote'; });",
   "await probe('writeMirror', () => { writeFileSync('mirror-write.txt', 'ok'); return 'ok'; });",
-  "await probe('spawn', () => { const r = spawnSync(process.execPath, ['-e', '1'], { encoding: 'utf8' }); return r.error?.code ?? 'spawned'; });",
-  "await probe('net', async () => { const r = await fetch('http://127.0.0.1:8080/health'); return `http ${r.status}`; });",
+  "await probe('spawn', () => { const r = spawnSync(process.execPath, ['-e', '1'], { stdio: 'ignore' }); return r.error?.code ?? 'spawned'; });",
+  "await probe('net', () => new Promise((resolve, reject) => {",
+  "  const socket = net.connect({ host: '127.0.0.1', port: 8080 });",
+  "  const timer = setTimeout(() => { socket.destroy(); reject(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })); }, 1500);",
+  "  socket.on('connect', () => { clearTimeout(timer); socket.destroy(); resolve('open'); });",
+  "  socket.on('error', error => { clearTimeout(timer); reject(error); });",
+  "}));",
   'console.log(JSON.stringify(out));',
   '',
 ].join('\n');
@@ -99,7 +109,7 @@ test('own sandbox: direct Node scripts use the kernel sandbox when Linux Node is
   assert.equal(probe.ok, true, JSON.stringify(probe));
   const backend = probe.backend;
   probe.cleanup();
-  if (!backend) {
+  if (!backend || backend === WIN_APP_CONTAINER) {
     t.skip('the kernel sandbox has no Linux Node runtime on this machine');
     return;
   }
@@ -180,11 +190,11 @@ test('own verification runs the real check inside the sandbox and blocks an atta
     'package.json': JSON.stringify({ name: 'nonnode', scripts: { test: 'echo ok' } }),
   });
   const shellCheck = await runProjectVerification({ workspace: nonNode });
-  if (kernelSandboxBackend().ok) {
+  if (kernelSandboxBackend().ok || appContainerAvailable()) {
     assert.equal(shellCheck.ran, true);
     assert.equal(shellCheck.passed, true);
     assert.equal(shellCheck.exitCode, 0);
-    assert.equal(shellCheck.checks[0].sandboxed, true, 'a shell package check runs in the kernel sandbox');
+    assert.equal(shellCheck.checks[0].sandboxed, true, 'a shell package check runs in a sandbox');
   } else {
     assert.equal(shellCheck.passed, false);
     assert.equal(shellCheck.exitCode, null);
@@ -358,35 +368,61 @@ test('own sandbox: the Node permission fallback fails closed for every direct No
   assert.equal(packageRun.output.trim(), 'checked');
 });
 
-test('own sandbox: macOS and native Windows run direct Node through the permission fallback when --allow-net exists, while kernel-only commands fail closed', t => {
+test('own sandbox: macOS runs direct Node through the permission fallback when --allow-net exists, while kernel-only commands fail closed', t => {
   const workspace = tempDir(t);
   writeFiles(workspace, {
     'check.cjs': "console.log('checked');\n",
     'package.json': JSON.stringify({ name: 'platform-scope', private: true, type: 'module', scripts: { check: 'node check.cjs', test: 'echo shell-check' } }),
   });
-  // win32 may use WSL2 + bubblewrap on a host that has it; a native Windows host without it falls to the same branch as darwin.
-  const platforms = kernelSandboxBackend('win32').ok ? ['darwin'] : ['darwin', 'win32'];
-  for (const platform of platforms) {
-    const nodeCheck = prepareSandbox(workspace, { command: 'node check.cjs', platform });
-    assert.equal(nodeCheck.ok, true, `${platform}: ${JSON.stringify(nodeCheck)}`);
-    assert.equal(nodeCheck.backend, undefined, `${platform} has no kernel backend`);
-    assert.ok(nodeCheck.launch.args.includes('--permission'), `${platform} uses the Node permission model`);
-    assert.match(nodeCheck.launch.file, /node/i);
-    nodeCheck.cleanup();
-    const nodeRun = runSandboxedSync(workspace, 'node check.cjs', { platform });
-    assert.equal(nodeRun.ok, true, `${platform}: ${JSON.stringify(nodeRun)}`);
-    assert.equal(nodeRun.output.trim(), 'checked');
-    const canonical = prepareSandbox(workspace, { command: 'npm run check', platform });
-    assert.equal(canonical.ok, true, `${platform}: ${JSON.stringify(canonical)}`);
-    assert.equal(canonical.backend, undefined);
-    canonical.cleanup();
-    const kernelOnly = prepareSandbox(workspace, { command: 'npm test', platform });
-    assert.equal(kernelOnly.ok, false, `${platform}: a non-Node canonical check needs the kernel sandbox`);
-    assert.equal(kernelOnly.error, SANDBOX_UNSUPPORTED);
+  const nodeCheck = prepareSandbox(workspace, { command: 'node check.cjs', platform: 'darwin' });
+  assert.equal(nodeCheck.ok, true, JSON.stringify(nodeCheck));
+  assert.equal(nodeCheck.backend, undefined, 'darwin has no kernel backend');
+  assert.ok(nodeCheck.launch.args.includes('--permission'), 'darwin uses the Node permission model');
+  assert.match(nodeCheck.launch.file, /node/i);
+  nodeCheck.cleanup();
+  const nodeRun = runSandboxedSync(workspace, 'node check.cjs', { platform: 'darwin' });
+  assert.equal(nodeRun.ok, true, JSON.stringify(nodeRun));
+  assert.equal(nodeRun.output.trim(), 'checked');
+  const canonical = prepareSandbox(workspace, { command: 'npm run check', platform: 'darwin' });
+  assert.equal(canonical.ok, true, JSON.stringify(canonical));
+  assert.equal(canonical.backend, undefined);
+  canonical.cleanup();
+  const kernelOnly = prepareSandbox(workspace, { command: 'npm test', platform: 'darwin' });
+  assert.equal(kernelOnly.ok, false, 'a non-Node canonical check needs the kernel sandbox');
+  assert.equal(kernelOnly.error, SANDBOX_UNSUPPORTED);
+});
+
+test('own sandbox: native Windows uses AppContainer automatically when WSL2 is unavailable and WSL2 stays preferred when present', t => {
+  if (process.platform !== 'win32' || !appContainerAvailable()) {
+    t.skip('the native Windows AppContainer sandbox is not available on this machine');
+    return;
+  }
+  if (kernelSandboxBackend('win32').ok && !forcedWindowsBackend()) {
+    t.skip('WSL2 + bubblewrap is available and stays the preferred backend');
+    return;
+  }
+  const workspace = tempDir(t);
+  const secret = 'sk-live-ABCDEFGHIJKLMNOPQRST';
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'check.cjs': "console.log('checked');\n",
+    'package.json': JSON.stringify({ name: 'platform-scope', private: true, type: 'module', scripts: { check: 'node check.cjs', test: 'echo shell-check' } }),
+  });
+  for (const command of ['node check.cjs', 'node -e "console.log(1+1)"', 'npm run check', 'npm test']) {
+    const prepared = prepareSandbox(workspace, { command, platform: 'win32' });
+    assert.equal(prepared.ok, true, `${command}: ${JSON.stringify(prepared)}`);
+    assert.equal(prepared.backend, WIN_APP_CONTAINER, `${command} runs in the AppContainer backend`);
+    prepared.cleanup();
+    const run = runSandboxedSync(workspace, command, { platform: 'win32' });
+    assert.equal(run.ok, true, `${command}: ${JSON.stringify(run)}`);
+    if (command === 'node -e "console.log(1+1)"') assert.equal(run.output.trim(), '2');
+    else if (command === 'npm test') assert.match(run.output, /shell-check/);
+    else assert.match(run.output, /checked/);
+    assert.equal(run.output.includes(secret), false);
   }
 });
 
-test('own sandbox: read-only shell commands require the kernel sandbox and fail closed without it', t => {
+test('own sandbox: read-only shell commands fail closed without a sandbox and use AppContainer on native Windows', t => {
   const base = tempDir(t);
   const workspace = join(base, 'project');
   writeFiles(workspace, { 'notes.txt': 'hello\n' });
@@ -394,18 +430,26 @@ test('own sandbox: read-only shell commands require the kernel sandbox and fail 
   assert.equal(isSandboxedCommand('cat notes.txt'), true);
   assert.equal(isSandboxedCommand('git status --short'), true);
   assert.equal(isSandboxedCommand('Get-ChildItem'), true);
-  const platforms = kernelSandboxBackend('win32').ok ? ['darwin'] : ['darwin', 'win32'];
-  for (const platform of platforms) {
-    for (const command of ['ls -la', 'cat notes.txt', 'git status --short', 'Get-ChildItem']) {
-      const prepared = prepareSandbox(workspace, { command, platform });
-      assert.equal(prepared.ok, false, `${platform}: ${command}`);
-      assert.equal(prepared.error, SANDBOX_UNSUPPORTED, `${platform}: ${command}`);
-      const run = runSandboxedSync(workspace, command, { platform });
-      assert.equal(run.ok, false, `${platform}: ${command}`);
-      assert.equal(run.error, SANDBOX_UNSUPPORTED, `${platform}: ${command}`);
-      assert.equal(run.exitCode, null, `${platform}: ${command}`);
-      assert.equal(run.output, '', `${platform}: ${command}`);
-    }
+  for (const command of ['ls -la', 'cat notes.txt', 'git status --short', 'Get-ChildItem']) {
+    const prepared = prepareSandbox(workspace, { command, platform: 'darwin' });
+    assert.equal(prepared.ok, false, `darwin: ${command}`);
+    assert.equal(prepared.error, SANDBOX_UNSUPPORTED, `darwin: ${command}`);
+    const run = runSandboxedSync(workspace, command, { platform: 'darwin' });
+    assert.equal(run.ok, false, `darwin: ${command}`);
+    assert.equal(run.error, SANDBOX_UNSUPPORTED, `darwin: ${command}`);
+    assert.equal(run.exitCode, null, `darwin: ${command}`);
+    assert.equal(run.output, '', `darwin: ${command}`);
+  }
+  if (process.platform !== 'win32' || !nativeWindowsSandboxActive()) return;
+  for (const command of ['Get-ChildItem', 'cat notes.txt']) {
+    const prepared = prepareSandbox(workspace, { command, platform: 'win32' });
+    assert.equal(prepared.ok, true, `win32: ${command}: ${JSON.stringify(prepared)}`);
+    assert.equal(prepared.backend, WIN_APP_CONTAINER, `win32: ${command} runs in the AppContainer`);
+    prepared.cleanup();
+    const run = runSandboxedSync(workspace, command, { platform: 'win32' });
+    assert.equal(run.ok, true, `win32: ${command}: ${JSON.stringify(run)}`);
+    if (command === 'cat notes.txt') assert.equal(run.output.trim(), 'hello');
+    else assert.match(run.output, /notes\.txt/);
   }
 });
 

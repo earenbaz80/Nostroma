@@ -1,0 +1,88 @@
+name: Windows AppContainer sandbox
+
+# Native Windows sandbox tests without WSL2: the own agent selects the AppContainer backend
+# automatically when WSL2 + bubblewrap is unavailable. The GitHub windows-2022 runner has no WSL2;
+# this job runs the AppContainer attack, timeout, cleanup and automatic-selection tests plus the
+# sandbox-related shell, verification, jobs, secrets and parity tests. Checks runs the host tests
+# on Windows too; this job measures the native Windows path directly and fails if WSL2 becomes
+# available on the runner.
+on:
+  push:
+    branches: [main, 'pr/**']
+    paths:
+      - '.github/workflows/sandbox-windows.yml'
+      - 'apps/host/server/agent/own-win-appcontainer.mjs'
+      - 'apps/host/server/agent/own-sandbox.mjs'
+      - 'apps/host/server/agent/own-readonly-powershell.mjs'
+      - 'apps/host/server/agent/own-verification-evidence.mjs'
+      - 'apps/host/server/agent/own-verify.mjs'
+      - 'apps/host/server/agent/own-tools-shell.mjs'
+      - 'apps/host/server/agent/own-shell-policy.mjs'
+      - 'apps/host/server/agent/gate-policy.mjs'
+      - 'apps/host/server/agent/secret-paths.mjs'
+      - 'apps/host/server/agent/safe-env.mjs'
+      - 'apps/host/server/agent/own-jobs.mjs'
+      - 'apps/host/server/agent/own-process.mjs'
+      - 'apps/host/tests/own-sandbox-windows.test.mjs'
+      - 'apps/host/tests/own-sandbox-kernel.test.mjs'
+      - 'apps/host/tests/own-sandbox-python.test.mjs'
+      - 'apps/host/tests/own-sandbox.test.mjs'
+      - 'apps/host/tests/own-shell.test.mjs'
+      - 'apps/host/tests/own-verify.test.mjs'
+      - 'apps/host/tests/own-jobs.test.mjs'
+      - 'apps/host/tests/own-secrets.test.mjs'
+      - 'apps/host/tests/agent-parity.test.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/sandbox-windows.yml'
+      - 'apps/host/server/agent/own-win-appcontainer.mjs'
+      - 'apps/host/server/agent/own-sandbox.mjs'
+      - 'apps/host/server/agent/own-readonly-powershell.mjs'
+      - 'apps/host/server/agent/own-verification-evidence.mjs'
+      - 'apps/host/server/agent/own-verify.mjs'
+      - 'apps/host/server/agent/own-tools-shell.mjs'
+      - 'apps/host/server/agent/own-shell-policy.mjs'
+      - 'apps/host/server/agent/gate-policy.mjs'
+      - 'apps/host/server/agent/secret-paths.mjs'
+      - 'apps/host/server/agent/safe-env.mjs'
+      - 'apps/host/server/agent/own-jobs.mjs'
+      - 'apps/host/server/agent/own-process.mjs'
+      - 'apps/host/tests/own-sandbox-windows.test.mjs'
+      - 'apps/host/tests/own-sandbox-kernel.test.mjs'
+      - 'apps/host/tests/own-sandbox-python.test.mjs'
+      - 'apps/host/tests/own-sandbox.test.mjs'
+      - 'apps/host/tests/own-shell.test.mjs'
+      - 'apps/host/tests/own-verify.test.mjs'
+      - 'apps/host/tests/own-jobs.test.mjs'
+      - 'apps/host/tests/own-secrets.test.mjs'
+      - 'apps/host/tests/agent-parity.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-windows:
+    name: Windows AppContainer sandbox and verification tests
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Confirm native Windows path without WSL2
+        working-directory: apps/host
+        run: |
+          node --input-type=module -e "import { kernelSandboxBackend } from './server/agent/own-sandbox.mjs'; import { windowsAppContainerBackend } from './server/agent/own-win-appcontainer.mjs'; const kernel = kernelSandboxBackend('win32'); const app = windowsAppContainerBackend('win32'); console.log(JSON.stringify({ platform: process.platform, node: process.version, kernel, app })); if (process.platform !== 'win32') { console.error('this job must run on Windows'); process.exit(1); } if (kernel.ok) { console.error('WSL2 + bubblewrap is available; this job must measure native Windows without WSL2'); process.exit(1); } if (!app.ok) { console.error('AppContainer is unavailable: ' + app.reason); process.exit(1); }"
+      - name: Sandbox and verification tests
+        working-directory: apps/host
+        run: |
+          node --version
+          python --version
+          node --test --test-concurrency=2 tests/own-sandbox-windows.test.mjs tests/own-sandbox-kernel.test.mjs tests/own-sandbox-python.test.mjs tests/own-sandbox.test.mjs tests/own-shell.test.mjs tests/own-verify.test.mjs tests/own-jobs.test.mjs tests/own-secrets.test.mjs tests/agent-parity.test.mjs
