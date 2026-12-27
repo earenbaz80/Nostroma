@@ -540,6 +540,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Armazenamento',
         text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Alterar diretório abre o campo Caminho do diretório e Escolher pasta abre a janela de pastas do sistema para escolhê-la. Mover copia primeiro e troca quando a cópia termina. Sob cada nome na lista Modelos baixados está o ID exato do modelo, como em Modelos.',
       },
+      'AppContainer toolchain cache': {
+        name: 'Cache de ferramentas do AppContainer',
+        text: 'No Windows, esta parte de Armazenamento mostra as cópias do Node e do Python usadas pelos comandos isolados, com o tamanho e a quantidade de arquivos. Verificar cache lê o cache de novo. Limpar cache pede confirmação e depois apaga as cópias; os comandos do agente em curso têm de terminar primeiro, e o próximo comando isolado recria o cache. Projetos, chats e arquivos de modelos não são alterados.',
+      },
       Engine: {
         name: 'Mecanismo',
         text: 'Os motores instalados, seus backends e a verificação de atualização do motor. Instalar para outra placa de vídeo, ou reinstalar depois de uma mudança de driver, acontece aqui.',

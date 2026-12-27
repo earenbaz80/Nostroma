@@ -94,6 +94,7 @@ import { createImageModels } from './image-models.mjs';
 import { createRuntimeModels } from './runtime-models.mjs';
 import { createNativeControl } from './native-control.mjs';
 import { nativeUnloadPlan } from './storage-check.mjs';
+import { clearWindowsSandboxCache, windowsSandboxCacheDir, windowsSandboxCacheInfo } from './agent/own-win-appcontainer.mjs';
 import { installBundledEngine, cleanupAfterInstall } from './bundled-engine.mjs';
 import { systemLocale } from './region.mjs';
 import { createShellNotifier, DEFAULT_PORT, parsePortNotice, readShellPrefs, writeShellPrefs } from './shell-prefs.mjs';
@@ -1873,6 +1874,17 @@ async function api(req, res, path, method, url) {
       localModels.add(preview);
       return json(res,200,{library:runtimeModels.libraryState(models.localModelAdded()),variantId:preview.variant.id});
     } catch (err) { return error(res,400,err.message); }
+  }
+  if (path === '/api/storage/sandbox-cache' && method === 'GET') {
+    if (process.platform !== 'win32') return json(res, 200, { available: false });
+    return json(res, 200, { available: true, ...windowsSandboxCacheInfo(windowsSandboxCacheDir()) });
+  }
+  if (path === '/api/storage/sandbox-cache' && method === 'POST') {
+    if (process.platform !== 'win32') return error(res, 400, 'The AppContainer toolchain cache exists only on Windows.');
+    const cleared = clearWindowsSandboxCache();
+    if (!cleared.ok) return error(res, cleared.busy ? 409 : 500, cleared.busy ? 'The sandbox cache is being prepared. Wait and try again.' : 'Close running agent commands and try again.');
+    const info = windowsSandboxCacheInfo(windowsSandboxCacheDir());
+    return json(res, 200, { available: true, ...info, removed: cleared.removed, freedBytes: cleared.bytes, freedFiles: cleared.files });
   }
   if (path === '/api/storage/models-directory' && method === 'POST') {
     const body = await readBody(req);

@@ -15,6 +15,31 @@ installer carries no Harness folder; stack `tauri.with-harness.conf.json` to inc
 finds it through `NOSTROMA_HARNESS_DIR`, `<install>/harness`, the staged checkout, or `<NOSTROMA_COMPONENTS_DIR>/harness`,
 starts one `dsh --profile web` process on a loopback port, and talks to its Gateway. Nothing here downloads or builds anything.
 
+## Windows AppContainer toolchain cache
+
+On Windows without WSL2 + bubblewrap the own agent selects the AppContainer backend (`own-win-appcontainer.mjs`;
+see `docs/AGENT_ROADMAP.md`). Before the first sandboxed command it copies Node and, when present, Python into a
+container read-only cache:
+
+- **Path:** `%PUBLIC%\NostromaSandbox\nostroma-win-sandbox-cache` (normally
+  `C:\Users\Public\NostromaSandbox\nostroma-win-sandbox-cache`), with `node/` and `python/` and a
+  `.nostroma-stage.json` marker in each. The copies are rebuilt when the installed Node or Python changes.
+- **Size measured 2026-12-27 (Windows 10.0.26200, Node v26.13.0, Python 3.15.2):** 402.2 MB in 10,861 files:
+  Node 112.7 MB (1,936 files), Python 289.5 MB (8,923 files), and the two markers.
+- **Clear on demand:** in Windows, Settings → Storage shows **AppContainer toolchain cache** with its path, size and
+  file count. **Check cache** reads it again; **Clear cache** asks for confirmation, then deletes it. The same action is
+  available from `apps/host`: `npm run clear:win-sandbox-cache` (or `node scripts/clear-win-sandbox-cache.mjs`). Add
+  `-- --status` to print path, size and file count without deleting. Both wait for staging locks, report when the cache
+  is busy or a running command holds files, and leave the cache ready to rebuild on the next sandboxed command.
+  Tests: `tests/storage-sandbox-cache.test.mjs` (card, confirmation, route and locales).
+- **Manual deletion:** wait for running agent commands and jobs to finish, then run in PowerShell
+  `Remove-Item -Recurse -Force "$env:PUBLIC\NostromaSandbox\nostroma-win-sandbox-cache"` (or
+  `rmdir /s /q "%PUBLIC%\NostromaSandbox\nostroma-win-sandbox-cache"` in cmd). It is recreated on the next sandboxed
+  command. Do not delete `%PUBLIC%\NostromaSandbox` itself while runs are active: its `.locked` marker and ACL stay;
+  only the cache folder goes.
+- **Separate mirrors and helper:** each run uses `%PUBLIC%\NostromaSandbox\run-*`, removed when the run ends; clearing
+  the cache does not touch active mirrors. Helper scripts and locks live under `%TEMP%\nostroma-win-sandbox-helper`.
+
 | File | Job |
 | --- | --- |
 | `harness-runtime.mjs` | locate the component, start/stop the process, scrub its environment, clean up a leftover process from a dead host |
@@ -173,7 +198,7 @@ Failures the person sees are plain sentences with a next step (`AgentUnavailable
 
 ## Tests
 
-`tests/agent-events.test.mjs` (pure), `tests/agent-tools-settings.test.mjs` (Settings -> Tools, web search, the browser and the person's own tools; the Harness-backed ones need NOSTROMA_HARNESS_DIR and the browser one also Chrome or Edge), `tests/agent-bridge.test.mjs`, `tests/agent-modes.test.mjs` and `tests/agent-host.test.mjs` (need a built Harness:
+`tests/agent-events.test.mjs` (pure), `tests/agent-tools-settings.test.mjs` (Settings -> Tools, web search, the browser and the person's own tools; the Harness-backed ones need NOSTROMA_HARNESS_DIR and the browser one also Chrome or Edge), `tests/own-sandbox-windows.test.mjs` (real AppContainer runs and the toolchain cache info/clear), `tests/agent-bridge.test.mjs`, `tests/agent-modes.test.mjs` and `tests/agent-host.test.mjs` (need a built Harness:
 `NOSTROMA_HARNESS_DIR=<checkout>`, otherwise they skip and say so). The model in those tests is `tests/helpers/scripted-worker.mjs`.
 `scripts/agent-flow.mjs` drives the real app in Chrome and takes screenshots.
 

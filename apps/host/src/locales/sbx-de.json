@@ -1,0 +1,17 @@
+{
+ "sbx01": "AppContainer-Toolchain-Cache",
+ "sbx02": "Kopien von Node und Python, die isolierte Befehle auf diesem Computer nutzen. Nostroma erstellt sie bei Bedarf neu.",
+ "sbx03": "Cache prüfen",
+ "sbx04": "Cache leeren",
+ "sbx05": "Cache behalten",
+ "sbx06": "Wird geleert…",
+ "sbx07": "Noch kein Cache. Er wird beim ersten isolierten Befehl erstellt.",
+ "sbx08": "{0} MB in {1} Dateien",
+ "sbx09": "AppContainer-Toolchain-Cache leeren?",
+ "sbx10": "Dadurch werden {0} MB in {1} Dateien entfernt. Laufende Agent-Befehle müssen zuerst enden; der Cache wird beim nächsten isolierten Befehl neu erstellt. Ihre Projekte, Chats und Modelldateien bleiben unverändert.",
+ "sbx11": "Cache geleert. Er wird beim nächsten isolierten Befehl neu erstellt.",
+ "sbx12": "Der Sandbox-Cache wird gerade vorbereitet. Warten Sie und versuchen Sie es dann noch einmal.",
+ "sbx13": "Schließen Sie laufende Agent-Befehle und versuchen Sie es dann noch einmal.",
+ "sbx14": "Der Cache konnte nicht geleert werden.",
+ "sbx15": "Der Cache konnte nicht gelesen werden."
+}

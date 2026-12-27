@@ -1,0 +1,17 @@
+{
+ "sbx01": "Cache de ferramentas do AppContainer",
+ "sbx02": "Cópias do Node e do Python usadas pelos comandos isolados neste computador. O Nostroma as recria quando necessário.",
+ "sbx03": "Verificar cache",
+ "sbx04": "Limpar cache",
+ "sbx05": "Manter cache",
+ "sbx06": "A limpar…",
+ "sbx07": "Ainda não há cache. É criado no primeiro comando isolado.",
+ "sbx08": "{0} MB em {1} arquivos",
+ "sbx09": "Limpar o cache de ferramentas do AppContainer?",
+ "sbx10": "Isto remove {0} MB em {1} arquivos. Os comandos do agente em curso têm de terminar primeiro, e o cache é recriado no próximo comando isolado. Os seus projetos, chats e arquivos de modelos não são alterados.",
+ "sbx11": "Cache limpo. É recriado no próximo comando isolado.",
+ "sbx12": "O cache da sandbox está a ser preparado. Aguarde e tente de novo.",
+ "sbx13": "Feche os comandos do agente em execução e tente de novo.",
+ "sbx14": "Não foi possível limpar o cache.",
+ "sbx15": "Não foi possível ler o cache."
+}

@@ -535,6 +535,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Stockage",
         text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Changer de dossier ouvre le champ Chemin du dossier et Choisir un dossier ouvre la fenêtre de dossiers du système pour le choisir. Le déplacement copie d’abord et bascule quand la copie est terminée. Sous chaque nom de la liste Modèles téléchargés figure son ID exact de modèle, comme dans la page Modèles.",
       },
+      'AppContainer toolchain cache': {
+        name: 'Cache des outils AppContainer',
+        text: 'Sous Windows, cette partie de Stockage montre les copies de Node et de Python utilisées par les commandes isolées, avec leur taille et le nombre de fichiers. Vérifier le cache relit le cache. Vider le cache demande confirmation, puis supprime les copies ; les commandes d’agent en cours doivent d’abord se terminer, et la commande isolée suivante recrée le cache. Les projets, les conversations et les fichiers de modèles ne sont pas modifiés.',
+      },
       'Engine': {
         name: "Moteur",
         text: "Les moteurs installés, leurs backends et la vérification des mises à jour du moteur. Installer pour une autre carte graphique, ou réinstaller après un changement de pilote, se fait ici.",

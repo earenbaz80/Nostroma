@@ -25,7 +25,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -412,6 +412,65 @@ export function windowsSandboxRoot() {
   }
   rootCache = base;
   return base;
+}
+
+/** Folder that holds the read-only Node and Python copies used by AppContainer runs. */
+export function windowsSandboxCacheDir(root = windowsSandboxRoot()) {
+  return join(root, CACHE_DIR_NAME);
+}
+
+/** Files and bytes inside the AppContainer toolchain cache. Missing folders report zero. */
+export function windowsSandboxCacheInfo(cacheDir = windowsSandboxCacheDir()) {
+  let bytes = 0;
+  let files = 0;
+  const exists = existsSync(cacheDir);
+  if (exists) {
+    const pending = [cacheDir];
+    while (pending.length) {
+      const current = pending.pop();
+      let entries;
+      try { entries = readdirSync(current, { withFileTypes: true }); } catch { continue; }
+      for (const entry of entries) {
+        const full = join(current, entry.name);
+        if (entry.isDirectory()) {
+          pending.push(full);
+          continue;
+        }
+        try {
+          bytes += lstatSync(full).size;
+          files += 1;
+        } catch { /* the file left while counting */ }
+      }
+    }
+  }
+  return { dir: cacheDir, exists, bytes, files };
+}
+
+/**
+ * Remove the AppContainer toolchain cache on demand. The cache is rebuilt on the next sandboxed
+ * command. It waits for a running stage operation and leaves mirrors (`run-*`) untouched.
+ */
+export function clearWindowsSandboxCache({ cacheDir = windowsSandboxCacheDir(), waitMs = 5_000 } = {}) {
+  const held = [];
+  try {
+    for (const name of ['stage-node', 'stage-python']) {
+      const guard = lockPath(name);
+      if (!acquireLock(guard, waitMs)) {
+        return { ok: false, removed: false, busy: true, reason: 'the toolchain cache is being prepared by another process', ...windowsSandboxCacheInfo(cacheDir) };
+      }
+      held.push(guard);
+    }
+    const info = windowsSandboxCacheInfo(cacheDir);
+    if (!info.exists) return { ok: true, removed: false, ...info };
+    try {
+      rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (error) {
+      return { ok: false, removed: false, reason: error?.message ?? 'could not remove the toolchain cache', ...info };
+    }
+    return { ok: true, removed: true, ...info, exists: false };
+  } finally {
+    for (const guard of held.reverse()) releaseLock(guard);
+  }
 }
 
 let probeCache = null;

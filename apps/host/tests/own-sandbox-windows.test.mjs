@@ -13,7 +13,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareSandbox, runSandboxedSync } from '../server/agent/own-sandbox.mjs';
-import { WIN_APP_CONTAINER, windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
+import { WIN_APP_CONTAINER, clearWindowsSandboxCache, windowsAppContainerBackend, windowsSandboxCacheInfo } from '../server/agent/own-win-appcontainer.mjs';
 
 const APP_CONTAINER = { windowsBackend: 'appcontainer' };
 
@@ -75,6 +75,37 @@ const waitGone = async (pid, ms = 15_000) => {
 };
 
 const driveRoot = drive => `${drive}:\\`;
+
+test('own sandbox Windows: AppContainer cache info and clear remove only the toolchain cache and are idempotent', t => {
+  const root = tempDir(t, 'nostroma-appcontainer-cache-test-');
+  const cacheDir = join(root, 'nostroma-win-sandbox-cache');
+  writeFiles(cacheDir, {
+    'node/node.exe': 'node-binary',
+    'node/.nostroma-stage.json': '{"version":"test"}',
+    'python/python.exe': 'python-binary',
+    'python/Lib/site.py': 'site-binary',
+  });
+  writeFiles(root, { 'run-active/keep.txt': 'keep this mirror' });
+
+  const before = windowsSandboxCacheInfo(cacheDir);
+  assert.equal(before.exists, true);
+  assert.equal(before.files, 4);
+  assert.equal(before.bytes, 'node-binary'.length + '{"version":"test"}'.length + 'python-binary'.length + 'site-binary'.length);
+
+  const cleared = clearWindowsSandboxCache({ cacheDir });
+  assert.equal(cleared.ok, true, JSON.stringify(cleared));
+  assert.equal(cleared.removed, true);
+  assert.equal(cleared.files, 4);
+  assert.equal(existsSync(cacheDir), false);
+  assert.equal(readFileSync(join(root, 'run-active', 'keep.txt'), 'utf8'), 'keep this mirror');
+
+  const again = clearWindowsSandboxCache({ cacheDir });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.equal(again.removed, false);
+  assert.equal(again.exists, false);
+  assert.equal(again.bytes, 0);
+  assert.equal(again.files, 0);
+});
 
 test('own sandbox Windows: echo, Node, Python, relative require, node_modules and read-only PowerShell run in the AppContainer', t => {
   if (!requireAppContainer(t)) return;

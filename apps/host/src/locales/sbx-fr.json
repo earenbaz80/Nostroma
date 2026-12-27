@@ -1,0 +1,17 @@
+{
+ "sbx01": "Cache des outils AppContainer",
+ "sbx02": "Copies de Node et de Python utilisées par les commandes isolées sur cet ordinateur. Nostroma les recrée au besoin.",
+ "sbx03": "Vérifier le cache",
+ "sbx04": "Vider le cache",
+ "sbx05": "Garder le cache",
+ "sbx06": "Suppression…",
+ "sbx07": "Pas encore de cache. Il est créé à la première commande isolée.",
+ "sbx08": "{0} Mo dans {1} fichiers",
+ "sbx09": "Vider le cache des outils AppContainer ?",
+ "sbx10": "Cela supprime {0} Mo dans {1} fichiers. Les commandes d’agent en cours doivent d’abord se terminer, et le cache est recréé à la commande isolée suivante. Vos projets, chats et fichiers de modèles ne sont pas modifiés.",
+ "sbx11": "Cache vidé. Il est recréé à la commande isolée suivante.",
+ "sbx12": "Le cache du bac à sable est en cours de préparation. Attendez, puis réessayez.",
+ "sbx13": "Fermez les commandes d’agent en cours, puis réessayez.",
+ "sbx14": "Impossible de vider le cache.",
+ "sbx15": "Impossible de lire le cache."
+}
