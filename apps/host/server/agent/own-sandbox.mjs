@@ -782,7 +782,29 @@ function kernelShellCommand(command, maven = null, gradle = null, uv = null, ven
   return `${warm}${line}`;
 }
 
-function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null, readOnly = false } = {}) {
+const ALL_KERNEL_TOOLCHAINS = Object.freeze({ rust: true, go: true, maven: true, gradle: true, uv: true, poetry: true, pipenv: true });
+
+/**
+ * Linux toolchains a kernel command can use. Commands that may run arbitrary recipes (package
+ * managers, make, package scripts, npx) get every toolchain; direct Node, Python, read-only and
+ * ecosystem checks only probe the ecosystem they invoke, so a plain Node command does not pay
+ * for seven WSL probes.
+ */
+function kernelToolchainsFor(command, { packageScript = false } = {}) {
+  const raw = String(command ?? '').trim();
+  if (packageScript || /^(?:npm|pnpm|yarn|bun|npx|bunx|pnpx|make|gmake)(?:\s|$)/i.test(raw)) return ALL_KERNEL_TOOLCHAINS;
+  return {
+    rust: /^(?:cargo|rustc)(?:\s|$)/i.test(raw),
+    go: /^go(?:\s|$)/i.test(raw),
+    maven: /^(?:mvn|mvnw|\.\/mvnw)(?:\s|$)/i.test(raw),
+    gradle: /^(?:gradle|gradlew|\.\/gradlew)(?:\s|$)/i.test(raw),
+    uv: /^uv(?:\s|$)/i.test(raw),
+    poetry: /^poetry(?:\s|$)/i.test(raw),
+    pipenv: /^pipenv(?:\s|$)/i.test(raw),
+  };
+}
+
+function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null, readOnly = false, packageScript = false } = {}) {
   const backend = kernelSandboxBackend(platform);
   if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
   let kernelCommand = command;
@@ -806,13 +828,14 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
         if (lstatSync(gitPath).isDirectory()) gitDir = toLinuxPath(gitPath, platform);
       } catch { /* no repository metadata to mount */ }
     }
-    const rust = kernelRustToolchain(platform);
-    const go = kernelGoToolchain(platform);
-    const maven = kernelMavenToolchain(platform);
-    const gradle = kernelGradleToolchain(platform);
-    const uv = kernelUvToolchain(platform);
-    const poetry = kernelPoetryToolchain(platform);
-    const pipenv = kernelPipenvToolchain(platform);
+    const needs = kernelToolchainsFor(kernelCommand, { packageScript });
+    const rust = needs.rust ? kernelRustToolchain(platform) : null;
+    const go = needs.go ? kernelGoToolchain(platform) : null;
+    const maven = needs.maven ? kernelMavenToolchain(platform) : null;
+    const gradle = needs.gradle ? kernelGradleToolchain(platform) : null;
+    const uv = needs.uv ? kernelUvToolchain(platform) : null;
+    const poetry = needs.poetry ? kernelPoetryToolchain(platform) : null;
+    const pipenv = needs.pipenv ? kernelPipenvToolchain(platform) : null;
     const rawCommand = String(kernelCommand ?? '').trim();
     const venv = kind === 'shell' && PROJECT_VENV_COMMAND.test(rawCommand) ? projectVenvFor(workspace, platform) : null;
     const secretMaskPath = join(dir, 'secret-mask');
@@ -911,7 +934,14 @@ function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPer
     launchArgs.push(i === evalIndex && arg === '-e' ? '--eval' : arg);
   }
   const testIndex = launchArgs.indexOf('--test');
-  if (testIndex !== -1) launchArgs.splice(testIndex + 1, 0, '--test-isolation=none');
+  // Node 24+ accepts --test-isolation; Node 22 only accepts the experimental spelling. Older
+  // releases have no in-process isolation and keep the default child isolation (which the
+  // permission model already denies), so nothing extra is added there.
+  const isolationArg = testIndex === -1 ? null
+    : process.allowedNodeEnvironmentFlags?.has?.('--test-isolation') ? '--test-isolation=none'
+      : Number.parseInt(String(process.versions?.node ?? '').split('.')[0], 10) >= 22 ? '--experimental-test-isolation=none'
+        : null;
+  if (testIndex !== -1 && isolationArg) launchArgs.splice(testIndex + 1, 0, isolationArg);
   let dir;
   try {
     dir = mkdtempSync(join(tmpdir(), 'nostroma-sandbox-'));
@@ -965,7 +995,7 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
   }
   if (isCanonicalCheckCommand(raw)) {
     if (kernelSandboxBackend(platform).ok) {
-      return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+      return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript });
     }
     // Native Windows/macOS have no bubblewrap. A canonical package check whose script is a
     // direct Node program still runs under the Node permission mirror instead of refusing.
@@ -976,7 +1006,7 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
   if (isReadOnlyShell(raw)) {
     return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true });
   }
-  if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+  if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true });
   return { ok: false, error: SANDBOX_UNSUPPORTED };
 }
 

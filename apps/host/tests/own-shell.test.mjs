@@ -55,7 +55,7 @@ const variants = [
   {
     label: 'POSIX shell', platform: process.platform === 'win32' ? 'linux' : process.platform, tool: 'bash',
     available: () => bashWorks() || (process.platform !== 'win32' && existsSync('/bin/sh')),
-    cwdCommand: process.platform === 'win32' ? 'cygpath -w "$PWD"' : 'pwd',
+    cwdCommand: process.platform === 'win32' ? 'cygpath -w "$PWD"' : 'command pwd',
     envDumpCommand: 'env',
     exitCommand: 'exit 7',
     floodCommand: "node -e 'process.stdout.write(\"x\".repeat(80000))'",

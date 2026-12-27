@@ -280,7 +280,7 @@ test('own verification: node --test and a package-manager check run in the permi
   assert.equal(prepared.ok, true, JSON.stringify(prepared));
   const launchText = prepared.launch.args.join(' ');
   assert.match(launchText, /--permission/);
-  assert.match(launchText, /--test-isolation=none/);
+  assert.match(launchText, /--(?:experimental-)?test-isolation=none/);
   assert.match(launchText, /test[\\/]check\.test\.mjs/);
   assert.equal(prepared.launch.file === 'cmd.exe' || prepared.launch.file === '/bin/sh', false, 'canonical Node checks launch Node directly, not a shell');
   prepared.cleanup();
@@ -308,7 +308,7 @@ test('own sandbox: node --test refuses permission flags, forces in-process isola
   const prepared = prepareSandbox(workspace, { command: 'node --test --test-isolation=process check.test.mjs', platform: 'darwin' });
   assert.equal(prepared.ok, true);
   const launchText = prepared.launch.args.join(' ');
-  assert.match(launchText, /--test-isolation=none/);
+  assert.match(launchText, /--(?:experimental-)?test-isolation=none/);
   assert.equal(launchText.includes('test-isolation=process'), false);
   prepared.cleanup();
 });
