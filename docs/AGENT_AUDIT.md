@@ -21,7 +21,7 @@ Evidencia medida (2026-12-27):
 | Suite completa de tools | `python -m pytest tools/test_*.py -q` | 1775 passed, 75 skipped, 1374 subtests passed en 306.70 s (exit 0); antes del arreglo, `tools/test_qwen4_intake.py` fallaba 3 pruebas de forma determinista. |
 | Documentación | `python tools/check --only docs` | 8 checks passed, 0 failed (9 s, exit 0): enlaces, manifiesto de release, tabla de capacidades, índice de benchmarks y el resto de comprobaciones de docs. |
 
-Estado del árbol: rama `fix/audit-closeout` contra `main` (`1fccf95d`), PR #25 abierto; commit inicial `0b3d863b`.
+Estado del árbol: PR #25 mergeado a `main` el 2026-12-27T09:21:15Z (merge commit `7842d39c`, commit inicial `0b3d863b`); la rama `fix/audit-closeout` quedó borrada y el CI del PR terminó con 24 checks en success.
 
 Fecha de la medición inicial: 2026-12-25. Revisión auditada: `14e456ba` (rama `pr/verified-closeout`).
 La auditoría se hizo sin modificar el repo; las sondas se ejecutaron en una carpeta temporal fuera del proyecto.
