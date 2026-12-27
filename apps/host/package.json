@@ -10,6 +10,7 @@
     "dev:host": "node scripts/dev-host.mjs",
     "build": "vite build",
     "serve": "node server/index.mjs --dist dist",
+    "clear:win-sandbox-cache": "node scripts/clear-win-sandbox-cache.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

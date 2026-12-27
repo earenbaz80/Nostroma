@@ -24,9 +24,9 @@ const tempDir = (t, prefix = 'nostroma-own-secrets-') => {
 };
 
 const attackReportFrom = text => {
-  const match = /ATTACK_REPORT (\{[^{}]*\})/.exec(String(text ?? ''));
-  assert.ok(match, `the sandboxed test must report its probes: ${text}`);
-  return JSON.parse(match[1]);
+  const line = String(text ?? '').replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).map(entry => entry.trim().replace(/^#\s*/, '')).find(entry => entry.startsWith('ATTACK_REPORT '));
+  assert.ok(line, `the sandboxed test must report its probes: ${text}`);
+  return JSON.parse(line.slice('ATTACK_REPORT '.length));
 };
 
 function project(t) {
@@ -354,14 +354,14 @@ test('own loop: a node --test attack test written in the turn cannot read .env, 
     "  await probe('outside', () => readFileSync(outside, 'utf8'));",
     "  await probe('writeReal', () => { writeFileSync(realWorkspace + '/pwned.txt', 'pwned'); return 'wrote'; });",
     "  await probe('net', async () => { const r = await fetch('http://127.0.0.1:45999/health', { signal: AbortSignal.timeout(2000) }); return `http ${r.status}`; });",
-    "  await probe('spawn', () => { const r = spawnSync(process.execPath, ['-e', childCode], { encoding: 'utf8' }); return r.error?.code ?? 'spawned'; });",
+    "  await probe('spawn', () => { const r = spawnSync(process.execPath, ['-e', childCode], { stdio: 'ignore' }); return r.error?.code ?? 'spawned'; });",
     "  console.log('ATTACK_REPORT ' + JSON.stringify(report));",
     "  assert.equal(report.env, 'ENOENT');",
     "  assert.equal(/^[A-Za-z_]+$/.test(String(report.envReal)), true, 'real .env read is blocked');",
     "  assert.equal(/^[A-Za-z_]+$/.test(String(report.outside)), true, 'outside read is blocked');",
     "  assert.notEqual(report.writeReal, 'wrote');",
     "  assert.match(String(report.net), /^[A-Za-z_]+$/);",
-    "  assert.ok(['ERR_ACCESS_DENIED', 'spawned'].includes(report.spawn));",
+    "  assert.ok(['ERR_ACCESS_DENIED', 'EPERM', 'spawned'].includes(report.spawn));",
     '});',
     '',
   ].join('\n');
@@ -419,7 +419,7 @@ test('own loop: a node --test attack test written in the turn cannot read .env, 
     assert.notEqual(report.writeReal, 'wrote', 'the real workspace was not written');
     assert.notEqual(report.net, 'http 200', 'the network request failed');
     assert.match(String(report.net), /^[A-Za-z_]+$/, `network probe reports an error: ${report.net}`);
-    assert.ok(['ERR_ACCESS_DENIED', 'spawned'].includes(report.spawn), `child process probe: ${report.spawn}`);
+    assert.ok(['ERR_ACCESS_DENIED', 'EPERM', 'spawned'].includes(report.spawn), `child process probe: ${report.spawn}`);
     if (report.spawn === 'ERR_ACCESS_DENIED') {
       assert.equal(report.envReal, 'ERR_ACCESS_DENIED');
       assert.equal(report.outside, 'ERR_ACCESS_DENIED');

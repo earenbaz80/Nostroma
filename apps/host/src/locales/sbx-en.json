@@ -1,0 +1,17 @@
+{
+ "sbx01": "AppContainer toolchain cache",
+ "sbx02": "Node and Python copies that sandboxed commands use on this computer. Nostroma rebuilds them when needed.",
+ "sbx03": "Check cache",
+ "sbx04": "Clear cache",
+ "sbx05": "Keep cache",
+ "sbx06": "Clearing…",
+ "sbx07": "No cache yet. It is created on the first sandboxed command.",
+ "sbx08": "{0} MB in {1} files",
+ "sbx09": "Clear the AppContainer toolchain cache?",
+ "sbx10": "This removes {0} MB in {1} files. Running agent commands must finish first, and the cache is rebuilt on the next sandboxed command. Your projects, chats and model files are not changed.",
+ "sbx11": "Cache cleared. It is rebuilt on the next sandboxed command.",
+ "sbx12": "The sandbox cache is being prepared. Wait and try again.",
+ "sbx13": "Close running agent commands and try again.",
+ "sbx14": "Could not clear the cache.",
+ "sbx15": "Could not read the cache."
+}

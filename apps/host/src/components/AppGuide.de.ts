@@ -535,6 +535,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Speicher',
         text: 'Wo Modelle, Chats und heruntergeladene Dateien liegen, wie viel Platz sie brauchen und wie du sie in einen anderen Ordner oder auf ein anderes Laufwerk verschiebst. Verzeichnis ändern öffnet das Feld Verzeichnispfad, und Ordner auswählen öffnet den Ordnerdialog des Systems, um ihn zu wählen. Verschieben kopiert zuerst und schaltet um, wenn die Kopie vollständig ist. Unter jedem Namen in der Liste Heruntergeladene Modelle steht die genaue Modell-ID, wie auf der Seite Modelle.',
       },
+      'AppContainer toolchain cache': {
+        name: 'AppContainer-Toolchain-Cache',
+        text: 'Unter Windows zeigt dieser Teil von Speicher die Kopien von Node und Python, die isolierte Befehle nutzen, mit Größe und Dateianzahl. Cache prüfen liest den Cache erneut. Cache leeren fragt nach einer Bestätigung und löscht dann die Kopien; laufende Agent-Befehle müssen zuerst enden, und der nächste isolierte Befehl erstellt den Cache neu. Projekte, Chats und Modelldateien bleiben unverändert.',
+      },
       Engine: {
         name: 'Engine',
         text: 'Die installierten Engines, ihre Backends und die Engine-Update-Prüfung. Die Installation für eine andere Grafikkarte oder eine Neuinstallation nach einem Treiberwechsel passiert hier.',

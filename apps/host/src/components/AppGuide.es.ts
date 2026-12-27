@@ -540,6 +540,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Almacenamiento',
         text: 'Dónde viven los modelos, los chats y los archivos descargados, cuánto espacio ocupan y cómo moverlos a otra carpeta o unidad. Cambiar directorio abre el campo Ruta del directorio y Elegir carpeta abre la ventana de carpetas del sistema para elegirla. Al mover, primero copia y cambia cuando la copia está completa. Bajo cada nombre de la lista de modelos descargados está su ID exacto del modelo, como en Modelos.',
       },
+      'AppContainer toolchain cache': {
+        name: 'Caché de toolchains de AppContainer',
+        text: 'En Windows, esta parte de Almacenamiento muestra las copias de Node y Python que usan los comandos aislados, con su tamaño y cantidad de archivos. Comprobar caché vuelve a leer el caché. Borrar caché pide confirmación y luego elimina las copias; los comandos del agente en curso deben terminar primero, y el siguiente comando aislado reconstruye el caché. Los proyectos, chats y archivos de modelos no se cambian.',
+      },
       Engine: {
         name: 'Motor',
         text: 'Los motores instalados, sus backends y la comprobación de actualizaciones del motor. Aquí se instala para otra tarjeta gráfica o se reinstala tras cambiar de controlador.',

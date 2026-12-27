@@ -1,0 +1,17 @@
+{
+ "sbx01": "Caché de toolchains de AppContainer",
+ "sbx02": "Copias de Node y Python que usan los comandos aislados en esta computadora. Nostroma las vuelve a crear cuando hace falta.",
+ "sbx03": "Comprobar caché",
+ "sbx04": "Borrar caché",
+ "sbx05": "Conservar caché",
+ "sbx06": "Borrando…",
+ "sbx07": "Aún no hay caché. Se crea con el primer comando aislado.",
+ "sbx08": "{0} MB en {1} archivos",
+ "sbx09": "¿Borrar el caché de toolchains de AppContainer?",
+ "sbx10": "Esto borra {0} MB en {1} archivos. Los comandos del agente en curso deben terminar primero, y el caché se vuelve a crear con el siguiente comando aislado. Tus proyectos, chats y archivos de modelos no cambian.",
+ "sbx11": "Caché borrado. Se vuelve a crear con el siguiente comando aislado.",
+ "sbx12": "El caché del sandbox se está preparando. Espera y vuelve a intentarlo.",
+ "sbx13": "Cierra los comandos del agente en ejecución y vuelve a intentarlo.",
+ "sbx14": "No se pudo borrar el caché.",
+ "sbx15": "No se pudo leer el caché."
+}

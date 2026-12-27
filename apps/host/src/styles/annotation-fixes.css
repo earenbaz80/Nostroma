@@ -464,6 +464,7 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .storage-directory__pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .storage-directory__pick .ns-input { flex: 1 1 220px; width: auto; }
 .storage-directory__notice { display: flex; align-items: flex-start; gap: 8px; color: var(--ns-ink-soft); }
+.storage-cache__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 560px) {
   .key-input { flex-wrap: wrap; }
   .key-input .ns-input { flex-basis: 100%; }

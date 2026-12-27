@@ -112,7 +112,7 @@ for (const variant of variants) {
     const cwd = await call({ command: variant.cwdCommand });
     assert.equal(cwd.ok, true, JSON.stringify(cwd));
     assert.equal(cwd.exitCode, 0);
-    assert.equal(realpathSync(resolve(cwd.output.trim())), realpathSync(workspace));
+    assert.equal(realpathSync.native(resolve(cwd.output.trim())).toLowerCase(), realpathSync.native(workspace).toLowerCase());
 
     const envDump = await call({ command: variant.envDumpCommand });
     assert.equal(envDump.ok, true);

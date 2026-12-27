@@ -273,6 +273,13 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
       if (prepared.backend) {
         const prefix = workspaceForward.endsWith('/') ? workspaceForward : `${workspaceForward}/`;
         text = text.split('/workspace/').join(prefix);
+        const cwdForward = String(prepared.cwd ?? '').split(String.fromCharCode(92)).join('/');
+        if (/^[A-Za-z]:\/$/.test(cwdForward)) {
+          // Native Windows AppContainer runs from a subst drive root (Q:\\). Map stack frames
+          // and error paths back to the real workspace so failure lines stay bounded to it.
+          text = text.split(cwdForward).join(prefix);
+          text = text.split(cwdForward.slice(0, 2) + String.fromCharCode(92)).join(prefix);
+        }
       }
       if (truncated) text = `${text.slice(0, Math.max(0, OUTPUT_LIMIT - TRUNCATION_MARKER.length))}${TRUNCATION_MARKER}`;
       resolve({

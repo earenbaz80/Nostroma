@@ -15,10 +15,12 @@
  * translated to Linux commands for bash inside the sandbox; a cmdlet or parameter without a
  * translation fails closed with powershell_unsupported and a clear reason. Look commands mount
  * the workspace .git read-only so git status/log/diff still work; without a kernel sandbox they
- * fail closed with sandbox_unsupported. Direct Node scripts and
- * canonical package checks whose script is a direct Node
- * program use Node's permission model as a portable fallback when no Linux Node runtime is
- * available inside the kernel sandbox (including native Windows and macOS). Node releases before
+ * fail closed with sandbox_unsupported. On native Windows without WSL2 + bubblewrap, supported
+ * commands run in a native AppContainer backend when it is available (WSL2 stays preferred when
+ * present; NOSTROMA_SANDBOX_BACKEND=appcontainer or windowsBackend: 'appcontainer' selects it
+ * explicitly). On macOS, and on native Windows when AppContainer is unavailable, direct Node
+ * scripts and canonical package checks whose script is a direct Node program use Node's
+ * permission model as a portable fallback when no Linux Node runtime is available. Node releases before
  * v25 do not gate network access with --permission (--allow-net arrived in v25), so the Node
  * permission fallback fails closed with sandbox_unsupported for every direct Node command and
  * canonical Node package check on those releases instead of running without network isolation.
@@ -55,6 +57,7 @@ import { cleanEnvironment } from './safe-env.mjs';
 import { classifyVerificationCommand } from './own-verification-evidence.mjs';
 import { isReadOnlyShell } from './gate-policy.mjs';
 import { translateReadOnlyPowerShell } from './own-readonly-powershell.mjs';
+import { WIN_APP_CONTAINER, WINDOWS_BACKEND_ENV, prepareWindowsAppContainer, windowsAppContainerBackend, windowsSandboxRoot } from './own-win-appcontainer.mjs';
 
 export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
 export const POWERSHELL_UNSUPPORTED = 'powershell_unsupported';
@@ -69,6 +72,7 @@ export function nodePermissionGatesNetwork(flags = process.allowedNodeEnvironmen
   try { return Boolean(flags && typeof flags.has === 'function' && flags.has('--allow-net')); } catch { return false; }
 }
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+const NATIVE_TIMEOUT_GRACE_MS = 5_000;
 const UNSUPPORTED_ECOSYSTEM = /^(?:mvn|gradle|gradlew)\b/i;
 const RUNNER_COMMAND = /^(uv|poetry|pipenv)\s+run\b/i;
 const PROJECT_VENV_COMMAND = /^\s*(?:poetry|pipenv)\s+run(?=\s|$)/i;
@@ -591,7 +595,7 @@ function realNodePath() {
   try { return realpathSync(process.execPath); } catch { return process.execPath; }
 }
 
-function copyMirror(workspace, mirror) {
+function copyMirror(workspace, mirror, { includeNodeModules = false } = {}) {
   const root = resolve(workspace);
   cpSync(root, mirror, {
     recursive: true,
@@ -601,8 +605,9 @@ function copyMirror(workspace, mirror) {
       const rel = resolve(source).slice(root.length).replace(/^[\\/]+/, '').replace(/\\/g, '/');
       if (!rel) return true;
       const parts = rel.split('/');
-      if (parts.some(part => part === '.git' || part === 'node_modules')) return false;
-      if (parts.length === 1 && SKIP_TOP.has(parts[0])) return false;
+      if (parts.some(part => part === '.git')) return false;
+      if (!includeNodeModules && parts.includes('node_modules')) return false;
+      if (parts.length === 1 && SKIP_TOP.has(parts[0]) && !(includeNodeModules && parts[0] === 'node_modules')) return false;
       if (isSecretPath(rel)) return false;
       try {
         const stat = lstatSync(source);
@@ -865,11 +870,62 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
   }
 }
 
-function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform } = {}) {
+function nativeWindowsRequested(platform, windowsBackend) {
+  if (platform !== 'win32') return false;
+  if (windowsBackend === 'appcontainer' || process.env[WINDOWS_BACKEND_ENV] === 'appcontainer') return true;
+  if (!windowsAppContainerBackend(platform).ok) return false;
+  return !kernelSandboxBackend(platform).ok;
+}
+
+/**
+ * Native Windows AppContainer sandbox: used on win32 when WSL2 + bubblewrap is unavailable (or
+ * selected explicitly). Same disposable mirror and policy as the kernel sandbox, with a staged
+ * read-only Node/Python toolchain and a Job Object for the tree.
+ */
+function prepareNativeWindowsSandbox(root, { command, env = process.env, platform = 'win32', readOnly = false, packageScript = false, timeoutMs = 0 }) {
+  const backend = windowsAppContainerBackend(platform);
+  if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  let dir;
+  try {
+    dir = mkdtempSync(join(windowsSandboxRoot(), 'run-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    // The container cannot traverse arbitrary host ancestors, so a link to the real
+    // node_modules breaks Node's realpathSync. Copy it into the disposable mirror for Node and
+    // package-script runs instead; secrets and .git are still filtered out.
+    const includeNodeModules = !readOnly && (isNodeCommand(command) || isCanonicalCheckCommand(command) || packageScript);
+    copyMirror(root, mirror, { includeNodeModules });
+    const prepared = prepareWindowsAppContainer({ dir, mirror, workspace: root, command, env, readOnly, timeoutMs });
+    if (!prepared.ok) {
+      try { prepared.undo?.(); } catch { /* none */ }
+      removeSandboxDir(dir);
+      return prepared;
+    }
+    const baseCleanup = cleanupFor(dir);
+    const cleanup = () => {
+      try { prepared.undo?.(); } catch { /* keep cleaning the folder */ }
+      const removed = baseCleanup();
+      if (removed) { try { prepared.undo?.(); } catch { /* retry a failed unmount after the folder is gone */ } }
+      return removed;
+    };
+    return {
+      ok: true, dir, mirror, cwd: prepared.cwd ?? mirror, env: prepared.env, cleanup, launch: prepared.launch,
+      backend: WIN_APP_CONTAINER, kernel: '',
+    };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform, windowsBackend = null, timeoutMs = 0 } = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { ok: false, error: 'no_workspace' };
   const invocation = pythonInvocation(command);
   if (!invocation) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  if (nativeWindowsRequested(platform, windowsBackend)) {
+    return prepareNativeWindowsSandbox(root, { command, env, platform, timeoutMs });
+  }
   return prepareKernelSandbox(root, { command, env, platform, kind: 'python', invocation });
 }
 
@@ -980,46 +1036,53 @@ function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPer
  * Prepare a disposable mirror and the command to run inside it.
  * @returns {{ok:true, dir:string, mirror:string, cwd:string, env:NodeJS.ProcessEnv, cleanup:()=>boolean, launch:{file:string,args:string[]}}} | {ok:false, error:string}
  */
-export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false, networkPermission = nodePermissionGatesNetwork() } = {}) {
+export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false, networkPermission = nodePermissionGatesNetwork(), windowsBackend = null, timeoutMs = 0 } = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { ok: false, error: 'no_workspace' };
   const raw = String(command ?? '').trim();
   if (!raw) return { ok: false, error: SANDBOX_UNSUPPORTED };
   if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
-  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform });
+  const nativeWin = nativeWindowsRequested(platform, windowsBackend);
+  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform, windowsBackend, timeoutMs });
   if (isNodeCommand(raw)) {
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, timeoutMs });
     if (kernelNodeAvailable(platform) && kernelSandboxBackend(platform).ok) {
       return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
     }
     return prepareNodePermissionSandbox(root, raw, { env, networkPermission });
   }
   if (isCanonicalCheckCommand(raw)) {
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript, timeoutMs });
     if (kernelSandboxBackend(platform).ok) {
       return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript });
     }
-    // Native Windows/macOS have no bubblewrap. A canonical package check whose script is a
+    // Native Windows without AppContainer and macOS have no bubblewrap. A canonical package check whose script is a
     // direct Node program still runs under the Node permission mirror instead of refusing.
     const script = packageScript ? null : resolveNodePackageScript(root, raw);
     if (script) return prepareNodePermissionSandbox(root, script, { env, networkPermission });
     return { ok: false, error: SANDBOX_UNSUPPORTED };
   }
   if (isReadOnlyShell(raw)) {
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, readOnly: true, timeoutMs });
     return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true });
   }
-  if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true });
+  if (packageScript) {
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript: true, timeoutMs });
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true });
+  }
   return { ok: false, error: SANDBOX_UNSUPPORTED };
 }
 
 /** Run a short Node command in a fresh sandbox and collect its result. Used by tests and probes. */
-export function runSandboxedSync(workspace, command, { timeoutMs = 30_000, env = process.env, platform = process.platform, networkPermission } = {}) {
-  const prepared = prepareSandbox(workspace, { command, env, platform, networkPermission });
+export function runSandboxedSync(workspace, command, { timeoutMs = 30_000, env = process.env, platform = process.platform, networkPermission, windowsBackend = null } = {}) {
+  const prepared = prepareSandbox(workspace, { command, env, platform, networkPermission, timeoutMs, windowsBackend });
   if (!prepared.ok) return { ok: false, error: prepared.error, exitCode: null, output: '' };
   try {
     const result = spawnSync(prepared.launch.file, prepared.launch.args, {
       cwd: prepared.cwd,
       env: prepared.env,
       encoding: 'utf8',
-      timeout: timeoutMs,
+      timeout: prepared.backend === WIN_APP_CONTAINER ? timeoutMs + NATIVE_TIMEOUT_GRACE_MS : timeoutMs,
       windowsHide: true,
       shell: false,
     });
