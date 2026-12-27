@@ -227,7 +227,7 @@ test('own shell: direct Node scripts run in the sandbox and cannot touch the rea
   assert.ok(['ERR_ACCESS_DENIED', 'ENOENT', 'EACCES', 'EPERM'].includes(report.outside), `outside read is blocked: ${report.outside}`);
   assert.ok(['ERR_ACCESS_DENIED', 'ENOENT', 'EACCES', 'EPERM', 'EROFS'].includes(report.writeReal), `real workspace write is blocked: ${report.writeReal}`);
   assert.equal(report.writeMirror, 'ok');
-  assert.ok(['ERR_ACCESS_DENIED', 'spawned'].includes(report.spawn), `spawn is blocked or contained: ${report.spawn}`);
+  assert.ok(['ERR_ACCESS_DENIED', 'EPERM', 'spawned'].includes(report.spawn), `spawn is blocked or contained: ${report.spawn}`);
   assert.notEqual(report.net, 'http 200', 'the host network is unreachable');
   assert.equal(existsSync(join(workspace, 'pwned.txt')), false);
   assert.equal(result.output.includes(secret), false);

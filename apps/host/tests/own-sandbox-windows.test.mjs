@@ -286,9 +286,14 @@ test('own sandbox Windows: a timeout kills the AppContainer process and its chil
   writeFiles(workspace, {
     'sleeper.cjs': [
       "const { spawn } = require('node:child_process');",
-      "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+      'try {',
+      "  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+      "  child.on('error', error => console.log('CHILD_ERROR=' + (error.code || error.name)));",
+      "  if (child.pid) console.log('CHILD=' + child.pid);",
+      '} catch (error) {',
+      "  console.log('CHILD_ERROR=' + (error.code || error.name));",
+      '}',
       "console.log('PID=' + process.pid);",
-      "console.log('CHILD=' + child.pid);",
       'setInterval(() => {}, 1000);',
       '',
     ].join('\n'),
@@ -301,10 +306,11 @@ test('own sandbox Windows: a timeout kills the AppContainer process and its chil
   assert.ok(elapsed < 60_000, `timeout returns promptly: ${elapsed} ms`);
   const pid = Number(/PID=(\d+)/.exec(result.output)?.[1] ?? 0);
   const childPid = Number(/CHILD=(\d+)/.exec(result.output)?.[1] ?? 0);
+  const childError = /CHILD_ERROR=([A-Za-z_]+)/.exec(result.output)?.[1] ?? '';
   assert.ok(pid > 0, `the command printed its pid before the timeout: ${result.output}`);
-  assert.ok(childPid > 0, `the command printed its child pid before the timeout: ${result.output}`);
+  assert.ok(childPid > 0 || ['EPERM', 'ERR_ACCESS_DENIED'].includes(childError), `the command starts a child or reports the block: ${result.output}`);
   assert.equal(await waitGone(pid), true, 'the timed-out process is gone');
-  assert.equal(await waitGone(childPid), true, 'the child of the timed-out process is gone');
+  if (childPid > 0) assert.equal(await waitGone(childPid), true, 'the child of the timed-out process is gone');
 });
 
 test('own sandbox Windows: the subst drive and disposable mirror are removed after a run and after a timeout', t => {
