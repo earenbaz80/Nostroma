@@ -1,15 +1,22 @@
 /**
- * Disposable-mirror sandbox for project checks and direct Node/Python scripts on the own runtime.
+ * Disposable-mirror sandbox for project checks, shell look commands and direct Node/Python scripts
+ * on the own runtime.
  *
  * Each run gets a temporary mirror of the chat workspace without secret files, .git or
- * node_modules. Python scripts (including `python -c`), Make targets, canonical shell checks and
- * direct Node scripts run inside a real kernel sandbox built with bubblewrap: on Linux directly,
+ * node_modules. Python scripts (including `python -c`), Make targets, canonical shell checks,
+ * read-only look commands (ls, cat, grep, git status, ...) and direct Node scripts run inside a
+ * real kernel sandbox built with bubblewrap: on Linux directly,
  * and on Windows through WSL2 + bubblewrap. Bubblewrap creates new user, mount, PID, network, IPC
  * and UTS namespaces, drops all capabilities, mounts a minimal read-only root with only /workspace
  * (the mirror) writable and a private ephemeral /tmp, and exits with its parent. The real workspace,
  * its .env files and the host network and process list are not mounted or visible, so a check
  * cannot read secrets, write outside the mirror, open a network connection or see/signal host
- * processes. Direct Node scripts and canonical package checks whose script is a direct Node
+ * processes. Read-only PowerShell cmdlets and aliases (Get-ChildItem, Get-Content, ...) are
+ * translated to Linux commands for bash inside the sandbox; a cmdlet or parameter without a
+ * translation fails closed with powershell_unsupported and a clear reason. Look commands mount
+ * the workspace .git read-only so git status/log/diff still work; without a kernel sandbox they
+ * fail closed with sandbox_unsupported. Direct Node scripts and
+ * canonical package checks whose script is a direct Node
  * program use Node's permission model as a portable fallback when no Linux Node runtime is
  * available inside the kernel sandbox (including native Windows and macOS). Node releases before
  * v25 do not gate network access with --permission (--allow-net arrived in v25), so the Node
@@ -46,8 +53,11 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { isSecretPath } from './secret-paths.mjs';
 import { cleanEnvironment } from './safe-env.mjs';
 import { classifyVerificationCommand } from './own-verification-evidence.mjs';
+import { isReadOnlyShell } from './gate-policy.mjs';
+import { translateReadOnlyPowerShell } from './own-readonly-powershell.mjs';
 
 export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
+export const POWERSHELL_UNSUPPORTED = 'powershell_unsupported';
 const SKIP_TOP = new Set(['.git', 'node_modules', '.venv']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 // Any Node option that grants permissions (or turns the permission model into audit-only mode)
@@ -162,7 +172,7 @@ export function isCanonicalCheckCommand(command, platform = process.platform) {
 
 /** True for a direct command that can run inside one of the supported sandboxes. */
 export function isSandboxedCommand(command, platform = process.platform) {
-  return isNodeCommand(command) || isPythonCommand(command) || isCanonicalCheckCommand(command, platform);
+  return isNodeCommand(command) || isPythonCommand(command) || isCanonicalCheckCommand(command, platform) || isReadOnlyShell(command);
 }
 
 /** First shell-like word of a command, lowercased, quoted parts kept simple. */
@@ -528,7 +538,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -550,6 +560,9 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go
     '--tmpfs', '/tmp',
     '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
+  // Read-only look commands (git status, git log, git diff) need repository metadata.
+  // Mount .git read-only; the mirror still hides secrets and is the only writable tree.
+  if (gitDir) args.push('--ro-bind', gitDir, '/workspace/.git');
   const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle) || (uv?.ok && uv.cache) || Boolean(venv?.linux);
   if (toolchainDir) args.push('--dir', '/toolchain');
   if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
@@ -769,9 +782,15 @@ function kernelShellCommand(command, maven = null, gradle = null, uv = null, ven
   return `${warm}${line}`;
 }
 
-function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null } = {}) {
+function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null, readOnly = false } = {}) {
   const backend = kernelSandboxBackend(platform);
   if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  let kernelCommand = command;
+  if (readOnly && kind === 'shell') {
+    const translated = translateReadOnlyPowerShell(command, { platform, workspace });
+    if (!translated.ok) return { ok: false, error: POWERSHELL_UNSUPPORTED, reason: translated.reason };
+    kernelCommand = translated.command;
+  }
   let dir;
   try {
     dir = mkdtempSync(join(tmpdir(), 'nostroma-kernel-sandbox-'));
@@ -780,6 +799,13 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     copyMirror(workspace, mirror);
     const nodeModulesPath = join(resolve(workspace), 'node_modules');
     const nodeModules = existsSync(nodeModulesPath) ? nodeModulesPath : null;
+    let gitDir = null;
+    if (readOnly) {
+      try {
+        const gitPath = join(resolve(workspace), '.git');
+        if (lstatSync(gitPath).isDirectory()) gitDir = toLinuxPath(gitPath, platform);
+      } catch { /* no repository metadata to mount */ }
+    }
     const rust = kernelRustToolchain(platform);
     const go = kernelGoToolchain(platform);
     const maven = kernelMavenToolchain(platform);
@@ -787,7 +813,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const uv = kernelUvToolchain(platform);
     const poetry = kernelPoetryToolchain(platform);
     const pipenv = kernelPipenvToolchain(platform);
-    const rawCommand = String(command ?? '').trim();
+    const rawCommand = String(kernelCommand ?? '').trim();
     const venv = kind === 'shell' && PROJECT_VENV_COMMAND.test(rawCommand) ? projectVenvFor(workspace, platform) : null;
     const secretMaskPath = join(dir, 'secret-mask');
     writeFileSync(secretMaskPath, '');
@@ -797,8 +823,8 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
         : invocation.mode === 'code'
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
-      : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle, uv, venv, pipenv)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform) });
+      : ['/bin/bash', '-lc', kernelShellCommand(kernelCommand, maven, gradle, uv, venv, pipenv)];
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, gitDir, inner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform) });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };
@@ -946,6 +972,9 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
     const script = packageScript ? null : resolveNodePackageScript(root, raw);
     if (script) return prepareNodePermissionSandbox(root, script, { env, networkPermission });
     return { ok: false, error: SANDBOX_UNSUPPORTED };
+  }
+  if (isReadOnlyShell(raw)) {
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true });
   }
   if (packageScript) return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
   return { ok: false, error: SANDBOX_UNSUPPORTED };

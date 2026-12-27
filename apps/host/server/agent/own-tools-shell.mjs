@@ -4,13 +4,16 @@
  * The tool name follows the configured platform: `pwsh` on Windows (powershell.exe with
  * -NoProfile -NonInteractive) and `bash` elsewhere (bash -lc when present, else /bin/sh -c). The
  * command always runs in the chat workspace, with the cleaned allow-list environment from
- * safe-env.mjs. Direct Node scripts, direct Python scripts (including `python -c`), Make targets
- * and canonical project checks run in the real kernel sandbox (bubblewrap on Linux, WSL2 +
- * bubblewrap on Windows) when available; direct Node scripts use Node's permission sandbox as a
- * fallback when no Linux Node runtime is available. Unsupported ecosystems (uv/poetry/pipenv run
+ * safe-env.mjs. Direct Node scripts, direct Python scripts (including `python -c`), Make targets,
+ * canonical project checks and read-only look commands run in the real kernel sandbox (bubblewrap
+ * on Linux, WSL2 + bubblewrap on Windows) when available; direct Node scripts use Node's permission
+ * sandbox as a fallback when no Linux Node runtime is available. Read-only look commands without a
+ * kernel backend fail closed with sandbox_unsupported; read-only PowerShell cmdlets and aliases
+ * are translated to Linux commands for bash inside the kernel, and a cmdlet or parameter without
+ * a translation fails closed with powershell_unsupported and a clear message. Unsupported ecosystems (uv/poetry/pipenv run
  * without the runner installed under /usr on Linux, or Go, Rust, Maven or Gradle without a Linux
- * toolchain) fail closed with sandbox_unsupported. Other
- * shell commands are governed by the workspace shell policy. Foreground output is capped;
+ * toolchain) fail closed with sandbox_unsupported. Other shell commands are governed by the
+ * workspace shell policy. Foreground output is capped;
  * a timeout or an abort signal kills the whole
  * child tree, and a timed-out foreground command never moves to a background job. A background
  * command returns a job id immediately, streams stdout and stderr into the job registry, has no
@@ -20,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import { shellEnvironment } from './safe-env.mjs';
 import { secretShellReference } from './secret-paths.mjs';
-import { prepareSandbox, isSandboxedCommand, isUnsupportedEcosystemCommand, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
+import { prepareSandbox, isSandboxedCommand, isUnsupportedEcosystemCommand, SANDBOX_UNSUPPORTED, POWERSHELL_UNSUPPORTED } from './own-sandbox.mjs';
 import { killTree, watchProcess } from './own-process.mjs';
 
 export const SHELL_OUTPUT_LIMIT = 64_000;
@@ -134,10 +137,13 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   if (sandboxCommand) {
     sandbox = prepareSandbox(workspace.cwd, { command, env: clean, platform });
     if (!sandbox.ok) {
-      const code = sandbox.error === SANDBOX_UNSUPPORTED ? SANDBOX_UNSUPPORTED : 'sandbox_failed';
+      const code = sandbox.error === SANDBOX_UNSUPPORTED ? SANDBOX_UNSUPPORTED : sandbox.error === POWERSHELL_UNSUPPORTED ? POWERSHELL_UNSUPPORTED : 'sandbox_failed';
+      const message = sandbox.error === POWERSHELL_UNSUPPORTED
+        ? sandbox.reason
+        : `The command could not start in the sandbox (${sandbox.error}). Nothing ran.`;
       return {
         ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
-        error: { code, message: `The command could not start in the sandbox (${sandbox.error}). Nothing ran.` },
+        error: { code, message },
       };
     }
   }

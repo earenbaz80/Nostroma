@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { kernelSandboxBackend, nodePermissionGatesNetwork, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { isSandboxedCommand, kernelSandboxBackend, nodePermissionGatesNetwork, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { translateReadOnlyPowerShell } from '../server/agent/own-readonly-powershell.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
@@ -382,6 +383,119 @@ test('own sandbox: macOS and native Windows run direct Node through the permissi
     const kernelOnly = prepareSandbox(workspace, { command: 'npm test', platform });
     assert.equal(kernelOnly.ok, false, `${platform}: a non-Node canonical check needs the kernel sandbox`);
     assert.equal(kernelOnly.error, SANDBOX_UNSUPPORTED);
+  }
+});
+
+test('own sandbox: read-only shell commands require the kernel sandbox and fail closed without it', t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  writeFiles(workspace, { 'notes.txt': 'hello\n' });
+  assert.equal(isSandboxedCommand('ls -la'), true);
+  assert.equal(isSandboxedCommand('cat notes.txt'), true);
+  assert.equal(isSandboxedCommand('git status --short'), true);
+  assert.equal(isSandboxedCommand('Get-ChildItem'), true);
+  const platforms = kernelSandboxBackend('win32').ok ? ['darwin'] : ['darwin', 'win32'];
+  for (const platform of platforms) {
+    for (const command of ['ls -la', 'cat notes.txt', 'git status --short', 'Get-ChildItem']) {
+      const prepared = prepareSandbox(workspace, { command, platform });
+      assert.equal(prepared.ok, false, `${platform}: ${command}`);
+      assert.equal(prepared.error, SANDBOX_UNSUPPORTED, `${platform}: ${command}`);
+      const run = runSandboxedSync(workspace, command, { platform });
+      assert.equal(run.ok, false, `${platform}: ${command}`);
+      assert.equal(run.error, SANDBOX_UNSUPPORTED, `${platform}: ${command}`);
+      assert.equal(run.exitCode, null, `${platform}: ${command}`);
+      assert.equal(run.output, '', `${platform}: ${command}`);
+    }
+  }
+});
+
+test('own sandbox: read-only PowerShell cmdlets translate to Linux commands and unsupported ones fail clearly', t => {
+  const translate = (command, options = {}) => translateReadOnlyPowerShell(command, { platform: 'win32', ...options });
+  assert.deepEqual(translate('Get-ChildItem'), { ok: true, command: 'ls', translated: true });
+  assert.deepEqual(translate('Get-ChildItem -Recurse src | Select-Object -First 5'), { ok: true, command: "ls -R -- 'src' | head -n 5", translated: true });
+  assert.deepEqual(translate('Get-ChildItem -Name -Force'), { ok: true, command: 'ls -A -1', translated: true });
+  assert.deepEqual(translate('Get-ChildItem -Path src -LiteralPath notes.txt'), { ok: true, command: "ls -- 'src' 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Get-ChildItem -Path:src'), { ok: true, command: "ls -- 'src'", translated: true });
+  assert.deepEqual(translate('gci notes.txt'), { ok: true, command: "ls -- 'notes.txt'", translated: true });
+  assert.deepEqual(translate('ls -Recurse src'), { ok: true, command: "ls -R -- 'src'", translated: true });
+  assert.deepEqual(translate('ls -la -Force'), { ok: true, command: 'ls -la -A', translated: true }, 'POSIX flags pass through with PowerShell parameters');
+  assert.deepEqual(translate('dir -Name'), { ok: true, command: 'ls -1', translated: true });
+  for (const common of ['-ErrorAction SilentlyContinue', '-EA SilentlyContinue', '-WarningAction SilentlyContinue', '-WA SilentlyContinue', '-InformationAction SilentlyContinue', '-IA SilentlyContinue', '-Verbose', '-VB']) {
+    assert.deepEqual(translate(`Get-ChildItem ${common} notes.txt`), { ok: true, command: "ls -- 'notes.txt'", translated: true }, common);
+  }
+  assert.deepEqual(translate('Get-Content notes.txt'), { ok: true, command: "cat -- 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Get-Content -Path notes.txt'), { ok: true, command: "cat -- 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Get-Content -LiteralPath notes.txt'), { ok: true, command: "cat -- 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Get-Content -TotalCount 2 notes.txt'), { ok: true, command: "cat -- 'notes.txt' | head -n 2", translated: true });
+  assert.deepEqual(translate('Get-Content -Head 2 notes.txt'), { ok: true, command: "cat -- 'notes.txt' | head -n 2", translated: true });
+  assert.deepEqual(translate('Get-Content -Tail 1 notes.txt'), { ok: true, command: "cat -- 'notes.txt' | tail -n 1", translated: true });
+  assert.deepEqual(translate('gc -Raw notes.txt'), { ok: true, command: "cat -- 'notes.txt'", translated: true });
+  for (const encoding of ['utf8', 'utf-8', 'ascii']) {
+    assert.deepEqual(translate(`Get-Content -Encoding ${encoding} notes.txt`), { ok: true, command: "cat -- 'notes.txt'", translated: true }, encoding);
+  }
+  assert.deepEqual(translate('cat -TotalCount 2 notes.txt'), { ok: true, command: "cat -- 'notes.txt' | head -n 2", translated: true });
+  assert.deepEqual(translate('cat -n -TotalCount 2 notes.txt'), { ok: true, command: "cat -n -- 'notes.txt' | head -n 2", translated: true }, 'POSIX flags pass through with PowerShell parameters');
+  assert.deepEqual(translate('type notes.txt'), { ok: true, command: "cat -- 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Get-Content notes.txt | Select-String hello'), { ok: true, command: "cat -- 'notes.txt' | grep -i -E -- 'hello'", translated: true });
+  assert.deepEqual(translate('Select-String -Pattern hello -Path notes.txt'), { ok: true, command: "grep -i -E -- 'hello' 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Select-String -Pattern hello -LiteralPath notes.txt'), { ok: true, command: "grep -i -E -- 'hello' 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Select-String -SimpleMatch -CaseSensitive needle notes.txt'), { ok: true, command: "grep -F -- 'needle' 'notes.txt'", translated: true });
+  assert.deepEqual(translate('sls -Quiet -NotMatch needle notes.txt'), { ok: true, command: "grep -i -E -v -q -- 'needle' 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Select-String -List hello notes.txt'), { ok: true, command: "grep -i -E -l -- 'hello' 'notes.txt'", translated: true });
+  assert.deepEqual(translate('Select-String -NoEmphasis hello notes.txt'), { ok: true, command: "grep -i -E -- 'hello' 'notes.txt'", translated: true });
+  for (const encoding of ['utf8', 'utf-8', 'ascii']) {
+    assert.deepEqual(translate(`Select-String -Encoding ${encoding} hello notes.txt`), { ok: true, command: "grep -i -E -- 'hello' 'notes.txt'", translated: true }, encoding);
+  }
+  assert.deepEqual(translate('Select-Object -Last 2'), { ok: true, command: 'tail -n 2', translated: true });
+  assert.deepEqual(translate('Select-Object -Skip 2 -First 3 -Property Name'), { ok: true, command: 'tail -n +3 | head -n 3', translated: true });
+  assert.deepEqual(translate('Select-Object -SkipLast 1'), { ok: true, command: 'head -n -1', translated: true });
+  assert.deepEqual(translate('Select-Object -Property Name'), { ok: true, command: 'cat', translated: true });
+  assert.deepEqual(translate('Select-Object Name -First 1'), { ok: true, command: 'head -n 1', translated: true });
+  assert.deepEqual(translate('select -Unique'), { ok: true, command: "awk '!seen[$0]++'", translated: true });
+  assert.deepEqual(translate('Get-Location'), { ok: true, command: 'pwd', translated: true });
+  assert.deepEqual(translate('Get-Location -Verbose'), { ok: true, command: 'pwd', translated: true });
+  assert.deepEqual(translate('gl'), { ok: true, command: 'pwd', translated: true });
+  assert.deepEqual(translate('ls -la'), { ok: true, command: 'ls -la', translated: false }, 'POSIX commands keep their text');
+  assert.equal(translate('type notes.txt', { platform: 'linux' }).translated, false, 'on Linux type stays the bash builtin');
+
+  const workspace = tempDir(t);
+  const absolute = translate(`Get-Content "${join(workspace, 'notes.txt')}"`, { workspace, platform: process.platform });
+  assert.deepEqual(absolute, { ok: true, command: "cat -- 'notes.txt'", translated: true }, 'workspace paths map into the mirror');
+  assert.deepEqual(translate('Get-Content ./notes.txt', { workspace, platform: process.platform }), { ok: true, command: "cat -- 'notes.txt'", translated: true }, './ paths normalize into the mirror');
+
+  for (const command of ['Get-ChildItem -Filter *.txt', 'Get-Content -Delimiter x notes.txt', 'Select-String -Context 1 x notes.txt', 'Select-Object -ExpandProperty Name', 'pwd -Stack', 'Get-ChildItem -File']) {
+    const failure = translate(command);
+    assert.equal(failure.ok, false, command);
+    assert.match(failure.reason, /does not support|needs/, command);
+    assert.match(failure.reason, /Nothing ran/, command);
+  }
+  for (const [command, pattern] of [
+    ['Get-Content -Encoding utf16 notes.txt', /-Encoding utf16/],
+    ['Select-String -Encoding utf16 hello notes.txt', /-Encoding utf16/],
+    ['Get-ChildItem -Name -Recurse', /cannot combine -Name with -Recurse/],
+    ['Get-Content -TotalCount 1 -Tail 1 notes.txt', /cannot combine -TotalCount/],
+    ['Get-Content -Raw -Head 1 notes.txt', /cannot combine -Raw/],
+    ['Select-String -Path notes.txt', /needs a -Pattern value/],
+    ["Select-Object -Property 'bad prop'", /property expression/],
+    ['Get-Content -Path', /needs a value for -Path/],
+  ]) {
+    const failure = translate(command);
+    assert.equal(failure.ok, false, command);
+    assert.match(failure.reason, pattern, command);
+    assert.match(failure.reason, /Nothing ran/, command);
+  }
+  assert.match(translate('Get-ChildItem -Filter *.txt').reason, /-Filter/, 'the message names the parameter as typed');
+
+  for (const command of [
+    'Where-Object Name', 'Measure-Object', 'Sort-Object', 'Get-Item notes.txt', 'gi notes.txt',
+    'Test-Path notes.txt', 'Resolve-Path notes.txt', 'Get-FileHash notes.txt', 'Get-Date',
+    'Get-Command git', 'Get-Process', 'Write-Output hi', 'Get-Unique', 'Format-Table',
+    'Get-ItemProperty x', 'ConvertTo-Json', 'Get-Help', 'Get-Host', 'Get-PSDrive',
+  ]) {
+    const rest = translate(command);
+    assert.equal(rest.ok, false, command);
+    assert.match(rest.reason, /is not translated to a Linux command/, command);
+    assert.match(rest.reason, /Nothing ran/, command);
   }
 });
 

@@ -370,7 +370,14 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   } else {
     assert.equal(pythonCode.error, SANDBOX_UNSUPPORTED);
   }
-  assert.equal(prepareSandbox(workspace, { command: 'echo ok' }).error, SANDBOX_UNSUPPORTED);
+  const echoCheck = prepareSandbox(workspace, { command: 'echo ok' });
+  if (kernelSandboxBackend().ok) {
+    assert.equal(echoCheck.ok, true, JSON.stringify(echoCheck));
+    echoCheck.cleanup();
+  } else {
+    assert.equal(echoCheck.error, SANDBOX_UNSUPPORTED);
+  }
+  assert.equal(prepareSandbox(workspace, { command: 'echo ok', platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);
   assert.equal(prepareSandbox(workspace, { command: 'python attack.py', platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);
   assert.equal(prepareSandbox(workspace, { command: 'npm test', platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);
 });
