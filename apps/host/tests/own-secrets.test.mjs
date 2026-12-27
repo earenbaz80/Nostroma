@@ -24,7 +24,7 @@ const tempDir = (t, prefix = 'nostroma-own-secrets-') => {
 };
 
 const attackReportFrom = text => {
-  const line = String(text ?? '').replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).map(entry => entry.trim()).find(entry => entry.startsWith('ATTACK_REPORT '));
+  const line = String(text ?? '').replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).map(entry => entry.trim().replace(/^#\s*/, '')).find(entry => entry.startsWith('ATTACK_REPORT '));
   assert.ok(line, `the sandboxed test must report its probes: ${text}`);
   return JSON.parse(line.slice('ATTACK_REPORT '.length));
 };
