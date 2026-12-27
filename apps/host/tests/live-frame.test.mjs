@@ -70,6 +70,16 @@ test('only the frame that was asked, and only for the question in flight, answer
   assert.equal(isLiveAnswer({ source: 'nostroma-sandbox', kind: 'state' }, 7), false);
 });
 
+/* jsdom delivers postMessage as a task, so a loaded runner can take longer than
+   a fixed short sleep. Wait for the message or the effect, with a bound. */
+async function waitFor(check, what) {
+  for (let i = 0; i < 400; i++) {
+    if (check()) return;
+    await new Promise((done) => setTimeout(done, 5));
+  }
+  throw new Error(`never happened: ${what}`);
+}
+
 /* The bridge inside the page: it says where it is, and hands back the scroll and
    the fields when asked, then puts them back. jsdom runs it the way a browser
    would, with `parent` being the window it posts to. */
@@ -83,7 +93,7 @@ async function bridgePage(html) {
   const scrolled = [];
   w.scrollTo = (x, y) => { scrolled.push([x, y]); };
   w.eval(SANDBOX_BRIDGE);
-  await new Promise((done) => setTimeout(done, 0));
+  await waitFor(() => posted.some((message) => message?.kind === 'place'), 'the place message');
   return { w, posted, scrolled };
 }
 
@@ -107,7 +117,7 @@ test('the bridge hands back the scroll and every field, typed or ticked', async 
   w.document.getElementById('size').value = 'l';
   Object.defineProperty(w, 'scrollY', { value: 320, configurable: true });
   w.postMessage({ source: 'nostroma-live', ask: 'capture', token: 4 }, '*');
-  await new Promise((done) => setTimeout(done, 25));
+  await waitFor(() => posted.some((message) => message?.kind === 'state' && message.token === 4), 'the bridge answer');
   const answer = posted.find((message) => message?.kind === 'state' && message.token === 4);
   assert.ok(answer, 'the pane asked for the state and got nothing');
   assert.equal(answer.state.scrollY, 320);
@@ -139,7 +149,7 @@ test('the bridge puts the state back by id, by name, and only then by place', as
       ],
     },
   }, '*');
-  await new Promise((done) => setTimeout(done, 0));
+  await waitFor(() => w.document.getElementById('name').value === 'Ada', 'the restored fields');
   assert.equal(w.document.getElementById('name').value, 'Ada');
   assert.equal(w.document.querySelector('textarea').value, 'written before the rewrite');
   assert.equal(w.document.getElementById('agree').checked, true);
