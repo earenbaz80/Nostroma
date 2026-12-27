@@ -28,6 +28,12 @@ while it listed fixed names under `base/` (the destination sat in `base/run/d1/d
 `--json` is the way to compare two runs. Worktrees of git checked out inside the repository (`.worktree-0161` and the
 like) are skipped now, so the rows are no longer doubled (T1).
 
+## State on 27 December 2026
+
+> **Measured on:** a Windows machine, `main` at `eae00c61` (after PR #29), Python 3.15.2, `python tools/audit_pending.py`: 26 checks — 22 OK, **0 FALLA**, 2 AVISO, 2 INFO, exit 0, and `--selftest` 16/16. PR #29 makes the member-loop row count `tools/verify_shape_package.py:72`: its loop checks every member with `resolve()` and `is_relative_to()`, which the scan now recognizes.
+
+The two AVISO rows are the declared-root SYCL development Dockerfiles (A4), kept visible by design; the two INFO rows are the WebSocket check and the Python floor (A5). The `bucles manuales` row reads `sin bucles sin validar; 7 validan cada miembro antes de escribir`. No item in the table below is open; the security scan has no FALLA.
+
 ## State on 30 November 2026
 
 > **Measured on:** a Windows machine, this checkout at commit `2f6c2535` (`nostroma-journal-order`, clean working tree)
