@@ -775,7 +775,7 @@ FILTER_GUARD = re.compile(r"hasattr\s*\(\s*[\w.]*\s*,\s*['\"]extraction_filter['
 VALIDATES_HELPER = re.compile(r"\b\w*(?:check|safe|verify|guard|validat|within)\w*\s*\(")
 #: La misma validación escrita en el bucle: resolver la ruta y compararla con el destino (stage-control.py).
 VALIDATES_INLINE = re.compile(r"\bresolve\s*\(\s*\)")
-CONTAINED = re.compile(r"\bin\s+[\w.()]+\.parents\b|\.relative_to\s*\(|\bstartswith\s*\(")
+CONTAINED = re.compile(r"\bin\s+[\w.()]+\.parents\b|\.is_relative_to\s*\(|\.relative_to\s*\(|\bstartswith\s*\(")
 #: Un bucle que materializa archivos. Sin una escritura en el cuerpo el bucle sólo mira los miembros (los
 #: clasifica, los cuenta para un informe) y no extrae nada, así que no es un "bucle manual".
 WRITES = re.compile(r"\.open\s*\(\s*['\"][wax]|\.write_bytes\s*\(|\.write_text\s*\("
@@ -1251,8 +1251,15 @@ def run_selftest() -> int:
             checked = next((i for i, text in enumerate(lines, 1) if "_checked_member(" in text), None)
             loose = next((i for i, text in enumerate(lines, 1) if "write_bytes(" in text), None)
             # el bucle se informa por la línea del `for`, que es la anterior al primer cuerpo
+            inline_validated, inline_bare = member_loops(
+                "def unpack_inline(dest):\n"
+                "    for member in tar.getmembers():\n"
+                "        target = (dest / member.name).resolve()\n"
+                "        if not target.is_relative_to(dest.resolve()): raise ValueError(member.name)\n"
+                "        target.write_bytes(b'x')\n")
             loops_ok = (bool(checked) and bool(loose)
-                        and validated == [checked - 1] and bare_loops == [loose - 1])
+                        and validated == [checked - 1] and bare_loops == [loose - 1]
+                        and inline_validated == [2] and inline_bare == [])
             print(f"  {'ok    ' if loops_ok else 'FALLO '}[4] bucles: el que valida no cuenta, el que no valida sí → {det[:100]!r}")
             if not loops_ok:
                 failures += 1
