@@ -444,8 +444,21 @@ export function createPhoneBridge({
     if (listener) throw new Error('Pairing is already starting.');
     const server = http.createServer((req, res) => { void handle(req, res); });
     listener = server;
+    const listen = listenPort => new Promise((resolve, reject) => {
+      const onError = error => { server.removeListener('listening', onListening); reject(error); };
+      const onListening = () => { server.removeListener('error', onError); resolve(); };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(listenPort, host);
+    });
     try {
-      await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+      try {
+        await listen(port);
+      } catch (err) {
+        // The port picked at startup can be taken before pairing starts: take any free port instead.
+        if (err?.code !== 'EADDRINUSE' || port === 0) throw err;
+        await listen(0);
+      }
     } catch (err) {
       listener = null;
       throw err;

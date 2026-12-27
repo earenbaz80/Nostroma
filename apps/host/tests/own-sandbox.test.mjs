@@ -470,6 +470,10 @@ test('own sandbox: read-only PowerShell cmdlets translate to Linux commands and 
     assert.match(failure.reason, /Nothing ran/, command);
   }
   for (const [command, pattern] of [
+    ['dir /s', /\/s switch/],
+    ['Get-ChildItem /s', /\/s switch/],
+    ['ls -Force /s', /\/s switch/],
+    ['type /b notes.txt', /\/b switch/],
     ['Get-Content -Encoding utf16 notes.txt', /-Encoding utf16/],
     ['Select-String -Encoding utf16 hello notes.txt', /-Encoding utf16/],
     ['Get-ChildItem -Name -Recurse', /cannot combine -Name with -Recurse/],
@@ -485,6 +489,7 @@ test('own sandbox: read-only PowerShell cmdlets translate to Linux commands and 
     assert.match(failure.reason, /Nothing ran/, command);
   }
   assert.match(translate('Get-ChildItem -Filter *.txt').reason, /-Filter/, 'the message names the parameter as typed');
+  assert.equal(translate('dir /s').ok, false, 'cmd-style switches fail closed in the kernel translator');
 
   for (const command of [
     'Where-Object Name', 'Measure-Object', 'Sort-Object', 'Get-Item notes.txt', 'gi notes.txt',
