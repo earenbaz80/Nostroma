@@ -203,18 +203,21 @@ jobs:
         run: python tools/audit_pending.py --selftest
 
   macos:
-    # Cheap and useful (the audit found the host and Python fixtures reading the Mac's own paths), but this job has not run on a
-    # Mac runner yet: it reports and does not block until its first green run.
+    # Cheap and useful (the audit found the host and Python fixtures reading the Mac's own paths). The host checks do not
+    # need Apple Silicon, and GitHub cancelled their arm64 runner three times for lack of capacity on 2026-12-27, so they
+    # use the standard Intel macOS 15 runner. Python tools stays on the arm64 runner: on Intel, setup correctly refuses
+    # the Metal engine and the feed install test expects Apple Silicon. The host job passed once on arm64 (6m32s) and
+    # still reports without blocking while it proves stable on Intel.
     name: macOS / ${{ matrix.name }}
-    runs-on: macos-15
+    runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 60
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
+          - { name: Python tools/, only: py-tools, runs-on: macos-15 }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows", runs-on: macos-15-intel }
     steps:
       - uses: actions/checkout@v4
         with:
