@@ -59,6 +59,8 @@ class Geometry:
     qsa_interval: int = 4
     n_vocab: int = 248320
     rms_eps: float = 1e-6
+    rope_freq_base: float = 10000.0
+    context_length: int = 0
     ssm_state_size: int = 128
     ssm_k_heads: int = 16
     ssm_v_heads: int = 48
@@ -100,17 +102,20 @@ class Geometry:
     def kind(self, layer: int) -> str:
         if layer >= self.n_layers:
             return "mtp"
+        if self.family == "nostra1":
+            return "attention"
         return "attention" if self.is_qsa(layer) else "gdn"
 
 
 COMPILED = Geometry()
 
 # include/nostroma/artifact/model_family.hpp
-FAMILY_ARCH = {"qwen4exp": "qwen4exp", "qwen35moe": "qwen35moe"}
-FAMILY_TITLE = {"qwen4exp": "Qwen3.8-Flash-Next", "qwen35moe": "Qwen3.6-35B-A3B"}
+FAMILY_ARCH = {"qwen4exp": "qwen4exp", "qwen35moe": "qwen35moe", "nostra1": "nostra1"}
+FAMILY_TITLE = {"qwen4exp": "Qwen3.8-Flash-Next", "qwen35moe": "Qwen3.6-35B-A3B", "nostra1": "Nostra1"}
 # model_family_runs() is true for qwen4exp only; qwen35moe has the src/qwen35 path the CUDA and HIP builds switch to.  The SYCL
 # build refuses it (model_family_not_supported); Metal has no such path (docs: "Metal and Intel Arc have no such path").
-FAMILY_BACKENDS = {"qwen4exp": ["cuda", "hip", "sycl", "metal"], "qwen35moe": ["cuda", "hip"]}
+# nostra1 has its own engine path (src/nostra1) in a build compiled for a Nostra1 shape (-DNOSTROMA_GEOMETRY=nostra1_tiny), CUDA only.
+FAMILY_BACKENDS = {"qwen4exp": ["cuda", "hip", "sycl", "metal"], "qwen35moe": ["cuda", "hip"], "nostra1": ["cuda"]}
 # Other architectures Nostroma runs with an engine of its own: never a Qwen4 path.
 OTHER_ENGINES = {"deepseek41": "nostroma-dsv41 (setup.py MULTI_FILE_FAMILIES): a separate engine, not the Qwen3.8 / Qwen3.6 paths"}
 
@@ -137,6 +142,7 @@ PINNED = [
     ("attention.compress_ratios", "idx_block"), ("attention.indexer.top_k", "idx_top_k"),
     ("hyper_connection.count", "hc"), ("hyper_connection.low_rank", "hc_lr"), ("expert_feed_forward_length", "n_ff"),
     ("expert_shared_feed_forward_length", "n_ff_shexp"), ("nextn_predict_layers", "n_mtp_layers"),
+    ("feed_forward_length", "n_ff"), ("context_length", "context_length"),
 ]
 QWEN35_REQUIRED = [
     "block_count", "embedding_length", "attention.head_count", "attention.head_count_kv", "attention.key_length",
@@ -148,6 +154,25 @@ QWEN35_REQUIRED = [
 QWEN35_LIMITS = [("attention.key_length", "head_dim", "==", 256), ("ssm.state_size", "ssm_state_size", "==", 128),
                  ("ssm.conv_kernel", "ssm_d_conv", "==", 4), ("expert_count", "n_expert", "<=", 512),
                  ("expert_used_count", "n_expert_used", "<=", 15)]
+# gguf_reader.hpp check_architecture_nostra1(): every key the dense shape is read from is required and numeric.
+NOSTRA1_REQUIRED = [
+    "block_count", "embedding_length", "attention.head_count", "attention.head_count_kv",
+    "attention.key_length", "attention.value_length", "feed_forward_length", "context_length",
+    "rope.dimension_count", "rope.freq_base", "attention.layer_norm_rms_epsilon",
+]
+# geometry_unsupported(): the Nostra1 pin table; rope.freq_base and the norm epsilon are compared separately.
+NOSTRA1_PINNED = [
+    ("block_count", "n_layers"), ("embedding_length", "n_embd"), ("attention.head_count", "n_head"),
+    ("attention.head_count_kv", "n_head_kv"), ("attention.key_length", "head_dim"),
+    ("rope.dimension_count", "n_rot"), ("feed_forward_length", "n_ff"), ("context_length", "context_length"),
+]
+# include/nostroma/core/geometries/nostra1_tiny.hpp: the shape the Nostra1 build is compiled for.
+NOSTRA1_TINY = Geometry(
+    n_embd=512, n_layers=8, qsa_interval=1, n_vocab=32768, rms_eps=1e-6, rope_freq_base=10000.0, context_length=4096,
+    ssm_state_size=0, ssm_k_heads=0, ssm_v_heads=0, ssm_d_conv=0, ssm_conv_channels=0, ssm_value_dim=0,
+    n_head=8, n_head_kv=2, head_dim=64, n_rot=64, idx_q_heads=0, idx_key_dim=0, idx_block=0, idx_top_k=0,
+    hc=0, hc_lr=0, n_expert=0, n_expert_used=0, n_ff=1408, n_ff_shexp=0, family="nostra1", n_mtp_layers=0,
+)
 
 
 def _num(v) -> bool:
@@ -281,10 +306,51 @@ def geometry_qwen35(md: dict, arch: str, ntokens: int | None) -> tuple[Geometry,
     return g, problems
 
 
+def geometry_nostra1(md: dict, arch: str, ntokens: int | None) -> tuple[Geometry, list]:
+    """check_architecture_nostra1() and geometry_from_gguf(), for the dense Nostra1 shape."""
+    p, problems = arch + ".", []
+    for k in NOSTRA1_REQUIRED:
+        v = md.get(p + k)
+        if v is None:
+            problems.append("missing " + p + k)
+        elif not _num(v):
+            problems.append(p + k + " is not a number")
+    g = Geometry(family="nostra1", qsa_interval=1, ssm_state_size=0, ssm_k_heads=0, ssm_v_heads=0, ssm_d_conv=0,
+                 ssm_conv_channels=0, ssm_value_dim=0, idx_q_heads=0, idx_key_dim=0, idx_block=0, idx_top_k=0,
+                 hc=0, hc_lr=0, n_expert=0, n_expert_used=0, n_ff_shexp=0, n_mtp_layers=0)
+    if ntokens:
+        g.n_vocab = ntokens
+    if problems:
+        return g, problems
+    g.n_layers, g.n_embd = int(md[p + "block_count"]), int(md[p + "embedding_length"])
+    g.n_head, g.n_head_kv = int(md[p + "attention.head_count"]), int(md[p + "attention.head_count_kv"])
+    g.head_dim = int(md[p + "attention.key_length"])
+    value_length = int(md[p + "attention.value_length"])
+    g.n_ff, g.context_length = int(md[p + "feed_forward_length"]), int(md[p + "context_length"])
+    g.n_rot = int(md[p + "rope.dimension_count"])
+    g.rope_freq_base, g.rms_eps = float(md[p + "rope.freq_base"]), float(md[p + "attention.layer_norm_rms_epsilon"])
+    if (g.n_layers <= 0 or g.n_embd <= 0 or g.n_head <= 0 or g.n_head_kv <= 0 or g.head_dim <= 0 or g.n_ff <= 0 or
+            g.n_rot <= 0 or g.context_length <= 0 or not g.rope_freq_base > 0):
+        problems.append("a geometry key is zero or out of range")
+    if value_length != g.head_dim:
+        problems.append("attention.key_length != attention.value_length")
+    if g.n_head % g.n_head_kv:
+        problems.append("attention.head_count is not a multiple of attention.head_count_kv")
+    if g.n_embd != g.n_head * g.head_dim:
+        problems.append("embedding_length != attention.head_count x attention.key_length")
+    if g.n_rot > g.head_dim or g.n_rot % 2:
+        problems.append("rope.dimension_count is not an even slice of attention.key_length")
+    return g, problems
+
+
 def shape_differences(g: Geometry, arch: str) -> list[dict]:
     """Every pinned field that differs from the compiled shape (the engine's guard names only the first)."""
     out = []
+    seen = set()
     for key, field in PINNED:
+        if field in seen:
+            continue
+        seen.add(field)
         got, want = getattr(g, field), getattr(COMPILED, field)
         if field == "idx_block" and not g.has_indexer:
             continue
@@ -293,6 +359,22 @@ def shape_differences(g: Geometry, arch: str) -> list[dict]:
     if abs(g.rms_eps - COMPILED.rms_eps) > 1e-6 * COMPILED.rms_eps:
         out.append({"key": arch + ".attention.layer_norm_rms_epsilon", "field": "rms_eps", "got": g.rms_eps,
                     "kernels_built_for": COMPILED.rms_eps})
+    return out
+
+
+def nostra1_shape_differences(g: Geometry, arch: str) -> list[dict]:
+    """The Nostra1 pins that differ from the compiled nostra1_tiny shape (geometry_unsupported())."""
+    out = []
+    for key, field in NOSTRA1_PINNED:
+        got, want = getattr(g, field), getattr(NOSTRA1_TINY, field)
+        if got != want:
+            out.append({"key": arch + "." + key, "field": field, "got": got, "kernels_built_for": want})
+    if abs(g.rope_freq_base - NOSTRA1_TINY.rope_freq_base) > 1e-6 * NOSTRA1_TINY.rope_freq_base:
+        out.append({"key": arch + ".rope.freq_base", "field": "rope_freq_base", "got": g.rope_freq_base,
+                    "kernels_built_for": NOSTRA1_TINY.rope_freq_base})
+    if abs(g.rms_eps - NOSTRA1_TINY.rms_eps) > 1e-6 * NOSTRA1_TINY.rms_eps:
+        out.append({"key": arch + ".attention.layer_norm_rms_epsilon", "field": "rms_eps", "got": g.rms_eps,
+                    "kernels_built_for": NOSTRA1_TINY.rms_eps})
     return out
 
 
@@ -312,6 +394,12 @@ def qwen35_limit_violations(g: Geometry, arch: str) -> list[dict]:
 def layer_tensors(g: Geometry, layer: int) -> list[tuple[str, list[int]]]:
     kind = g.kind(layer)
     N, NE, FF, FS = g.n_embd, g.n_expert, g.n_ff, g.n_ff_shexp
+    if g.family == "nostra1":
+        Q, KV, FFD = g.n_head * g.head_dim, g.n_head_kv * g.head_dim, g.n_ff
+        return [("attn_norm.weight", [N]), ("post_attention_norm.weight", [N]), ("attn_q.weight", [N, Q]),
+                ("attn_k.weight", [N, KV]), ("attn_v.weight", [N, KV]), ("attn_output.weight", [Q, N]),
+                ("attn_q_norm.weight", [g.head_dim]), ("attn_k_norm.weight", [g.head_dim]),
+                ("ffn_gate.weight", [N, FFD]), ("ffn_up.weight", [N, FFD]), ("ffn_down.weight", [FFD, N])]
     t = [("ffn_gate_inp.weight", [N, NE]), ("ffn_gate_inp_shexp.weight", [N]), ("ffn_gate_shexp.weight", [N, FS]),
          ("ffn_up_shexp.weight", [N, FS]), ("ffn_down_shexp.weight", [FS, N]), ("ffn_gate_exps.weight", [N, FF, NE]),
          ("ffn_up_exps.weight", [N, FF, NE]), ("ffn_down_exps.weight", [FF, N, NE])]
@@ -342,6 +430,8 @@ def layer_tensors(g: Geometry, layer: int) -> list[tuple[str, list[int]]]:
 
 def global_tensors(g: Geometry) -> list[tuple[str, list[int]]]:
     t = [("token_embd.weight", [g.n_embd, g.n_vocab]), ("output.weight", [g.n_embd, g.n_vocab])]
+    if g.family == "nostra1":
+        return t + [("output_norm.weight", [g.n_embd])]
     if g.has_hc:
         t += [("output_hc_down.weight", [g.hc_dim, g.hc_lr]), ("output_hc_up.weight", [g.hc_lr, g.hc_dim]),
               ("output_hc_norm.weight", [g.hc_dim])]
@@ -484,10 +574,14 @@ def analyse_quants(tensors: list[tuple[str, list[int], int]], g: Geometry | None
         L = BACKEND_LISTS[be]
         bad: list[dict] = []
         qwen35 = family == "qwen35moe"
+        nostra1 = family == "nostra1"
         for name, shape, ty in tensors:
             role = tensor_role(name, shape)
             why = None
-            if role == "small":
+            if nostra1:
+                if ty not in (0, 1):          # src/nostra1/nostra1_engine.cu: F16 matrices and F32 norms only
+                    why = "the nostra1 prototype reads F16 matrices and F32 norms only"
+            elif role == "small":
                 # qwen35moe (q36_engine.cu upload_f32): F32, BF16, F16 or Q8_0.  Flash-Next dequantizes small tensors with the generic
                 # dequantizer (dq_dispatch: the is_iq() list), which is why Gyro's Q5_K / Q6_K hyper-connection and SSM tensors run.
                 if ty not in SMALL_OK and ty != 8 and (qwen35 or ty not in L["is_iq"]):
@@ -808,17 +902,22 @@ def analyse_set(files: list[FileInfo], siblings: list[str] | None = None, build_
     # ---- family, geometry, layout
     cand = []                               # (family, geometry, problems, layout)
     pref = (arch or "") + "."
-    for fam in ("qwen4exp", "qwen35moe"):
+    for fam in ("qwen4exp", "qwen35moe", "nostra1"):
         if arch == fam:
             order = [fam]
         elif arch in OTHER_ENGINES or arch is None:
             order = []
         else:
-            order = ["qwen4exp", "qwen35moe"]                  # an unknown name: do the keys and tensors fit a known family?
+            order = ["qwen4exp", "qwen35moe", "nostra1"]   # an unknown name: do the keys and tensors fit a known family?
         if fam not in order:
             continue
-        g, problems = (geometry_qwen4 if fam == "qwen4exp" else geometry_qwen35)(md, arch, ntok)
-        layout = check_layout(names, g, complete=(fam == "qwen35moe")) if not problems else None
+        if fam == "qwen4exp":
+            g, problems = geometry_qwen4(md, arch, ntok)
+        elif fam == "qwen35moe":
+            g, problems = geometry_qwen35(md, arch, ntok)
+        else:
+            g, problems = geometry_nostra1(md, arch, ntok)
+        layout = check_layout(names, g, complete=(fam in ("qwen35moe", "nostra1"))) if not problems else None
         cand.append((fam, g, problems, layout))
     best = None
     if cand:
@@ -834,6 +933,7 @@ def analyse_set(files: list[FileInfo], siblings: list[str] | None = None, build_
     rep["geometry_problems"] = best[2] if best else []
     rep["layout"] = best[3] if best else None
     rep["shape_differences"] = []
+    rep["nostra1_shape_differences"] = []
     rep["qwen35_limit_violations"] = []
     if best:
         fam, g, problems, layout = best
@@ -841,6 +941,8 @@ def analyse_set(files: list[FileInfo], siblings: list[str] | None = None, build_
         rep["geometry"]["keys"] = {k[len(pref):]: v for k, v in md.items() if k.startswith(pref) and not isinstance(v, list)}
         if not problems:
             rep["shape_differences"] = shape_differences(g, arch) if fam == "qwen4exp" else []
+            if fam == "nostra1":
+                rep["nostra1_shape_differences"] = nostra1_shape_differences(g, arch)
             if fam == "qwen35moe":
                 rep["qwen35_limit_violations"] = qwen35_limit_violations(g, arch)
                 ref = Geometry(n_embd=2048, n_layers=40, ssm_v_heads=32, ssm_value_dim=4096, n_head=16, n_ff=512, n_ff_shexp=512,
@@ -890,7 +992,7 @@ def verdict(rep: dict, arch: str | None) -> dict:
         blockers.append("architecture '%s' is not a family Nostroma knows and no key set fits qwen4exp or qwen35moe" % arch)
     # ---- dense / expert-less models
     md_experts = rep["geometry"]["n_expert"] if rep["geometry"] else None
-    if rep["quant"]["roles"].get("routed_gate") is None and rep["tensor_count"] and fam is not None:
+    if fam in ("qwen4exp", "qwen35moe") and rep["quant"]["roles"].get("routed_gate") is None and rep["tensor_count"]:
         blockers.append("no routed expert tensors: a dense model is a new engine path")
     # ---- quant support
     allowed = FAMILY_BACKENDS.get(fam or "", [])
@@ -947,16 +1049,25 @@ def verdict(rep: dict, arch: str | None) -> dict:
             case = "B" if shape_fields else "A"
         elif fam == "qwen35moe":
             case = "B" if rep["qwen35_limit_violations"] else "A"
+        elif fam == "nostra1":
+            case = "B" if rep["nostra1_shape_differences"] else "A"
         if arch not in FAMILY_ARCH and fam is not None:
             case = "B"
             notes.append("known layer types under a new name: architecture '%s' must be added to model_family_from_arch (and its %s guard)" % (arch, fam))
         if fam == "qwen35moe":
             shape_fields = rep["qwen35_limit_violations"]
-        path = {"qwen4exp": "the Flash-Next engine path (src/program, src/kernels)", "qwen35moe": "src/qwen35 (nostroma-q36)"}[fam]
+        elif fam == "nostra1":
+            shape_fields = rep["nostra1_shape_differences"]
+        path = {"qwen4exp": "the Flash-Next engine path (src/program, src/kernels)",
+                "qwen35moe": "src/qwen35 (nostroma-q36)",
+                "nostra1": "the Nostra1 engine path (src/nostra1, -DNOSTROMA_GEOMETRY=nostra1_tiny)"}[fam]
         backends = usable
     if case == "B" and fam == "qwen4exp":
         notes.append("kernels are compiled for the Flash-Next shape (include/nostroma/core/geometry.hpp): a rebuild with another geometry header, "
                      "every platform; the engine refuses the file until then")
+    if case == "B" and fam == "nostra1":
+        notes.append("kernels are compiled for the nostra1_tiny shape (include/nostroma/core/geometries/nostra1_tiny.hpp): a rebuild "
+                     "with another Nostra1 geometry header; the engine refuses the file until then")
     if case == "A" and fam == "qwen4exp":
         # native router kernel: the (512 experts, top-10) or (256, top-8) fast path only; other counts take the generic router
         g = rep["geometry"]

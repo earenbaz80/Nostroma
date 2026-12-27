@@ -357,14 +357,14 @@ function translateLocation(args, ctx, display) {
 }
 
 const HANDLERS = new Map([
-  ['get-childitem', { display: 'Get-ChildItem', run: translateChildItem, passthrough: false }],
-  ['gci', { display: 'Get-ChildItem', run: translateChildItem, passthrough: false }],
-  ['ls', { display: 'Get-ChildItem', run: translateChildItem, passthrough: true }],
-  ['dir', { display: 'Get-ChildItem', run: translateChildItem, passthrough: true }],
-  ['get-content', { display: 'Get-Content', run: translateContent, passthrough: false }],
-  ['gc', { display: 'Get-Content', run: translateContent, passthrough: false }],
-  ['cat', { display: 'Get-Content', run: translateContent, passthrough: true }],
-  ['type', { display: 'Get-Content', run: translateContent, passthrough: true }],
+  ['get-childitem', { display: 'Get-ChildItem', run: translateChildItem, passthrough: false, pathArgs: true }],
+  ['gci', { display: 'Get-ChildItem', run: translateChildItem, passthrough: false, pathArgs: true }],
+  ['ls', { display: 'Get-ChildItem', run: translateChildItem, passthrough: true, pathArgs: true }],
+  ['dir', { display: 'Get-ChildItem', run: translateChildItem, passthrough: true, pathArgs: true }],
+  ['get-content', { display: 'Get-Content', run: translateContent, passthrough: false, pathArgs: true }],
+  ['gc', { display: 'Get-Content', run: translateContent, passthrough: false, pathArgs: true }],
+  ['cat', { display: 'Get-Content', run: translateContent, passthrough: true, pathArgs: true }],
+  ['type', { display: 'Get-Content', run: translateContent, passthrough: true, pathArgs: true }],
   ['get-location', { display: 'Get-Location', run: translateLocation }],
   ['gl', { display: 'Get-Location', run: translateLocation }],
   ['pwd', { display: 'Get-Location', run: translateLocation }],
@@ -421,6 +421,14 @@ function translateSegment(segment, ctx, platform) {
   if (unsupported) fail(ctx, `${unsupported} is not translated to a Linux command.`);
   const handler = HANDLERS.get(name);
   if (!handler) fail(ctx, `${name} is not translated to a Linux command.`);
+  if (handler.pathArgs === true) {
+    for (const token of segment.tokens.slice(1)) {
+      // cmd-style switches (`dir /s`, `type /b`) are not PowerShell parameters: fail closed instead of treating them as paths.
+      if (!token.quoted && /^\/[A-Za-z?]{1,2}(?::.*)?$/.test(token.text)) {
+        fail(ctx, `${handler.display} does not support the ${token.text} switch here.`);
+      }
+    }
+  }
   return handler.run(segment.tokens.slice(1), ctx, handler.display, handler.passthrough === true);
 }
 

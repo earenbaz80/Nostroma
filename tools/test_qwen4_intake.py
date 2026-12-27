@@ -10,6 +10,7 @@ The last class reads the C++ and kernel sources and fails when a table in qwen4_
 from __future__ import annotations
 
 import copy
+import dataclasses
 import gzip
 import json
 import os
@@ -440,6 +441,77 @@ class InFileMtp(unittest.TestCase):
         self.assertTrue(any("nextn_predict_layers" in p for p in problems), problems)
 
 
+class Nostra1Sets(unittest.TestCase):
+    """Nostra1 (docs/OWN_MODEL_DESIGN.md): dense decoder with its own guard, geometry, layout and engine path."""
+
+    @staticmethod
+    def _metadata(g: Q.Geometry) -> dict:
+        return {
+            "general.architecture": "nostra1",
+            "general.name": "Nostra1-Test",
+            "nostra1.block_count": g.n_layers,
+            "nostra1.embedding_length": g.n_embd,
+            "nostra1.attention.head_count": g.n_head,
+            "nostra1.attention.head_count_kv": g.n_head_kv,
+            "nostra1.attention.key_length": g.head_dim,
+            "nostra1.attention.value_length": g.head_dim,
+            "nostra1.feed_forward_length": g.n_ff,
+            "nostra1.context_length": g.context_length,
+            "nostra1.rope.dimension_count": g.n_rot,
+            "nostra1.rope.freq_base": g.rope_freq_base,
+            "nostra1.attention.layer_norm_rms_epsilon": g.rms_eps,
+            "tokenizer.ggml.model": "gpt2",
+            "tokenizer.ggml.pre": "nostra1",
+            "tokenizer.ggml.tokens": {"__array__": "string", "count": g.n_vocab},
+            "tokenizer.ggml.merges": {"__array__": "string", "count": 0},
+        }
+
+    def _write(self, name: str, g: Q.Geometry, mutate=None) -> pathlib.Path:
+        p = pathlib.Path(_TMP.name) / name
+        tensors = []
+        for n, shape in Q.global_tensors(g):
+            tensors.append([n, shape, 0 if n == "output_norm.weight" else 1, 0])
+        for l in range(g.n_layers + g.n_mtp_layers):
+            for n, shape in Q.layer_tensors(g, l):
+                tensors.append(["blk.%d.%s" % (l, n), shape, 0 if n.endswith("norm.weight") else 1, 0])
+        if mutate:
+            mutate(tensors)
+        write_header_only(p, self._metadata(g), tensors)
+        return p
+
+    def test_nostra1_tiny_is_case_a_on_cuda(self):
+        r = analyse([self._write("nostra1-tiny.gguf", Q.NOSTRA1_TINY)])
+        v = r["verdict"]
+        self.assertEqual(r["family"], "nostra1")
+        self.assertEqual(v["case"], "A", v["blockers"])
+        self.assertEqual(v["blockers"], [])
+        self.assertEqual(v["backends"], ["cuda"])
+        self.assertIn("nostra1", v["path"])
+        self.assertTrue(r["layout"]["ok"], r["layout"])
+        self.assertEqual(r["layout"]["unknown"], [])
+        self.assertEqual(r["nostra1_shape_differences"], [])
+
+    def test_another_nostra1_shape_is_case_b_with_the_differing_field(self):
+        g = Q.Geometry(**{**dataclasses.asdict(Q.NOSTRA1_TINY), "n_layers": 4})
+        r = analyse([self._write("nostra1-small.gguf", g)])
+        v = r["verdict"]
+        self.assertEqual(v["case"], "B", v["blockers"])
+        self.assertEqual([d["key"] for d in v["shape_fields_that_differ"]], ["nostra1.block_count"])
+        g2 = Q.Geometry(**{**dataclasses.asdict(Q.NOSTRA1_TINY), "context_length": 2048})
+        r2 = analyse([self._write("nostra1-ctx.gguf", g2)])
+        self.assertEqual([d["key"] for d in r2["verdict"]["shape_fields_that_differ"]], ["nostra1.context_length"])
+
+    def test_quantized_matrices_are_case_c(self):
+        def q8(tensors):
+            for t in tensors:
+                if t[0] == "blk.0.ffn_gate.weight":
+                    t[2] = 8      # Q8_0: the nostra1 prototype reads F16 matrices and F32 norms only
+        r = analyse([self._write("nostra1-q8.gguf", Q.NOSTRA1_TINY, q8)])
+        v = r["verdict"]
+        self.assertEqual(v["case"], "C")
+        self.assertTrue(any("F16 matrices and F32 norms" in b for b in v["blockers"]), v["blockers"])
+
+
 class Output(unittest.TestCase):
     def test_cli_writes_json_and_prints(self):
         d = pathlib.Path(_TMP.name) / "cli"
@@ -547,18 +619,12 @@ class TablesMatchTheSources(unittest.TestCase):
         cpp = set(re.findall(r'add\("([^"]+)"', text)) | set(re.findall(r'push_back\(\{"([^"]+)"', text))
         py = set()
         g4, g35 = Q.Geometry(), Q.Geometry(family="qwen35moe", hc=0, hc_lr=0, idx_q_heads=0, idx_key_dim=0, n_mtp_layers=1, n_layers=40)
-        for g in (g4, g35):
+        for g in (g4, g35, Q.NOSTRA1_TINY):
             for l in range(g.n_layers + g.n_mtp_layers):
                 py |= {n for n, _ in Q.layer_tensors(g, l)}
             py |= {n for n, _ in Q.global_tensors(g)}
         py |= {n for n, _ in Q.layer_tensors(Q.Geometry(n_mtp_layers=1), 48)}      # the MTP kind on the hyper-connection side
         self.assertEqual(py, cpp)
-
-    def test_family_names_and_runs(self):
-        text = _read("include/nostroma/artifact/model_family.hpp")
-        self.assertIn('arch == "qwen4exp"', text)
-        self.assertIn('arch == "qwen35moe"', text)
-        self.assertIn("model_family_runs(ModelFamily f) { return f == ModelFamily::Qwen4Exp; }", text)
 
     def test_qwen35_limits_and_required_keys(self):
         text = _read("src/qwen35/q36_engine.cu")
@@ -575,6 +641,31 @@ class TablesMatchTheSources(unittest.TestCase):
         pins = _func(hpp, "inline std::string geometry_unsupported")
         self.assertEqual({m.group(1) for m in re.finditer(r'\{"([^"]+)", &core::ModelGeometry::\w+\}', pins)},
                          {k for k, _ in Q.PINNED} - {"expert_shared_feed_forward_length"})
+
+    def test_nostra1_tables_match_the_sources(self):
+        hpp = _read("include/nostroma/artifact/gguf_reader.hpp")
+        body = _func(hpp, "inline std::string check_architecture_nostra1")
+        self.assertEqual(set(re.findall(r'"nostra1\.([a-z_.]+)"', body)), set(Q.NOSTRA1_REQUIRED))
+        pins = _func(hpp, "inline std::string geometry_unsupported")
+        for key, field in Q.NOSTRA1_PINNED:
+            self.assertIn('{"%s", &core::ModelGeometry::%s}' % (key, field), pins, key)
+        self.assertIn("nostra1.rope.freq_base", pins)
+        self.assertIn("nostra1.attention.layer_norm_rms_epsilon", pins)
+        tiny = _read("include/nostroma/core/geometries/nostra1_tiny.hpp")
+        cpp = {m.group(1): int(m.group(2)) for m in re.finditer(r"g\.(\w+) = (\d+);", tiny)}
+        py = dataclasses.asdict(Q.NOSTRA1_TINY)
+        for name, val in cpp.items():
+            self.assertEqual(py[name], val, name)
+        self.assertIn("g.rope_freq_base = 10000.0;", tiny)
+        self.assertIn("g.rms_eps = 1e-6;", tiny)
+
+    def test_family_names_and_runs(self):
+        text = _read("include/nostroma/artifact/model_family.hpp")
+        self.assertIn('arch == "qwen4exp"', text)
+        self.assertIn('arch == "qwen35moe"', text)
+        self.assertIn('arch == "nostra1"', text)
+        self.assertIn('return "nostra1";', text)
+        self.assertIn("model_family_runs(ModelFamily f) { return f == ModelFamily::Qwen4Exp; }", text)
 
     def test_cuda_and_hip_lists(self):
         iq = _read("src/kernels/cuda/iq_kernels.cu")

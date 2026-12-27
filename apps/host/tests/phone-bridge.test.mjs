@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createChatStore } from '../server/chat-store.mjs';
@@ -81,6 +82,23 @@ test('pairing: a one-use 6-digit code, a QR payload, and a stored device', async
     assert.notEqual(saved.devices[0].tokenHash, paired.token, 'only a hash is stored');
     assert.match(saved.devices[0].tokenHash, /^[a-f0-9]{64}$/);
   } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('pairing: a busy port is skipped so pairing can still start', async () => {
+  const blocker = createServer();
+  await new Promise((resolve, reject) => { blocker.once('error', reject); blocker.listen(0, '127.0.0.1', resolve); });
+  const busy = blocker.address().port;
+  const { bridge, dataDir } = await makeBridge({ port: busy });
+  try {
+    const started = await bridge.start();
+    assert.equal(started.active, true);
+    assert.notEqual(started.port, busy, 'the pair bridge moves to a free port when the startup port is taken');
+    assert.equal(started.url, `http://127.0.0.1:${started.port}`);
+  } finally {
+    await bridge.stop();
+    await new Promise(resolve => blocker.close(resolve));
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });
 
 test('token auth: a missing or revoked token is refused; refresh invalidates the old code; stop closes the listener', async () => {
