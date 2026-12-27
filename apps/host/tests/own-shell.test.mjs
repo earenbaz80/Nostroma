@@ -7,13 +7,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { createShellTools, SHELL_OUTPUT_LIMIT } from '../server/agent/own-tools-shell.mjs';
 import { agentEnvironment, shellEnvironment } from '../server/agent/safe-env.mjs';
 import { agentEnvironment as harnessAgentEnvironment } from '../server/agent/harness-runtime.mjs';
+import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
+
+simulateNodeNetworkGate();
 
 const tempWorkspace = t => {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-shell-'));
@@ -52,7 +55,7 @@ const variants = [
   {
     label: 'POSIX shell', platform: process.platform === 'win32' ? 'linux' : process.platform, tool: 'bash',
     available: () => bashWorks() || (process.platform !== 'win32' && existsSync('/bin/sh')),
-    cwdCommand: process.platform === 'win32' ? 'cygpath -w "$PWD"' : 'pwd',
+    cwdCommand: process.platform === 'win32' ? 'cygpath -w "$PWD"' : 'command pwd',
     envDumpCommand: 'env',
     exitCommand: 'exit 7',
     floodCommand: "node -e 'process.stdout.write(\"x\".repeat(80000))'",

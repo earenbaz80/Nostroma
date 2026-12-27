@@ -17,6 +17,9 @@ import {
   VERIFIED_ANSWER_PROMPT, VERIFIED_ANSWER_RETRY_TEXT,
 } from '../server/agent/own-loop.mjs';
 import { baseSystemPrompt, CHECKS_AFTER_EDIT_PROMPT, systemPrompt } from '../server/agent/own-prompt.mjs';
+import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
+
+simulateNodeNetworkGate();
 import {
   discoverProjectCheck, extractFailureLines, failingSourceLine, runProjectVerification, summarizeDiff,
 } from '../server/agent/own-verify.mjs';

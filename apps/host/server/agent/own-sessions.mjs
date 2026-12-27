@@ -6,9 +6,10 @@
  * tool output or credentials. Writes use a temporary file in the same folder and a rename, so a
  * failed write leaves the previous file intact.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { writeFileAtomicSync } from '../atomic-write.mjs';
 
 export function createOwnSessions(dir) {
   const file = join(dir, 'sessions.json');
@@ -24,9 +25,7 @@ export function createOwnSessions(dir) {
   const now = () => new Date().toISOString();
   const persist = () => {
     mkdirSync(dir, { recursive: true });
-    const temp = `${file}.${randomUUID()}.tmp`;
-    writeFileSync(temp, JSON.stringify(records, null, 2));
-    renameSync(temp, file);
+    writeFileAtomicSync(file, JSON.stringify(records, null, 2));
   };
 
   return {

@@ -18,6 +18,9 @@ import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
+import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
+
+simulateNodeNetworkGate();
 
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
 const SHELL = process.platform === 'win32' ? 'pwsh' : 'bash';
@@ -53,13 +56,7 @@ const processAlive = (marker, pid) => {
   }
   return pidAlive(pid);
 };
-const readPid = path => {
-  try {
-    const pid = Number(readFileSync(path, 'utf8').trim());
-    return Number.isInteger(pid) && pid > 0 ? pid : null;
-  } catch { return null; }
-};
-const waitGone = async (marker, pid, ms = 8000) => {
+const waitGone = async (marker, pid, ms = 15_000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) { if (!processAlive(marker, pid)) return true; await sleep(40); }
   return processAlive(marker, pid) === false;
@@ -293,10 +290,9 @@ test('own jobs: a background command starts, streams, lists, waits, and job_kill
   assert.equal(rig.requests[0].tools.includes('job_list'), true);
   assert.equal(rig.requests[0].tools.includes(SHELL), true);
 
-  const readStart = Date.now();
-  const readOut = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
+  const readOut = await readJobOutputUntil(rig, chatId, jobId, text => /PID=\d+/.test(text) && /ready-line/.test(text) && /\[stderr\]\nerr-line/.test(text));
   assert.equal(readOut.ok, true);
-  assert.ok(Date.now() - readStart >= 160, 'wait:true waits for the timeout');
+  assert.ok(readOut.firstWaitMs >= 160, 'wait:true waits for the timeout');
   assert.equal(readOut.job.status, 'running');
   assert.match(readOut.text, /PID=\d+/);
   assert.match(readOut.text, /ready-line/);
@@ -319,7 +315,7 @@ test('own jobs: a background command starts, streams, lists, waits, and job_kill
   assert.equal(killOut.outcome, 'cancellation-requested');
   assert.equal(killOut.text, `requested cancellation of job ${jobId}`);
   assert.equal(await waitGone(marker, childPid), true, 'job_kill kills the job process');
-  const killed = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
+  const killed = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 10_000 });
   assert.equal(killed.job.status, 'killed');
   assert.match(killed.job.detail, /no longer needed/);
   const killedList = await callJob(rig, chatId, 'job_list', {});
@@ -344,13 +340,41 @@ async function callJobOutput(rig, chatId, jobId, extra = {}) {
   if (!card) throw new Error('no job_output card');
   return lastToolResult(rig);
 }
+// Poll with short wait:true slices until the job has printed what the test needs. A Linux sandbox
+// in WSL2 can take several seconds to warm up, so fixed waits are flaky on Windows.
+async function readJobOutputUntil(rig, chatId, jobId, ready, { timeoutMs = 30_000, sliceMs = 250 } = {}) {
+  const end = Date.now() + timeoutMs;
+  let text = '';
+  let last = null;
+  let firstWaitMs = 0;
+  while (Date.now() < end) {
+    const started = Date.now();
+    last = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: sliceMs });
+    if (!last.ok) return last;
+    if (!firstWaitMs) firstWaitMs = Date.now() - started;
+    text += last.text;
+    if (ready(text)) return { ...last, text, firstWaitMs };
+  }
+  return { ...(last ?? {}), text, firstWaitMs, timedOut: true };
+}
+async function warmKernel(rig) {
+  if (!WIN_KERNEL_NODE) return;
+  writeFileSync(join(rig.workspace, 'warm.cjs'), "console.log('kernel-warm');\n");
+  rig.queue.push({ tool: SHELL, args: { command: 'node warm.cjs', description: 'Warm the kernel sandbox' } });
+  rig.queue.push({ content: 'Warm.' });
+  await rig.turn(`chat-warm-${Math.random().toString(36).slice(2)}`);
+  const warm = lastToolResult(rig);
+  assert.equal(warm.ok, true, `kernel warm-up failed: ${JSON.stringify(warm)}`);
+  assert.match(String(warm.output ?? ''), /kernel-warm/);
+}
 
 test('own jobs: a foreground timeout kills the command and creates no background job', async t => {
   const rig = makeRig(t);
   writeFileSync(join(rig.workspace, 'bg-wait.cjs'), WAIT_TREE);
+  await warmKernel(rig);
   const chatId = 'chat-timeout';
   const marker = newMarker();
-  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Long foreground command', timeout_ms: 900 } });
+  rig.queue.push({ tool: SHELL, args: { command: `node bg-wait.cjs ${marker}`, description: 'Long foreground command', timeout_ms: WIN_KERNEL_NODE ? 2500 : 900 } });
   rig.queue.push({ content: 'Timed out.' });
   const turn = await rig.turn(chatId);
   const card = jobDoneCard(turn.frames);
@@ -376,7 +400,7 @@ test('own jobs: Manual asks to approve job_kill and Plan refuses it', async t =>
   rig.queue.push({ content: 'Started.' });
   await rig.turn(chatId, { mode: 'bypass' });
   const jobId = lastToolResult(rig).jobId;
-  const initial = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 1500 });
+  const initial = await readJobOutputUntil(rig, chatId, jobId, text => /PID=\d+/.test(text));
   const childPid = pidFrom(initial.text);
   assert.ok(childPid, 'the job printed its pid');
 
@@ -403,7 +427,7 @@ test('own jobs: Manual asks to approve job_kill and Plan refuses it', async t =>
   assert.equal(manualCard.state, 'done');
   assert.match(manualCard.result, /requested cancellation/);
   assert.equal(await waitGone(marker, childPid), true);
-  const done = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 3000 });
+  const done = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 10_000 });
   assert.equal(done.job.status, 'killed');
   assert.match(done.job.detail, /stop it/);
 });
@@ -422,7 +446,7 @@ test('own jobs: a completion notice wakes the active turn with the output', asyn
   // Replace the immediate second step with one that waits for the quick job to settle.
   const original = rig.queue[1];
   rig.queue[1] = async () => {
-    await waitFor(() => runtimeRef.jobs.list('chat-notice').some(job => job.status === 'completed'));
+    await waitFor(() => runtimeRef.jobs.list('chat-notice').some(job => job.status === 'completed'), 30_000);
     return original;
   };
   const out = await rig.turn('chat-notice');
@@ -446,7 +470,7 @@ test('own jobs: Stop, forget, resetSession and close kill every child process an
     const started = await rig.turn(chatId);
     assert.equal(started.result.error, undefined);
     const jobId = lastToolResult(rig).jobId;
-    const initial = await callJobOutput(rig, chatId, jobId, { wait: true, timeout_ms: 1500 });
+    const initial = await readJobOutputUntil(rig, chatId, jobId, text => /PID=\d+/.test(text));
     const childPid = pidFrom(initial.text);
     assert.ok(childPid, `${suffix}: the job printed its pid`);
     return { jobId, childPid, marker };

@@ -5,7 +5,7 @@
  * It does not start, stop or load a model. Point it at a running engine with a loaded model:
  *
  *   node scripts/own-verify-quiesce-helper-real.mjs
- *   node scripts/own-verify-quiesce-helper-real.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl
+ *   node scripts/own-verify-quiesce-helper-real.mjs --base-url http://127.0.0.1:8080 --model qwen3.8-flash-next-iq3_s
  *
  * A temporary test project has a failing check, two source files and two small scripts:
  * - src/helper.js starts with helperValue = 1; the helper must change it to 2;

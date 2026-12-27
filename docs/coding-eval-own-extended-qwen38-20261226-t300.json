@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "task": "P5.2-extended",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-26T19:15:03.969Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite extended --max-turns 2 --max-output-tokens 2048 --turn-timeout 300 --checks-after-edit --report ../../docs/coding-eval-own-extended-qwen38-20261226-t300.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "extended",
+    "tasks": [
+      "ledger-suite",
+      "expense-split"
+    ],
+    "maxTurns": 2,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "none",
+    "turnTimeoutSec": 300,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 2,
+        "total": 2,
+        "percent": 100
+      },
+      "turns": {
+        "total": 3,
+        "average": 1.5
+      },
+      "modelRequests": {
+        "total": 36,
+        "average": 18
+      },
+      "toolCalls": 45,
+      "toolErrors": 0,
+      "readCalls": 21,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "projectChecks": 9,
+      "projectChecksPassed": 2,
+      "projectChecksFailed": 7,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 8273,
+        "averagePeakContextTokens": 7266,
+        "averageInitialContextTokens": 4075.5,
+        "averageFinalContextTokens": 5398
+      },
+      "usage": {
+        "tokensIn": 190427,
+        "tokensOut": 2179,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 164005,
+          "cacheHitRate": 0.8612
+        }
+      },
+      "tasks": [
+        {
+          "id": "ledger-suite",
+          "title": "Fix a six-module ledger pipeline across four steps",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "ledger step 1 passed\nledger step 2 passed\nledger step 3 passed\nledger step 4 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 18,
+          "toolCalls": 23,
+          "toolErrors": 0,
+          "readCalls": 9,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 6,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 5,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 8273,
+            "initialContextTokens": 4075,
+            "finalContextTokens": 5322,
+            "averageContextTokens": 5869.3
+          },
+          "usage": {
+            "tokensIn": 104572,
+            "tokensOut": 1076,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 92037,
+              "cacheHitRate": 0.8801
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 18,
+              "toolCalls": 23,
+              "toolErrors": 0,
+              "contextTokens": 5322,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2358
+        },
+        {
+          "id": "expense-split",
+          "title": "Split an expense across participants over two turns",
+          "pass": true,
+          "reason": null,
+          "turns": 2,
+          "maxTurns": 2,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 2,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "expense step 1 passed\nexpense step 2 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 18,
+          "toolCalls": 22,
+          "toolErrors": 0,
+          "readCalls": 12,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6259,
+            "initialContextTokens": 4076,
+            "finalContextTokens": 5474,
+            "averageContextTokens": 4831
+          },
+          "usage": {
+            "tokensIn": 85855,
+            "tokensOut": 1103,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 71968,
+              "cacheHitRate": 0.8383
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 12,
+              "toolCalls": 14,
+              "toolErrors": 0,
+              "contextTokens": 3242,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 6,
+              "toolCalls": 8,
+              "toolErrors": 0,
+              "contextTokens": 5474,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2359
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

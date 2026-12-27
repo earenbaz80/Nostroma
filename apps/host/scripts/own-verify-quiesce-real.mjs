@@ -5,7 +5,7 @@
  * It does not start, stop or load a model. Point it at a running engine with a loaded model:
  *
  *   node scripts/own-verify-quiesce-real.mjs
- *   node scripts/own-verify-quiesce-real.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl
+ *   node scripts/own-verify-quiesce-real.mjs --base-url http://127.0.0.1:8080 --model qwen3.8-flash-next-iq3_s
  *
  * A temporary test project has a failing check (src/value.js starts at 1 and the check wants 2),
  * a slow writer script (late-writer.mjs) and a check script that fails if the late writer is still

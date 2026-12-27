@@ -285,7 +285,7 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       const value = rest.join(' ') || 'run';
       let command = shell === 'pwsh' ? `Add-Content -Path '${file}' -Value '${value}'` : `echo ${value} >> ${file}`;
       if (name === 'envdump') command = shell === 'pwsh' ? `Get-ChildItem Env: | ForEach-Object { $_.Name + '=' + $_.Value } | Set-Content -Path '${file}'` : `env > ${file}`;
-      if (name === 'look') command = shell === 'pwsh' ? `Get-Content -Path '${file}'` : `cat '${file}'`;
+      if (name === 'look') command = `cat '${file}'`;
       const call = { command, description: name === 'look' ? `Read ${file}` : `Append one line to ${file}` };
       if (name === 'tool') {
         call.sandbox_permissions = 'danger-full-access';

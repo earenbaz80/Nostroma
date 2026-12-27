@@ -18,7 +18,7 @@ import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
-import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, kernelUvToolchain, kernelPoetryToolchain, kernelPipenvToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, kernelUvToolchain, kernelPoetryToolchain, kernelPipenvToolchain, prepareSandbox, runSandboxedSync, SANDBOX_UNSUPPORTED, POWERSHELL_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
 const tempDir = (t, prefix = 'nostroma-kernel-sandbox-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -201,6 +201,109 @@ test('own shell: canonical npm test runs in the kernel sandbox and blocks file, 
   assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is untouched');
   assert.equal(existsSync(join(workspace, 'mirror-write.txt')), false, 'mirror writes do not leak');
   assert.equal(result.output.includes(secret), false);
+});
+
+test('own shell: read-only look commands run in the kernel sandbox, hide secrets and keep git working', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  mkdirSync(workspace, { recursive: true });
+  const secret = 'sk-live-READONLY1234567890';
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'notes.txt': 'hello from notes\n',
+  });
+  const git = args => spawnSync('git', args, { cwd: workspace, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  assert.equal(git(['init', '-q']).status, 0, 'git init');
+  git(['config', 'user.email', 'test@example.com']);
+  git(['config', 'user.name', 'Test']);
+  git(['add', 'notes.txt']);
+  const committed = git(['commit', '-qm', 'initial commit']);
+  assert.equal(committed.status, 0, committed.stderr);
+  writeFileSync(join(workspace, 'untracked.txt'), 'new file\n');
+
+  const prepared = prepareSandbox(workspace, { command: 'ls -la' });
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  assert.equal(prepared.backend, backend.kind, 'read-only commands use the kernel backend');
+  assert.ok(prepared.launch.args.includes('--unshare-all'), 'the kernel namespaces are enabled');
+  prepared.cleanup();
+
+  const registry = makeShellRegistry({ env: { ...process.env, OPENAI_API_KEY: secret } });
+  const call = command => runShellTool(registry, { command }, { workspace, sessionId: 'readonly-kernel' });
+  const listed = await call('ls -la');
+  assert.equal(listed.ok, true, JSON.stringify(listed));
+  assert.match(listed.output, /notes\.txt/);
+  assert.match(listed.output, /\.git/);
+  assert.equal(listed.output.includes('.env'), false, 'secret files are not mirrored');
+  assert.equal(listed.output.includes(secret), false);
+
+  const read = await call('cat notes.txt');
+  assert.equal(read.ok, true, JSON.stringify(read));
+  assert.equal(read.output.trim(), 'hello from notes');
+
+  const searched = await call('grep -R API_TOKEN .');
+  assert.equal(searched.exitCode, 1, 'the secret is not present in the mirror');
+  assert.equal(searched.output.includes(secret), false);
+
+  const pwd = await call('pwd');
+  assert.equal(pwd.ok, true, JSON.stringify(pwd));
+  assert.equal(pwd.output.trim(), '/workspace');
+
+  const status = await call('git status --short');
+  assert.equal(status.ok, true, JSON.stringify(status));
+  assert.match(status.output, /untracked\.txt/, 'git metadata is mounted read-only so status works');
+
+  const log = await call('git log --oneline -1');
+  assert.equal(log.ok, true, JSON.stringify(log));
+  assert.match(log.output, /initial commit/);
+});
+
+test('own shell: read-only PowerShell cmdlets run in the kernel sandbox and unsupported ones fail clearly', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const workspace = tempDir(t);
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=sk-live-READONLYPS1234567890\n',
+    'notes.txt': 'hello from notes\nalpha\n',
+  });
+  const registry = makeShellRegistry({ env: { ...process.env } });
+  const call = command => runShellTool(registry, { command }, { workspace, sessionId: 'readonly-powershell' });
+
+  const listed = await call('Get-ChildItem');
+  assert.equal(listed.ok, true, JSON.stringify(listed));
+  assert.match(listed.output, /notes\.txt/);
+  assert.equal(listed.output.includes('.env'), false, 'secret files are not mirrored');
+
+  const read = await call('Get-Content notes.txt');
+  assert.equal(read.ok, true, JSON.stringify(read));
+  assert.match(read.output, /hello from notes/);
+
+  const searched = await call('Get-Content notes.txt | Select-String HELLO');
+  assert.equal(searched.ok, true, JSON.stringify(searched));
+  assert.match(searched.output, /hello from notes/);
+
+  const first = await call('Get-ChildItem | Select-Object -First 1');
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.ok(first.output.trim().length > 0, 'Select-Object -First returns a line');
+
+  const location = await call('Get-Location');
+  assert.equal(location.ok, true, JSON.stringify(location));
+  assert.equal(location.output.trim(), '/workspace');
+
+  const unsupported = await call('Get-ChildItem -Filter *.txt');
+  assert.equal(unsupported.ok, false, JSON.stringify(unsupported));
+  assert.equal(unsupported.exitCode, null);
+  assert.equal(unsupported.error.code, POWERSHELL_UNSUPPORTED);
+  assert.match(unsupported.error.message, /-Filter/);
+  assert.match(unsupported.error.message, /Nothing ran/);
+
+  const where = await call('Get-ChildItem | Where-Object Name');
+  assert.equal(where.ok, false, JSON.stringify(where));
+  assert.equal(where.exitCode, null);
+  assert.equal(where.error.code, POWERSHELL_UNSUPPORTED);
+  assert.match(where.error.message, /Where-Object/);
+  assert.match(where.error.message, /Nothing ran/);
 });
 
 test('own verify: a shell package check passes and fails with its real exit code inside the kernel sandbox', async t => {

@@ -15,6 +15,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { createAgentTools } from '../server/agent/tools-settings.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { PROPOSE_MEMORY, PROPOSE_SKILL, TURN_REVIEW_PROMPT } from '../server/agent/turn-review.mjs';
+import { kernelSandboxBackend } from '../server/agent/own-sandbox.mjs';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 
 const DOCS = resolve(import.meta.dirname, '..', '..', '..', 'docs', 'AGENT_ROADMAP.md');
@@ -260,8 +261,14 @@ async function parityScenario(t, runtime) {
 
   const shell = await run('parity-shell', 'SCRIPT:look note.txt', { mode: 'bypass' });
   const shellCard = cards(shell).filter(tool => tool.scope === 'shell').at(-1);
-  assert.equal(shellCard?.state, 'done');
-  assert.match(shellCard?.result ?? '', /needle here/, 'a shell read command runs and returns its output');
+  if (runtime === 'own' && !kernelSandboxBackend().ok) {
+    // A read-only look command needs the kernel sandbox; without one it fails closed.
+    assert.equal(shellCard?.state, 'error', 'without a kernel backend, a read-only shell command fails closed');
+    assert.match(shellCard?.result ?? '', /sandbox_unsupported/);
+  } else {
+    assert.equal(shellCard?.state, 'done');
+    assert.match(shellCard?.result ?? '', /needle here/, 'a shell read command runs and returns its output');
+  }
 
   // Review on: a memory and a skill proposal show their cards and save nothing.
   const memoryFrames = await run('parity-review', `SCRIPT:call ${PROPOSE_MEMORY} ${JSON.stringify({ text: 'Prefers short answers.' })}`, { mode: 'manual' });
@@ -305,7 +312,10 @@ async function parityScenario(t, runtime) {
 }
 
 test('parity runtime: the own runtime passes the scripted coding, mode and review scenario', async t => {
-  assert.deepEqual(await parityScenario(t, 'own'), EXPECTED);
+  const expected = kernelSandboxBackend().ok
+    ? EXPECTED
+    : { ...EXPECTED, cards: { ...EXPECTED.cards, shell: 'error' } };
+  assert.deepEqual(await parityScenario(t, 'own'), expected);
 });
 
 test('parity reference: the real Harness passes the same scripted scenario', { skip: harnessSkip }, async t => {
