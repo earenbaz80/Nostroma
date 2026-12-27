@@ -1,0 +1,29 @@
+name: Sandbox Windows probe
+
+# Temporary spike workflow: measures Windows AppContainer on a hosted runner without WSL2.
+on:
+  push:
+    branches: [spike/win-appcontainer-ci]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check no WSL distro
+        shell: pwsh
+        run: |
+          wsl.exe --status 2>&1 | Out-String
+          Write-Host "wsl exit: $LASTEXITCODE"
+      - name: Probe AppContainer
+        run: python tools/sandbox_windows_probe.py
