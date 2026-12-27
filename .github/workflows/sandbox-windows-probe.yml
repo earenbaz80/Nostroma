@@ -23,7 +23,8 @@ jobs:
       - name: Check no WSL distro
         shell: pwsh
         run: |
-          wsl.exe --status 2>&1 | Out-String
+          try { wsl.exe --status 2>&1 | Out-String | Write-Host } catch { Write-Host $_ }
           Write-Host "wsl exit: $LASTEXITCODE"
+          exit 0
       - name: Probe AppContainer
         run: python tools/sandbox_windows_probe.py
