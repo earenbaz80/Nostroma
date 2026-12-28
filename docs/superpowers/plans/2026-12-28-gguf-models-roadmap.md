@@ -84,7 +84,7 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
   - DeepSeek-V4.1 files stay refused as generic models; plan_import's Qwen behavior is untouched.
   - Focused tests with fixture GGUF headers.
 
-- [ ] **1.5 Generic run configs, profiles and settings API.**
+- [x] **1.5 Generic run configs, profiles and settings API.**
   - Generate `<data>/gguf/runs/<id>.json` and profile named after the model id (`gguf-<slug>-<hash8>` or `gguf-local-...`, exactly one `gguf-` prefix) through `nostroma_control/profiles.py`.
   - Run config fields: `arch: "gguf"`, `exe: "component:nostroma-gguf"`, `backend`, `model_name`, `args`, `tokenizer`, `context_length`, optional `engine_version`, `model_path`, `gpu_layers`, `repo`, `revision`, `group_key`, `quant`.
   - Add generic run-config validation and settings read/save operations in `gguf_library`; they must never use native settings fields or `validateNativeSettings`.
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | in progress (1.1–1.4 done) | local import and fit data | focused tests pass |
+| 1 — Control foundation | in progress (1.1–1.5 done) | generic run configs, profiles and settings | focused tests pass |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -293,3 +293,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | 1.2 | Hugging Face API calls use `/api/models/{repo}/revision/{ref}` then `/tree/{commit}?recursive=true&expand=true`; pins require `lfs.oid` SHA-256 and `lfs.size`. | One metadata source per commit keeps every download pinned and fails closed when LFS metadata is missing. |
 | 2026-12-28 | 1.3 | `transfer.download` gained optional `headers` and `bad`; defaults still delete a mismatched partial and drop Authorization on cross-origin redirects. Job state/cancel markers live in `<data>/gguf/jobs/`; per-model locks in `<data>/gguf/locks/`. | Existing setup/update behavior stays unchanged while generic downloads get resume, diagnosis and one-job-per-model serialization. |
 | 2026-12-28 | 1.4 | Local records keep canonical absolute shard paths and no SHA-256; projector files and DeepSeek-V4.1 are refused outright, while other non-chat headers are stored as unsupported records. | Avoids copying local files and keeps the generic import separate from `models.plan_import`. |
+| 2026-12-28 | 1.5 | Run configs live at `<data>/gguf/runs/<id>.json` with a `profiles.py` profile of the same id; default backend is `cpu` with 0 GPU layers, GPU backends default to 99 unless given. `save_settings` accepts only backend, context_length, gpu_layers and engine_version; entries skip missing/invalid configs and carry both the fixed fields and native-control aliases. Removal deletes only a download's managed folder and record/config/profile, never local files. | Keeps generic configs and profiles outside the install folder while allowing a future allowlisted bridge; generic validation stays separate from native settings. |

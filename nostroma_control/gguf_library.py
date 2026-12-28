@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import tempfile
 from contextlib import contextmanager
@@ -19,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from nostroma_control import atomic, discovery, gguf_preflight
+from nostroma_control import atomic, discovery, gguf_preflight, profiles
 from nostroma_control import gguf_catalog as catalog
 from nostroma_control.gguf_catalog import GGUFError
 from nostroma_control.profiles import ProfileError
@@ -715,3 +716,375 @@ def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=Non
             elif entry.name in expected_sizes and not entry.is_file():
                 raise GGUFError("The model's managed folder contains an unexpected entry, so nothing was changed.", "conflict")
     return target
+
+
+# ----------------------------------------------------------------------------------------------------------- run configs and profiles
+
+GGUF_EXE = "component:nostroma-gguf"
+ALLOWED_BACKENDS = ("cuda", "cpu", "hip", "metal", "sycl")
+_ENGINE_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:\.\d+)?\Z")
+_RUN_REQUIRED = frozenset({
+    "arch", "exe", "backend", "model_name", "args", "tokenizer", "context_length",
+    "model_path", "gpu_layers", "repo", "revision", "group_key", "quant",
+})
+_RUN_OPTIONAL = frozenset({"engine_version"})
+_RUN_ALL = _RUN_REQUIRED | _RUN_OPTIONAL
+_SETTING_KEYS = frozenset({"backend", "context_length", "gpu_layers", "engine_version"})
+
+
+def _run_error(message: str, code: str = "invalid_run_config") -> GGUFError:
+    return GGUFError(message, code)
+
+
+def _check_engine_version(value) -> str | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or not _ENGINE_VERSION_RE.fullmatch(value.strip()):
+        raise _run_error("Engine version must look like 1.2.3, or be empty for Newest (automatic).")
+    return value.strip()
+
+
+def _check_generic_text(value, name: str, *, required: bool = True, limit: int = 512) -> str | None:
+    if value is None and not required:
+        return None
+    if not isinstance(value, str) or (required and not value.strip()) or len(value) > limit or "\0" in value:
+        raise _run_error(f"Generic run config field {name!r} is invalid.")
+    return value
+
+
+def validate_run_config(config: Any, *, record: dict | None = None, data_dir=None, models_dir=None,
+                        environ=None) -> dict:
+    """Validate a generic run config; never uses the native engine fields or validation."""
+    if not isinstance(config, dict):
+        raise _run_error("The generic run config must be a JSON object.")
+    extra = set(config) - _RUN_ALL
+    if extra:
+        raise _run_error(f"The generic run config has unsupported fields: {', '.join(sorted(extra)[:6])}.")
+    missing = _RUN_REQUIRED - set(config)
+    if missing:
+        raise _run_error(f"The generic run config is missing: {', '.join(sorted(missing)[:6])}.")
+    if config["arch"] != "gguf":
+        raise _run_error("The generic run config needs arch: \"gguf\".")
+    if config["exe"] != GGUF_EXE:
+        raise _run_error(f"The generic run config needs exe: {GGUF_EXE!r}.")
+    backend = config["backend"]
+    if not isinstance(backend, str) or backend not in ALLOWED_BACKENDS:
+        raise _run_error(f"Unsupported backend {backend!r}.")
+    _check_generic_text(config["model_name"], "model_name", limit=500)
+    _check_generic_text(config["model_path"], "model_path", limit=4096)
+    _check_generic_text(config["tokenizer"], "tokenizer", limit=4096)
+    if not Path(config["model_path"]).is_absolute() or not Path(config["tokenizer"]).is_absolute():
+        raise _run_error("model_path and tokenizer must be absolute paths.")
+    if _canonical_path(config["tokenizer"]) != _canonical_path(config["model_path"]):
+        raise _run_error("tokenizer must point at the GGUF model path.")
+    context = config["context_length"]
+    if type(context) is not int or not 1 <= context <= 16_777_216:
+        raise _run_error("context_length must be a whole number between 1 and 16777216.")
+    gpu_layers = config["gpu_layers"]
+    if type(gpu_layers) is not int or not 0 <= gpu_layers <= 100_000:
+        raise _run_error("gpu_layers must be a whole number between 0 and 100000.")
+    if backend == "cpu" and gpu_layers != 0:
+        raise _run_error("CPU inference needs gpu_layers 0.")
+    args = config["args"]
+    if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args) or len(args) > 1000:
+        raise _run_error("args must be an array of strings.")
+    for key in ("repo", "revision", "group_key"):
+        value = config[key]
+        if value is not None:
+            _check_generic_text(value, key, limit=512)
+    _check_generic_text(config["quant"], "quant", required=False, limit=100)
+    if "engine_version" in config:
+        _check_engine_version(config["engine_version"])
+    if record is not None:
+        if not record.get("loadable"):
+            reason = record.get("reason") or "this model is not usable for text chat"
+            raise GGUFError(f"This model is not usable for text chat: {reason}.", "unsupported")
+        files = resolve_record_files(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+        primary = files[0]
+        if _canonical_path(config["model_path"]) != _canonical_path(primary):
+            raise _run_error("The run config's model_path does not match the live library record.")
+        declared = record.get("declared_context_length")
+        if type(declared) is int and declared > 0 and context > declared:
+            raise _run_error(f"Context {context} is larger than the model's declared limit ({declared}).")
+        if config.get("repo") != record.get("repo"):
+            raise _run_error("The run config's repo does not match the live library record.")
+        if config.get("revision") != record.get("revision"):
+            raise _run_error("The run config's revision does not match the live library record.")
+        if config.get("group_key") != record.get("group_key"):
+            raise _run_error("The run config's group_key does not match the live library record.")
+        if (config.get("quant") or "") != (record.get("quant") or ""):
+            raise _run_error("The run config's quant does not match the live library record.")
+        if config["model_name"] != record.get("title"):
+            raise _run_error("The run config's model_name does not match the live library record.")
+    return config
+
+
+def build_run_config(record: dict, *, backend: str | None = None, context: int | None = None,
+                     gpu_layers: int | None = None, engine_version: str | None = None,
+                     data_dir=None, models_dir=None, environ=None) -> dict:
+    """Build the generic run config for a live record without touching the native engines."""
+    if not record.get("loadable"):
+        reason = record.get("reason") or "this model is not usable for text chat"
+        raise GGUFError(f"This model is not usable for text chat: {reason}.", "unsupported")
+    context_value = record.get("context_length") or DEFAULT_CONTEXT if context is None else context
+    backend_value = "cpu" if backend is None else backend
+    if gpu_layers is None:
+        gpu_layers_value = 0 if backend_value == "cpu" else 99
+    else:
+        gpu_layers_value = gpu_layers
+    files = resolve_record_files(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    primary = str(files[0])
+    config = {
+        "arch": "gguf",
+        "exe": GGUF_EXE,
+        "backend": backend_value,
+        "model_name": record["title"],
+        "args": ["--ctx-size", str(context_value), "--n-gpu-layers", str(gpu_layers_value)],
+        "tokenizer": primary,
+        "context_length": context_value,
+        "model_path": primary,
+        "gpu_layers": gpu_layers_value,
+        "repo": record.get("repo"),
+        "revision": record.get("revision"),
+        "group_key": record.get("group_key"),
+        "quant": record.get("quant") or "",
+    }
+    version = _check_engine_version(engine_version)
+    if version is not None:
+        config["engine_version"] = version
+    return validate_run_config(config, record=record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+
+
+def read_run_config(model_id: str, *, data_dir=None, environ=None) -> dict:
+    """Read and generically validate ``<data>/gguf/runs/<id>.json``."""
+    path = run_config_path(model_id, data_dir=data_dir, environ=environ)
+    try:
+        config = _read_json_file(path, max_bytes=256 * 1024)
+    except GGUFError as exc:
+        if exc.code == "not_found":
+            raise _run_error(f"The run config for {model_id!r} is missing.", "not_found") from None
+        raise _run_error(f"The run config for {model_id!r} is invalid: {exc}") from None
+    return validate_run_config(config)
+
+
+def _ensure_profile(model_id: str, config_path: Path) -> None:
+    target = str(config_path.resolve())
+    try:
+        current, _revision = profiles.load(model_id)
+    except ProfileError as exc:
+        if getattr(exc, "exit_code", 2) != 5 or "is not saved" not in str(exc):
+            raise GGUFError(f"Could not read the model's profile: {exc}", "profile") from None
+        try:
+            profiles.create(model_id, target)
+        except ProfileError as err:
+            raise GGUFError(f"Could not create the model's profile: {err}", "profile") from None
+        return
+    if _canonical_path(current["source_config"]) != _canonical_path(target):
+        try:
+            proposed, revision = profiles.propose_source(model_id, target)
+            profiles.save(model_id, proposed, expected_revision=revision)
+        except ProfileError as err:
+            raise GGUFError(f"Could not update the model's profile: {err}", "profile") from None
+
+
+def write_run_config(record: dict, *, backend: str | None = None, context: int | None = None,
+                     gpu_layers: int | None = None, engine_version: str | None = None,
+                     data_dir=None, models_dir=None, environ=None) -> dict:
+    """Write the run config atomically and save its profile named after the model id."""
+    config = build_run_config(record, backend=backend, context=context, gpu_layers=gpu_layers,
+                              engine_version=engine_version, data_dir=data_dir,
+                              models_dir=models_dir, environ=environ)
+    path = run_config_path(record["id"], data_dir=data_dir, environ=environ)
+    with file_lock(locks_dir(data_dir=data_dir, environ=environ) / f"{record['id']}.lock"):
+        _write_json_atomic(path, config)
+    _ensure_profile(record["id"], path)
+    return config
+
+
+def _settings_from_config(record: dict, config: dict, *, config_exists: bool) -> dict:
+    return {
+        "id": record["id"], "title": record["title"], "status": record["status"],
+        "loadable": record["loadable"], "source": record["source"],
+        "model_path": config["model_path"], "tokenizer": config["tokenizer"],
+        "model_name": config["model_name"], "context_length": config["context_length"],
+        "max_context": record.get("declared_context_length"),
+        "backend": config["backend"], "gpu_layers": config["gpu_layers"],
+        "engine_version": config.get("engine_version") or None,
+        "repo": config["repo"], "revision": config["revision"], "group_key": config["group_key"],
+        "quant": config["quant"], "config_exists": config_exists,
+    }
+
+
+def get_settings(model_id: str, *, data_dir=None, models_dir=None, environ=None) -> dict:
+    """Read generic settings; a missing run config shows the defaults without writing files."""
+    record = read_record(model_id, data_dir=data_dir, environ=environ)
+    path = run_config_path(model_id, data_dir=data_dir, environ=environ)
+    if not path.exists():
+        config = build_run_config(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+        return _settings_from_config(record, config, config_exists=False)
+    config = read_run_config(model_id, data_dir=data_dir, environ=environ)
+    try:
+        validate_run_config(config, record=record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    except GGUFError as exc:
+        raise _run_error(f"The run config for {model_id!r} is invalid: {exc}") from None
+    return _settings_from_config(record, config, config_exists=True)
+
+
+def save_settings(model_id: str, changes: dict, *, data_dir=None, models_dir=None, environ=None) -> dict:
+    """Save only generic settings; native fields and validation are never used."""
+    if not isinstance(changes, dict):
+        raise GGUFError("Generic settings must be a JSON object.", "invalid_settings")
+    unknown = set(changes) - _SETTING_KEYS
+    if unknown:
+        raise GGUFError(f"Unsupported generic setting: {', '.join(sorted(unknown)[:6])}.", "invalid_settings")
+    record = read_record(model_id, data_dir=data_dir, environ=environ)
+    if not record.get("loadable"):
+        reason = record.get("reason") or "this model is not usable for text chat"
+        raise GGUFError(f"This model is not usable for text chat: {reason}.", "unsupported")
+    path = run_config_path(model_id, data_dir=data_dir, environ=environ)
+    if path.exists():
+        config = read_run_config(model_id, data_dir=data_dir, environ=environ)
+        try:
+            validate_run_config(config, record=record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+        except GGUFError as exc:
+            raise _run_error(f"The run config for {model_id!r} is invalid: {exc}") from None
+        config = dict(config)
+    else:
+        config = dict(build_run_config(record, data_dir=data_dir, models_dir=models_dir, environ=environ))
+    backend = changes.get("backend", config["backend"])
+    if not isinstance(backend, str) or backend not in ALLOWED_BACKENDS:
+        raise GGUFError(f"Unsupported backend {backend!r}.", "invalid_settings")
+    context = changes.get("context_length", config["context_length"])
+    if type(context) is not int or not 1 <= context <= 16_777_216:
+        raise GGUFError("context_length must be a whole number between 1 and 16777216.", "invalid_settings")
+    if "gpu_layers" in changes:
+        gpu_layers = changes["gpu_layers"]
+    elif backend == "cpu":
+        gpu_layers = 0
+    elif config["backend"] == "cpu":
+        gpu_layers = 99
+    else:
+        gpu_layers = config["gpu_layers"]
+    if type(gpu_layers) is not int or not 0 <= gpu_layers <= 100_000:
+        raise GGUFError("gpu_layers must be a whole number between 0 and 100000.", "invalid_settings")
+    if backend == "cpu" and gpu_layers != 0:
+        raise GGUFError("CPU inference needs gpu_layers 0.", "invalid_settings")
+    config["backend"] = backend
+    config["context_length"] = context
+    config["gpu_layers"] = gpu_layers
+    config["args"] = ["--ctx-size", str(context), "--n-gpu-layers", str(gpu_layers)]
+    if "engine_version" in changes:
+        try:
+            version = _check_engine_version(changes["engine_version"])
+        except GGUFError as exc:
+            raise GGUFError(str(exc), "invalid_settings") from None
+        if version is None:
+            config.pop("engine_version", None)
+        else:
+            config["engine_version"] = version
+    else:
+        if "engine_version" in config:
+            config["engine_version"] = _check_engine_version(config["engine_version"]) or config.get("engine_version")
+            if config["engine_version"] is None:
+                config.pop("engine_version", None)
+    try:
+        validate_run_config(config, record=record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    except GGUFError as exc:
+        raise GGUFError(str(exc), "invalid_settings") from None
+    with file_lock(locks_dir(data_dir=data_dir, environ=environ) / f"{record['id']}.lock"):
+        _write_json_atomic(path, config)
+    _ensure_profile(record["id"], path)
+    return get_settings(model_id, data_dir=data_dir, models_dir=models_dir, environ=environ)
+
+
+def installed_entries(*, data_dir=None, models_dir=None, environ=None) -> list[dict]:
+    """Generic entries for the app's allowlisted model list; bad or missing configs are skipped."""
+    entries: list[dict] = []
+    for record in list_library(data_dir=data_dir, environ=environ)["models"]:
+        if not record.get("loadable"):
+            continue
+        model_id = record["id"]
+        path = run_config_path(model_id, data_dir=data_dir, environ=environ)
+        if not path.is_file():
+            continue
+        try:
+            config = read_run_config(model_id, data_dir=data_dir, environ=environ)
+            validate_run_config(config, record=record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+        except GGUFError:
+            continue
+        missing = missing_record_files(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+        ready = not missing
+        entries.append({
+            "id": model_id, "model": model_id,
+            "config": path.name, "configPath": str(path), "source_config": str(path),
+            "title": record["title"], "name": config["model_name"], "model_name": config["model_name"],
+            "context": config["context_length"], "context_tokens": config["context_length"],
+            "backend": config["backend"], "source": "gguf",
+            "ready": ready, "missing": missing, "state": "ready" if ready else "missing",
+            "component_status": "present" if ready else "missing_or_invalid",
+            "status": record["status"], "engine_version": config.get("engine_version") or None,
+            "quant": record.get("quant") or "", "disk_bytes": record["total_bytes"],
+            "size_bytes": record["total_bytes"], "text_only": True,
+        })
+    entries.sort(key=lambda item: item["id"])
+    return entries
+
+
+def remove_model(model_id: str, *, loaded: bool = False, data_dir=None, models_dir=None,
+                 environ=None) -> dict:
+    """Remove a record, its run config/profile and, for downloads only, its managed folder."""
+    _check_id(model_id)
+    if loaded:
+        raise GGUFError("This model is loaded. Unload it before removing it.", "in_use")
+    record = read_record(model_id, data_dir=data_dir, environ=environ)
+    path = run_config_path(model_id, data_dir=data_dir, environ=environ)
+    if path.exists() or path.is_symlink():
+        try:
+            info = path.lstat()
+        except OSError:
+            raise GGUFError("The model's run config could not be read.", "io") from None
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            raise GGUFError("The model's run config is not a regular file, so nothing was removed.", "invalid")
+    folder = None
+    if record["source"] == "download":
+        root = models_root(models_dir, data_dir=data_dir, environ=environ)
+        folder = managed_model_dir(model_id, models_dir=models_dir, data_dir=data_dir, environ=environ)
+        if folder.parent != root or folder.name != model_id:
+            raise GGUFError("The managed model folder is not where it should be, so nothing was removed.", "unsafe_path")
+        if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+            raise GGUFError("The model's managed folder is not a normal folder, so nothing was removed.", "conflict")
+        if folder.exists():
+            for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+                for name in dirnames + filenames:
+                    item = Path(dirpath) / name
+                    if item.is_symlink():
+                        raise GGUFError("The model's managed folder contains a link, so nothing was removed.", "conflict")
+    lock = locks_dir(data_dir=data_dir, environ=environ) / f"{model_id}.lock"
+    with file_lock(lock, blocking=False, busy_message="This model is busy with another operation."):
+        if folder is not None and folder.exists():
+            try:
+                shutil.rmtree(folder)
+            except OSError as exc:
+                raise GGUFError(f"The model's managed files could not be removed ({type(exc).__name__}).", "io") from None
+        delete_record_file(model_id, data_dir=data_dir, environ=environ)
+        if path.exists():
+            path.unlink()
+        profile_path = profiles.profile_dir() / f"{model_id}.json"
+        if profile_path.exists() or profile_path.is_symlink():
+            try:
+                current, _revision = profiles.load(model_id)
+            except ProfileError:
+                current = None
+            if current is not None and _canonical_path(current.get("source_config", "")) == _canonical_path(path):
+                try:
+                    info = profile_path.lstat()
+                    if stat.S_ISREG(info.st_mode) and not stat.S_ISLNK(info.st_mode):
+                        profile_path.unlink()
+                except OSError:
+                    pass
+    return {
+        "id": model_id, "removed": True, "record_removed": True,
+        "managed_files_removed": record["source"] == "download",
+        "files_kept": record["source"] == "local",
+        "source": record["source"],
+    }
