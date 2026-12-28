@@ -452,6 +452,10 @@ export const GUIDE_JA: GuideTranslation = {
         name: '外観 → 一般: キーボードショートカット',
         text: 'キー割り当てエディターを開きます。各操作に別の組み合わせを割り当てられ、既存の割り当てと衝突する場合は黙って優先せずに報告されます。',
       },
+      'Appearance → General: Start dev server automatically': {
+        name: '外観 → 一般: 開発サーバーを自動的に起動',
+        text: 'dev スクリプトがあるプロジェクトで Workbench を開くと、そのサーバーが自動的に起動します。既定ではオンです。ここでオフにすると、「開発サーバーを起動」ボタンを押したときだけ起動します。',
+      },
       'Appearance → Reading & focus: Font, Reading size, Spacing': {
         name: '外観 → 読書とフォーカス: フォント、読書サイズ、行間',
         text: '書体、会話テキストのサイズ、行間の余白です。会話だけが変わり、インターフェースは独自のサイズを保ちます。',

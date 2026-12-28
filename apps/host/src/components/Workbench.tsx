@@ -749,6 +749,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const asked = useRef(0);
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
+  const devAutoStart = useStore(s => s.devAutoStart);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
   rootNow.current = root;
   /* Which of the project's pages this pane runs: '' is the newest, the way it
@@ -915,12 +916,12 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
      project has a dev script. It does so once per project in this open: a
      stop or a failure is left as the person sees it. */
   useEffect(() => {
-    if (!root || !dev.available || devBusy) return;
+    if (!devAutoStart || !root || !dev.available || devBusy) return;
     if (dev.status !== 'idle' && dev.status !== 'stopped') return;
     if (devAutoStarted.current.has(root)) return;
     devAutoStarted.current.add(root);
     void startDev();
-  }, [root, dev.available, dev.status, devBusy]);
+  }, [devAutoStart, root, dev.available, dev.status, devBusy]);
 
   /* Changing project, closing the dock or leaving the page stops the server that
      was started from here, so no dev process is left running for a project nobody

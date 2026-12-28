@@ -128,6 +128,8 @@ export interface AppState {
   approvalNotify: boolean;
   /** What Enter does while an answer is being written: wait, send after, or interrupt (#4783). */
   whileBusy: WhileBusy;
+  /** Start the project's dev server on its own when the Workbench opens: on unless turned off in Settings. */
+  devAutoStart: boolean;
   /** Governs anonymous usage reporting. Nothing is sent in this build; the
    *  choice is recorded so a version that does offer it starts from it. */
   shareTelemetry: boolean;
@@ -210,6 +212,8 @@ export interface Prefs {
   approvalNotify: boolean;
   /** What Enter does while an answer is being written: wait, send after, or interrupt (#4783). */
   whileBusy: WhileBusy;
+  /** Start the project's dev server on its own when the Workbench opens: on unless turned off in Settings. */
+  devAutoStart: boolean;
   /** Governs anonymous usage reporting. Nothing is sent in this build; the
    *  choice is recorded so a version that does offer it starts from it. */
   shareTelemetry: boolean;
@@ -263,6 +267,7 @@ let state: AppState = {
   retroSounds: prefs.retroSounds,
   approvalNotify: prefs.approvalNotify,
   whileBusy: prefs.whileBusy,
+  devAutoStart: prefs.devAutoStart,
   parked: {},
   quotes: {},
   agentAsks: {},
@@ -504,6 +509,7 @@ function savePrefs() {
     retroSounds: state.retroSounds,
     approvalNotify: state.approvalNotify,
     whileBusy: state.whileBusy,
+    devAutoStart: state.devAutoStart,
     shareTelemetry: state.shareTelemetry,
   };
   try {
@@ -664,6 +670,12 @@ export function setRetroSounds(retroSounds: boolean) {
 
 export function setApprovalNotify(approvalNotify: boolean) {
   set({ approvalNotify });
+  savePrefs();
+}
+
+/** Start the project's dev server on its own when the Workbench opens. */
+export function setDevAutoStart(devAutoStart: boolean) {
+  set({ devAutoStart });
   savePrefs();
 }
 

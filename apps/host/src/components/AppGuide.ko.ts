@@ -451,6 +451,10 @@ export const GUIDE_KO: GuideTranslation = {
         name: '모양 → 일반: 키보드 단축키',
         text: '단축키 편집기를 엽니다. 각 동작에 다른 조합을 줄 수 있고, 기존 조합과 충돌하는 단축키는 조용히 이기지 않고 알려 줍니다.',
       },
+      'Appearance → General: Start dev server automatically': {
+        name: '모양 → 일반: 개발 서버 자동 시작',
+        text: 'dev 스크립트가 있는 프로젝트에서 Workbench를 열면 해당 서버가 자동으로 시작됩니다. 기본값은 켜짐입니다. 여기서 끄면 개발 서버 시작 버튼을 눌러야만 서버가 시작됩니다.',
+      },
       'Appearance → Reading & focus: Font, Reading size, Spacing': {
         name: '모양 → 읽기와 집중: 글꼴, 읽기 크기, 간격',
         text: '글꼴, 대화 텍스트 크기, 줄 사이의 여백입니다. 대화만 바꾸고 인터페이스는 자체 크기를 유지합니다.',

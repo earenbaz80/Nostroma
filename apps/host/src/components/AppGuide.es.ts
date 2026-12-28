@@ -456,6 +456,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → General: Atajos de teclado',
         text: 'Abre el editor de atajos. Cada acción puede recibir otra combinación, y un atajo que choca con uno existente se informa en vez de ganar en silencio.',
       },
+      'Appearance → General: Start dev server automatically': {
+        name: 'Apariencia → General: Arrancar el servidor de desarrollo automáticamente',
+        text: 'Al abrir el área de trabajo en un proyecto con script dev, su servidor se arranca solo. Activado por defecto; desactívalo aquí para arrancarlo solo con el botón Arrancar el servidor de desarrollo.',
+      },
       'Appearance → Reading & focus: Font, Reading size, Spacing': {
         name: 'Apariencia → Lectura y concentración: Fuente, Tamaño de lectura, Espaciado',
         text: 'La tipografía, el tamaño del texto de la conversación y el aire entre líneas. Solo cambian la conversación; la interfaz conserva su propio tamaño.',

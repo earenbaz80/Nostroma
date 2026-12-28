@@ -3981,5 +3981,7 @@
   "s9957": "Strukturierte Pläne",
   "s9958": "Einen strukturierten Plan schreiben und aktualisieren",
   "s9959": "Der Assistent kann einen Plan erstellen und seine Schritte während der Arbeit markieren. Aus, solange du es nicht einschaltest. Manual fragt vor Änderungen am Plan; der Plan-Modus lehnt es ab.",
+  "s9961": "Entwicklungsserver automatisch starten",
+  "s9962": "Wenn die Workbench bei einem Projekt mit dev-Skript geöffnet wird, startet sein Server von selbst. Standardmäßig an.",
   "s9960": "Nachdem der Assistent eine Datei geändert hat, führe die Prüfungen aus, die dein Projekt bereits definiert. Ein, solange du es nicht ausschaltest."
 }

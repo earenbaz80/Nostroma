@@ -451,6 +451,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Général : Raccourcis clavier",
         text: "Ouvre l’éditeur d’associations. Chaque action peut recevoir une autre combinaison, et une association qui entre en conflit avec une existante est signalée au lieu de gagner silencieusement.",
       },
+      'Appearance → General: Start dev server automatically': {
+        name: "Apparence → Général : Démarrer le serveur de développement automatiquement",
+        text: "Quand le Workbench s’ouvre sur un projet avec un script dev, son serveur démarre tout seul. Activé par défaut ; désactivez-le ici pour ne le démarrer qu’avec le bouton Démarrer le serveur de développement.",
+      },
       'Appearance → Reading & focus: Font, Reading size, Spacing': {
         name: "Apparence → Lecture et concentration : Police, Taille de lecture, Espacement",
         text: "La police, la taille du texte de la conversation et l’air entre les lignes. Ces réglages ne changent que la conversation ; l’interface garde sa propre taille.",

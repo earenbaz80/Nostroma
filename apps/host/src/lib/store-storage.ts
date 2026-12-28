@@ -44,6 +44,7 @@ export const PREFS_DEFAULTS: Prefs = {
   retroSounds: false,
   approvalNotify: false,
   whileBusy: 'wait',
+  devAutoStart: true,
   shareTelemetry: false,
 };
 
@@ -141,6 +142,8 @@ export function loadPrefs(): Prefs {
         /* On by default, and on for a blob written before this setting existed: only an explicit false turns it off. */
         crt: parsed.crt !== false,
         whileBusy: validWhileBusy(parsed.whileBusy) ? parsed.whileBusy : 'wait',
+        /* On by default, like the CRT texture: only an explicit false turns it off. */
+        devAutoStart: parsed.devAutoStart !== false,
       };
     } catch (e) {
       console.warn(`prefs · cannot read ${key}:`, e instanceof Error ? e.message : e);

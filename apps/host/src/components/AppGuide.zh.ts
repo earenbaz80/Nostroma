@@ -451,6 +451,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "外观 → 常规：键盘快捷键",
         text: "打开绑定编辑器。每个操作可以指定另一个组合，与现有绑定冲突时会报告，而不是悄悄覆盖。",
       },
+      "Appearance → General: Start dev server automatically": {
+        name: "外观 → 常规：自动启动开发服务器",
+        text: "在带有 dev 脚本的项目中打开 Workbench 时，会自动启动其服务器。默认开启；在此关闭后，只能用“启动开发服务器”按钮启动。",
+      },
       "Appearance → Reading & focus: Font, Reading size, Spacing": {
         name: "外观 → 阅读与专注：字体、阅读字号、行距",
         text: "字体、对话文字大小以及行间留白。它们只改变对话；界面保持自己的大小。",

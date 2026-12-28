@@ -3981,5 +3981,7 @@
   "s9957": "Planos estruturados",
   "s9958": "Escrever e atualizar um plano estruturado",
   "s9959": "O assistente pode criar um plano e marcar as etapas enquanto trabalha. Desativado a menos que você o ative. Manual pergunta antes de alterar o plano; o modo Plano recusa.",
+  "s9961": "Iniciar o servidor de desenvolvimento automaticamente",
+  "s9962": "Quando o Workbench abre num projeto com script dev, o servidor inicia automaticamente. Ligado por padrão.",
   "s9960": "Depois que o assistente altera um arquivo, execute as verificações que o seu projeto já define. Ativado a menos que você o desative."
 }

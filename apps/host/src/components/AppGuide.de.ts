@@ -451,6 +451,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Allgemein: Tastenkürzel',
         text: 'Öffnet den Editor für Tastenbelegungen. Jeder Aktion kann eine andere Kombination gegeben werden, und eine Belegung, die mit einer vorhandenen kollidiert, wird gemeldet, statt still zu gewinnen.',
       },
+      'Appearance → General: Start dev server automatically': {
+        name: 'Darstellung → Allgemein: Entwicklungsserver automatisch starten',
+        text: 'Wenn die Workbench bei einem Projekt mit dev-Skript geöffnet wird, startet sein Server von selbst. Standardmäßig an; schalte es hier aus, um ihn nur mit der Schaltfläche Entwicklungsserver starten zu starten.',
+      },
       'Appearance → Reading & focus: Font, Reading size, Spacing': {
         name: 'Darstellung → Lesen & Fokus: Schrift, Lesegröße, Abstand',
         text: 'Die Schriftart, die Größe des Unterhaltungstexts und wie viel Luft zwischen den Zeilen liegt. Diese ändern nur die Unterhaltung; die Oberfläche behält ihre eigene Größe.',

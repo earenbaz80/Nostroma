@@ -3981,5 +3981,7 @@
   "s9957": "Planes estructurados",
   "s9958": "Escribir y actualizar un plan estructurado",
   "s9959": "El asistente puede crear un plan y marcar sus pasos mientras trabaja. Está desactivado salvo que lo actives. Manual pregunta antes de cambiar el plan; el modo Plan lo rechaza.",
+  "s9961": "Arrancar el servidor de desarrollo automáticamente",
+  "s9962": "Cuando se abre el área de trabajo en un proyecto con script dev, su servidor se arranca solo. Activado por defecto.",
   "s9960": "Después de que el asistente cambie un archivo, ejecuta las comprobaciones que tu proyecto ya define. Activado salvo que lo desactives."
 }

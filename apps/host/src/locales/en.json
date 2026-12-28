@@ -3981,5 +3981,7 @@
   "s9957": "Structured plans",
   "s9958": "Write and update a structured plan",
   "s9959": "The assistant can create a plan and mark its steps as it works. Off unless you turn it on. Manual asks before the plan changes; Plan mode refuses it.",
+  "s9961": "Start dev server automatically",
+  "s9962": "When the Workbench opens on a project with a dev script, its server starts on its own. On by default.",
   "s9960": "After the assistant changes a file, run the checks your project already defines. On unless you turn it off."
 }

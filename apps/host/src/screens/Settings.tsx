@@ -25,7 +25,7 @@ import { ElectricityPrice } from '../components/ElectricityPrice';
 import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, RetroSoundSetting, TraySetting, useShellState } from '../components/ShellSettings';
 import { LANGUAGES } from '../lib/i18n';
 import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
-import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity, setRetroSounds } from '../lib/store';
+import { resetAppearance, setApprovalNotify, setDevAutoStart, setDoneSound, setElectricity, setRetroSounds } from '../lib/store';
 import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
 import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
@@ -127,6 +127,7 @@ export function SettingsScreen() {
         { section: 'General', label: 'Electricity price', hint: 'Price of one kilowatt-hour. The Monitor then shows what your graphics card has cost since Nostroma started. Leave it empty to hide the cost.', aliases: 'cost power energy kwh currency money', control: <ElectricityPrice /> },
         { section: 'Reading & focus', label: 'Font', hint: 'Choose an installed font for the interface and conversations.', control: <FontChoice /> },
         { section: 'General', label: 'Keyboard shortcuts', hint: 'Set the key combinations that feel natural to you.', aliases: 'command keys hotkeys', control: <Btn size="sm" onClick={() => setShortcuts(true)}>{tr("Edit shortcuts")}</Btn> },
+        { section: 'General', label: 'Start dev server automatically', hint: 'When the Workbench opens on a project with a dev script, its server starts on its own. On by default.', aliases: 'dev server workbench auto start automatic package.json', control: <button className="ns-toggle" role="switch" aria-checked={prefs.devAutoStart} aria-label={tr("Start dev server automatically")} onClick={() => setDevAutoStart(!prefs.devAutoStart)}/> },
         { section: 'Reading & focus', label: 'Appearance', hint: 'System follows your computer by default.', aliases: 'theme light dark system automatic amber matrix solarized norton commander ms-dos dos eink ink paper kindle mono grayscale black white', control: <Select value={prefs.theme} ariaLabel={tr("Appearance")} options={THEME_OPTIONS} onChange={setTheme}/> },
         { section: 'Reading & focus', label: 'Background', hint: 'The app’s own background, a picture from the wallpapers folder, or one you choose.', aliases: 'wallpaper fondo image picture background', wide: true, control: <WallpaperSetting/> },
         { section: 'Reading & focus', label: 'Reading size', hint: 'Conversation text size. Interface controls stay separate.', aliases: 'font text zoom', control: <label className="row"><input aria-label={tr("Reading text size")} type="range" className="ns-slider" min={CONTENT_FONT_RANGE.min} max={CONTENT_FONT_RANGE.max} value={prefs.contentFontSize} onChange={e => setContentFontSize(Number(e.target.value))}/><output>{tr(prefs.contentFontSize)}{tr(" px")}</output></label> },
@@ -163,6 +164,7 @@ export function SettingsScreen() {
         : label === 'App port' ? !!shell?.pinnedPort
         : label === 'Electricity price' ? prefs.electricityPrice > 0 || !!prefs.electricityCurrency
         : label === 'Keyboard shortcuts' ? Object.keys(bindings).length > 0
+        : label === 'Start dev server automatically' ? !prefs.devAutoStart
         : false;
     /** Every row General shows, back to its shipped value. Tray and port belong to the desktop shell, so they go
      *  through the host, and a failure is said rather than swallowed. */
@@ -174,6 +176,7 @@ export function SettingsScreen() {
         setRetroSounds(false);
         setApprovalNotify(false);
         setElectricity(0, '');
+        setDevAutoStart(true);
         resetBindings();
         if (shell) {
             const problem = await saveShell({ tray: false, port: null });

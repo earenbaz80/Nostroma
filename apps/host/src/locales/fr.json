@@ -3981,5 +3981,7 @@
   "s9957": "Plans structurés",
   "s9958": "Rédiger et mettre à jour un plan structuré",
   "s9959": "L’assistant peut créer un plan et marquer ses étapes pendant qu’il travaille. Désactivé tant que vous ne l’activez pas. Manuel demande avant de modifier le plan ; le mode Plan le refuse.",
+  "s9961": "Démarrer le serveur de développement automatiquement",
+  "s9962": "Quand le Workbench s’ouvre sur un projet avec un script dev, son serveur démarre tout seul. Activé par défaut.",
   "s9960": "Après que l’assistant a modifié un fichier, exécute les vérifications déjà définies par votre projet. Activé tant que vous ne le désactivez pas."
 }

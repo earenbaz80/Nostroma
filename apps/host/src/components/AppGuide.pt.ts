@@ -456,6 +456,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Aparência → Geral: Atalhos de teclado',
         text: 'Abre o editor de atalhos. Cada ação pode receber outra combinação, e um atalho que conflita com um existente é informado em vez de vencer silenciosamente.',
       },
+      'Appearance → General: Start dev server automatically': {
+        name: 'Aparência → Geral: Iniciar o servidor de desenvolvimento automaticamente',
+        text: 'Quando o Workbench abre num projeto com script dev, o servidor inicia automaticamente. Ligado por padrão; desligue aqui para iniciá-lo apenas com o botão Iniciar o servidor de desenvolvimento.',
+      },
       'Appearance → Reading & focus: Font, Reading size, Spacing': {
         name: 'Aparência → Leitura e foco: Fonte, Tamanho de leitura, Espaçamento',
         text: 'A fonte, o tamanho do texto da conversa e o espaço entre as linhas. Isso muda só a conversa; a interface mantém o próprio tamanho.',
