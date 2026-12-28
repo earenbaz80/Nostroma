@@ -261,7 +261,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Qwen4 35B A3B': {
         name: "Qwen4 35B A3B",
-        text: "Un modèle du flux de mises à jour, listé après les familles intégrées. Son installation télécharge son propre moteur pour cet ordinateur depuis le flux signé. Il fonctionne en texte seul, sans couche de brouillon, jusqu’à 128K de contexte.",
+        text: "Un modèle du flux de mises à jour, listé après les familles intégrées. Deux tailles sont proposées : UD-Q4_K_XL et Q8_0. Son installation télécharge son propre moteur pour cet ordinateur depuis le flux signé. Il fonctionne en texte seul, sans couche de brouillon, jusqu’à 128K de contexte.",
       },
     },
   },

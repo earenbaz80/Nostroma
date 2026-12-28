@@ -261,7 +261,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Qwen4 35B A3B': {
         name: 'Qwen4 35B A3B',
-        text: 'Ein Modell aus dem Update-Feed, nach den eingebauten Familien aufgeführt. Beim Installieren lädt es seinen eigenen Motor für diesen Computer aus dem signierten Feed. Es läuft nur mit Text, ohne Entwurfsschicht, bis 128K Kontext.',
+        text: 'Ein Modell aus dem Update-Feed, nach den eingebauten Familien aufgeführt. Es werden zwei Größen angeboten: UD-Q4_K_XL und Q8_0. Beim Installieren lädt es seinen eigenen Motor für diesen Computer aus dem signierten Feed. Es läuft nur mit Text, ohne Entwurfsschicht, bis 128K Kontext.',
       },
     },
   },

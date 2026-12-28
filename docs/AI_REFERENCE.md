@@ -83,7 +83,7 @@ with the installed release's `nostroma launch --help` and a plan before a downlo
 | Qwen3.8-Flash-Next | NVFP4 | `nvfp4` | NVFP4, NVFP4-NVIDIA, NVFP4-QAD; NVIDIA only |
 | Qwen3.8-Flash-Next | OrcaRouter Uncensored | Manual conversion | IQ3_XXS; not an installer menu choice |
 | Qwen3.6-35B-A3B | Unsloth | `qwen36` | UD-Q4_K_XL, UD-Q6_K_XL, Q8_0 |
-| Qwen4-35B-A3B | Unsloth | `qwen4exp_q4_lite` (prepared pack) | UD-Q4_K_XL |
+| Qwen4-35B-A3B | Unsloth | `qwen4exp_q4_lite` (prepared pack) | UD-Q4_K_XL, Q8_0 |
 
 ## Hardware and sizing
 

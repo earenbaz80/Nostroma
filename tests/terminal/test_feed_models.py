@@ -374,11 +374,20 @@ class Qwen4FeedEntry(unittest.TestCase):
         (m,) = f.models
         self.assertEqual((m.id, m.family, m.shape, m.drafter, m.pictures, m.context, m.min_engine),
                          ("qwen4-35b-a3b", "qwen4exp_q4_lite", "q4_lite", "none", False, 131072, "0.1.62"))
-        (q,) = m.quants
-        self.assertEqual((q.name, q.download_bytes), ("UD-Q4_K_XL", 36239364384))
+        quants = {q.name: q for q in m.quants}
+        self.assertEqual(sorted(quants), ["Q8_0", "UD-Q4_K_XL"])
+        q = quants["UD-Q4_K_XL"]
+        self.assertEqual((q.download_bytes, q.ram_gb, q.arena_gb), (36239364384, 51.0, 20.0))
         self.assertEqual([f.sha256 for f in q.files],
                          ["df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6",
                           "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"])
+        q8 = quants["Q8_0"]
+        self.assertEqual((q8.download_bytes, q8.ram_gb, q8.arena_gb), (59993231392, 84.0, 32.0))
+        self.assertEqual([(f.name, f.size, f.sha256) for f in q8.files],
+                         [("Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf", 38232743776,
+                           "6c05843b3969dfe5cddd363859390cbd3c945442feee71928c03a15ac539ba04"),
+                          ("Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf", 21760487616,
+                           "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e")])
 
 
 if __name__ == "__main__":

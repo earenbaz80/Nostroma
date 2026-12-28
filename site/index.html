@@ -2,10 +2,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 23 local model packs, on your own computer</title>
-  <meta name="description" content="Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 23 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows and Linux 0.2.17 are public.">
-  <meta property="og:title" content="Nostroma — 23 local packs, on the machine you own">
-  <meta property="og:description" content="Three Qwen families, 23 documented packs, API models when you need them. No account and no per-token bill for local inference.">
+  <title>Nostroma — 24 local model packs, on your own computer</title>
+  <meta name="description" content="Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 24 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows and Linux 0.2.17 are public.">
+  <meta property="og:title" content="Nostroma — 24 local packs, on the machine you own">
+  <meta property="og:description" content="Three Qwen families, 24 documented packs, API models when you need them. No account and no per-token bill for local inference.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="en_US">
@@ -110,7 +110,7 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            23 local packs.<br>
+            24 local packs.<br>
             <span class="highlight">One machine.</span>
           </h1>
 
@@ -188,7 +188,7 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>23 documented packs</span><i></i>
+        <span>24 documented packs</span><i></i>
         <span>Your own GGUF files</span><i></i>
         <span>API models welcome</span><i></i>
         <span>No account</span><i></i>
@@ -293,7 +293,7 @@
         <div class="models-head" data-reveal="">
           <h2 id="models-title">Every local pack.<br><span class="ink-mark">Listed.</span></h2>
           <p class="lede">
-            Three Qwen families, 23 documented packs, and your own files for those families.
+            Three Qwen families, 24 documented packs, and your own files for those families.
             Each pack below lists the memory the guides give it. API models are separate: they run at the
             provider and bill that account.
           </p>
@@ -369,7 +369,7 @@
             <span data-advisor-text="download-not-stated">Not stated</span>
             <span data-advisor-text="note-lowram">The experts that do not fit on the card are read from RAM and the SSD, so answers are much slower.</span>
             <span data-advisor-text="note-qwen36">Qwen3.6 fits the 32 GB plan on NVIDIA and AMD. It keeps every expert it can on the card and computes the rest on the CPU.</span>
-            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B is another option for this memory and a 16 GB NVIDIA card: it was measured on an RTX 5060 Ti 16 GB with 64 GB of RAM, text only, up to 128K context. Its 36.2 GB UD-Q4_K_XL pack is in the catalog.</span>
+            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B is another option for this memory and a 16 GB NVIDIA card: on an RTX 5060 Ti 16 GB with 64 GB of RAM it was measured with UD-Q4_K_XL at up to 128K context and loaded Q8_0 at 65,536 context, text only. Both packs, 36.2 GB and 60.0 GB, are in the catalog.</span>
             <span data-advisor-text="note-low-memory">The smallest documented plan starts at 32 GB of RAM. Gyro-S needs 27.6 GB across RAM and VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc runs Qwen3.8-Flash-Next on Linux through the Terminal. Qwen3.6 does not run on Intel Arc. Check the Intel Arc guide for per-card limits.</span>
             <span data-advisor-text="note-apple">Apple Silicon uses a source build, not the app installer. Gyro-S is the memory-saving fallback and is slower.</span>
@@ -534,7 +534,7 @@
               <h3 class="family-name">Qwen4-35B-A3B</h3>
               <span class="family-copy">
                 35 billion parameters, 3 billion active per token, 40 layers, 256 experts, Apache 2.0.
-                Nostroma runs Unsloth's UD-Q4_K_XL files on its own q4_lite engine. Text only, no draft layer,
+                Nostroma runs Unsloth's UD-Q4_K_XL and Q8_0 files on its own q4_lite engine. Text only, no draft layer,
                 up to 128K context. Measured on Windows with an NVIDIA RTX 5060 Ti 16 GB and 64 GB of RAM;
                 other hardware is untested.
               </span>
@@ -548,8 +548,9 @@
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen4-35B-A3B packs">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">Measured setup</span><span role="columnheader">Download</span><span role="columnheader">In plain words</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">36.2 GB</span><span role="cell">Text only, no draft layer. Answered at 56–69 tokens/s and read 31K–130K prompts at 1,668–2,424 tokens/s.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">60.0 GB</span><span role="cell">8-bit, the closest to the full model. Loaded at 65,536 context; no speed or 128K measurement is recorded.</span></li>
               </ul>
-              <p class="pack-foot">Measured with engine 0.1.62, CUDA, --kv int8 and up to 128K context. The q4_lite engine comes from the update feed for Windows and Linux CUDA 13; other backends have no package yet.</p>
+              <p class="pack-foot">UD-Q4_K_XL was measured with engine 0.1.62, CUDA, --kv int8 and up to 128K context; Q8_0 loaded at 65,536 context. The q4_lite engine comes from the update feed for Windows and Linux CUDA 13; other backends have no package yet.</p>
             </details>
           </details>
         </div>
@@ -1352,7 +1353,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <div class="faq-list">
               <details open="">
               <summary><span>Which models can it run?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Locally: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, with 23 documented packs. You can also point it at GGUF files you already have for those families. Separately, you can add API models that speak OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.</p>
+              <p>Locally: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, with 24 documented packs. You can also point it at GGUF files you already have for those families. Separately, you can add API models that speak OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.</p>
             </details>
             <details>
               <summary><span>Do I need 37.6 GB of VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1388,7 +1389,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>How big is the model download?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>From 22.9 GB for Qwen3.6 UD-Q4_K_XL to 188 GB for Qwen3.8 Q8_0. Qwen4-35B-A3B downloads 36.2 GB. The three smaller original ISTA-DASLab sizes download 66–76 GB; Gyro-S downloads 58.5 GB. Download size, disk use and memory use are different numbers. Leave room for the context and temporary files.</p>
+              <p>From 22.9 GB for Qwen3.6 UD-Q4_K_XL to 188 GB for Qwen3.8 Q8_0. Qwen4-35B-A3B downloads 36.2 or 60.0 GB. The three smaller original ISTA-DASLab sizes download 66–76 GB; Gyro-S downloads 58.5 GB. Download size, disk use and memory use are different numbers. Leave room for the context and temporary files.</p>
             </details>
             </div>
           </div>

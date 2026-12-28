@@ -360,7 +360,7 @@ function installTerminalNoteText(release) {
 
 function metaDescriptionText(release) {
   const platform = release.prerelease ? "Windows pre-release {{version}}" : "Windows and Linux {{version}} are public";
-  return `Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 23 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. ${platform}.`;
+  return `Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 24 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. ${platform}.`;
 }
 
 function metaDescriptionHtml(release, dictionary, missing) {
