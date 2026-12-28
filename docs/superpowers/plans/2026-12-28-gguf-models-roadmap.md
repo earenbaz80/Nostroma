@@ -56,7 +56,7 @@ Check off each task only after its focused tests pass and the change is committe
 
 Deliver the generic library, catalog, pinned download, records, local import, run-config API and availability check in Python Control.
 
-- [ ] **1.1 Library records and collision-free identity.**
+- [x] **1.1 Library records and collision-free identity.**
   - Add `nostroma_control/gguf_library.py` (and small helpers in the same area if needed).
   - Implement model groups from repo-relative directory plus base filename stem after removing `.gguf` and the split suffix.
   - Implement record identity `(repo, commit, group_key)`, model id `gguf-<slug>-<hash8>` (hash of `repo@commit:group_key`) and local ids `gguf-local-<slug>-<hash8>` (hash of the canonical sorted absolute shard paths).
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | todo | — | — |
+| 1 — Control foundation | in progress (1.1 done) | `gguf_library` identity and records | focused tests pass |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -289,3 +289,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | Date | Phase/task | Decision | Why |
 |---|---|---|---|
 | 2026-12-28 | Planning | Roadmap created from the finalized design document; no code started. | Owner asked for an autonomous roadmap after the design review. |
+| 2026-12-28 | 1.1 | Records are stored one file each under `<data>/gguf/library/<id>.json`; managed downloads use `<models>/gguf/<id>/<file>`. | Atomic per-record writes and an allowlisted path make partial writes and overwrites easier to refuse. |

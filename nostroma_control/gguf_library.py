@@ -1,0 +1,448 @@
+"""Generic GGUF library: identity, records, storage, local import, settings and run configs.
+
+Nothing in the default Nostroma path imports or calls this module. Generic
+metadata and run configs live under ``<data>/gguf/``; managed weights live
+under ``<models>/gguf/<id>/``. Existing model folders and run configs are not
+touched.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import tempfile
+import threading
+import time
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterable
+
+from nostroma_control import atomic, discovery
+from nostroma_control import gguf_catalog as catalog
+from nostroma_control.gguf_catalog import GGUFError
+
+GGUF_ID = re.compile(r"^gguf-(?:local-)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-[0-9a-f]{8}\Z")
+_OUR_LOCK = threading.Lock()
+_RECORD_KEYS = frozenset({
+    "schema_version", "id", "source", "repo", "commit", "revision", "group_key", "quant", "title", "license",
+    "files", "total_bytes", "created", "status", "loadable", "reason", "context_length",
+    "declared_context_length", "architecture", "block_count", "embedding_length", "head_count",
+    "head_count_kv", "key_length", "value_length", "file_type", "text_only",
+})
+_MAX_RECORD_BYTES = 1024 * 1024
+
+
+# ----------------------------------------------------------------------------------------------------------- paths
+
+def _env(environ=None):
+    return os.environ if environ is None else environ
+
+
+def base_data_dir(environ=None) -> Path:
+    """The installed data folder (``NOSTROMA_DATA_DIR`` or the shared data-folder rule)."""
+    env = _env(environ)
+    explicit = (env.get("NOSTROMA_DATA_DIR") or "").strip()
+    if explicit:
+        return Path(explicit).expanduser()
+    return discovery.data_dir(Path.home() / "Nostroma", environ=env)[0]
+
+
+def data_root(data_dir: str | os.PathLike | None = None, *, environ=None) -> Path:
+    """``<data>/gguf``: records, run configs and job state."""
+    base = Path(data_dir).expanduser() if data_dir is not None else base_data_dir(environ)
+    return Path(os.path.abspath(base)) / "gguf"
+
+
+def models_root(models_dir: str | os.PathLike | None = None, *, data_dir=None, environ=None) -> Path:
+    """``<models>/gguf``: managed model folders. Local imports never live here."""
+    env = _env(environ)
+    raw = models_dir if models_dir is not None else (env.get("NOSTROMA_MODELS_DIR") or "").strip()
+    if raw:
+        base = Path(raw).expanduser()
+    else:
+        base = Path(data_dir).expanduser() if data_dir is not None else base_data_dir(env)
+        base = base / "models"
+    return Path(os.path.abspath(base)) / "gguf"
+
+
+def library_dir(*, data_dir=None, environ=None) -> Path:
+    return data_root(data_dir, environ=environ) / "library"
+
+
+def runs_dir(*, data_dir=None, environ=None) -> Path:
+    return data_root(data_dir, environ=environ) / "runs"
+
+
+def jobs_dir(*, data_dir=None, environ=None) -> Path:
+    return data_root(data_dir, environ=environ) / "jobs"
+
+
+def locks_dir(*, data_dir=None, environ=None) -> Path:
+    return data_root(data_dir, environ=environ) / "locks"
+
+
+def record_path(model_id: str, *, data_dir=None, environ=None) -> Path:
+    _check_id(model_id)
+    return library_dir(data_dir=data_dir, environ=environ) / f"{model_id}.json"
+
+
+def managed_model_dir(model_id: str, *, models_dir=None, data_dir=None, environ=None) -> Path:
+    _check_id(model_id)
+    return models_root(models_dir, data_dir=data_dir, environ=environ) / model_id
+
+
+def run_config_path(model_id: str, *, data_dir=None, environ=None) -> Path:
+    _check_id(model_id)
+    return runs_dir(data_dir=data_dir, environ=environ) / f"{model_id}.json"
+
+
+def job_path(model_id: str, *, data_dir=None, environ=None) -> Path:
+    _check_id(model_id)
+    return jobs_dir(data_dir=data_dir, environ=environ) / f"{model_id}.json"
+
+
+def _check_id(model_id: Any) -> str:
+    if not isinstance(model_id, str) or not GGUF_ID.fullmatch(model_id):
+        raise GGUFError(f"Unknown generic GGUF model id: {model_id!r}.", "invalid_id")
+    return model_id
+
+
+# ----------------------------------------------------------------------------------------------------------- identity
+
+def _slug(text: str, limit: int = 40) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
+    slug = re.sub(r"-+", "-", slug)[:limit].strip("-")
+    return slug or "model"
+
+
+def _canonical_path(path: str | os.PathLike) -> str:
+    return os.path.normcase(os.path.realpath(os.path.abspath(os.path.expanduser(os.fspath(path)))))
+
+
+def download_model_id(repo: str, commit: str, group_key: str) -> str:
+    digest = hashlib.sha256(f"{repo}@{commit}:{group_key}".encode("utf-8")).hexdigest()[:8]
+    base = group_key.rsplit("/", 1)[-1]
+    return f"gguf-{_slug(base)}-{digest}"
+
+
+def local_model_id(paths: Iterable[str | os.PathLike]) -> str:
+    canonical = sorted(_canonical_path(path) for path in paths)
+    if not canonical:
+        raise GGUFError("A local GGUF import needs at least one file.", "invalid")
+    digest = hashlib.sha256("\n".join(canonical).encode("utf-8")).hexdigest()[:8]
+    base, _index, _total = catalog.split_model_filename(Path(canonical[0]).name)
+    return f"gguf-local-{_slug(base or Path(canonical[0]).stem)}-{digest}"
+
+
+# ----------------------------------------------------------------------------------------------------------- atomic files and locks
+
+@contextmanager
+def file_lock(path: Path, *, blocking: bool = True, busy_message: str = "This model is busy with another operation."):
+    """A small inter-process lock file next to the state it protects."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _OUR_LOCK:
+        stream = path.open("a+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                stream.seek(0)
+                if not stream.read(1):
+                    stream.write(b"0")
+                    stream.flush()
+                stream.seek(0)
+                mode = msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK
+                try:
+                    msvcrt.locking(stream.fileno(), mode, 1)
+                except OSError:
+                    if not blocking:
+                        raise GGUFError(busy_message, "busy") from None
+                    raise
+                try:
+                    yield
+                finally:
+                    stream.seek(0)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                flags = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
+                try:
+                    fcntl.flock(stream.fileno(), flags)
+                except OSError:
+                    if not blocking:
+                        raise GGUFError(busy_message, "busy") from None
+                    raise
+                try:
+                    yield
+                finally:
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+        finally:
+            stream.close()
+
+
+def _write_json_atomic(path: Path, value: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = (json.dumps(value, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}-", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        atomic.replace(temp_name, path)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def _read_json_file(path: Path, *, max_bytes: int = _MAX_RECORD_BYTES) -> dict:
+    try:
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            raise GGUFError("The file must be a regular file, not a link.", "invalid")
+        if info.st_size > max_bytes:
+            raise GGUFError("The file is larger than the limit.", "invalid")
+        raw = path.read_bytes()
+        value = json.loads(raw.decode("utf-8-sig"))
+    except FileNotFoundError:
+        raise GGUFError("The file is missing.", "not_found") from None
+    except GGUFError:
+        raise
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise GGUFError(f"The file could not be read ({type(exc).__name__}).", "invalid") from None
+    if not isinstance(value, dict):
+        raise GGUFError("The JSON file must contain an object.", "invalid")
+    return value
+
+
+# ----------------------------------------------------------------------------------------------------------- records
+
+def _check_int(value, name: str, *, minimum: int = 0, allow_none: bool = True):
+    if value is None and allow_none:
+        return None
+    if type(value) is not int or value < minimum:
+        raise GGUFError(f"Library record field {name!r} is invalid.", "invalid_record")
+    return value
+
+
+def validate_record(record: Any) -> dict:
+    if not isinstance(record, dict) or set(record) - _RECORD_KEYS:
+        extra = sorted(set(record) - _RECORD_KEYS) if isinstance(record, dict) else []
+        detail = f" (unsupported: {', '.join(extra[:6])})" if extra else ""
+        raise GGUFError(f"The library record has an invalid shape{detail}.", "invalid_record")
+    missing = _RECORD_KEYS - set(record)
+    if missing:
+        raise GGUFError(f"The library record is missing {', '.join(sorted(missing)[:6])}.", "invalid_record")
+    if type(record["schema_version"]) is not int or record["schema_version"] != 1:
+        raise GGUFError("Unsupported library record schema version.", "invalid_record")
+    model_id = _check_id(record["id"])
+    if record["source"] not in ("download", "local"):
+        raise GGUFError("Library record source must be download or local.", "invalid_record")
+    for key in ("repo", "commit", "revision", "group_key", "license", "reason", "architecture"):
+        if record[key] is not None and not isinstance(record[key], str):
+            raise GGUFError(f"Library record field {key!r} is invalid.", "invalid_record")
+    for key in ("quant", "title", "created"):
+        if not isinstance(record[key], str):
+            raise GGUFError(f"Library record field {key!r} is invalid.", "invalid_record")
+    if not record["title"].strip() or len(record["title"]) > 500:
+        raise GGUFError("Library record title is invalid.", "invalid_record")
+    if record["status"] not in ("usable", "unverified", "unsupported"):
+        raise GGUFError("Library record status is invalid.", "invalid_record")
+    if type(record["loadable"]) is not bool or record["loadable"] != (record["status"] in ("usable", "unverified")):
+        raise GGUFError("Library record loadable state does not match its status.", "invalid_record")
+    if record["reason"] is not None and not isinstance(record["reason"], str):
+        raise GGUFError("Library record reason is invalid.", "invalid_record")
+    if record["text_only"] is not True:
+        raise GGUFError("Version 1 generic records are text-only.", "invalid_record")
+    files = record["files"]
+    if not isinstance(files, list) or not files:
+        raise GGUFError("Library record needs at least one model file.", "invalid_record")
+    seen: set[str] = set()
+    total = 0
+    for item in files:
+        if not isinstance(item, dict) or not {"path", "size", "sha256"} <= set(item) or set(item) - {"path", "size", "sha256", "name"}:
+            raise GGUFError("Library record has an invalid model file entry.", "invalid_record")
+        path = item["path"]
+        if not isinstance(path, str) or not path or "\0" in path:
+            raise GGUFError("Library record has an invalid model file path.", "invalid_record")
+        size = _check_int(item["size"], "files.size", minimum=1, allow_none=False)
+        sha = item["sha256"]
+        if sha is not None and (not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha)):
+            raise GGUFError("Library record has an invalid file SHA-256.", "invalid_record")
+        if record["source"] == "download":
+            catalog.validate_relative_path(path)
+            parts = path.split("/")
+            if len(parts) != 2 or parts[0] != model_id:
+                raise GGUFError("A downloaded record's files must stay in its own managed folder.", "invalid_record")
+            if sha is None:
+                raise GGUFError("A downloaded record needs a SHA-256 for every file.", "invalid_record")
+        else:
+            if not Path(path).is_absolute():
+                raise GGUFError("A local record must keep absolute paths.", "invalid_record")
+        if path in seen:
+            raise GGUFError("Library record lists a file twice.", "invalid_record")
+        seen.add(path)
+        total += size
+    if type(record["total_bytes"]) is not int or record["total_bytes"] != total:
+        raise GGUFError("Library record total size does not match its files.", "invalid_record")
+    for key in ("context_length", "declared_context_length", "block_count", "embedding_length", "head_count",
+                "head_count_kv", "key_length", "value_length", "file_type"):
+        value = record[key]
+        if value is not None and (type(value) is not int or value < 0):
+            raise GGUFError(f"Library record field {key!r} is invalid.", "invalid_record")
+    return record
+
+
+def save_record(record: dict, *, data_dir=None, environ=None) -> dict:
+    validate_record(record)
+    path = record_path(record["id"], data_dir=data_dir, environ=environ)
+    with file_lock(path.parent / ".lock"):
+        _write_json_atomic(path, record)
+    return record
+
+
+def read_record(model_id: str, *, data_dir=None, environ=None, missing_ok: bool = False) -> dict | None:
+    path = record_path(model_id, data_dir=data_dir, environ=environ)
+    try:
+        record = _read_json_file(path)
+    except GGUFError as exc:
+        if exc.code == "not_found" and missing_ok:
+            return None
+        if exc.code == "not_found":
+            raise GGUFError(f"Generic GGUF model {model_id!r} was not found in the library.", "not_found") from None
+        raise GGUFError(f"Library record {model_id!r} is invalid: {exc}", "invalid_record") from None
+    try:
+        validate_record(record)
+    except GGUFError as exc:
+        raise GGUFError(f"Library record {model_id!r} is invalid: {exc}", "invalid_record") from None
+    if record["id"] != model_id:
+        raise GGUFError(f"Library record {model_id!r} has a different id inside it.", "invalid_record")
+    return record
+
+
+def list_library(*, data_dir=None, environ=None) -> dict:
+    directory = library_dir(data_dir=data_dir, environ=environ)
+    models: list[dict] = []
+    invalid: list[dict] = []
+    if directory.is_dir():
+        try:
+            paths = sorted(directory.glob("*.json"))
+        except OSError:
+            paths = []
+        for path in paths:
+            if not GGUF_ID.fullmatch(path.stem):
+                continue
+            try:
+                record = read_record(path.stem, data_dir=data_dir, environ=environ)
+                models.append(record)
+            except GGUFError as exc:
+                invalid.append({"id": path.stem, "error": str(exc), "code": exc.code})
+    models.sort(key=lambda item: (item.get("created") or "", item["id"]))
+    return {"models": models, "invalid": invalid, "count": len(models)}
+
+
+def delete_record_file(model_id: str, *, data_dir=None, environ=None) -> None:
+    path = record_path(model_id, data_dir=data_dir, environ=environ)
+    with file_lock(path.parent / ".lock"):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            raise GGUFError("The library record is not a regular file.", "invalid")
+        path.unlink()
+
+
+# ----------------------------------------------------------------------------------------------------------- managed files
+
+def resolve_record_files(record: dict, *, data_dir=None, models_dir=None, environ=None) -> list[Path]:
+    """Absolute paths of a record's files under the current models folder."""
+    if record["source"] == "download":
+        root = models_root(models_dir, data_dir=data_dir, environ=environ)
+        out: list[Path] = []
+        for item in record["files"]:
+            target = Path(os.path.abspath(root / item["path"]))
+            try:
+                target.relative_to(root)
+            except ValueError:
+                raise GGUFError("A downloaded record points outside the managed models folder.", "unsafe_path") from None
+            out.append(target)
+        return out
+    return [Path(item["path"]) for item in record["files"]]
+
+
+def missing_record_files(record: dict, *, data_dir=None, models_dir=None, environ=None) -> list[str]:
+    paths = resolve_record_files(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    return [path.name for path in paths if not path.is_file()]
+
+
+def managed_basenames(files: Iterable[dict]) -> list[tuple[str, int, str]]:
+    """Validated ``(basename, size, sha256)`` rows for a download's target folder."""
+    rows: list[tuple[str, int, str]] = []
+    names: set[str] = set()
+    for item in files:
+        repo_path = catalog.validate_relative_path(item.get("path"))
+        name = repo_path.rsplit("/", 1)[-1]
+        if not name or name in (".", "..") or name.lower().startswith("mmproj"):
+            raise GGUFError("The selected file set contains a file that cannot be stored safely.", "unsafe_path")
+        size = item.get("size")
+        sha = str(item.get("sha256") or "").lower()
+        if type(size) is not int or size < 1:
+            raise GGUFError(f"{name} has no exact size in Hugging Face LFS metadata.", "pin_missing")
+        if not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise GGUFError(f"{name} has no SHA-256 in Hugging Face LFS metadata.", "pin_missing")
+        if name in names:
+            raise GGUFError("The selected file set has two files with the same name.", "invalid")
+        names.add(name)
+        rows.append((name, size, sha))
+    if not rows:
+        raise GGUFError("The selected model set has no files.", "invalid")
+    return rows
+
+
+def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=None, models_dir=None,
+                           environ=None) -> Path:
+    """Return the managed folder for a download after checking it is not another model's folder.
+
+    An existing record for the same id must name the same pinned files. A folder
+    with files but without a matching live record is refused, never overwritten.
+    """
+    _check_id(model_id)
+    wanted = sorted(managed_basenames(files))
+    existing = read_record(model_id, data_dir=data_dir, environ=environ, missing_ok=True)
+    if existing is not None:
+        if existing["source"] != "download":
+            raise GGUFError("A different library record already uses this model id.", "conflict")
+        have = sorted((Path(item["path"]).name, item["size"], item["sha256"] or "") for item in existing["files"])
+        if have != wanted:
+            raise GGUFError("A different file set already uses this model's folder, so nothing was changed.", "conflict")
+    target = managed_model_dir(model_id, models_dir=models_dir, data_dir=data_dir, environ=environ)
+    if target.is_symlink() or (target.exists() and not target.is_dir()):
+        raise GGUFError("The model's managed folder is not a normal folder, so nothing was changed.", "conflict")
+    if target.exists():
+        expected = {name for name, _size, _sha in wanted}
+        allowed = expected | {name + suffix for name in expected for suffix in (".part", ".bad")}
+        try:
+            entries = list(target.iterdir())
+        except OSError as exc:
+            raise GGUFError(f"The model's managed folder could not be read ({type(exc).__name__}).", "io") from None
+        for entry in entries:
+            if entry.is_symlink() or entry.name not in allowed:
+                raise GGUFError("The model's managed folder already contains other files, so nothing was changed.", "conflict")
+            if entry.name in expected:
+                if not entry.is_file():
+                    raise GGUFError("The model's managed folder contains an unexpected entry, so nothing was changed.", "conflict")
+                try:
+                    if entry.stat().st_size != dict((name, size) for name, size, _sha in wanted)[entry.name]:
+                        raise GGUFError("The model's managed folder already holds a different file, so nothing was changed.", "conflict")
+                except OSError:
+                    raise GGUFError("The model's managed folder could not be read.", "io") from None
+        if entries and existing is None:
+            raise GGUFError("The model's managed folder already contains files without a library record, so nothing was changed.", "conflict")
+    return target
