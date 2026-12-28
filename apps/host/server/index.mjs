@@ -2224,7 +2224,7 @@ async function api(req, res, path, method, url) {
     const found = body.root ? workspaces.find((w) => w.id === String(body.root)) : null;
     if (!found) return error(res, 404, 'That project is not in the workspace list.');
     const state = devServers.start(found.path);
-    if (!state.available) return error(res, 400, state.error ?? 'This project has no dev script in package.json.');
+    if (!state.available) return error(res, 400, 'This project has no dev script in package.json.');
     return json(res, 200, state);
   }
   if (path === '/api/dev-server/stop' && method === 'POST') {

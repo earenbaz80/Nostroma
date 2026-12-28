@@ -196,7 +196,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Start dev server': {
         name: 'Iniciar o servidor de desenvolvimento',
-        text: 'O botão Iniciar o servidor de desenvolvimento aparece quando o package.json do projeto tem um script dev. Inicia esse script, mostra a saída abaixo da pré-visualização, espera até o endereço local responder e aponta a pré-visualização para esse endereço. Parar o servidor de desenvolvimento termina-o; mudar de projeto ou fechar o espaço de trabalho também o termina.',
+        text: 'O botão Iniciar o servidor de desenvolvimento aparece quando o package.json do projeto tem um script dev, e abrir o Workbench inicia-o automaticamente. Inicia esse script, mostra a saída abaixo da pré-visualização, espera até o endereço local responder e aponta a pré-visualização para esse endereço. Parar o servidor de desenvolvimento termina-o; mudar de projeto ou fechar o Workbench também o termina.',
       },
       'Project bar': {
         name: 'Barra do projeto',

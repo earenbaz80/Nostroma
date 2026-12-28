@@ -196,7 +196,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Start dev server': {
         name: 'Arrancar el servidor de desarrollo',
-        text: 'El botón Arrancar el servidor de desarrollo aparece cuando el package.json del proyecto tiene un script dev. Arranca ese script, muestra su salida debajo de la vista previa, espera a que responda la dirección local y apunta la vista previa a esa dirección. Detener el servidor de desarrollo lo cierra; cambiar de proyecto o cerrar el área de trabajo también lo detiene.',
+        text: 'El botón Arrancar el servidor de desarrollo aparece cuando el package.json del proyecto tiene un script dev, y al abrir el área de trabajo se arranca solo. Ejecuta ese script, muestra su salida debajo de la vista previa, espera a que responda la dirección local y apunta la vista previa a esa dirección. Detener el servidor de desarrollo lo cierra; cambiar de proyecto o cerrar el área de trabajo también lo detiene.',
       },
       'Project bar': {
         name: 'Barra del proyecto',

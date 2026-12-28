@@ -79,5 +79,13 @@
   "wb81": "Stop dev server",
   "wb82": "Dev server",
   "wb83": "Dev server log",
-  "wb84": "Waiting for the server output…"
+  "wb84": "Waiting for the server output…",
+  "wb85": "The project folder does not exist.",
+  "wb86": "This project has no dev script in package.json.",
+  "wb87": "The dev server did not print a local address in time.",
+  "wb88": "The dev server address did not answer in time.",
+  "wb89": "The dev server could not start.",
+  "wb90": "The dev server stopped before it was ready.",
+  "wb91": "The dev server stopped.",
+  "wb92": "The host could not control the dev server."
 }

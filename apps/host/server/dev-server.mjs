@@ -48,7 +48,11 @@ export function devScriptFor(root) {
   const dir = resolve(String(root ?? ''));
   let manifest;
   try {
-    if (!statSync(dir).isDirectory()) return { available: false, script: '', command: null, error: 'The project folder does not exist.' };
+    if (!statSync(dir).isDirectory()) return { available: false, script: '', command: null, error: 'no-project-folder' };
+  } catch {
+    return { available: false, script: '', command: null, error: 'no-project-folder' };
+  }
+  try {
     manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   } catch {
     return { available: false, script: '', command: null, error: null };
@@ -148,14 +152,24 @@ export function createDevServers({
     entry.probeTimer = null;
   }
 
-  function abort(entry, message) {
+  /* The panel translates the failure code; the technical cause is only in the log. */
+  function note(entry, detail) {
+    if (!detail) return;
+    const text = stripAnsi(String(detail)).trim();
+    if (!text) return;
+    const separator = entry.log && !entry.log.endsWith('\n') ? '\n' : '';
+    entry.log = (entry.log + separator + text + '\n').slice(-logLimit);
+  }
+
+  function abort(entry, code, detail = '') {
     if (entry.ended) return;
     entry.ended = true;
     clearTimers(entry);
     entry.status = 'error';
     entry.running = false;
     entry.url = null;
-    entry.error = message;
+    entry.error = code;
+    note(entry, detail);
     const child = entry.child;
     entry.child = null;
     if (child) endProcess(child, 1500);
@@ -177,13 +191,13 @@ export function createDevServers({
     if (wasStarting || entry.status === 'ready') {
       const how = code !== null && code !== undefined ? `exit code ${code}` : signal ? `signal ${signal}` : 'the process ending';
       entry.status = 'error';
-      entry.error = failure ?? (wasStarting
-        ? `The dev server stopped before it was ready (${how}).`
-        : `The dev server stopped (${how}).`);
+      entry.error = failure ? 'could-not-start' : wasStarting ? 'stopped-before-ready' : 'stopped-after-ready';
       entry.url = null;
       if (code !== null && code !== undefined) entry.exitCode = code;
+      note(entry, failure ?? `The dev server stopped (${how}).`);
     } else if (failure && !entry.error) {
-      entry.error = failure;
+      entry.error = 'could-not-start';
+      note(entry, failure);
     }
   }
 
@@ -223,7 +237,7 @@ export function createDevServers({
     if (!info.available) {
       return {
         ...idleState(info),
-        error: info.error ?? 'This project has no dev script in package.json.',
+        error: info.error ?? 'no-dev-script',
       };
     }
     const current = entries.get(dir);
@@ -256,16 +270,14 @@ export function createDevServers({
     entries.set(dir, entry);
     entry.readyTimer = setTimeout(() => {
       if (entry.status !== 'starting') return;
-      abort(entry, entry.url
-        ? 'The dev server address did not answer in time.'
-        : 'The dev server did not print a local address in time.');
+      abort(entry, entry.url ? 'address-no-answer' : 'no-local-address', `Timed out after ${readyTimeoutMs} ms.`);
     }, readyTimeoutMs);
     entry.readyTimer.unref?.();
     let child;
     try {
       child = spawnProcess(info.command, dir);
     } catch (error) {
-      abort(entry, `The dev server could not start: ${error?.message ?? error}`);
+      abort(entry, 'could-not-start', `The dev server could not start: ${error?.message ?? error}`);
       return publicState(entry);
     }
     entry.child = child;

@@ -79,5 +79,13 @@
   "wb81": "Entwicklungsserver stoppen",
   "wb82": "Entwicklungsserver",
   "wb83": "Protokoll des Entwicklungsservers",
-  "wb84": "Warte auf die Ausgabe des Servers…"
+  "wb84": "Warte auf die Ausgabe des Servers…",
+  "wb85": "Der Projektordner existiert nicht.",
+  "wb86": "Dieses Projekt hat kein dev-Skript in package.json.",
+  "wb87": "Der Entwicklungsserver hat keine lokale Adresse rechtzeitig ausgegeben.",
+  "wb88": "Die Adresse des Entwicklungsservers hat nicht rechtzeitig geantwortet.",
+  "wb89": "Der Entwicklungsserver konnte nicht gestartet werden.",
+  "wb90": "Der Entwicklungsserver wurde gestoppt, bevor er bereit war.",
+  "wb91": "Der Entwicklungsserver wurde gestoppt.",
+  "wb92": "Der Host konnte den Entwicklungsserver nicht steuern."
 }

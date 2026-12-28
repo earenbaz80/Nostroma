@@ -191,7 +191,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       'Start dev server': {
         name: "启动开发服务器",
-        text: "项目的 package.json 带有 dev 脚本时会出现“启动开发服务器”按钮。它会启动该脚本，在预览下方显示输出，等到本地地址响应后让预览指向该地址。“停止开发服务器”会结束它；切换项目或关闭工作台也会结束它。",
+        text: "项目的 package.json 带有 dev 脚本时会出现“启动开发服务器”按钮，打开 Workbench 时会自动启动它。它会运行该脚本，在预览下方显示输出，等到本地地址响应后让预览指向该地址。“停止开发服务器”会结束它；切换项目或关闭 Workbench 也会结束它。",
       },
       'Project bar': {
         name: '项目栏',

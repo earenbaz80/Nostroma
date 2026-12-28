@@ -83,7 +83,7 @@ export const GUIDE: GuideSection[] = [
   {
     id: 'workbench', title: 'Workbench', intro: 'The dock on the right, with its tools on a rail, opened from the sidebar or the chat’s own toggle.', items: [
       { name: 'Live', text: 'The page or site the conversation is building, served from the project folder. Reload redraws it, and Following project keeps it on the file you are editing.' },
-      { name: 'Start dev server', text: 'The Start dev server button appears when the project package.json has a dev script. It starts that script, shows its output under the preview, waits until the local address answers, and points the preview at that address. Stop dev server ends it; changing project or closing the Workbench also ends it.' },
+      { name: 'Start dev server', text: 'The Start dev server button appears when the project package.json has a dev script, and opening the Workbench starts it on its own. It runs that script, shows its output under the preview, waits until the local address answers, and points the preview at that address. Stop dev server ends it; changing project or closing the Workbench also ends it.' },
       { name: 'Run', text: 'The sampling the model answers with: Temperature, Top-p and Max output tokens. Save writes them to the engine and the next request uses them; Reset defaults puts the recommended values back.' },
       { name: 'Project bar', text: 'The row over the preview: reload the page, show or hide its code, export the whole project as a ZIP file, and publish the project to GitHub. Publishing creates the repository and pushes the folder.' },
       { name: 'Preview size', text: 'Desktop, Tablet or Phone. The page lays out at that device’s width and is scaled down to fit the dock, so the whole page is visible.' },

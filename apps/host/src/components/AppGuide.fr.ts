@@ -191,7 +191,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Start dev server': {
         name: "Démarrer le serveur de développement",
-        text: "Le bouton Démarrer le serveur de développement apparaît quand le package.json du projet a un script dev. Il lance ce script, affiche sa sortie sous l’aperçu, attend que l’adresse locale réponde et pointe l’aperçu vers cette adresse. Arrêter le serveur de développement l’arrête ; changer de projet ou fermer l’espace de travail l’arrête aussi.",
+        text: "Le bouton Démarrer le serveur de développement apparaît quand le package.json du projet a un script dev, et ouvrir le Workbench le démarre tout seul. Il lance ce script, affiche sa sortie sous l’aperçu, attend que l’adresse locale réponde et pointe l’aperçu vers cette adresse. Arrêter le serveur de développement l’arrête ; changer de projet ou fermer le Workbench l’arrête aussi.",
       },
       'Project bar': {
         name: "Barre du projet",

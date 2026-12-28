@@ -40,6 +40,7 @@ test('a project has a dev server only when package.json has a dev script', () =>
   assert.equal(devScriptFor(plain).available, false);
   assert.equal(devScriptFor(project(null)).available, false);
   assert.equal(devScriptFor(join(plain, 'missing')).available, false);
+  assert.equal(devScriptFor(join(plain, 'missing')).error, 'no-project-folder');
 
   const npm = project({ scripts: { dev: 'vite' } });
   assert.deepEqual(devScriptFor(npm), { available: true, script: 'vite', command: 'npm run dev', error: null });
@@ -122,8 +123,9 @@ test('a process that exits before it is ready reports the error and keeps its lo
   assert.equal(failed.running, false);
   assert.equal(failed.url, null);
   assert.equal(failed.exitCode, 1);
-  assert.match(failed.error, /exit code 1/);
+  assert.equal(failed.error, 'stopped-before-ready');
   assert.match(failed.log, /Cannot find module vite/);
+  assert.match(failed.log, /exit code 1/);
 });
 
 test('a process that exits while ready reports the error', async () => {
@@ -144,7 +146,8 @@ test('a process that exits while ready reports the error', async () => {
   assert.equal(failed.running, false);
   assert.equal(failed.url, null);
   assert.equal(failed.exitCode, 0);
-  assert.match(failed.error, /stopped \(exit code 0\)/);
+  assert.equal(failed.error, 'stopped-after-ready');
+  assert.match(failed.log, /stopped \(exit code 0\)/);
 });
 
 test('a server that never prints an address or never answers times out and ends its process', async () => {
@@ -160,7 +163,7 @@ test('a server that never prints an address or never answers times out and ends 
   });
   server.start(dir);
   await until(() => server.status(dir).status === 'error');
-  assert.match(server.status(dir).error, /did not print a local address in time/);
+  assert.equal(server.status(dir).error, 'no-local-address');
   assert.equal(ended.length, 1);
 
   const second = createDevServers({
@@ -174,7 +177,7 @@ test('a server that never prints an address or never answers times out and ends 
   assert.equal(started.status, 'starting');
   children[children.length - 1].stdout.write('Local: http://localhost:5173/\n');
   await until(() => second.status(dir).status === 'error');
-  assert.match(second.status(dir).error, /did not answer in time/);
+  assert.equal(second.status(dir).error, 'address-no-answer');
 });
 
 test('a real dev process starts, answers at the logged address, and stops', async () => {
@@ -207,7 +210,7 @@ test('a project without a dev script cannot start, and stopAll stops every runni
   const refused = server.start(plain);
   assert.equal(refused.available, false);
   assert.equal(refused.status, 'idle');
-  assert.match(refused.error, /no dev script/);
+  assert.equal(refused.error, 'no-dev-script');
   assert.equal(spawns, 0);
 
   const one = project({ scripts: { dev: 'vite' } });

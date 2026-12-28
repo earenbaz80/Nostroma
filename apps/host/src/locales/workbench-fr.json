@@ -79,5 +79,13 @@
   "wb81": "Arrêter le serveur de développement",
   "wb82": "Serveur de développement",
   "wb83": "Journal du serveur de développement",
-  "wb84": "En attente de la sortie du serveur…"
+  "wb84": "En attente de la sortie du serveur…",
+  "wb85": "Le dossier du projet n’existe pas.",
+  "wb86": "Ce projet n’a pas de script dev dans package.json.",
+  "wb87": "Le serveur de développement n’a pas affiché d’adresse locale à temps.",
+  "wb88": "L’adresse du serveur de développement n’a pas répondu à temps.",
+  "wb89": "Le serveur de développement n’a pas pu démarrer.",
+  "wb90": "Le serveur de développement s’est arrêté avant d’être prêt.",
+  "wb91": "Le serveur de développement s’est arrêté.",
+  "wb92": "L’hôte n’a pas pu contrôler le serveur de développement."
 }

@@ -79,5 +79,13 @@
   "wb81": "Detener el servidor de desarrollo",
   "wb82": "Servidor de desarrollo",
   "wb83": "Registro del servidor de desarrollo",
-  "wb84": "Esperando la salida del servidor…"
+  "wb84": "Esperando la salida del servidor…",
+  "wb85": "La carpeta del proyecto no existe.",
+  "wb86": "Este proyecto no tiene un script dev en package.json.",
+  "wb87": "El servidor de desarrollo no mostró una dirección local a tiempo.",
+  "wb88": "La dirección del servidor de desarrollo no respondió a tiempo.",
+  "wb89": "El servidor de desarrollo no se pudo arrancar.",
+  "wb90": "El servidor de desarrollo se detuvo antes de estar listo.",
+  "wb91": "El servidor de desarrollo se detuvo.",
+  "wb92": "El host no pudo controlar el servidor de desarrollo."
 }

@@ -191,7 +191,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Start dev server': {
         name: 'Entwicklungsserver starten',
-        text: 'Die Schaltfläche Entwicklungsserver starten erscheint, wenn die package.json des Projekts ein Skript dev hat. Sie startet dieses Skript, zeigt seine Ausgabe unter der Vorschau, wartet, bis die lokale Adresse antwortet, und richtet die Vorschau auf diese Adresse. Entwicklungsserver stoppen beendet ihn; ein Projektwechsel oder das Schließen des Arbeitsbereichs beendet ihn ebenfalls.',
+        text: 'Die Schaltfläche Entwicklungsserver starten erscheint, wenn die package.json des Projekts ein Skript dev hat, und beim Öffnen der Workbench startet der Server von selbst. Er führt dieses Skript aus, zeigt seine Ausgabe unter der Vorschau, wartet, bis die lokale Adresse antwortet, und richtet die Vorschau auf diese Adresse. Entwicklungsserver stoppen beendet ihn; ein Projektwechsel oder das Schließen der Workbench beendet ihn ebenfalls.',
       },
       'Project bar': {
         name: 'Projektleiste',

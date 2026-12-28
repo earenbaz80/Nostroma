@@ -648,6 +648,19 @@ function devServerState(raw: Partial<DevServerState> | null | undefined): DevSer
   };
 }
 
+/* The host reports a dev-server failure with a code; the panel shows its own
+   words for it, and the host keeps the technical cause in the log. */
+const DEV_ERROR_TEXT: Record<string, string> = {
+  'no-project-folder': 'The project folder does not exist.',
+  'no-dev-script': 'This project has no dev script in package.json.',
+  'no-local-address': 'The dev server did not print a local address in time.',
+  'address-no-answer': 'The dev server address did not answer in time.',
+  'could-not-start': 'The dev server could not start.',
+  'stopped-before-ready': 'The dev server stopped before it was ready.',
+  'stopped-after-ready': 'The dev server stopped.',
+  'request-failed': 'The host could not control the dev server.',
+};
+
 type LiveSaved = { split?: number; code?: boolean; preview?: boolean; follow?: boolean };
 const SPLIT_DEFAULT = 43;
 const SPLIT_FLOOR = 18;
@@ -716,6 +729,9 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const devRunning = dev.status === 'starting' || dev.status === 'ready';
   const devRunningRef = useRef(false);
   devRunningRef.current = devRunning;
+  /* The projects this open already started on its own: a manual stop or a
+     failure is not undone, and reopening the Workbench starts once again. */
+  const devAutoStarted = useRef<Set<string>>(new Set());
   const rootNow = useRef('');
   const alive = useRef(true);
   const timer = useRef<number | null>(null);
@@ -895,6 +911,17 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     return () => { stopped = true; window.clearInterval(beat); };
   }, [root]);
 
+  /* Opening the Workbench starts the project's dev server on its own when the
+     project has a dev script. It does so once per project in this open: a
+     stop or a failure is left as the person sees it. */
+  useEffect(() => {
+    if (!root || !dev.available || devBusy) return;
+    if (dev.status !== 'idle' && dev.status !== 'stopped') return;
+    if (devAutoStarted.current.has(root)) return;
+    devAutoStarted.current.add(root);
+    void startDev();
+  }, [root, dev.available, dev.status, devBusy]);
+
   /* Changing project, closing the dock or leaving the page stops the server that
      was started from here, so no dev process is left running for a project nobody
      is looking at. A closing page sends its stop with keepalive/beacon. */
@@ -1005,7 +1032,15 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
       setDev(answer);
     } catch (cause) {
       if (!alive.current || rootNow.current !== target) return;
-      setDev(previous => ({ ...previous, status: 'error', running: false, url: null, error: cause instanceof Error ? cause.message : String(cause) }));
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      setDev(previous => ({
+        ...previous,
+        status: 'error',
+        running: false,
+        url: null,
+        error: 'request-failed',
+        log: previous.log + (previous.log && !previous.log.endsWith('\n') ? '\n' : '') + detail + '\n',
+      }));
     } finally {
       if (alive.current && rootNow.current === target) setDevBusy(false);
     }
@@ -1321,7 +1356,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
               <span className="devserver__status" data-status={dev.status}>{tr(dev.status === 'ready' ? 'Running' : dev.status === 'starting' ? 'Starting…' : dev.status === 'error' ? 'Failed' : 'Stopped')}</span>
               {dev.url ? <span className="devserver__url" title={dev.url}>{dev.url}</span> : null}
             </div>
-            {dev.error ? <p className="devserver__error" role="alert">{dev.error}</p> : null}
+            {dev.error ? <p className="devserver__error" role="alert">{tr(DEV_ERROR_TEXT[dev.error] ?? 'The host could not control the dev server.')}</p> : null}
             <pre className="devserver__lines" role="log" aria-live="polite" ref={devLog}>{dev.log || tr('Waiting for the server output…')}</pre>
           </section> : null}
         </div>}
