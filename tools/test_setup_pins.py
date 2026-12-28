@@ -56,9 +56,12 @@ class HuggingFacePins(unittest.TestCase):
             if fam.get("ready"):                       # ready-made packs: pinned per file (test_ready_packs_pinned)
                 continue
             for key in ("hf", "mmproj_hf"):
+                if key not in fam:
+                    continue
                 with self.subTest(family=name, key=key):
-                    self.assertRegex(fam[key], SHA)
-                    self.assertNotIn("/resolve/main/", fam[key])
+                    value = str(fam[key])
+                    self.assertRegex(value, SHA)
+                    self.assertNotIn("/resolve/main/", value)
         self.assertRegex(setup.HF, SHA)
 
     def test_ready_packs_pinned(self):

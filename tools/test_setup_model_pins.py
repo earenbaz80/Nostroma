@@ -82,6 +82,8 @@ class EveryFileIsPinned(unittest.TestCase):
 
     def test_the_picture_reader_of_every_family(self):
         for name, fam in {**setup.FAMILIES, **setup.OWN_PATH_FAMILIES}.items():
+            if fam.get("vision") is False or "mmproj_hf" not in fam:
+                continue
             with self.subTest(family=name):
                 self.pinned(fam["mmproj_hf"] + fam["mmproj"])
 
@@ -335,6 +337,9 @@ class InstalledModelsNeedNoNetwork(unittest.TestCase):
                     'BASE_URL = f"https://huggingface.co/{REPO}/resolve/{REVISION}/"',
                     'https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-DFlash2-GGUF',   # the credit link in drafting.py's comment and drafting_fetch.py's docstring (nothing opens it)
                     'HF_DEFAULT = "https://huggingface.co"',
+                    'return f"https://huggingface.co/{repo}/resolve/{revision}"',   # dsv41_family.hf_base: URL builder only; downloads go through setup.dsv41_fetch's pin check
+                    '"license": "Apache-2.0: https://huggingface.co/Qwen/Qwen4-35B-A3B",',   # qwen4_catalog license metadata (nothing opens it)
+                    '"hf": _HfTable(get("hf_endpoint")),',   # qwen4_catalog's local setup helper name, not HF_ENDPOINT
                     'base = (endpoint if endpoint is not None else (os.environ.get("HF_ENDPOINT") or "").strip().rstrip("/") or HF_DEFAULT)')
         found = []
         for folder in ("nostroma_cli", "serve", "nostroma_control"):

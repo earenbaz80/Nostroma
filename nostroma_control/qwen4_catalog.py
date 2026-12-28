@@ -52,6 +52,11 @@ class _HfTable:
     def format(self, *args, **kw):
         return f"{self.endpoint()}/{self.repo}/resolve/{self.revision}/{kw['q']}/"
 
+    def __repr__(self):
+        return f"{self.endpoint()}/{self.repo}/resolve/{self.revision}/"
+
+    __str__ = __repr__
+
 
 def register(setup) -> None:
     """Add the built-in Qwen4 family and its sizes to setup's tables (idempotent; never replaces an existing entry).
@@ -78,6 +83,7 @@ def register(setup) -> None:
         "shards": 2,
         "tag": "",
         "name": "qwen4",
+        "arch": "qwen4exp",
         "vision": False,
         "pack_args": ["--compat-bf16"],
         "sha256": fam_pins,
