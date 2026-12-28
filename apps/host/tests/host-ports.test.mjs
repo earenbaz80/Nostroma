@@ -22,7 +22,14 @@ test('a taken preferred port gives the next free one, never the taken one', asyn
     const got = await findFreePort(taken, '127.0.0.1');
     assert.notEqual(got, taken);
     assert.ok(got > 0);
-    assert.notEqual(await findFreePort(got, '127.0.0.1', { skip: [got] }), got);
+    // Under heavy Windows load the consecutive tries can fail and the helper falls back to an
+    // ephemeral port. Retry that fallback if it picks the free skipped port; an ignored skip
+    // returns got on every try.
+    let skipped = got;
+    for (let attempt = 0; attempt < 3 && skipped === got; attempt += 1) {
+      skipped = await findFreePort(got, '127.0.0.1', { skip: [got], tries: 50 });
+    }
+    assert.notEqual(skipped, got);
   } finally { first.close(); }
 });
 

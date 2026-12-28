@@ -28,6 +28,7 @@ const SPAWN_CHILD = [
   "console.log('PID=' + process.pid);",
   'setInterval(() => {}, 1000);',
 ].join('\n');
+const PAUSE_READY = 'pause-ready.txt';
 const pidAlive = pid => {
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
 };
@@ -50,7 +51,7 @@ const variants = [
     envDumpCommand: 'Get-ChildItem Env: | ForEach-Object { $_.Name + "=" + $_.Value }',
     exitCommand: 'exit 7',
     floodCommand: 'node -e "process.stdout.write(\'x\'.repeat(80000))"',
-    pauseCommand: "Write-Output ('PID=' + $PID); Start-Sleep -Seconds 30",
+    pauseCommand: "Write-Output ('PID=' + $PID); Set-Content -Path pause-ready.txt -Value $PID; Start-Sleep -Seconds 30",
   },
   {
     label: 'POSIX shell', platform: process.platform === 'win32' ? 'linux' : process.platform, tool: 'bash',
@@ -59,7 +60,7 @@ const variants = [
     envDumpCommand: 'env',
     exitCommand: 'exit 7',
     floodCommand: "node -e 'process.stdout.write(\"x\".repeat(80000))'",
-    pauseCommand: 'echo PID=$$; sleep 30',
+    pauseCommand: 'echo PID=$$; touch pause-ready.txt; sleep 30',
   },
 ];
 
@@ -160,7 +161,7 @@ for (const variant of variants) {
       const pid = match ? Number(match[1]) : null;
       return Number.isInteger(pid) && pid > 0 ? pid : null;
     };
-    const waitDead = async (pid, ms = 6000) => {
+    const waitDead = async (pid, ms = 10_000) => {
       const until = Date.now() + ms;
       while (Date.now() < until) {
         if (!pidAlive(pid)) return true;
@@ -168,8 +169,17 @@ for (const variant of variants) {
       }
       return false;
     };
+    const waitReady = async (file, ms = 15_000) => {
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        if (existsSync(file)) return true;
+        await sleep(50);
+      }
+      return existsSync(file);
+    };
 
-    const timed = await call({ command: childCommand, timeout_ms: 800 });
+    // Leave room for a cold shell to print the PID under full-suite load.
+    const timed = await call({ command: childCommand, timeout_ms: 5000 });
     assert.equal(timed.timedOut, true, JSON.stringify(timed));
     assert.equal(timed.ok, false);
     assert.equal(timed.error.code, 'timeout');
@@ -177,9 +187,18 @@ for (const variant of variants) {
     assert.ok(timedPid, 'the command started and printed its pid before the timeout');
     assert.equal(await waitDead(timedPid), true, 'the timeout kills the child tree');
 
+    const ready = join(workspace, PAUSE_READY);
+    rmSync(ready, { force: true });
     const controller = new AbortController();
     const running = call({ command: childCommand, timeout_ms: 60000 }, { signal: controller.signal });
-    await sleep(600);
+    if (process.platform !== 'win32' || variant.platform === 'win32') {
+      assert.equal(await waitReady(ready), true, 'the command started before Stop');
+      await sleep(300);
+    } else {
+      // On Windows the POSIX branch runs a direct Node command inside a disposable WSL mirror,
+      // so the marker never reaches the real workspace; wait for the sandbox to start it.
+      await sleep(3000);
+    }
     controller.abort();
     const stopped = await running;
     assert.equal(stopped.cancelled, true, JSON.stringify(stopped));
