@@ -550,9 +550,26 @@ class ModelScreen(Base):
             self.say(f"{problem[0]} {problem[1]}", True)
             return
         from nostroma_control import retired
-        if retired.folder_reason(models.absolute(path)):   # DeepSeek files: named, never used (nostroma_control/retired.py)
+        if retired.folder_reason(models.absolute(path)):   # retired model files: named, never used
             self.say(retired.own_files(models.absolute(path)), True)
             return
+        try:
+            from nostroma_control import dsv41_family
+            picked = Path(models.absolute(path))
+            folder = picked if picked.is_dir() else picked.parent
+            local = dsv41_family.local_model_in(folder)
+            build = dsv41_family.build_of_file(local) if local is not None else None
+            if build:
+                s = self.ctx.settings
+                s.model_path, s.family, s.model = str(folder), dsv41_family.FAMILY, build
+                self.ctx.picked_in_list = False
+                self.close_field("own")
+                self.say(f"These files are DeepSeek-V4.1-Flash-1214 {build}. Press Enter to use them.")
+                self.menu().select((dsv41_family.FAMILY, build))
+                self.paint()
+                return
+        except Exception:                                  # noqa: BLE001 - not DeepSeek files: the usual inspection below
+            pass
         try:
             plan = models.plan_import(models.absolute(path))
         except Exception as e:                               # noqa: BLE001

@@ -408,7 +408,10 @@ class Catalog:
         return [int(c) for c in self.tables()[2]]
 
     def contexts_for(self, family: str | None, model: str | None = None) -> list[int]:
-        """The context sizes to offer for this model: the shared list."""
+        """The context sizes to offer for this model: the shared list, or DeepSeek-V4.1's own."""
+        if family == "deepseek41":
+            from nostroma_control import dsv41_family
+            return list(dsv41_family.CONTEXTS)
         return self.contexts()
 
     def recommendation(self, hw: dict | None = None) -> dict:
@@ -421,9 +424,9 @@ class Catalog:
         vram = comp.main_vram_gb
         rec = self.recommendation(hw)
         out: list[ModelRow] = []
-        own = self.nostroma.own_families()                # Qwen3.6 is listed for the app; the Terminal's launch list is Flash-Next's
+        own = self.nostroma.own_families()                # Qwen3.6 is listed for the app; DeepSeek-V4.1 is listed here too
         for fam in self.nostroma.model_table(hw):
-            if fam["family"] in own:
+            if fam["family"] in own and fam["family"] != "deepseek41":
                 continue
             for size in fam["sizes"]:
                 f = fit_on(size, hw.get("ram_gb"), vram)
@@ -449,7 +452,7 @@ class Catalog:
     def resolve(self, model: str, family: str | None = None) -> tuple[str, str]:
         """`iq3_xxs` or `IQ3_XXS` (and an optional family) -> (family, model); raises ValueError with the closest match."""
         models, families, _ctx, _src = self.tables()
-        names = list(models)
+        names = list(dict.fromkeys([*models, *self.nostroma.own_size_names()]))
         match = next((n for n in names if n.lower() == model.lower()), None)
         if match is None:
             near = S.closest(model, names)
@@ -492,6 +495,9 @@ class Catalog:
         only in case is found (#3996). When none exists yet it is setup's own name, because that is where the download will go."""
         _m, families, _c, _s = self.tables()
         models = Path(base) / "models"
+        if family == "deepseek41":
+            from nostroma_control import dsv41_family
+            return models / dsv41_family.FAMILY
         own = models / (families[family].get("tag", "") + model)
         lower = models / self.tag_of(family, model)
         for candidate in (own, lower):

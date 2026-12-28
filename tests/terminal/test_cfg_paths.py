@@ -241,17 +241,13 @@ class StaleConfigPaths(UpdaterCase):
         self.assertTrue(runtime.start("one", wait=60)["ok"])
         self.assertNotIn("0.1.44", self.without_output_path(b), "the Models page reads the other profiles' configs too")
 
-    def test_a_deepseek_config_is_left_exactly_as_it_was(self):
-        """This Nostroma runs no DeepSeek model (nostroma_control/retired.py): neither the repair nor a start writes its config, which may still
-        serve the Nostroma it came from; the start says why it stops."""
+    def test_a_deepseek_config_is_repaired_since_0239_unretirement(self):
+        """DeepSeek-V4.1-Flash-1214 is supported again: stale versioned paths in a DeepSeek config are repaired cleanly."""
         path = self.deepseek_config("ds")
         self.two_updates()
-        before = Path(path).read_bytes()
-        self.assertEqual(cfg_paths.repair([path]), ([], []))
-        with self.assertRaises(profiles.ProfileError) as caught:
-            runtime.start("ds", wait=1, die_with_pid=os.getpid())
-        self.assertIn("is a DeepSeek model. This version of Nostroma no longer runs DeepSeek models, so it was not started.", str(caught.exception))
-        self.assertEqual(Path(path).read_bytes(), before)
+        self.assertEqual(cfg_paths.repair([path])[1], [])
+        cfg = self.cfg_of(path)
+        self.assertEqual(cfg["cwd"], str(self.control / "0.1.46"))
 
     # ------------------------------------------------------------------ a file that is nowhere
 

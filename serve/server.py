@@ -90,6 +90,9 @@ from serve.structured import StructuredOutputError, prepare_format, validated_js
 from serve import responses as responses_api  # noqa: E402
 from serve.responses import ResponsesError, error_body as responses_error_body  # noqa: E402
 from serve import images as images_api  # noqa: E402
+from serve import dsv41_kind  # noqa: E402
+from serve import dsml  # noqa: E402
+from serve import ds_pictures  # noqa: E402
 
 IM_END = "<|im_end|>"
 IMAGE_PAD = "<|image_pad|>"
@@ -1156,9 +1159,10 @@ class NostromaEngine:
         self.spawn = (exe, list(args), cwd, log, env, False, cpus)   # to start it again after it died (issue #27)
         # the all-cards split engine (sFNX, nostroma-split-N[-arch]): its GEN parser accepts fewer keys than Nostroma's engine (tests/split/test_split_gen_keys.py pins them)
         self.split_engine = os.path.basename(str(exe)).startswith("nostroma-split")
+        self.dsv41_engine = dsv41_kind.is_dsv41_exe(exe)        # DeepSeek-V4.1-Flash-1214 (serve/dsv41_kind.py)
         self.session_save_reclaim = '--session-save-reclaim' in args
-        paths = {k: v for k, v in zip(args, args[1:]) if k in ("--native", "--pack")}
-        self.model_path = paths.get("--native") or paths.get("--pack", "pack/full")
+        paths = {k: v for k, v in zip(args, args[1:]) if k in ("--native", "--pack") or (self.dsv41_engine and k == "--model")}
+        self.model_path = paths.get("--native") or paths.get("--model") or paths.get("--pack", "pack/full")
         self.log_path = log
         self.proc, self.pump, self.log = None, None, None
         self.ended, self.unloaded = True, True
@@ -1650,7 +1654,7 @@ class NostromaEngine:
         """` pen_from=N` for a leg that continues a request (prompt + what it generated): where the reply began, Nostroma's penalty window start. The all-cards split engine
         (sFNX) counts its penalty window over the last penalty_last_n tokens of the whole context, so the continued prompt gives it the same window and the engine refuses the
         key (GEN: unknown key pen_from): it is not sent."""
-        if self.split_engine or prompt_len <= orig_len:
+        if self.split_engine or self.dsv41_engine or prompt_len <= orig_len:
             return ""
         return f" pen_from={orig_len - 1}"
 
@@ -3799,6 +3803,8 @@ def effort_end_args(cfg: dict, exe: str, tok) -> list[str] | None:
     the engine checkpoints in front of the trailing effort turn - or None when the config leaves it at the top (the
     default) or the engine is too old for it (said once; the prompt stays the default one).  ValueError for a value
     other than "start" / "end"."""
+    if dsv41_kind.is_dsv41(cfg):
+        return None                                  # DeepSeek-V4.1's own template writes its effort level; no Qwen tail turn
     pos = cfg.get("effort_position", "start")
     if pos not in ("start", "end"):
         raise ValueError(f'"effort_position" must be "start" (the default) or "end", not {pos!r}')
@@ -3869,6 +3875,8 @@ def apply_ready_timeout(cfg: dict) -> None:
     global ENGINE_READY_S
     v = cfg.get("engine_ready_s")
     if v is None:
+        if dsv41_kind.is_dsv41(cfg) and ENGINE_READY_S is not None and "NOSTROMA_ENGINE_READY_S" not in os.environ:
+            ENGINE_READY_S = max(ENGINE_READY_S, dsv41_kind.READY_WINDOW_S)     # DeepSeek's experts/Engram load can take longer
         return
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
         raise ValueError(f'"engine_ready_s" must be a number of seconds above 0, not {v!r}')
@@ -3929,7 +3937,7 @@ def mtp_retry_args(cfg: dict, exe: str | None, extra: list[str] | None = None) -
     """The arguments to start again with when an Auto start that picked DFlash2 ends before the engine is ready: the same start with the MTP (or no drafter, when
     the MTP layer is not on this computer). None when there is nothing to retry: the person named DFlash2 themselves (that start fails with its reason, as it
     should), the choice was not DFlash2, or the MTP arguments are the same. Builds the arguments without any line or note (engine_args announce=False)."""
-    if drafting.normalize(cfg.get("drafting")) != "auto" or "args" not in cfg:
+    if dsv41_kind.is_dsv41(cfg) or drafting.normalize(cfg.get("drafting")) != "auto" or "args" not in cfg:
         return None
     try:
         first = engine_args(cfg, exe, announce=False)
@@ -3944,7 +3952,7 @@ def mtp_retry_args(cfg: dict, exe: str | None, extra: list[str] | None = None) -
 def mtp_nodraft_retry_args(cfg: dict, exe: str | None, extra: list[str] | None = None) -> list[str] | None:
     """The arguments to start again with when the engine ended before READY because it refused the --mtp layer: the same start with
     no drafter. None when the start has no --mtp or nothing differs. `engine_args` with \"drafting\": \"off\" removes the layer and its own flags."""
-    if "args" not in cfg:
+    if dsv41_kind.is_dsv41(cfg) or "args" not in cfg:
         return None
     try:
         first = engine_args(cfg, exe, announce=False)
@@ -3960,7 +3968,7 @@ def nodraft_retry_args(cfg: dict, exe: str | None, extra: list[str] | None = Non
     """The arguments to start again with when an Auto start ends before the engine is ready because a card ran out of memory: the same start with no drafter
     (the draft layer and DFlash2's buffers are the biggest optional part on a card that is short), never the MTP in place of DFlash2.  None when the drafting
     was not Auto (the person named a drafter: that start fails with the engine's reason), when the first start has no drafter anyway, or when nothing differs."""
-    if drafting.normalize(cfg.get("drafting")) != "auto" or "args" not in cfg:
+    if dsv41_kind.is_dsv41(cfg) or drafting.normalize(cfg.get("drafting")) != "auto" or "args" not in cfg:
         return None
     try:
         first = engine_args(cfg, exe, announce=False)
@@ -3978,6 +3986,8 @@ def engine_args(cfg: dict, exe: str | None = None, *, announce: bool = True) -> 
     layer_split_value). `exe` is the engine program that will start: the drafter's flags follow what that program takes
     (nostroma_control/drafting.py engine_form). `announce=False` builds the arguments without the "[nostroma] drafting" lines
     and without leaving a note for the next engine start (the retry arguments of mtp_retry_args)."""
+    if dsv41_kind.is_dsv41(cfg):                 # DeepSeek-V4.1-Flash-1214 direct-GGUF engine takes its own flags (serve/dsv41_kind.py)
+        return dsv41_kind.engine_args(cfg, exe, announce=announce)
     args = list(cfg["args"])
     # "user_args" (nostroma_control/user_args.py): the options the person set by hand, over the generated ones at every start,
     # so a setup run or the app rewriting "args" cannot undo them (#3216 #3215 #3270)
@@ -5891,7 +5901,7 @@ class Service:
             live["replicas"] = self.engine.replica_view()
         if hasattr(self.engine, "split_view"):          # opt-in split serving: the hand-overs so far (serve/split.py)
             live["split_serve"] = self.engine.split_view()
-        engine = {"model": self.model, "max_context": self.reported_ctx(), "images": self.vision is not None,
+        engine = {"model": self.model, "max_context": self.reported_ctx(), "images": self.has_vision(),
                   **dict(getattr(self.engine, "info", {}) or {})}
         if getattr(self.vision, "cpu_note", None):         # the card had no room for the picture reader: the Terminal says so in its summary
             engine["vision_note"] = self.vision.cpu_note
@@ -5959,7 +5969,7 @@ class Service:
             return round(v / unit, digits) if isinstance(v, (int, float)) else None
 
         busy, ctx = bool(s.get("busy")), self.reported_ctx()
-        images = self.vision is not None
+        images = self.has_vision()
         return {
             "service": "nostroma", "model": self.model,
             "loaded": self.loaded(), "auto_load": hasattr(self.engine, "restart"),
@@ -6025,6 +6035,97 @@ class Service:
         return self.tok.encode(prompt, parse_special=True, plain=plain) if plain else \
             self.tok.encode(prompt, parse_special=True)
 
+    def has_vision(self) -> bool:
+        """Whether this server can read images: a separate vision encoder, or a DeepSeek engine whose start
+        arguments ask for pictures.  An engine started without --mmproj/--pack (or --vision off) cannot read
+        them even when a reader was made from the config, so every status and tool-image decision asks here."""
+        if self.vision is None:
+            return False
+        spawn = getattr(self.engine, "spawn", None)
+        if isinstance(spawn, tuple) and len(spawn) > 1 and isinstance(spawn[1], list):
+            if isinstance(self.vision, ds_pictures.DsPictures):
+                if not (ds_pictures.vision_wanted(spawn[1]) and any(flag in spawn[1] for flag in ("--mmproj", "--pack"))):
+                    return False
+            elif "--vision" not in spawn[1]:
+                return False
+        return True
+
+    @staticmethod
+    def _fetch_images(images, fetched, cancel):
+        """An image URL is downloaded first, outside the FIFO: under it, a slow server held every other request
+        for as long as urlopen waited.  `fetched`: URLs `_note_unreadable_tool_images` already downloaded."""
+        def fetch(src):
+            if cancel is not None and cancel.is_set():
+                raise ClientGone()
+            if src.startswith(("http://", "https://")):
+                return fetched[src] if fetched is not None and src in fetched else Vision.download(src)
+            return src
+        return [fetch(src) for src in images]
+
+    def expand_image_tokens(self, images, ids, cancel=None, fetched=None, count_only=False):
+        """-> (ids, encoded).  The rendered prompt's ids with each image placeholder replaced by the run of image
+        tokens its picture takes - the prompt a request's answer would read.  `encoded`: the encoder's
+        (embeddings file, token count) pairs, which prepare() combines into the GENI file.  Shared by `prepare()`
+        and POST /tokenize, so both count the same prompt."""
+        if self.offline and any(src.startswith(("http://", "https://")) for src in images):
+            raise ValueError("offline mode cannot download an image URL; send a data: image instead")
+        if self.vision is None:
+            raise ValueError("this server was started without the vision encoder (run nostroma install and choose "
+                             "'vision'; source checkout: ./setup.sh --setup, or START-HERE.bat --setup), so it "
+                             "cannot read images")
+        images = self._fetch_images(images, fetched, cancel)
+        if count_only and isinstance(self.vision, ds_pictures.DsPictures):
+            pictures = [Vision.load(src) if isinstance(src, str) else src for src in images]
+            ids, _ = self.vision.build(ids, pictures, count_only=True)
+            return ids, []
+        pad = self.tok.encode(IMAGE_PAD, parse_special=True)[0]
+        start = self.tok.encode(VISION_START, parse_special=True)[0]
+        # Encode only while the engine is idle: the engine and the image encoder (a separate process) must not
+        # run on the GPU at the same time - an encode during a running request left that request stuck at
+        # "reading the prompt" with CPU and GPU busy, for good (reproduced).  So encoding takes its turn in the
+        # same FIFO as the requests.
+        encoded = None
+        # A cached CPU image count only needs the rows already in the reader cache. It can answer while the engine
+        # is generating, without touching the encoder process or its cache files. Keep the cache lock across the
+        # lookup and read so an engine turn cannot evict a path between them. New images and every generation request
+        # retain the FIFO turn, which also protects generation's temporary embedding inputs from cache eviction.
+        if count_only and not getattr(self.vision, "requires_engine_turn", True):
+            lock = getattr(self.vision, "lock", None)
+            cached = getattr(self.vision, "all_cached", None)
+            if lock is not None and cached is not None:
+                with lock:
+                    if cached(images):
+                        encoded = (self.vision.encode_all(images, cancel) if hasattr(self.vision, "encode_all")
+                                   else [self.vision.encode(src) for src in images])
+        if encoded is None:
+            with self._turn(cancel):
+                if not (hasattr(self.vision, "all_cached") and self.vision.all_cached(images)):
+                    self._vision_up()
+                try:
+                    encoded = (self.vision.encode_all(images, cancel) if hasattr(self.vision, "encode_all")
+                               else [self.vision.encode(src) for src in images])
+                finally:
+                    self.last_image_at = time.time()
+        # one placeholder per image -> one per image token.  Only the markers the template writes for an image
+        # (right after the vision start) are images: the same text inside a message (an agent reading these docs,
+        # #150) is kept as plain text, or it took an image's place and the counts no longer matched.
+        literal = self.tok.encode(IMAGE_PAD, parse_special=False)
+        out, k = [], 0
+        for j, t in enumerate(ids):
+            if t == pad and j > 0 and ids[j - 1] == start:
+                # more pairs than images: text parts that cut both markers apart (the literal marks keep whole ones text)
+                if k == len(encoded):
+                    raise ValueError("the prompt and its images do not match")
+                out += [pad] * encoded[k][1]
+                k += 1
+            elif t == pad:
+                out += literal
+            else:
+                out.append(t)
+        if k != len(encoded):
+            raise ValueError("the prompt and its images do not match")
+        return out, encoded
+
     @contextlib.contextmanager
     def _turn(self, cancel=None):
         """The engine's single turn (self.fifo) for an image encode.  #1999: a client that leaves while this request
@@ -6054,7 +6155,7 @@ class Service:
             for n, item in enumerate(content):
                 if not isinstance(item, dict) or item.get("type") != "image":
                     continue
-                why = "this server has no image encoder" if self.vision is None else None
+                why = None if self.has_vision() else "this server has no image encoder"
                 if why is None:
                     src = item["source"]
                     try:
@@ -6110,55 +6211,18 @@ class Service:
         self.embeddings.path = None
         self.embeddings.keys = None
         images = images_of(messages)
-        if images:
+        if images and isinstance(self.vision, ds_pictures.DsPictures):
+            # DeepSeek-V4.1's own vision tower reads the pictures: expand each <|deepseek_image|> placeholder to its span
+            # and write the pixels into a DSI1 file for the engine's GENI line (no separate encoder process).
             if self.offline and any(src.startswith(("http://", "https://")) for src in images):
                 raise ValueError("offline mode cannot download an image URL; send a data: image instead")
-            if self.vision is None:
-                raise ValueError("this server was started without the vision encoder (run nostroma install and choose "
-                                 "'vision'; source checkout: ./setup.sh --setup, or START-HERE.bat --setup), so it "
-                                 "cannot read images")
-            # An image URL is downloaded first, outside the FIFO: under it, a slow server held every other request
-            # for as long as urlopen waited.
-            def fetch(src):
-                if cancel is not None and cancel.is_set():
-                    raise ClientGone()
-                return fetched[src] if src in fetched else Vision.download(src) \
-                    if src.startswith(("http://", "https://")) else src
-            images = [fetch(src) for src in images]
-        if images:
-            pad = self.tok.encode(IMAGE_PAD, parse_special=True)[0]
-            start = self.tok.encode(VISION_START, parse_special=True)[0]
-            # Encode only while the engine is idle: the engine and the image encoder (a separate process) must not
-            # run on the GPU at the same time - an encode during a running request left that request stuck at
-            # "reading the prompt" with CPU and GPU busy, for good (reproduced).  So encoding takes its turn in the
-            # same FIFO as the requests.
-            with self._turn(cancel):
-                if not (hasattr(self.vision, "all_cached") and self.vision.all_cached(images)):
-                    self._vision_up()
-                try:
-                    encoded = (self.vision.encode_all(images, cancel) if hasattr(self.vision, "encode_all")
-                               else [self.vision.encode(src) for src in images])
-                finally:
-                    self.last_image_at = time.time()
-            # one <|image_pad|> per image -> one per image token.  Only the markers the template writes for an image
-            # (right after <|vision_start|>) are images: the same text inside a message (an agent reading these docs,
-            # #150) is kept as plain text, or it took an image's place and the counts no longer matched.
-            literal = self.tok.encode(IMAGE_PAD, parse_special=False)
-            out, k = [], 0
-            for j, t in enumerate(ids):
-                if t == pad and j > 0 and ids[j - 1] == start:
-                    # more pairs than images: text parts that cut both markers apart (the literal marks keep whole ones text)
-                    if k == len(encoded):
-                        raise ValueError("the prompt and its images do not match")
-                    out += [pad] * encoded[k][1]
-                    k += 1
-                elif t == pad:
-                    out += literal
-                else:
-                    out.append(t)
-            if k != len(encoded):
-                raise ValueError("the prompt and its images do not match")
-            ids = out
+            images = self._fetch_images(images, fetched, cancel)
+            pictures = [Vision.load(src) if isinstance(src, str) else src for src in images]
+            ids, self.embeddings.path = self.vision.build(ids, pictures)
+            self.embeddings.keys = None
+            images = []
+        elif images:
+            ids, encoded = self.expand_image_tokens(images, ids, cancel=cancel, fetched=fetched)
         ctx = self.engine.max_context
         if ctx <= 0:
             if getattr(self.engine, "starting", False):   # #344: (re)starting, not a prompt that is too long
@@ -7108,9 +7172,9 @@ def run_with_mcp(svc: Service, hub, messages, tools, kw, ids, thinking, max_new,
             r = box["r"]
             print(f"[nostroma] tool {c.name}: {'ok' if r['ok'] else 'error'}, {r['chars']:,} characters in "
                   f"{r['ms'] / 1000:.1f} s{' (truncated for the model)' if r['truncated'] else ''}", flush=True)
-            results.append(r.get("model_content", r["text"]) if svc.vision is not None else r["text"])
+            results.append(r.get("model_content", r["text"]) if svc.has_vision() else r["text"])
             yield "mcp", {"event": "result", "id": c.id,
-                          **({"images": r["images"], "vision": svc.vision is not None} if r.get("images") else {}),
+                          **({"images": r["images"], "vision": svc.has_vision()} if r.get("images") else {}),
                           **{k: r[k] for k in ("ok", "text", "chars", "truncated", "ms")}}
         if cancel.is_set() or len(results) < len(calls):
             done = {**done, "finish": "cancel"}
@@ -8256,7 +8320,7 @@ def make_handler(svc: Service):
                 self.wfile.write(body)
             elif path in ("/health", "/api/health"):
                 self._json(200, {"status": "ok", "max_context": svc.reported_ctx(), "model": svc.model,
-                                 "images": svc.vision is not None, "api_key": bool(svc.api_key),
+                                 "images": svc.has_vision(), "api_key": bool(svc.api_key),
                                  "image_generation": svc.images is not None,
                                  "loaded": svc.loaded(), "service": "nostroma"})
             elif path.startswith("/v1/images/files/"):
@@ -8293,7 +8357,7 @@ def make_handler(svc: Service):
                              "meta": {"n_ctx": svc.reported_ctx(),
                                       "drafting": (getattr(svc.engine, "info", {}) or {}).get("drafting"),
                                       "drafting_note": (getattr(svc.engine, "info", {}) or {}).get("drafting_note")},
-                             "architecture": {"input_modalities": ["text", "image"] if svc.vision is not None else ["text"],
+                             "architecture": {"input_modalities": ["text", "image"] if svc.has_vision() else ["text"],
                                               "output_modalities": ["text"]}}
                     if not loaded and (svc.idle_unload_s or getattr(svc.engine, "unloaded", False)):
                         model["status"] = {"value": "unloaded"}   # like llama-server's router: listed, loads on use
@@ -8461,6 +8525,10 @@ def make_handler(svc: Service):
                     self._anthropic(req)
                 elif path == "/v1/messages/count_tokens":
                     self._count_tokens(req)
+                elif path in ("/tokenize", "/v1/tokenize"):
+                    self._tokenize(req)
+                elif path in ("/detokenize", "/v1/detokenize"):
+                    self._detokenize(req)
                 elif path == "/v1/images/generations":
                     self._images(req)
                 else:
@@ -8573,7 +8641,7 @@ def make_handler(svc: Service):
                      "total_slots": max(1, int(getattr(svc.engine, "batch", 0) or 0)),   # #1004: the batch slots
                      "model_alias": svc.model, "chat_template": svc.template.source,
                      "chat_template_caps": svc.template.caps,
-                     "modalities": {"vision": svc.vision is not None}, "models_autoload": hasattr(svc.engine, "restart"),
+                     "modalities": {"vision": svc.has_vision()}, "models_autoload": hasattr(svc.engine, "restart"),
                      "is_sleeping": not svc.loaded()}
             if getattr(svc.engine, "model_path", None):
                 props["model_path"] = svc.engine.model_path
@@ -8779,6 +8847,7 @@ def make_handler(svc: Service):
             # put on it either.  A reply that is not streamed does hold every entry (its token, bytes and up to 20
             # alternatives) until it ends, so a long one holds a lot: streaming hands each entry out with its chunk.
             refuse_for_split(svc.engine, req)                 # (before the batch-slot rule below: its message would say to run without --parallel)
+            dsv41_kind.refuse(svc.engine, req)                 # DeepSeek-V4.1: no logprobs / logit_bias
             if top_logprobs(req) is not None and batch_slots_on(svc.engine) and max_req != 1:
                 # --parallel/--batch: a slot's "BT <slot> <id>" lines carry no LP line, and the batched loop never
                 # calls emit_lp_line (src/program/generate.cpp); an admission -- a max_tokens 1 request -- is read
@@ -8809,6 +8878,7 @@ def make_handler(svc: Service):
             svc.reasoning_budget(req)                         # a bad value is a 400 before anything is sent
             stop_strings(req)                                 # ... and so is a bad stop / stop_sequences
             check_request_sampling(req)                       # ... and a sampling field of the wrong type
+            dsv41_kind.refuse(svc.engine, req)
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
             ids, thinking, max_new = svc.prepare(messages, tools, kw, max_new, force=force, req=req, cancel=cancel)
@@ -8994,6 +9064,7 @@ def make_handler(svc: Service):
                 raise ResponsesError(str(e), "stop") from None
             try:
                 check_request_sampling(req)                   # the request is also the sampling dict (see below)
+                dsv41_kind.refuse(svc.engine, req)
             except ValueError as e:                           # its message starts with the field's name: the param
                 raise ResponsesError(str(e), str(e).partition(":")[0]) from None
             svc.load()
@@ -9024,6 +9095,76 @@ def make_handler(svc: Service):
             # the request is also the sampling dict, as on the chat path (temperature, top_p, top_k, seed, ...)
             return ids, thinking, tools, max_new, asm, validator, req
 
+        def _tokenize(self, req):
+            """POST /tokenize: the prompt this server would read, rendered and tokenized - the model does not run.
+            vLLM's /tokenize shape: a 'prompt' (plain text) or a chat 'messages' conversation, and the token ids,
+            their count and the context length.  A chat request is read as /v1/chat/completions would read it
+            (openai_to_messages: the same template, the same tools and thinking level), so the count a client
+            plans from here is the count its request would take, `response_format`'s schema directive included.
+            The web app's `nostroma_mcp` is refused: the MCP tools it adds are not counted here, so the figure
+            would be low.  The request's `model` is accepted like the other routes accept it."""
+            if "content" in req:                        # alternate API name for the plain text
+                if "prompt" in req or "messages" in req:
+                    raise ValueError("send a 'prompt' (or 'content') or a chat 'messages' conversation - "
+                                     "one of them")
+                req = {**req, "prompt": req["content"]}
+            if bool("prompt" in req) == bool("messages" in req):
+                raise ValueError("send a 'prompt' (a plain text) or a chat 'messages' conversation - not both, not neither")
+            if req.get("continue_final_message"):
+                raise ValueError("continue_final_message is not supported")
+            if "prompt" in req:
+                prompt = req["prompt"]
+                if not isinstance(prompt, str):
+                    raise ValueError("prompt: a text")
+                # parse_special (default true): false reads control-token spellings in the text as plain
+                # text, so a client that renders its own prompt can tokenize message text that cannot open a turn
+                parse_special = req.get("parse_special", True)
+                if not isinstance(parse_special, bool):
+                    raise ValueError("parse_special: true or false")
+                ids = svc.tok.encode(prompt, parse_special=parse_special)
+            else:
+                # Match the OpenAI route's effective request settings. In particular, shared/config reasoning
+                # defaults change the rendered prompt, and a forced tool call with thinking disabled is written
+                # into the prompt before generation.
+                req = svc.with_shared(req, "openai")
+                messages, tools, kw = openai_to_messages(req)
+                require_messages(messages)
+                self._no_local_images(messages)
+                if req.get("nostroma_mcp") is True and svc.mcp is not None:
+                    raise ValueError("nostroma_mcp is not counted: the MCP tools a chat request adds are not part of this "
+                                     "count; send the request without it")
+                if tool_choice_of(req.get("tool_choice"))[0] == "none":
+                    tools = None
+                force = svc.force_text(forced_call(req.get("tool_choice"), tools))
+                messages, validator = prepare_format(req.get("response_format"), messages)
+                if validator is not None and (tools or req.get("nostroma_mcp")):
+                    raise ValueError("structured response_format with tools/MCP is not supported")
+                kw["add_generation_prompt"] = bool(req.get("add_generation_prompt", True))
+                ids = svc.encode_prompt(messages, tools, kw, store=False)
+                if force and kw.get("enable_thinking", True) is False:
+                    ids = ids + svc.tok.encode(force, parse_special=True)
+                images = images_of(messages)
+                if images:
+                    ids, _ = svc.expand_image_tokens(images, ids, count_only=True)
+            self._json(200, {"count": len(ids), "tokens": ids,
+                             "max_model_len": svc.reported_ctx(), "token_strs": None})
+
+        def _detokenize(self, req):
+            """POST /detokenize: token ids back to their text - the model does not run.  Standard tokenizer API shape:
+            'tokens' in; the text out as 'content' and 'prompt' (vLLM)."""
+            ids = req.get("tokens")
+            if not isinstance(ids, list) or not all(type(t) is int and t >= 0 for t in ids):
+                raise ValueError("tokens: a list of token ids")
+            n_vocab = len(getattr(svc.tok, "tokens", ())) or None
+            bad = [t for t in ids if n_vocab and t >= n_vocab]
+            if bad:
+                raise ValueError(f"tokens: {bad[0]} is outside the vocabulary (0..{n_vocab - 1})")
+            try:
+                text = svc.tok.decode(ids)
+            except (IndexError, ValueError) as e:
+                raise ValueError(f"tokens: an id this tokenizer does not have ({e})") from None
+            self._json(200, {"content": text, "prompt": text})
+
         def _count_tokens(self, req):
             """Anthropic's token count, which Claude Code asks for its context figures: the prompt this server would
             read for the same request, rendered and tokenized - the model does not run."""
@@ -9031,7 +9172,12 @@ def make_handler(svc: Service):
             messages, tools, kw = anthropic_to_messages(req, svc.anthropic_think_unasked)
             stop_strings(req)                                 # the same 400 as the request itself would get
             check_request_sampling(req)                       # ... likewise a sampling field of the wrong type
-            self._json(200, {"input_tokens": len(svc.encode_prompt(messages, tools, kw, store=False))})
+            ids = svc.encode_prompt(messages, tools, kw, store=False)
+            images = images_of(messages)
+            if images:
+                self._no_local_images(messages)
+                ids, _ = svc.expand_image_tokens(images, ids, count_only=True)
+            self._json(200, {"input_tokens": len(ids)})
 
         def _anthropic(self, req):
             svc.load()
@@ -9048,6 +9194,7 @@ def make_handler(svc: Service):
             svc.reasoning_budget(req)                         # a bad value is a 400 before anything is sent
             stop_strings(req)                                 # ... and so is a bad stop / stop_sequences
             check_request_sampling(req)                       # ... and a sampling field of the wrong type
+            dsv41_kind.refuse(svc.engine, req)
             cancel = threading.Event()
             setattr(cancel, "_nostroma_cache_hints", cache_hints)   # this turn's marks travel with its record (/metrics history)
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
@@ -9431,8 +9578,9 @@ def clean_shared_defaults(d) -> dict:
             continue
         number = isinstance(value, (int, float)) and not isinstance(value, bool)
         if key == "reasoning_effort":
-            if value not in ("none", "low", "medium", "high"):
-                raise ValueError("reasoning_effort: none, low, medium or high")
+            if isinstance(value, bool) or not (value in ("none", "low", "medium", "high", "xhigh", "max")
+                                               or (isinstance(value, int) and 1 <= value <= 100)):
+                raise ValueError("reasoning_effort: none, low, medium, high, max or an integer 1..100")
         elif key == "temperature":
             if not number or not 0 <= value <= 2:
                 raise ValueError("temperature: 0..2")
@@ -9535,6 +9683,8 @@ SAMPLING_ALIASES = {"repeat_penalty": "repetition_penalty", "repeat_last_n": "pe
 
 
 def apply_saved_tuning(cfg: dict, *, say=None) -> dict:
+    if dsv41_kind.is_dsv41(cfg):
+        return cfg                                   # DeepSeek-V4.1 has its own engine and flags, not the Qwen tuning block
     """The run config with the active saved tuning for its choices put on top (nostroma_control/presets.py), with no measurement.
     Every start path runs this (the Terminal, `runtime start`, the app's load, a restart of the app, an unload and a load), so the
     tuning is applied every time and never re-measured. A tune's own worker sets NOSTROMA_NO_PRESET so that it measures the
@@ -9823,13 +9973,16 @@ def check_request_sampling(req) -> None:
 
 
 # the API's model name per model family (the GGUF architecture, "arch" in the config) when the config names none
-FAMILY_MODEL_NAMES = {"qwen4exp": "qwen3.8-flash-next", "qwen35moe": "qwen3.6-35b-a3b"}
+FAMILY_MODEL_NAMES = {"qwen4exp": "qwen3.8-flash-next", "qwen35moe": "qwen3.6-35b-a3b", "deepseek41": "deepseek-v4.1-flash-1214"}
 
 
 # The sampling each model card recommends ("Best Practices"), used when neither the request, the Chat settings nor the
 # run config's `sampling` block says otherwise.  Greedy is only for a request or config that asks for temperature 0.
 # min_p 0, repetition_penalty 1 and presence_penalty 0 are the engine's own "off", so they are not listed.
 MODEL_CARD_SAMPLING = {
+    # DeepSeek-V4.1-Flash-1214 (nostroma_control/dsv41_family.py SAMPLING_DEFAULTS): official temperature 1.0, top_p 1.0.
+    "deepseek41": {"thinking": {"temperature": 1.0, "top_p": 1.0},
+                   "instruct": {"temperature": 1.0, "top_p": 1.0}},
     # Qwen3.8-Flash-Next (and Gyro, the same base model)
     "qwen4exp": {"thinking": {"temperature": 1.0, "top_p": 0.95, "top_k": 20},
                  "instruct": {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5}},
@@ -10190,11 +10343,6 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     config_bytes = Path(a.config).read_bytes() if a.config else b""
     cfg = parse_config_text(config_bytes.decode("utf-8-sig"), a.config) if a.config else {}   # Notepad adds a BOM
     split_joined_args(cfg)
-    from nostroma_control import retired
-    _ds = retired.config_reason(cfg) if a.config else None
-    if _ds:                                             # DeepSeek: this Nostroma no longer runs it; stop before the engine starts (retired.py)
-        print(retired.server_line(_ds), flush=True)
-        return 2
     if a.config and a.engine == "nostroma":
         cfg = apply_saved_tuning(cfg)
     attestation_key = os.environ.pop("NOSTROMA_OWNER_ATTEST_KEY", None)
@@ -10271,6 +10419,17 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     tok = ByteTokenizer()
     tcfg = {}
     tpath = Path(a.tokenizer)
+    if a.engine == "nostroma" and dsv41_kind.is_dsv41(cfg) and not (tpath / "vocab.json").exists():
+        _ds_model = dsv41_kind.model_path(cfg)
+        if _ds_model is not None and not _ds_model.is_absolute():
+            _ds_model = Path(cfg.get("cwd") or ".") / _ds_model
+        if _ds_model is not None and _ds_model.is_file():
+            try:
+                sys.path.insert(0, str(ROOT / "tools"))
+                import nostroma_tokenizer as _st_extract
+                _st_extract.extract(_ds_model, tpath.parent if tpath.name == "tokenizer" else tpath)
+            except Exception as _exc:                  # noqa: BLE001 - the missing-tokenizer line below stays the refusal
+                print(f"[nostroma] tokenizer extraction from {_ds_model.name} failed: {_exc}", flush=True)
     if a.engine == "nostroma" and not (tpath / "vocab.json").exists():
         ap.error(f"the model's tokenizer is missing ({tpath / 'vocab.json'}); run nostroma install (source checkout: "
                  "./setup.sh --setup, or START-HERE.bat --setup)")
@@ -10307,6 +10466,8 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     if a.engine == "nostroma":
         if not cfg:
             ap.error("--engine nostroma needs --config")
+        if dsv41_kind.is_dsv41(cfg) and not cfg.get("arch"):
+            cfg["arch"] = dsv41_kind.ARCH
         cfg = apply_vision_defaults(with_component_engine(cfg))
         vision = None
         # The engine's own environment. It carries the offline policy too: an engine that fetched a
@@ -10324,7 +10485,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         lazy = a.lazy or cfg.get("lazy_load") is True
         for line in card_roles_lines(cfg):             # the card roles: said first; every card Off stops here, before anything touches a card
             print(line, flush=True)
-        if cfg.get("vision"):
+        if cfg.get("vision") and not dsv41_kind.is_dsv41(cfg):
             elastic = cfg["vision"].get("elastic") is True
             print("the vision encoder starts with the first picture (elastic) ..." if elastic else
                   "loading the vision encoder ..." if not lazy else
@@ -10411,17 +10572,34 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             delay_s=getattr(a, "script_delay", 0.0) or 0.0), None, {}
     # the model's own chat template (exported with its tokenizer), else the original model's
     tpl = tpath / "chat_template.jinja"
+    _is_dsv41 = a.engine == "nostroma" and (dsv41_kind.is_dsv41(cfg) or getattr(engine, "dsv41_engine", False))
+    if _is_dsv41 and not tpl.exists():
+        tpl = ROOT / "serve/fixtures/deepseek41/chat_template.jinja"
     svc = Service(engine, tok, ChatTemplate(tpl if tpl.exists() else ROOT / "serve/chat_template.jinja"),
                   model_name=default_model_name(cfg), vision=vision,
                   sampling_defaults=sampling_defaults,
                   fit_max_tokens=a.fit_max_tokens or (not a.no_fit_max_tokens and cfg.get("fit_max_tokens") is not False))
+    if _is_dsv41:
+        if svc.vision is None:
+            _img_span = getattr(tok, "ids", {}).get("<\uff5cdeepseek_image\uff5c>", None) if isinstance(getattr(tok, "ids", None), dict) else None
+            ds_pic = ds_pictures.DsPictures.from_config(cfg, image_token=_img_span)
+            if ds_pic is not None:
+                svc.vision = ds_pic
+                print(f"[nostroma] DeepSeek-V4.1-Flash-1214: pictures read by the engine's own vision tower ({cfg.get('dsv41_mmproj') or '--mmproj'})", flush=True)
     svc.launch_attestation = launch_attestation
     svc.offline = a.offline
     svc.max_queue = max_queue
     svc.queue_timeout_s = float(queue_timeout) if queue_timeout is not None else None
     if a.engine == "nostroma":                            # the model card's sampling when nothing else is said (see MODEL_CARD_SAMPLING)
-        svc.model_arch = cfg.get("arch") or "qwen4exp"
-        svc.set_family(None)
+        svc.model_arch = cfg.get("arch") or ("deepseek41" if _is_dsv41 else "qwen4exp")
+        if _is_dsv41:
+            svc.set_family("deepseek41")
+            svc._force_text = dsml.to_dsml_force
+            svc.stop_ids = set(svc.stop_ids) | dsv41_kind.end_ids(tok)
+            print(f"[nostroma] DeepSeek-V4.1-Flash-1214: reasoning effort is {dsv41_kind.default_effort(cfg)} (thinking ON); "
+                  "sampling temperature 1.0, top_p 1.0 unless the request says", flush=True)
+        else:
+            svc.set_family(None)
         requested = cfg.get("parallel")
         if requested is None:
             args = cfg.get("args", [])
@@ -10603,7 +10781,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     svc.start_vision_idle()
     here = "[::1]" if a.host == "::" else "127.0.0.1" if a.host in ("0.0.0.0", "") else f"[{a.host}]" if ":" in a.host else a.host
     print(f"ready: http://{here}:{bound_port}/v1  (OpenAI: /v1/chat/completions, Anthropic: /v1/messages, "
-          f"context {engine.max_context} tokens{', images on' if vision else ''}"
+          f"context {engine.max_context} tokens{', images on' if svc.has_vision() else ''}"
           f"{', API key required' if svc.api_key else ''})", flush=True)
     print(f"       open http://{here}:{bound_port}/ in a browser to chat; close this window to stop the model", flush=True)
     if a.host not in ("127.0.0.1", "localhost", "::1"):

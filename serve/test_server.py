@@ -6740,3 +6740,149 @@ class PrepareCancelled(unittest.TestCase):
             self.assertEqual(ids.count(ByteTokenizer().encode("<|image_pad|>", parse_special=True)[0]), 6)
             svc.embeddings.path.unlink(missing_ok=True)
 
+
+class Tokenize(unittest.TestCase):
+    """POST /tokenize: vLLM's shape - a 'prompt' or a chat 'messages' conversation, the ids and their count.
+    A chat request is read as /v1/chat/completions would read it, so the count a client plans from here is the
+    count its request would take (the same template, the same tools, the same image tokens)."""
+
+    class FakeVision:
+        def __init__(self, d):
+            self.dir = Path(d)
+            self.rows = self.dir / "img.sve"
+            self.rows.write_bytes(b"rows")
+
+        def encode(self, source):
+            return self.rows, 3
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tok = ByteTokenizer()
+        cls.engine = MockEngine(cls.tok, "ok", max_context=CTX)
+        cls.vision_dir = tempfile.mkdtemp(prefix="nostroma-tokenize-test-")
+        cls.svc = Service(cls.engine, cls.tok, ChatTemplate(ROOT / "serve/chat_template.jinja"),
+                          vision=cls.FakeVision(cls.vision_dir))
+        cls.httpd = serve(cls.svc, port=0)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        shutil.rmtree(cls.vision_dir, ignore_errors=True)
+
+    def post(self, path, body):
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, json.loads(e.read())
+
+    def test_prompt_and_chat_forms(self):
+        s, b = self.post("/tokenize", {"model": "m", "prompt": "hello world"})
+        self.assertEqual(s, 200, b)
+        self.assertEqual((b["count"], b["max_model_len"], b["token_strs"]), (11, CTX, None))
+        s, b = self.post("/v1/tokenize", {"content": "a<|im_start|>b", "parse_special": False})
+        self.assertEqual(s, 200, b)
+        self.assertEqual(b["tokens"], list(b"a<|im_start|>b"))
+        s, b = self.post("/tokenize", {"messages": [{"role": "user", "content": "hi"}]})
+        self.assertEqual(s, 200, b)
+        self.assertGreater(b["count"], len("hi"))
+        for bad in ({"model": "m"}, {"prompt": "a", "messages": [{"role": "user", "content": "b"}]},
+                    {"content": "x", "prompt": "x"}, {"prompt": 5}, {"prompt": "x", "parse_special": "no"},
+                    {"messages": [{"role": "user", "content": "x"}], "continue_final_message": True}):
+            s, b = self.post("/tokenize", bad)
+            self.assertEqual(s, 400, (bad, b))
+
+    def test_detokenize_is_the_inverse(self):
+        text = "hello <|im_end|> world"
+        ids = self.tok.encode(text, parse_special=True)
+        for path in ("/detokenize", "/v1/detokenize"):
+            s, b = self.post(path, {"tokens": ids})
+            self.assertEqual(s, 200, b)
+            self.assertEqual((b["content"], b["prompt"]), (text, text))
+        s, b = self.post("/detokenize", {"tokens": []})
+        self.assertEqual((s, b["content"]), (200, ""))
+        for bad in ({}, {"tokens": "1 2"}, {"tokens": [1, -2]}, {"tokens": [1.5]}, {"tokens": [True]},
+                    {"tokens": [10 ** 6]}):
+            s, b = self.post("/detokenize", bad)
+            self.assertEqual(s, 400, (bad, b))
+
+    def test_chat_form_counts_the_image_tokens(self):
+        from serve.server import IMAGE_PAD
+        pad = self.tok.encode(IMAGE_PAD, parse_special=True)[0]
+        msgs = [{"role": "user", "content": [{"type": "text", "text": "look"},
+                                             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]}]
+        s, b = self.post("/tokenize", {"model": "m", "messages": msgs})
+        self.assertEqual(s, 200, b)
+        self.assertEqual(b["tokens"].count(pad), 3)        # the picture's three rows
+        self.assertEqual(b["count"], len(b["tokens"]))
+        s2, b2 = self.post("/v1/chat/completions", {"model": "m", "max_tokens": 2, "messages": msgs})
+        self.assertEqual(s2, 200, b2)
+        self.assertEqual(b["count"], b2["usage"]["prompt_tokens"])
+
+    def test_anthropic_count_tokens_counts_images_too(self):
+        msgs = [{"role": "user", "content": [{"type": "text", "text": "look"},
+                                             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}]}]
+        s, b = self.post("/v1/messages/count_tokens", {"model": "m", "messages": msgs})
+        self.assertEqual(s, 200, b)
+        s2, answer = self.post("/v1/messages", {"model": "m", "max_tokens": 2, "messages": msgs})
+        self.assertEqual(s2, 200, answer)
+        usage = answer["usage"]
+        total = sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        self.assertEqual(b["input_tokens"], total)
+
+    def test_deepseek_counts_the_same_image_spans_as_chat(self):
+        import base64
+        from PIL import Image
+        from serve import ds_pictures, dsml
+
+        def picture(width, height):
+            b = io.BytesIO()
+            Image.new("RGB", (width, height)).save(b, "PNG")
+            url = "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+            return {"type": "image_url", "image_url": {"url": url}}
+
+        tok = ByteTokenizer()
+        tok.SPECIALS = [*tok.SPECIALS, "<｜deepseek_image｜>"]
+        marker, = tok.encode("<｜deepseek_image｜>", parse_special=True)
+        engine = MockEngine(tok, "ok", max_context=CTX)
+        with tempfile.TemporaryDirectory() as tmp:
+            vision = ds_pictures.DsPictures(image_token=marker, tmp_dir=tmp)
+            svc = Service(engine, tok, ChatTemplate(dsml.FIXTURE_TEMPLATE), vision=vision)
+            svc.set_family("deepseek41")
+            self.addCleanup(svc.set_family, None)
+            httpd = serve(svc, port=0)
+            self.addCleanup(httpd.server_close)
+            self.addCleanup(httpd.shutdown)
+            base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+            def post(path, body):
+                req = urllib.request.Request(base + path, data=json.dumps(body).encode(),
+                                             headers={"Content-Type": "application/json"})
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        return r.status, json.loads(r.read())
+                except urllib.error.HTTPError as e:
+                    with e:
+                        return e.code, json.loads(e.read())
+
+            parts = [picture(84, 42), {"type": "text", "text": "Compare"}, picture(42, 126)]
+            body = {"messages": [{"role": "user", "content": parts}], "max_tokens": 2}
+            status, counted = post("/tokenize", body)
+            self.assertEqual(status, 200, counted)
+            self.assertEqual(counted["tokens"].count(marker), 5 + 8)
+            status, counted_v1 = post("/v1/tokenize", body)
+            self.assertEqual((status, counted_v1["tokens"]), (200, counted["tokens"]))
+            status, counted_anthropic = post("/v1/messages/count_tokens", body)
+            self.assertEqual((status, counted_anthropic["input_tokens"]), (200, counted["count"]))
+            self.assertFalse(engine.last_prompt)
+            self.assertFalse(list(Path(tmp).iterdir()))
+            status, answer = post("/v1/chat/completions", body)
+            self.assertEqual(status, 200, answer)
+            self.assertEqual(counted["tokens"], engine.last_prompt)
+            self.assertEqual(counted["count"], answer["usage"]["prompt_tokens"])
+

@@ -602,20 +602,73 @@ class Nostroma:
         for f, d in (getattr(s, "OWN_PATH_FAMILIES", None) or {}).items():
             out[f] = {"title": d["title"], "about": d.get("about"), "tag": d["tag"], "license": d.get("license"),
                       "vision": bool(d.get("vision", True)), "own_path": True, **({"feed": True} if d.get("feed") else {})}
+        if self.dsv41_visible():
+            for f, d in (getattr(s, "DSV41_FAMILIES", None) or {}).items():
+                out[f] = {"title": d["title"], "about": d.get("about"), "tag": d["tag"], "license": d.get("license"),
+                          "vision": bool(d.get("vision", True)), "own_path": True, "dsv41": True}
         return out
+
+    def dsv41_visible(self) -> bool:
+        """Is DeepSeek-V4.1-Flash-1214 in the model list: released (data/dsv41-sources.json) or local files in models/deepseek41."""
+        try:
+            from nostroma_control import dsv41_family
+            return dsv41_family.shown(folder=self.data_dir() / "models" / dsv41_family.FAMILY)
+        except Exception:                               # noqa: BLE001
+            return False
 
     def own_size_names(self) -> list:
         """The size names of the families that have an engine path of their own (Qwen3.6): the install tool accepts them as `model`."""
         s = self.setup_module()
         names = []
-        for table in ("OWN_PATH_FAMILIES",):
+        for table in ("OWN_PATH_FAMILIES", "DSV41_FAMILIES"):
             for fam in (getattr(s, table, None) or {}).values():
                 names.extend(n for n in fam.get("models", {}) if n not in names)
         return names
 
+    def dsv41_fit_row(self, build, ram, usable, ctx: int | None = None, vision: bool = True) -> dict | None:
+        """Where DeepSeek-V4.1-Flash-1214 `build` fits on this PC (nostroma_control/dsv41_fit.py)."""
+        if ram is None:
+            return None
+        from nostroma_control import dsv41_family, dsv41_fit
+        cards = [g for g in (usable or []) if g.get("usable", True)]
+        uni = next((g for g in cards if g.get("unified_gb")), None)
+        uma = next((g for g in cards if g.get("uma")), None)
+        if uni:
+            vram_gb, ram_gib, is_uma, n_gpus = float(uni["unified_gb"]), float(uni["unified_gb"]), True, 1
+        elif uma:
+            vram_gb, ram_gib, is_uma, n_gpus = float(uma.get("vram_gb") or ram), float(ram), True, 1
+        else:
+            vrams = sorted((float(g.get("vram_gb") or 0.0) for g in cards if g.get("vram_gb")), reverse=True)
+            vram_gb, ram_gib, is_uma = (vrams[0] if vrams else 0.0), float(ram), False
+            n_gpus = max(1, len(vrams))
+        best = max(cards, key=lambda g: float(g.get("vram_gb") or g.get("unified_gb") or 0.0), default=None)
+        vendor = str((best or {}).get("vendor") or "").lower()
+        backend = {"apple": "metal", "amd": "hip", "intel": "sycl"}.get(vendor, "cuda")
+        return dsv41_fit.fit_row(
+            build, vram_gb, ram_gib,
+            context=int(ctx or dsv41_family.DEFAULT_CONTEXT),
+            is_uma=is_uma, gpus=n_gpus, vision=bool(vision), backend=backend,
+        )
+
+    def dsv41_size(self, family, model) -> dict | None:
+        """One build of DeepSeek-V4.1-Flash-1214 as a model-table row."""
+        d = (getattr(self.setup_module(), "DSV41_FAMILIES", None) or {}).get(family)
+        known = d["models"] if d else {}
+        if model not in known:
+            return None
+        from nostroma_control import dsv41_family, dsv41_fit
+        dl_bytes = sum((dsv41_family.size_of(n) or 0) for n in dsv41_family.files_of(model, vision=True, dspark=True, engram="iq4_nl"))
+        foot = dsv41_fit.memory_gb(model)
+        return {"about": known[model]["about"], "download_gb": round(dl_bytes / 1e9, 1), "ram_gb": known[model]["ram_gb"],
+                "arena_gb": foot, "vision": True, "engine": None, "families": (family,), "context_fit": None,
+                "dsv41": True, "footprint_gb": foot, "format": "gguf", "offered": True,
+                "credit": dsv41_family.BUILD_CREDIT.get(model)}
+
     def own_size(self, family, model) -> dict | None:
         """One size of an own-path family as a model-table row for install_plan / model_table (None: not an own-path size).
         The download is the GGUF; the picture reader (mmproj, ~0.9 GB) is counted by the plan when pictures are on."""
+        if family in (getattr(self.setup_module(), "DSV41_FAMILIES", None) or {}):
+            return self.dsv41_size(family, model)
         d = (getattr(self.setup_module(), "OWN_PATH_FAMILIES", None) or {}).get(family)
         if not d or model not in d["models"]:
             return None
@@ -639,6 +692,9 @@ class Nostroma:
         own = (getattr(self.setup_module(), "OWN_PATH_FAMILIES", None) or {}).get(family)
         if own:
             return list(own["models"])
+        ds = (getattr(self.setup_module(), "DSV41_FAMILIES", None) or {}).get(family)
+        if ds:
+            return list(ds["models"])
         return sorted((m for m in models if family in models[m].get("families", ("qwen", "swift"))),
                       key=lambda m: bool(models[m].get("experimental")))
 
@@ -1355,9 +1411,17 @@ class Nostroma:
                 memory_gb = round(float(d["ram_gb"]) if d.get("mem_total") else float(d.get("arena_gb") or d["ram_gb"]) + 1.0, 1)      # the placement estimate (experts + dense)
                 fit_gb = fit_label.files_gb(f, m, d)          # what the label and the Terminal's "Needs" column use
                 verdict = None
-                if ram is not None:
+                ds41 = None
+                if d.get("dsv41"):
+                    memory_gb = fit_gb = float(d.get("footprint_gb") or d.get("arena_gb") or 0.0)
+                    ds41 = self.dsv41_fit_row(m, ram, usable) if ram is not None else None
+                    if ds41 is not None:
+                        verdict = "may run slower" if ds41["mode"] == "ssd_spill" or not ds41["feasible"] else "fits"
+                elif ram is not None:
                     verdict = fit_label.label(fit_gb, ram, card_room)
                 sizes.append({"model": m, "about": d["about"], "download_gb": d["download_gb"],
+                              **({"dsv41": ds41, "offered": bool(ds41.get("shipped", True))} if ds41 is not None else {}),
+                              **(({"offered": False, "offered_note": ds41["backend_words"]}) if ds41 is not None and not ds41.get("shipped", True) else {}),
                               "experimental": bool(d.get("experimental")),
                               "images": d.get("vision", fd.get("vision", True)) is not False,
                               # which picture reader "pictures on" gets on this PC (nostroma_control/vision_reader.py, the one rule: the CPU reader
@@ -1560,6 +1624,13 @@ def expected_files(S, family: str, model: str, models_dir: Path, vision: bool) -
             out.append({"path": str(folder / name), "bytes": own["sha256"][name][0], "role": "model"})
             if vision:
                 out.append({"path": str(folder / own["mmproj"]), "bytes": own["sha256"][own["mmproj"]][0], "role": "vision"})
+            return out
+        if family in (getattr(S, "DSV41_FAMILIES", None) or {}):        # DeepSeek-V4.1-Flash-1214: shards + companions
+            from nostroma_control import dsv41_family
+            folder = Path(models_dir) / dsv41_family.FAMILY
+            for name in dsv41_family.files_of(model, vision=bool(vision), dspark=True, engram="iq4_nl"):
+                out.append({"path": str(folder / name), "bytes": dsv41_family.size_of(name),
+                            "role": "vision" if name == dsv41_family.MMPROJ_FILE else "model"})
             return out
         fam, d = S.FAMILIES[family], S.MODELS[model]
         if d.get("repo"):                               # NVFP4: a ready-made pack, many files with pinned sizes
@@ -2261,8 +2332,15 @@ class Tools:
             context = context or rec["context"]
         elif model is None:
             sizes = s.sizes_of(models, family)
-            model = rec["model"] if rec.get("family") == family else ("IQ3_XXS" if "IQ3_XXS" in sizes and
-                                                                     hw.get("ram_gb", 0) >= 60 else sizes[0])
+            if family == "deepseek41":
+                from nostroma_control import dsv41_fit
+                cards = s.engine_gpus(hw)
+                is_uma = bool(hw.get("mac") or any(c.get("unified_gb") or c.get("uma") for c in cards))
+                vram = max((c.get("vram_gb") or c.get("unified_gb") or 0.0 for c in cards), default=0.0)
+                model = dsv41_fit.recommend(vram, hw.get("ram_gb") or 64.0, is_uma=is_uma, gpus=max(1, len(cards)))
+            else:
+                model = rec["model"] if rec.get("family") == family else ("IQ3_XXS" if "IQ3_XXS" in sizes and
+                                                                         hw.get("ram_gb", 0) >= 60 else sizes[0])
         elif family is None:
             fams = [f for f in families if model in s.sizes_of(models, f)]
             family = "qwen" if "qwen" in fams else fams[0]
@@ -2295,6 +2373,9 @@ class Tools:
         target = self.check_data_dir(data_dir) if data_dir else s.data_dir()
         tag = (families[family].get("tag", "") + model)
         have_dir = target / "models" / tag
+        if md.get("dsv41"):
+            from nostroma_control import dsv41_family
+            have_dir = target / "models" / dsv41_family.FAMILY
         # An Intel Arc (Linux, the SYCL engine): setup.py's `--backend sycl` in its CONTROL mode prepares the model's files and writes the run config, as the
         # Terminal does (nostroma_control/intel_app.py); it downloads nothing. NVIDIA and AMD never come here.
         arc = backend == "sycl" or (backend in (None, "auto") and any(g.get("vendor") == "intel" for g in hw.get("gpus", [])))
@@ -2339,7 +2420,12 @@ class Tools:
             args += ["--mtp", mtp]
         fit = None
         ram = hw.get("ram_gb")
-        if ram is not None:
+        if md.get("dsv41"):
+            row = s.dsv41_fit_row(model, ram, s.engine_gpus(hw), context, vision != "no")
+            if row is not None and not row.get("shipped", True):
+                raise ToolError(row["backend_words"])
+            fit = None if row is None else ("may run slower" if row["mode"] == "ssd_spill" or not row["feasible"] else "fits")
+        elif ram is not None:
             from nostroma_control import fit_label
             fit = fit_label.label(fit_label.files_gb(family, model, md), ram, fit_label.card_room_gb(s.engine_gpus(hw)))
         installed = (s.root / f"nostroma-{tag.lower()}.json").exists()

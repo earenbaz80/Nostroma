@@ -142,6 +142,14 @@ test('Faster long prompts is for Qwen3.8-Flash-Next only: no row for Qwen3.6-35B
   assert.equal(speedSwitchApplies('faster_long_prompts', { backend: 'cuda', gpus: [RTX], arch: 'qwen35moe' }), false);
 });
 
+test('DeepSeek-V4.1-Flash-1214 (arch deepseek41) has its own engine and gets no Qwen speed switch, vision or not', () => {
+  const ids = context => speedSwitchRows({}, context).map(r => r.id);
+  for (const backend of ['cuda', 'hip', 'metal']) {
+    assert.deepEqual(ids({ arch: 'deepseek41', backend, gpus: [RTX, R9700], vision: true }), [], backend);
+    assert.equal(speedSwitchApplies('faster_long_prompts', { arch: 'deepseek41', backend, gpus: [RTX] }), false, backend);
+  }
+});
+
 test('the picture reader: offered for a Qwen model that reads pictures, in the Image reading group, with Nostroma\'s own and llama.cpp\'s as the two options', () => {
   const ids = context => speedSwitchRows({}, context).map(r => r.id);
   for (const backend of ['cuda', 'hip', 'sycl', 'metal', 'cpu', null]) assert.ok(ids({ backend, gpus: [R9700], vision: true }).includes('picture_reader'), `${backend}`);

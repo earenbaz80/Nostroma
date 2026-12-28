@@ -128,7 +128,7 @@ def pre_tokenizer_kind(pre) -> str | None:
         return "qwen4"
     if p == "nostra1":
         return "nostra1"
-    if p.startswith("deepseek"):
+    if p.startswith("deepseek") or p in ("hy_v4", "joyai-llm"):
         return "deepseek3"
     return None
 
@@ -521,8 +521,11 @@ def extract(gguf_path, out_dir) -> dict:
     out = pathlib.Path(out_dir) / "tokenizer"
     out.mkdir(parents=True, exist_ok=True)
     tk = Tokenizer.from_gguf(gguf_path)
+    kind = pre_tokenizer_kind(tk.pre)
     if tk.pre == "nostra1":                      # Nostra1's own byte-level BPE: the GPT-2 pattern (see NOSTRA1_PATTERN)
         pattern, source = NOSTRA1_PATTERN, "tools/nostroma_tokenizer.py NOSTRA1_PATTERN (HuggingFace tokenizers ByteLevel regex)"
+    elif kind == "deepseek3":                    # DeepSeek-V4.1 (pre "joyai-llm") and other deepseek3 tokenizers: the sequence rule
+        pattern, source = list(DEEPSEEK3_PATTERNS), "deepseek3 sequence pre_tokenizer"
     else:
         pattern, source = QWEN35_PATTERN, ".ref/llama.cpp src/llama-vocab.cpp L396 (LLAMA_VOCAB_PRE_TYPE_QWEN35)"
     cfg = {

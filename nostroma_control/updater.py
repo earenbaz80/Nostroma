@@ -811,17 +811,58 @@ def stage_engine(ctx: Context, feed: feedmod.Feed, pkg: feedmod.EnginePackage, a
         raise
 
 
-def discover_run_config(environ=None) -> Path | None:
+_SHAPE_ONLY_FLAGS = frozenset({"--engram", "--dspark", "--dspark-gguf"})
+
+
+def _config_component_id(source) -> str:
+    """Which engine component (`nostroma-engine` or a shape engine such as `nostroma-dsv41`) a saved run config targets."""
+    cfg = source
+    if not isinstance(cfg, dict):
+        try:
+            cfg = json.loads(Path(source).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, TypeError):
+            return ec.COMPONENT_ID
+    if not isinstance(cfg, dict):
+        return ec.COMPONENT_ID
+    exe = str(cfg.get("exe") or "").strip()
+    if ec.is_reference(exe):
+        comp = exe[len(ec.REFERENCE_PREFIX):].strip().strip("/")
+        if "/" in comp:
+            comp = comp.split("/", 1)[0]
+        if comp and comp != ec.COMPONENT_ID:
+            return comp
+    exe_base = exe.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if exe_base.startswith("nostroma-dsv41"):
+        return "nostroma-dsv41"
+    arch = str(cfg.get("arch") or "").strip().lower()
+    if arch in ("deepseek41", "deepseek4", "deepseek-v4.1-flash"):
+        return "nostroma-dsv41"
+    if arch == "qwen4exp_q4_lite":
+        from nostroma_control import shape_engine
+        return shape_engine.component_id("q4_lite")
+    args = cfg.get("args")
+    if isinstance(args, list):
+        arg_set = {str(a) for a in args}
+        if "--dspark-gguf" in arg_set:
+            return "nostroma-dsv41"
+        if arg_set & _SHAPE_ONLY_FLAGS:
+            return "nostroma-dsv41"
+    return ec.COMPONENT_ID
+
+
+def discover_run_config(environ=None, *, component_id: str = ec.COMPONENT_ID) -> Path | None:
     """A saved model's run config for the test start: the one a saved profile uses if its files are all present, otherwise any
-    installed model whose files are present. DeepSeek models are left out (nostroma_control/retired.py: this Nostroma does not run them).
-    None when no model can be used (the first run)."""
+    installed model whose files are present and match `component_id`. Configs belonging to another engine component (DeepSeek-V4.1
+    runs on `nostroma-dsv41`) are left out. None when no matching model can be used."""
     from nostroma_control import models, profiles, retired
     try:
         listed = models.list_installed()
     except Exception:                                   # noqa: BLE001 - discovery is best effort
         return None
+    want = component_id or ec.COMPONENT_ID
     ready = [m for m in listed.get("models", []) if m.get("component_status") == "present" and m.get("source_config")
-             and not retired.config_file_reason(m["source_config"])]
+             and not retired.config_file_reason(m["source_config"])
+             and _config_component_id(m["source_config"]) == want]
     if not ready:
         return None
     try:

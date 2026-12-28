@@ -56,6 +56,8 @@ class ChatTemplate:
         # (Qwen4) cannot compile until they are dropped; inference does not use the mask.
         self.source = re.sub(r"\{%-?\s*(?:end)?generation\s*-?%\}", "", self.source)
         self.template = env.from_string(self.source)
+        from serve import toolformat as _toolformat
+        self._is_dsml = _toolformat.tool_format(self.source) == "dsml"   # DeepSeek-V4.1-Flash-1214: DSML tool calls
         self.caps = self._detect_caps()
 
     def render(self, messages: list[dict], tools: list[dict] | None = None, add_generation_prompt: bool = True,
@@ -65,6 +67,7 @@ class ChatTemplate:
         messages = [m for i, m in enumerate(messages)
                     if i == len(messages) - 1 or os.environ.get("NOSTROMA_KEEP_EMPTY_TURNS") == "1" or not (isinstance(m, dict) and m.get("role") == "assistant"
                                                       and not _text_of(m.get("content")).strip()
+                                                      and not m.get("content_blocks")
                                                       and not _has_image(m.get("content")) and not m.get("tool_calls"))]
         return self.template.render(messages=messages, tools=tools, add_generation_prompt=add_generation_prompt,
                                     **kwargs)
@@ -108,6 +111,19 @@ class ChatTemplate:
 
         history = [user, {"role": "assistant", "content": "nostroma_caps_answer",
                           "reasoning_content": "nostroma_caps_reasoning"}, user]
+        if self._is_dsml:                        # DeepSeek-V4.1-Flash-1214: `<｜DSML｜ calls>` with parallel `<｜DSML｜ invoke>` blocks
+            def dsml_calls(count):
+                calls = [{"name": f"nostroma_caps_call_{i}", "arguments": {"arg": f"nostroma_caps_arg_{i}"}} for i in range(count)]
+                messages = [user, {"role": "assistant", "content": "", "tool_calls": [{"id": f"call_{i}", "function": call} for i, call in enumerate(calls)]}]
+                messages += [{"role": "tool", "tool_call_id": f"call_{i}", "content": f"nostroma_caps_result_{i}"} for i in range(count)] + [user]
+                prompt = render(messages, tools)
+                return all(f'<｜DSML｜ invoke name="nostroma_caps_call_{i}">' in prompt
+                           and f"nostroma_caps_result_{i}" in prompt for i in range(count))
+            return {"supports_tools": all(s in tool_prompt for s in ("nostroma_caps_call_0", "nostroma_caps_description", "｜DSML｜ calls>")),
+                    "supports_tool_calls": dsml_calls(1),
+                    "supports_system_role": "nostroma_caps_system" in render([{"role": "system", "content": "nostroma_caps_system"}, user]),
+                    "supports_parallel_tool_calls": dsml_calls(2),
+                    "supports_preserve_reasoning": "nostroma_caps_reasoning" in render(history, tools)}
         return {"supports_tools": all(s in tool_prompt for s in
                                       ("nostroma_caps_call_0", "nostroma_caps_description", "<tool_call>", "<function=")),
                 "supports_tool_calls": calls_supported(1),
@@ -139,12 +155,23 @@ EFFORT = {"none": None, "off": None, "minimal": None, "disabled": None, "false":
           "low": "low", "medium": "medium", "high": "xhigh", "xhigh": "xhigh", "max": "xhigh", "maximum": "xhigh"}
 
 
+EFFORT_DEEPSEEK = {"none": None, "off": None, "minimal": "low", "disabled": None, "false": None,
+                   "low": "low", "medium": "medium", "high": "high", "xhigh": "max", "max": "max",
+                   "maximum": "max"}
 _EFFORT_QWEN = dict(EFFORT)
+_FAMILY: str | None = None
+_NUMERIC_EFFORT = False
 
 
 def use_family(family: str | None) -> None:
-    """The reasoning-effort words of the model family this server runs (module state, like ENV_TO_USER): the Qwen table."""
+    """The reasoning-effort words of the model family this server runs (module state, like ENV_TO_USER)."""
+    global _FAMILY, _NUMERIC_EFFORT
+    _FAMILY = family
+    _NUMERIC_EFFORT = family == "deepseek41"
     EFFORT.clear()
+    if family == "deepseek41":                               # DeepSeek-V4.1-Flash-1214: low/medium/high/max or int 1..100; none turns thinking off
+        EFFORT.update(EFFORT_DEEPSEEK)
+        return
     EFFORT.update(_EFFORT_QWEN)
 
 
@@ -154,9 +181,14 @@ def effort_kwargs(value) -> dict:
         return {}
     if value is False:
         return {"enable_thinking": False}
+    if _NUMERIC_EFFORT and isinstance(value, int) and not isinstance(value, bool):
+        if not 1 <= value <= 100:
+            raise ValueError(f"unknown reasoning effort {value!r}: use none, low, medium, high, max or 1..100")
+        return {"reasoning_effort": value}
     key = str(value).strip().lower()
     if key not in EFFORT:
-        raise ValueError(f"unknown reasoning effort {value!r}: use none, low, medium or high")
+        raise ValueError(f"unknown reasoning effort {value!r}: use none, low, medium or high"
+                         + (", max or 1..100" if _NUMERIC_EFFORT else ""))
     level = EFFORT[key]
     return {"enable_thinking": False} if level is None else {"reasoning_effort": level}
 
@@ -2122,7 +2154,13 @@ class JsonOutputParser(OutputParser):
 
 def parser_for_template(source: str | None):
     """The OutputParser class for a chat template's text, by the tool-call form the template documents (serve/toolformat.py):
-    the JSON form gets JsonOutputParser; the XML form every Nostroma model ships with, templates without tools, and forms nothing
-    here reads keep OutputParser (the same class as before this existed)."""
+    the JSON form gets JsonOutputParser, DeepSeek-V4.1's DSML form gets DsmlOutputParser; the XML form every Nostroma model
+    ships with, templates without tools, and forms nothing here reads keep OutputParser."""
     from serve import toolformat
-    return JsonOutputParser if toolformat.tool_format(source or "") == "json" else OutputParser
+    kind = toolformat.tool_format(source or "")
+    if kind == "json":
+        return JsonOutputParser
+    if kind == "dsml":
+        from serve.dsml import DsmlOutputParser
+        return DsmlOutputParser
+    return OutputParser

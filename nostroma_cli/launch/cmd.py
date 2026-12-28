@@ -222,20 +222,22 @@ def settings_from_args(a: argparse.Namespace, catalog=None) -> tuple[S.LaunchSet
         s.model_path = str(Path(a.model_path).expanduser())
         if not a.model:
             s.family = s.model = None
-    from nostroma_control import retired
-    if any(getattr(a, k, None) for k in ("dsv41_package", "speed", "full_quality", "dspark")):
-        raise ValueError(retired.NOT_OFFERED)                       # a DeepSeek-only flag (an old script, a saved shortcut): DeepSeek is no longer run
-    if retired.is_name(a.family) or (a.model and retired.is_name(a.model) and (not a.family or retired.is_name(a.family))) or (
-            not a.model and (retired.is_name(s.family) or retired.is_name(s.model))):
-        raise ValueError(retired.NOT_OFFERED)                       # DeepSeek: typed, or in a saved preset (nostroma_control/retired.py)
     if a.model:
         if catalog is None:
             raise ValueError("The model list is not available in this Terminal; run it from the full Terminal install.")
         s.family, s.model = catalog.resolve(a.model, a.family)
         if not a.model_path:
             s.model_path = None
-    elif a.family and s.model:
+    elif a.family:
         s.family = a.family
+        if s.model:
+            try:
+                if catalog is not None and s.model not in catalog.nostroma.sizes_of(catalog.tables()[0], a.family):
+                    s.model = None
+            except Exception:                                # noqa: BLE001 - keep the preset's model; setup reports a mismatch
+                pass
+        if a.family == "deepseek41" and not s.model:
+            s.model = None                                   # filled by the installer's own recommendation (apply_defaults)
     if a.data_dir:
         from nostroma_control import folders
         found = folders.problem(a.data_dir)
@@ -339,6 +341,11 @@ def apply_defaults(s: S.LaunchSettings, catalog) -> tuple[S.LaunchSettings, list
     notices: list[S.Notice] = []
     comp = catalog.computer()
     hw = comp.raw
+    if s.family == "deepseek41" and not s.model and not s.model_path:
+        from nostroma_control import dsv41_fit
+        cards = comp.usable_gpus
+        is_uma = bool(hw.get("mac") or any(card.get("unified_gb") or card.get("uma") for card in cards))
+        s.model = dsv41_fit.recommend(comp.main_vram_gb, comp.ram_gb or 64.0, is_uma=is_uma, gpus=max(1, len(cards)))
     if not (s.family and s.model) and not s.model_path:
         rec = catalog.recommendation(hw)
         if rec.get("model"):

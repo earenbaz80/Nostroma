@@ -79,6 +79,7 @@ from nostroma_control import engine_component
 from nostroma_control import sysinfo
 from nostroma_control.discovery import in_trash
 from nostroma_control import user_args
+from nostroma_control import dsv41_family, dsv41_fit
 
 ROOT = Path(__file__).resolve().parent
 # The desktop app runs this installer under Nostroma Control (its bundled Python, NOSTROMA_CONTROL_INSTALL=1). The source
@@ -200,7 +201,9 @@ def source_hint(url: str) -> str:
 
 
 def model_alias(name: str) -> str:
-    """A --model name as setup keeps it (the DeepSeek sets' second spellings were the only aliases; DeepSeek is no longer offered)."""
+    """A --model name as setup keeps it: DeepSeek-V4.1-Flash-1214's build aliases map to the GSQ-RCO build name."""
+    if isinstance(name, str) and dsv41_family.resolve_build(name):
+        return dsv41_family.resolve_build(name)
     return name
 
 
@@ -779,6 +782,81 @@ OWN_PATH_FAMILIES = {
                "vision": True, "state_gb": 0.07}
 }
 PREVIEW_FAMILIES = OWN_PATH_FAMILIES             # the earlier name (tools and tests that import it)
+
+# DeepSeek-V4.1-Flash-1214 (shape dsv41, signed engine component `nostroma-dsv41`): its own engine program and installer
+# (install_dsv41). Direct multi-shard GSQ-RCO GGUF, Engram table, DSpark-3 drafter and Vision mmproj; no pack step.
+DSV41_FAMILIES = {
+    dsv41_family.FAMILY: {
+        "title": dsv41_family.TITLE,
+        "by": dsv41_family.BY,
+        "tag": dsv41_family.TAG,
+        "name": dsv41_family.FAMILY,
+        "arch": dsv41_family.ARCH,
+        "dsv41": True,
+        "vision": True,
+        "about": "DeepSeek-V4.1-Flash-1214 MoE multimodal reasoning model (Engram IQ4_NL/Q8_0/MXFP8 safetensors, DSpark-3 MoE drafter, ViT vision, 1M context): "
+                 "GSQ-RCO IQ1_S / IQ1_M / IQ2_XXS (1.50-2.00 bpw, 5-shard GGUF) from 12 GB+ GPUs with automatic RAM overflow + hot expert VRAM pool",
+        "license": dsv41_family.LICENSE_NOTE,
+        "models": {b: {"about": dsv41_family.BUILD_ABOUT[b], "ram_gb": dsv41_fit.MIN_RAM_GIB, "format": "gguf",
+                       "credit": dsv41_family.BUILD_CREDIT.get(b)} for b in dsv41_family.BUILDS},
+    }
+}
+
+
+def dsv41_folder(a) -> Path:
+    """Where DeepSeek-V4.1-Flash-1214 files live: --gguf-dir, else <models>/deepseek41."""
+    if getattr(a, "gguf_dir", None):
+        p = Path(a.gguf_dir)
+        return p.parent if p.is_file() else p
+    return Path(getattr(a, "models_dir", None) or (home() / "models")) / dsv41_family.FAMILY
+
+
+def dsv41_offered(a=None) -> bool:
+    try:
+        return bool(dsv41_family.shown(folder=dsv41_folder(a) if a is not None else None))
+    except Exception:                                  # noqa: BLE001
+        return True
+
+
+def dsv41_have(a, dst: Path) -> bool:
+    if not dst.is_file():
+        return False
+    if done(dst) or bool(getattr(a, "gguf_dir", None)):
+        return True
+    size = dsv41_family.size_of(dst.name)
+    return bool(size and dst.stat().st_size == size and not dst.with_name(dst.name + ".part").exists())
+
+
+def dsv41_fetch(a, filename: str, folder: Path, own: bool) -> Path:
+    dst = folder / filename
+    if dsv41_have(a, dst):
+        ok(f"{filename} already downloaded")
+        return dst
+    if own:
+        fail(f"{dst} is missing", f"put {filename} in {dst.parent}, or drop --gguf-dir to download it")
+    urls = dsv41_family.urls_for(filename)
+    if not urls:
+        fail(f"no download source for {filename} is configured", f"put the file in {dst.parent} or set {dsv41_family.SOURCE_ENV}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    download(urls[0], dst, filename)
+    return dst
+
+
+def dsv41_fetch_optional(a, filename: str, folder: Path, own: bool, what: str) -> Path | None:
+    p = folder / filename
+    try:
+        if p.is_file() and (own or dsv41_have(a, p)):
+            return p
+    except OSError:
+        pass
+    if own:
+        warn(f"{filename} is not beside your file: {what} is off (put it in {folder} to use it)")
+        return None
+    try:
+        return dsv41_fetch(a, filename, folder, False)
+    except SystemExit:
+        warn(f"{filename} could not be fetched: {what} is off (run this again when a source has it, or put the file in {folder})")
+        return None
 
 # Every model file Nostroma downloads has a fixed size and SHA-256: (repository, file name) -> (bytes, sha256).  download()
 # checks the file against it as soon as it is whole (a wrong file is deleted and setup stops), and stops before the
@@ -7118,8 +7196,10 @@ def write_setup_config(cfg_path: Path, cfg: dict, source: Path | None = None, ex
     to it: the keys setup does not write are carried over (carry_over), and the earlier file is kept as
     nostroma-<model>.json.bak when it changes.  `source`: an earlier install's config to carry the keys over from when
     this folder has none yet (a copy set up like the last one).  A line says what was kept, one what was not."""
-    if SHAPE_ENGINE.get("title") and SHAPE_ENGINE.get("shape") and cfg.get("exe") == engine_component.REFERENCE_PREFIX + "nostroma-" + SHAPE_ENGINE["shape"].replace("_", "-"):
-        cfg["shape_title"] = SHAPE_ENGINE["title"]                  # the engine's refusal at a start names the model, not the geometry (nostroma_control/shape_engine.py)
+    if SHAPE_ENGINE.get("title") and SHAPE_ENGINE.get("shape"):
+        from nostroma_control import shape_engine as _se
+        if cfg.get("exe") == _se.reference(SHAPE_ENGINE["shape"]):
+            cfg["shape_title"] = SHAPE_ENGINE["title"]                  # the engine's refusal at a start names the model, not the geometry (nostroma_control/shape_engine.py)
     old_path = cfg_path if cfg_path.is_file() else source
     old = None
     if old_path is not None and old_path.is_file():
@@ -7190,7 +7270,9 @@ def previous_config(elsewhere_first: list, settings: dict):
 
 
 def own_path_config(cfg: dict) -> bool:
-    """A config for a family with its own engine path (Qwen3.6): its --mtp is a draft count, not a draft layer."""
+    """A config for a family with its own engine path (Qwen3.6, DeepSeek-V4.1): its --mtp is not a draft layer."""
+    if str(cfg.get("arch") or "").lower() in {d["arch"] for d in DSV41_FAMILIES.values()}:
+        return True
     return cfg.get("arch") in {d["arch"] for d in OWN_PATH_FAMILIES.values()}
 
 
@@ -7198,6 +7280,19 @@ def choices_from_config(cfg_path: Path) -> dict:
     """The setup answers a config was written with (family, size, context, KV, images, projection, network)."""
     cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
     tag = cfg_path.stem[len("nostroma-"):]
+    if tag.lower().startswith(dsv41_family.TAG):       # DeepSeek-V4.1-Flash-1214: direct GGUF + its own engine component
+        d = DSV41_FAMILIES[dsv41_family.FAMILY]
+        size = tag[len(d["tag"]):].upper()
+        size = dsv41_family.resolve_build(size) or size
+        a = cfg.get("args", [])
+        val = lambda k: a[a.index(k) + 1] if k in a and a.index(k) + 1 < len(a) else None   # noqa: E731
+        vision_on = bool(cfg.get(dsv41_family.VISION_CONFIG_KEY) or "--mmproj" in a)
+        vdev = cfg.get(dsv41_family.VISION_DEVICE_KEY) or "cpu"
+        return {"family": dsv41_family.FAMILY, "model": size if size in d["models"] else None,
+                "context": int(val("--max-context")) if str(val("--max-context") or "").isdigit() else None,
+                "kv": None, "vision": (vdev if vision_on else "none"), "esp": "off",
+                "host": cfg.get("host"), "api_key": cfg.get("api_key"), "port": cfg.get("port"), "gpu": cfg.get("gpu"),
+                "layer_split": None, "cuda": 12 if config_toolkit(cfg) == 12 else None, "vram_reserve_mib": None}
     own = next((f for f, d in OWN_PATH_FAMILIES.items() if tag.startswith(d["tag"])), None)
     if own is not None:                                # Qwen3.6: its own sizes; no KV / images / projection settings
         d = OWN_PATH_FAMILIES[own]
@@ -7239,11 +7334,11 @@ def choices_from_config(cfg_path: Path) -> dict:
 def calibration_targets(have: list, model: str | None, family: str | None) -> list:
     """#2036: the installed configs `--calibrate --model X` (and/or --family) means; every config with neither."""
     if not (model or family):
-        return [c for c in have if choices_from_config(c)["family"] not in OWN_PATH_FAMILIES]
+        return [c for c in have if choices_from_config(c)["family"] not in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES}]
     out = []
     for c in have:
         ch = choices_from_config(c)
-        if ch["family"] in OWN_PATH_FAMILIES:            # the tuning measures Flash-Next's engine settings
+        if ch["family"] in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES}:            # the tuning measures Flash-Next's engine settings
             continue
         if (not model or ch["model"] == model) and (not family or ch["family"] == family):
             out.append(c)
@@ -8934,6 +9029,154 @@ def install_own_path(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     return start(cfg_path, port)
 
 
+def install_dsv41(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopted):
+    """Steps 2-7 for DeepSeek-V4.1-Flash-1214 (DSV41_FAMILIES, shape `dsv41`, `nostroma-dsv41`)."""
+    fam = DSV41_FAMILIES[family]
+    say()
+    say(f"  {fam['title']} - {fam['by']}: {fam['about']}")
+    ok(f"model: {fam['title']}")
+    say(f"  Its license: {fam['license']}")
+    backend = dsv41_family.backend_of(hip=bool(hip), darwin=sys.platform == "darwin", sycl=getattr(a, "backend", None) == "sycl")
+    if not dsv41_family.backend_shipped(backend):
+        fail(dsv41_family.not_shipped_words(backend), "choose another model or a supported GPU backend")
+    g = gpu or {}
+    is_uma = bool(g.get("uma") or g.get("unified_gb"))
+    vram_gb = float(g.get("unified_gb") or g.get("vram_gb") or 0.0)
+    ram_gib = float(ram or 64.0)
+    n_gpus = len(multi) if isinstance(multi, (list, tuple)) and len(multi) >= 2 else 1
+    folder = dsv41_folder(a)
+    own = bool(getattr(a, "gguf_dir", None))
+    local = dsv41_family.local_model_in(a.gguf_dir, a.model) if own else None
+    if own and local is None:
+        fail(f"no DeepSeek-V4.1-Flash-1214 GGUF file was found in {a.gguf_dir}", "name the target .gguf file or folder")
+    resolved_model = (dsv41_family.build_of_file(local) if local is not None else None) or dsv41_family.resolve_build(a.model)
+    if a.model and resolved_model is None:
+        fail(f"{fam['title']} has no {a.model} model file", "choose: " + ", ".join(dsv41_family.BUILDS))
+    rec_model = dsv41_fit.recommend(vram_gb, ram_gib, is_uma=is_uma, gpus=n_gpus)
+    if resolved_model:
+        model = resolved_model
+    elif a.yes or own:
+        model = rec_model
+    else:
+        say()
+        say("  Quants (ISTA-DASLab GSQ-RCO direct GGUF, 12 GB+ GPU with RAM overflow + hot expert VRAM pool):")
+        menu = list(dsv41_family.BUILDS)
+        for i, b in enumerate(menu, 1):
+            rec_tag = "   (recommended)" if b == rec_model else ""
+            say(f"  {i}) {b:15s} {dsv41_family.BUILD_ABOUT[b]}{rec_tag}")
+        rec_idx = str(menu.index(rec_model) + 1) if rec_model in menu else "1"
+        model = menu[int(ask("Which size?", [str(i) for i in range(1, len(menu) + 1)], rec_idx, a.yes)) - 1]
+    ok(f"size: {model}" + ("" if (a.model or local is not None) else "   (chosen for this PC)"))
+    tag = fam["tag"] + model.lower()
+    ctx = a.context or dsv41_family.DEFAULT_CONTEXT
+    parallel = max(1, min(int(getattr(a, "parallel", None) or dsv41_family.DEFAULT_PARALLEL), dsv41_family.PARALLEL_MAX))
+    vision = getattr(a, "vision", None) not in ("no", "none")
+    vis_choice = getattr(a, "vision_mode", None) or (getattr(a, "vision", None) if getattr(a, "vision", None) in ("cpu", "gpu") else None)
+    mtp_arg = getattr(a, "mtp", None)
+    dspark_choice = False if mtp_arg == "off" else True
+    pl = dsv41_fit.plan(vram_gb, ram_gib, build=model, context=ctx, parallel=parallel, is_uma=is_uma, gpus=n_gpus,
+                        dspark=dspark_choice, vision_mode=vis_choice)
+    say(f"  memory plan: {pl.note}")
+
+    step(3, "Python packages")
+    pip_install(runtime_packages(), "numpy, jinja2, regex, pyyaml, tqdm, requests, cmake, ninja, pillow, psutil, textual (the screens)")
+
+    step(4, "the DeepSeek-V4.1-Flash-1214 engine")
+    SHAPE_ENGINE.clear()
+    SHAPE_ENGINE["shape"], SHAPE_ENGINE["title"] = dsv41_family.SHAPE, fam["title"]
+    _llama, eng, meta, lib_dirs, gpu, _vision = engine_step(a, gpu, hip, amd, cuda_tk, "none")
+
+    step(5, f"downloading {fam['title']} {model}")
+    if local is not None:
+        path = local
+    else:
+        shards = dsv41_family.shards_of(model)
+        fetched = [dsv41_fetch(a, shard, folder, own) for shard in shards]
+        path = fetched[0]
+    ok(f"model file: {path}")
+
+    step(6, "preparing Engram, DSpark-3, and Vision companions")
+    data, _ = data_folder_for(a)
+    engram_path, engram_fmt = dsv41_family.engram_sidecar(path, data)
+    if engram_path is None:
+        engram_path = dsv41_fetch_optional(a, dsv41_family.ENGRAM_IQ4_FILE, folder, own, "Engram IQ4_NL table")
+        engram_fmt = "iq4_nl" if engram_path is not None else None
+    ok("engram: " + (f"{engram_path} ({engram_fmt})" if engram_path is not None else "embedded/none"))
+    dspark_path = (dsv41_family.dspark_sidecar(path, data) or dsv41_fetch_optional(a, dsv41_family.DSPARK_FILE, folder, own, "DSpark-3 drafter")) if pl.use_dspark else None
+    ok("drafting (DSpark-3): " + (f"on ({dspark_path.name}, {pl.dspark_mode})" if dspark_path is not None else "off"))
+    vis_path = (dsv41_family.mmproj_sidecar(path, data) or dsv41_fetch_optional(a, dsv41_family.MMPROJ_FILE, folder, own, "Vision mmproj")) if vision else None
+    ok("pictures: " + (f"on ({vis_path.name}, {pl.vision_mode})" if vis_path is not None else "off"))
+
+    step(7, "writing the start script")
+    tokroot = data / "packs" / tag.lower()
+    tokdir = tokroot / "tokenizer"
+    tokdir.mkdir(parents=True, exist_ok=True)
+    if not (tokdir / "vocab.json").is_file() and path.is_file():
+        try:
+            _tools = str(ROOT / "tools")
+            if _tools not in sys.path:
+                sys.path.insert(0, _tools)
+            import nostroma_tokenizer as _ntok
+            _ntok.extract(str(path), str(tokroot))
+        except Exception as _e:                         # noqa: BLE001 - keep going: the server reports a missing tokenizer
+            warn(f"the tokenizer could not be read from {path.name}: {_e}")
+    fixture_tpl = ROOT / "serve" / "fixtures" / "deepseek41" / "chat_template.jinja"
+    if fixture_tpl.is_file():
+        target_tpl = tokdir / "chat_template.jinja"
+        use_fixture = not target_tpl.is_file()
+        if not use_fixture:
+            try:
+                use_fixture = "｜DSML｜" not in target_tpl.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                use_fixture = True
+        if use_fixture:
+            import shutil as _shutil
+            _shutil.copy2(fixture_tpl, target_tpl)
+    args = dsv41_fit.launch_plan(
+        path, vram_gb, ram_gib, build=model, context=ctx, parallel=parallel, is_uma=is_uma, gpus=n_gpus,
+        engram_path=engram_path, dspark_path=dspark_path, mmproj_path=vis_path,
+        dspark=bool(dspark_path), vision=bool(vis_path), vision_mode=vis_choice or pl.vision_mode, data_dir=data,
+    )
+    cfg = {
+        "exe": engine_exe(eng), "args": args, "cwd": str(ROOT), "tokenizer": str(tokdir),
+        "model_name": f"{dsv41_family.TAG}{model.lower()}", "arch": fam["arch"],
+        "log": str(home() / f"nostroma-{tag.lower()}.log"), "lib_dirs": lib_dirs,
+        "port": port, "drafting": "auto" if pl.use_dspark else "off", "family": family,
+        "sampling": dict(dsv41_family.SAMPLING_DEFAULTS),
+    }
+    if backend != "cuda":
+        cfg["backend"] = backend
+    if hip:
+        cfg["backend"] = "hip"
+    if engram_path is not None:
+        cfg[dsv41_family.ENGRAM_CONFIG_KEY] = str(engram_path)
+    if dspark_path is not None:
+        cfg[dsv41_family.DSPARK_CONFIG_KEY] = str(dspark_path)
+    if vis_path is not None:
+        cfg[dsv41_family.VISION_CONFIG_KEY] = str(vis_path)
+        cfg[dsv41_family.VISION_DEVICE_KEY] = pl.vision_mode
+    if getattr(a, "host", None):
+        cfg["host"] = a.host
+    if getattr(a, "api_key", None):
+        cfg["api_key"] = a.api_key
+    if getattr(a, "browser", None) is not None:
+        cfg["open_browser"] = a.browser
+    effort = getattr(a, "effort", None)
+    if effort:
+        cfg["reasoning_effort"] = dsv41_family.reasoning_level(effort)
+    home().mkdir(parents=True, exist_ok=True)
+    cfg_path = home() / f"nostroma-{tag.lower()}.json"
+    write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a))
+    script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False)
+    ok(f"start script: {script.name}")
+    say()
+    say("All set.")
+    say(f"  API (OpenAI):     http://127.0.0.1:{port}/v1   (any API key; model name: {dsv41_family.MODEL_NAME})")
+    if a.no_start:
+        return 0
+    return start(cfg_path, port)
+
+
 def preview_family(a) -> int:
     """--family qwen36: a family setup knows but the engine does not run yet (PREVIEW_FAMILIES).  Downloads the chosen
     size (pinned revision, size and SHA-256 checked) and, with --vision, the image encoder - and says plainly that
@@ -9349,23 +9592,20 @@ def main() -> int:
         return mac_setup(sys.argv[1:])
     _peek = lambda flag: next((v.split("=", 1)[1] if v.startswith(flag + "=") else sys.argv[i + 2] if i + 2 < len(sys.argv) else None   # noqa: E731
                                for i, v in enumerate(sys.argv[1:]) if v == flag or v.startswith(flag + "=")), None)
-    from nostroma_control import retired
-    if retired.is_name(_peek("--family")) or (_peek("--model") and retired.is_name(_peek("--model"))
-                                              and (not _peek("--family") or retired.is_name(_peek("--family")))):
-        say("  " + retired.NOT_OFFERED)                # DeepSeek: no longer offered (nostroma_control/retired.py)
-        return 2
-    if (_peek("--family") and _peek("--family") not in {**FAMILIES, **OWN_PATH_FAMILIES}) \
+    if (_peek("--family") and _peek("--family") not in {**FAMILIES, **OWN_PATH_FAMILIES, **DSV41_FAMILIES}) \
             or (_peek("--model") and not _peek("--family") and model_alias(_peek("--model")) not in MODELS
-                and not any(model_alias(_peek("--model")) in f["models"] for f in OWN_PATH_FAMILIES.values())):
+                and not any(model_alias(_peek("--model")) in f["models"] for f in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES}.values())):
         feed_models_setup(_peek("--feed"))             # a name the built-in tables do not know may be a model of the signed feed
         if _peek("--family") in FEED_UNAVAILABLE:
             fail(f"{FEED_UNAVAILABLE[_peek('--family')]['title']} is {FEED_UNAVAILABLE[_peek('--family')]['reason']}")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--family", choices=list(FAMILIES) + list(PREVIEW_FAMILIES),
+    ap.add_argument("--family", choices=list(FAMILIES) + list(PREVIEW_FAMILIES) + list(DSV41_FAMILIES),
                     help="qwen = Qwen3.8-Flash-Next, swift = Swift 1.5, qwen36 = Qwen3.6-35B-A3B (pictures with --vision, "
-                         "several requests at once with --parallel; docs/QWEN36.md)")
+                         "several requests at once with --parallel; docs/QWEN36.md), deepseek41 = DeepSeek-V4.1-Flash-1214 "
+                         "(GSQ-RCO IQ1_S / IQ1_M / IQ2_XXS 5-shard GGUF + Engram + DSpark-3 + Vision; docs/DEEPSEEK41.md)")
     ap.add_argument("--model", type=model_alias, choices=list(dict.fromkeys([*MODELS, *(m for f in PREVIEW_FAMILIES.values()
-                                                                       for m in f["models"])])))
+                                                                       for m in f["models"]),
+                                                                      *(m for f in DSV41_FAMILIES.values() for m in f["models"])])))
     ap.add_argument("--context", type=int)
     ap.add_argument("--rope-scaling", choices=["none", "linear", "yarn"],
                     help="the RoPE extension for a context past the model's trained 262144: linear (position "
@@ -9486,6 +9726,9 @@ def main() -> int:
     ap.add_argument("--vram-reserve-mib", type=int, metavar="N",
                     help="VRAM in MiB the engine leaves free for other programs (a game, another model; the engine's "
                          "default: 700); the expert cache takes that much less")
+    ap.add_argument("--effort", choices=list(dsv41_family.REASONING_LEVELS),
+                    help="DeepSeek-V4.1-Flash-1214 reasoning effort: none (thinking off), low, medium, high or max "
+                         "(default: high; the server also takes the level per request)")
     ap.add_argument("--mtp", choices=["on", "off"],
                     help="the draft layer (MTP): off starts the model without it, which frees about 1 GB of graphics memory "
                          "for the expert cache and takes less RAM, at the price of speed; it is kept in the run config "
@@ -9520,9 +9763,12 @@ def main() -> int:
     if getattr(a, "dsv41_package", None):              # DeepSeek's engine package: no longer offered (nostroma_control/retired.py)
         say("  " + retired.NOT_OFFERED)
         return 2
-    if a.model and a.model not in MODELS and a.family not in PREVIEW_FAMILIES:
-        ap.error(f"--model {a.model} is a size of " + ", ".join(f"--family {f}" for f, d in PREVIEW_FAMILIES.items()
+    if a.model and a.model not in MODELS and a.family not in PREVIEW_FAMILIES and a.family not in DSV41_FAMILIES:
+        ap.error(f"--model {a.model} is a size of " + ", ".join(f"--family {f}" for f, d in {**PREVIEW_FAMILIES, **DSV41_FAMILIES}.items()
                                                               if a.model in d["models"]))
+    if not a.family and a.model and dsv41_family.resolve_build(a.model):
+        a.family = dsv41_family.FAMILY
+        a.model = dsv41_family.resolve_build(a.model)
     if a.source:
         os.environ["NOSTROMA_SOURCE"] = a.source
     if a.prepare_pack:                                 # an Intel Arc card: the model's pack, nothing else (no engine, no download of the model)
@@ -9569,12 +9815,13 @@ def main() -> int:
             a.gpus = ",".join(str(i) for i in order)
         else:
             a.gpu = order[0]
-    say("Nostroma - " + (OWN_PATH_FAMILIES[a.family]["title"] if a.family in OWN_PATH_FAMILIES else "Qwen3.8-Flash-Next")
+    say("Nostroma - " + (DSV41_FAMILIES[a.family]["title"] if a.family in DSV41_FAMILIES else
+                        OWN_PATH_FAMILIES[a.family]["title"] if a.family in OWN_PATH_FAMILIES else "Qwen3.8-Flash-Next")
         + " on a normal PC (a GPU + system RAM + CPU)")
     have = installed_configs()
     if a.update or not (a.setup or a.model or a.family or a.check or a.no_start or a.calibrate or a.rollback_engine):
         from nostroma_control import retired
-        for c in retired_configs():                    # DeepSeek: named, left as it is
+        for c in retired_configs():                    # retired-model configs: named, left as it is
             say("  " + retired.left_as_is(retired.title(None, c)))
     # A plain start of an installed model finds everything where it already is: it creates, moves and copies nothing
     # (the model paths are in the run config; the data folder is the one settings.json remembers).  Setting up, checking,
@@ -9890,9 +10137,10 @@ def main() -> int:
                 + family_menu_note(f, hip, gpu, avx2, avx512)
                 + (f"   (recommended for Strix Halo: {STRIX_HALO_MODEL})" if f == rec_fam and rec_fam != fams[0] else ""))
         rest = [*(f for f in OWN_PATH_FAMILIES if not OWN_PATH_FAMILIES[f].get("feed")),
-                *(f for f in OWN_PATH_FAMILIES if OWN_PATH_FAMILIES[f].get("feed")), *feed_late]
+                *(f for f in OWN_PATH_FAMILIES if OWN_PATH_FAMILIES[f].get("feed")),
+                *(f for f in DSV41_FAMILIES if dsv41_offered(a)), *feed_late]
         for j, f in enumerate(rest, len(fams) + 1):    # families with an engine path of their own
-            d = {**FAMILIES, **OWN_PATH_FAMILIES}[f]
+            d = {**FAMILIES, **OWN_PATH_FAMILIES, **DSV41_FAMILIES}[f]
             say(f"  {j}) {d['title']:20s} {d['by']} - {d['about']}   [new]" + (f"   ({FEED_UNAVAILABLE[f]['reason']})" if f in FEED_UNAVAILABLE else ""))
         for u in FEED_UNAVAILABLE.values():            # a feed model this engine does not run: said, never offered (unless the owner's rule allows it, above)
             if not u.get("allowed"):
@@ -9902,6 +10150,8 @@ def main() -> int:
             say("  " + tier_note(ram, low_ram_vram(gpu)))
         family = allf[int(ask("Which model?", [str(i) for i in range(1, len(allf) + 1)],
                               str(allf.index(rec_fam) + 1), a.yes)) - 1]
+    if family in DSV41_FAMILIES:                       # DeepSeek-V4.1-Flash-1214: its own engine (nostroma-dsv41), direct GGUF + companions
+        return install_dsv41(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopted)
     if family in OWN_PATH_FAMILIES:                    # Qwen3.6: its own engine path, its own steps 2-7
         return install_own_path(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopted)
     fam = FAMILIES[family]

@@ -814,9 +814,16 @@ class Runner:
         if isinstance(self._local_pack, dict):
             return str(self._local_pack.get("shape") or "") or None
         try:
-            fam = (getattr(self.catalog.nostroma.setup_module(), "FAMILIES", None) or {}).get(self.s.family) or {}
+            mod = self.catalog.nostroma.setup_module()
+            fam = (getattr(mod, "FAMILIES", None) or {}).get(self.s.family) or {}
             shape = fam.get("shape")
-            return shape if isinstance(shape, str) and shape else None
+            if isinstance(shape, str) and shape:
+                return shape
+            own = (getattr(mod, "DSV41_FAMILIES", None) or {}).get(self.s.family) or {}
+            if own.get("dsv41"):
+                from nostroma_control import dsv41_family
+                return dsv41_family.SHAPE
+            return None
         except Exception:                                    # noqa: BLE001 - no table, no shape: the Nostroma engine
             return None
 
@@ -825,7 +832,9 @@ class Runner:
         if isinstance(self._local_pack, dict):
             return str(self._local_pack.get("title") or "") or None
         try:
-            title = ((getattr(self.catalog.nostroma.setup_module(), "FAMILIES", None) or {}).get(self.s.family) or {}).get("title")
+            mod = self.catalog.nostroma.setup_module()
+            title = ((getattr(mod, "FAMILIES", None) or {}).get(self.s.family) or {}).get("title") \
+                or ((getattr(mod, "DSV41_FAMILIES", None) or {}).get(self.s.family) or {}).get("title")
             return title if isinstance(title, str) and title else None
         except Exception:                                    # noqa: BLE001
             return None
@@ -1552,8 +1561,22 @@ class Runner:
         if problem:                                          # before the engine or setup are touched, with the path as typed
             raise LaunchError(problem[0], problem[1], 2)
         from nostroma_control import retired
-        if retired.folder_reason(models.absolute(s.model_path)):   # DeepSeek files: named, never used (nostroma_control/retired.py)
+        if retired.folder_reason(models.absolute(s.model_path)):   # retired model files: named, never used
             raise LaunchError(retired.own_files(models.absolute(s.model_path)), "", 2)
+        if not given:
+            try:
+                from nostroma_control import dsv41_family
+                picked = Path(models.absolute(s.model_path))
+                folder = picked if picked.is_dir() else picked.parent
+                local = dsv41_family.local_model_in(folder)
+                build = dsv41_family.build_of_file(local) if local is not None else None
+                if build:
+                    s.family, s.model, s.model_path = dsv41_family.FAMILY, build, str(folder)
+                    self._own_checked = True
+                    self.emit("model", f"These files are DeepSeek-V4.1-Flash-1214 {build}.", None)
+                    return
+            except Exception:                                # noqa: BLE001 - not DeepSeek files: the usual path matching below
+                pass
         try:
             plan = models.plan_import(models.absolute(s.model_path))
         except Exception as e:                               # noqa: BLE001

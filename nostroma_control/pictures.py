@@ -101,8 +101,9 @@ def family_of(cfg: dict, gguf: Path | None, asked: str | None = None) -> str | N
     arch = str(cfg.get("arch") or "").lower()
     names = [str(cfg.get("model_name") or "").lower(), (gguf.name.lower() if gguf else "")]
     from nostroma_control import retired
-    if retired.config_reason(cfg) or any("deepseek" in n for n in names):      # never a DeepSeek config (retired.py)
-        return None
+    exe_low = str(cfg.get("exe") or "").lower()
+    if retired.config_reason(cfg) or arch.startswith("deepseek") or "nostroma-dsv41" in exe_low or any("deepseek" in n for n in names):
+        return None                              # DeepSeek-V4.1-Flash-1214 uses its own --mmproj vision tower, never Qwen's projector
     if any(n.startswith("qwen3.6") or "qwen3.6-35b" in n for n in names):
         return None
     if any(n.startswith("swift") for n in names):

@@ -116,7 +116,7 @@ const smallNvidia=gpus=>(gpus??[]).some(g=>{
  return g.vram_gb>0&&g.vram_gb<=13;
 });
 export function speedSwitchApplies(id,{deepseek=false,backend=null,gpus=[],arch=null,vision=false}={}){
- if(deepseek)return false;                                              // a DeepSeek settings file (no longer run): no switch
+ if(deepseek||arch==='deepseek41')return false;                        // DeepSeek-V4.1-Flash-1214 uses its own engine (nostroma-dsv41): no Qwen speed switch
  if(id==='picture_reader')return !!vision;                              // a Qwen model that reads pictures (its run config has a "vision" section)
  if(id==='faster_long_prompts')return !arch&&(backend==='cuda'||backend==='hip');
  if(id==='faster_12gb_nvidia')return !arch&&backend==='cuda'&&smallNvidia(gpus);   // the engine's routing needs the Flash-Next shape (512 experts, top-10) and a CUDA build

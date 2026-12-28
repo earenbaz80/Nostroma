@@ -30,7 +30,10 @@ DIR = "shapes"
 FAMILY_PREFIX = "qwen4exp_"
 SHAPE_RE = re.compile(r"[a-z][a-z0-9_]{1,21}[a-z0-9]")                    # q4_lite, q4_mid: the geometry header's name (include/nostroma/core/geometries/<name>.hpp)
 #: component ids that already mean something else; a shape never becomes one of them
-RESERVED = frozenset({"nostroma-engine", "nostroma-dsv41", "nostroma-control", "nostroma-vision", "nostroma-device", "nostroma-terminal", "nostroma-app", "nostroma-drafter"})
+RESERVED = frozenset({"nostroma-engine", "nostroma-control", "nostroma-vision", "nostroma-device", "nostroma-terminal", "nostroma-app", "nostroma-drafter"})
+#: DeepSeek-V4.1-Flash-1214 (serve/dsv41_kind.py): its own signed engine package uses the component id `nostroma-dsv41`
+DSV41_SHAPE = "dsv41"
+DSV41_COMPONENT = "nostroma-dsv41"
 #: The reason, inside WORDS["start_failed"]'s "...did not start correctly ({why})", when a shape engine cannot say its shape (owner, 11-09)
 NO_SHAPE_ANSWER = "it does not say which model shape it was built for"
 KEEP_VERSIONS = 2                                                           # the installed shape engine and the one before it
@@ -83,12 +86,16 @@ def valid(shape) -> bool:
 
 
 def component_id(shape: str) -> str:
-    """``q4_lite`` -> ``nostroma-q4-lite``."""
+    """``q4_lite`` -> ``nostroma-q4-lite``; DeepSeek-V4.1's ``dsv41`` uses the component id ``nostroma-dsv41``."""
+    if shape == DSV41_SHAPE:
+        return DSV41_COMPONENT
     return "nostroma-" + str(shape).replace("_", "-")
 
 
 def shape_of_component(component: str) -> str | None:
-    """``nostroma-q4-lite`` -> ``q4_lite``; None for anything that is not a shape's component (``nostroma-engine`` included)."""
+    """``nostroma-q4-lite`` -> ``q4_lite``, ``nostroma-dsv41`` -> ``dsv41``; None for anything else (``nostroma-engine`` included)."""
+    if component == DSV41_COMPONENT:
+        return DSV41_SHAPE
     if not isinstance(component, str) or not component.startswith("nostroma-"):
         return None
     shape = component[len("nostroma-"):].replace("-", "_")
@@ -113,8 +120,12 @@ def reference(shape: str) -> str:
     return ec.REFERENCE_PREFIX + component_id(shape)
 
 
-def exe_name() -> str:
-    return "nostroma.exe" if os.name == "nt" else "nostroma"
+def exe_name(shape: str | None = None, *, target: str | None = None) -> str:
+    """The engine program's file name for `shape` (the Nostroma engine when None)."""
+    win = target.startswith("windows") if target else (os.name == "nt")
+    if shape == DSV41_SHAPE:
+        return DSV41_COMPONENT + (".exe" if win else "")
+    return "nostroma.exe" if win else "nostroma"
 
 
 # ---------------------------------------------------------------------------------------------- where, what is installed
@@ -208,10 +219,11 @@ def _test_start(exe: Path, timeout: float = 120.0, shape: str | None = None) -> 
     except (OSError, subprocess.SubprocessError) as exc:
         return False, f"it could not be started ({exc})"
     first = ((done.stdout or "").strip().splitlines() or [""])[0]
-    if done.returncode != 0 or not first.startswith("nostroma"):
+    want = DSV41_COMPONENT if shape == DSV41_SHAPE else "nostroma"
+    if done.returncode != 0 or not first.startswith(want):
         tail = ((done.stderr or "").strip().splitlines() or [first or f"exit {done.returncode}"])[-1]
         return False, tail[:160]
-    if shape:
+    if shape and shape != DSV41_SHAPE:
         ok, why = check_geometry(exe, shape, env, timeout)
         if not ok:
             return False, why
@@ -294,9 +306,9 @@ def update_one(ctx, feed, shape: str, *, install_missing: bool = True, title: st
             shutil.rmtree(longpath.long_path(target), ignore_errors=True)
         updater._move_dir(folder, target)
         if os.name != "nt":
-            (target / exe_name()).chmod(0o755)
+            (target / exe_name(shape)).chmod(0o755)
         ctx.say("test", f"Test-starting the engine for {name} {pkg.version}", component=comp)
-        ok, why = _test_start(target / exe_name(), shape=shape)
+        ok, why = _test_start(target / exe_name(shape), shape=shape)
         if not ok:
             shutil.rmtree(longpath.long_path(target), ignore_errors=True)         # (never an older one)
             refused = updater.UpdateError(WORDS["start_failed"].format(model=name, version=pkg.version, why=why), 6)

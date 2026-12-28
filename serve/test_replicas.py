@@ -335,6 +335,21 @@ class SharedArena(unittest.TestCase):
             self.assertTrue(path2)
             self.assertEqual(path, path2)      # (one server: one file)
 
+    def test_deepseek_replicas_use_their_own_expert_placement(self):
+        with tempfile.TemporaryDirectory() as d:
+            deepseek = {"arch": "deepseek41", "replica_shared_arena": True, "args": ["--pack", "/p"], "gpu": [0, 1]}
+            for platform in ("linux", "win32"):
+                for cfg in (deepseek,
+                            {**deepseek, "args": ["--mmap-experts"]},
+                            {"arch": "deepseek41", "args": []}):
+                    with self.subTest(platform=platform, cfg=cfg):
+                        path, note = self.plan(cfg, tmp=d, platform=platform,
+                                               environ={"NOSTROMA_REPLICA_SHARED_ARENA": "1"})
+                        self.assertIsNone(path)
+                        self.assertEqual(note, "deepseek41 replicas use their own expert placement")
+            # Qwen's arena keeps sharing as before
+            self.assertTrue(self.plan(tmp=d)[0])
+
     def test_windows_gets_a_named_section(self):
         with tempfile.TemporaryDirectory() as d:
             path, note = self.plan(tmp=d, platform="win32")
