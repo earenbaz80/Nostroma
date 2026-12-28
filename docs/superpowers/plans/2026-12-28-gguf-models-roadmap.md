@@ -77,7 +77,7 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
   - Factor or share the pinned download primitive without changing setup's existing pinned messages or behavior for current models. Add a regression test proving existing setup download behavior is unchanged.
   - Focused tests: resume, cancel, checksum mismatch, disk-full refusal, no write outside the record folder.
 
-- [ ] **1.4 Local import and fit data.**
+- [x] **1.4 Local import and fit data.**
   - `add_local(path)` for a file, folder or parent folder; reuse `nostroma_control/gguf_preflight.py`; find the complete model set and header facts; no tensor parsing or copying.
   - Projector files and projector-only imports are refused in v1; importing the same canonical shard set reuses the record.
   - Fit estimate from model bytes and estimated context/KV bytes; default context 8,192 capped at declared context; offload fields for the run config.
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | in progress (1.1, 1.2, 1.3 done) | pinned downloader | focused tests and download regressions pass |
+| 1 — Control foundation | in progress (1.1–1.4 done) | local import and fit data | focused tests pass |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -292,3 +292,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | 1.1 | Records are stored one file each under `<data>/gguf/library/<id>.json`; managed downloads use `<models>/gguf/<id>/<file>`. | Atomic per-record writes and an allowlisted path make partial writes and overwrites easier to refuse. |
 | 2026-12-28 | 1.2 | Hugging Face API calls use `/api/models/{repo}/revision/{ref}` then `/tree/{commit}?recursive=true&expand=true`; pins require `lfs.oid` SHA-256 and `lfs.size`. | One metadata source per commit keeps every download pinned and fails closed when LFS metadata is missing. |
 | 2026-12-28 | 1.3 | `transfer.download` gained optional `headers` and `bad`; defaults still delete a mismatched partial and drop Authorization on cross-origin redirects. Job state/cancel markers live in `<data>/gguf/jobs/`; per-model locks in `<data>/gguf/locks/`. | Existing setup/update behavior stays unchanged while generic downloads get resume, diagnosis and one-job-per-model serialization. |
+| 2026-12-28 | 1.4 | Local records keep canonical absolute shard paths and no SHA-256; projector files and DeepSeek-V4.1 are refused outright, while other non-chat headers are stored as unsupported records. | Avoids copying local files and keeps the generic import separate from `models.plan_import`. |

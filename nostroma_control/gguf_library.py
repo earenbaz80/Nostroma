@@ -12,22 +12,19 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import stat
 import tempfile
-import threading
-import time
-import uuid
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from nostroma_control import atomic, discovery
+from nostroma_control import atomic, discovery, gguf_preflight
 from nostroma_control import gguf_catalog as catalog
 from nostroma_control.gguf_catalog import GGUFError
+from nostroma_control.profiles import ProfileError
 
 GGUF_ID = re.compile(r"^gguf-(?:local-)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-[0-9a-f]{8}\Z")
-_OUR_LOCK = threading.Lock()
 _RECORD_KEYS = frozenset({
     "schema_version", "id", "source", "repo", "commit", "revision", "group_key", "quant", "title", "license",
     "files", "total_bytes", "created", "status", "loadable", "reason", "context_length",
@@ -274,6 +271,10 @@ def _read_json_file(path: Path, *, max_bytes: int = _MAX_RECORD_BYTES) -> dict:
 
 # ----------------------------------------------------------------------------------------------------------- records
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _check_int(value, name: str, *, minimum: int = 0, allow_none: bool = True):
     if value is None and allow_none:
         return None
@@ -411,6 +412,222 @@ def delete_record_file(model_id: str, *, data_dir=None, environ=None) -> None:
 
 
 # ----------------------------------------------------------------------------------------------------------- managed files
+
+# ----------------------------------------------------------------------------------------------------------- local import
+
+_LOCAL_SCAN_LIMIT = 5000
+_LOCAL_CHILD_LIMIT = 300
+
+
+def _direct_gguf_files(folder: Path) -> list[Path]:
+    try:
+        entries = list(folder.iterdir())
+    except OSError as exc:
+        raise GGUFError(f"The folder could not be read ({type(exc).__name__}): {folder}", "io") from None
+    if len(entries) > _LOCAL_SCAN_LIMIT:
+        raise GGUFError("The folder holds too many files to inspect safely. Pick the model file or its own folder.", "too_many")
+    files = []
+    for entry in sorted(entries, key=lambda item: item.name.lower()):
+        if not entry.name.lower().endswith(".gguf"):
+            continue
+        try:
+            if entry.is_file():
+                files.append(entry)
+        except OSError:
+            continue
+    return files
+
+
+def _local_groups(folder: Path) -> tuple[list[dict], list[dict], dict[str, Path]]:
+    files = _direct_gguf_files(folder)
+    names = [item.name for item in files]
+    groups, projectors = catalog.group_gguf_files(names)
+    by_name = {item.name: item for item in files}
+    return groups, projectors, by_name
+
+
+def _projector_error() -> GGUFError:
+    return GGUFError("This is a projector (vision) file. Projectors are not usable in this version.", "projector")
+
+
+def _pick_local_group(raw_path: str | os.PathLike) -> tuple[dict, Path, dict[str, Path]]:
+    raw = os.fspath(raw_path).strip() if isinstance(raw_path, (str, os.PathLike)) else ""
+    if not raw:
+        raise GGUFError("Pick a GGUF file or its folder to add.", "invalid")
+    path = Path(raw).expanduser()
+    try:
+        info = path.stat()
+    except OSError:
+        raise GGUFError(f"The model path does not exist: {path}", "not_found") from None
+    if stat.S_ISREG(info.st_mode):
+        if not path.name.lower().endswith(".gguf"):
+            raise GGUFError("Pick a file whose name ends in .gguf.", "invalid")
+        if catalog.is_projector_name(path.name):
+            raise _projector_error()
+        folder = Path(os.path.realpath(path.parent))
+        groups, projectors, by_name = _local_groups(folder)
+        for group in groups:
+            if any(item["name"] == path.name for item in group["files"]):
+                return group, folder, by_name
+        raise GGUFError("The selected GGUF file is not part of a complete model file set.", "incomplete")
+    if not stat.S_ISDIR(info.st_mode):
+        raise GGUFError("Pick a GGUF file or the folder that holds it.", "invalid")
+    folder = Path(os.path.realpath(path))
+    groups, projectors, by_name = _local_groups(folder)
+    if not groups:
+        found: list[tuple[dict, Path, dict[str, Path]]] = []
+        try:
+            children = sorted((item for item in folder.iterdir() if item.is_dir()), key=lambda item: item.name.lower())
+        except OSError as exc:
+            raise GGUFError(f"The folder could not be read ({type(exc).__name__}).", "io") from None
+        if len(children) > _LOCAL_CHILD_LIMIT:
+            raise GGUFError("The folder holds too many subfolders to inspect safely. Pick the model's own folder.", "too_many")
+        for child in children[: _LOCAL_CHILD_LIMIT]:
+            child_groups, _child_projectors, child_by_name = _local_groups(child)
+            real_child = Path(os.path.realpath(child))
+            for group in child_groups:
+                found.append((group, real_child, child_by_name))
+        if len(found) > 1:
+            names = ", ".join(sorted((group["base"] for group, _folder, _by in found), key=str.lower)[:6])
+            raise GGUFError(f"This folder holds more than one model set ({names}). Pick the file or folder of the one you want.",
+                            "multiple_models")
+        if found:
+            return found[0]
+        if projectors:
+            raise _projector_error()
+        raise GGUFError("No GGUF files were found in that folder or the folders inside it.", "not_found")
+    if len(groups) > 1:
+        names = ", ".join(sorted((group["base"] for group in groups), key=str.lower)[:6])
+        raise GGUFError(f"This folder holds more than one model set ({names}). Pick the file or folder of the one you want.",
+                        "multiple_models")
+    return groups[0], folder, by_name
+
+
+def add_local(raw_path: str | os.PathLike, *, data_dir=None, environ=None) -> dict:
+    """Add a local GGUF file set by reference; no file is copied or parsed beyond its header."""
+    group, folder, by_name = _pick_local_group(raw_path)
+    if not group["complete"]:
+        missing = ", ".join(group["missing_shards"])
+        raise GGUFError("The model's split set is incomplete" + (f": {missing} is missing." if missing else "."), "incomplete")
+    selected: list[tuple[Path, Path]] = []
+    for item in group["files"]:
+        original = by_name[item["name"]]
+        try:
+            canonical = Path(os.path.realpath(original))
+            details = canonical.stat()
+        except OSError:
+            raise GGUFError(f"The model file is missing or cannot be read: {original.name}", "not_found") from None
+        if not stat.S_ISREG(details.st_mode) or details.st_size < 1:
+            raise GGUFError(f"{original.name} is not a nonempty regular file.", "invalid")
+        selected.append((original, canonical))
+    canonical_paths = [canonical for _original, canonical in selected]
+    model_id = local_model_id(canonical_paths)
+    try:
+        info = gguf_preflight.inspect_metadata(selected[0][1])
+    except ProfileError as exc:
+        raise GGUFError(f"{selected[0][0].name}: {exc}", "unreadable") from None
+    if not info.get("architecture") and not info.get("projector_type"):
+        for original, canonical in selected[1:]:
+            try:
+                candidate = gguf_preflight.inspect_metadata(canonical)
+            except ProfileError:
+                continue
+            if candidate.get("architecture") or candidate.get("projector_type"):
+                info = candidate
+                break
+    classification = catalog.classify_metadata(architecture=info.get("architecture"),
+                                                projector_type=info.get("projector_type"),
+                                                filename=selected[0][0].name,
+                                                repo=str(raw_path))
+    if classification["reason"] == catalog.DEEPSEEK_V41_REASON:
+        raise GGUFError(catalog.DEEPSEEK_V41_REASON, "deepseek41")
+    if classification["status"] == "unsupported" and (info.get("projector_type") or classification.get("reason", "").startswith("This is a projector")):
+        raise _projector_error()
+    fields = fields_from_metadata(info, filename=selected[0][0].name, repo="")
+    files = []
+    for index, ((original, canonical), item) in enumerate(zip(selected, group["files"])):
+        details = canonical.stat()
+        files.append({"path": str(canonical), "name": original.name, "size": int(details.st_size), "sha256": None})
+    existing = read_record(model_id, data_dir=data_dir, environ=environ, missing_ok=True)
+    if existing is not None:
+        if existing["source"] != "local":
+            raise GGUFError("A different library record already uses this model id.", "conflict")
+        old_paths = sorted(_canonical_path(item["path"]) for item in existing["files"])
+        if old_paths != sorted(_canonical_path(path) for path in canonical_paths):
+            raise GGUFError("A different local file set already uses this model id.", "conflict")
+    record = {
+        "schema_version": 1,
+        "id": model_id,
+        "source": "local",
+        "repo": None,
+        "commit": None,
+        "revision": None,
+        "group_key": None,
+        "quant": group.get("quant") or "",
+        "title": selected[0][0].name,
+        "license": None,
+        "files": files,
+        "total_bytes": sum(item["size"] for item in files),
+        "created": existing["created"] if existing is not None else _utc_now(),
+        "text_only": True,
+        **fields,
+    }
+    return save_record(record, data_dir=data_dir, environ=environ)
+
+
+def fit_estimate(record: dict, *, context: int | None = None, backend: str = "cuda",
+                 vram_bytes: int | None = None, ram_bytes: int | None = None) -> dict:
+    """Estimate model plus KV bytes against the given memory; a label, never a promise."""
+    context = record.get("context_length", DEFAULT_CONTEXT) if context is None else context
+    model_bytes = int(record.get("total_bytes") or 0)
+    kv_bytes = estimate_kv_bytes(record, context)
+    estimated = model_bytes + (kv_bytes or 0)
+    fits_gpu = fits_gpu_ram = None
+    if backend == "cpu":
+        if ram_bytes is None:
+            verdict = "unknown"
+        else:
+            fits_gpu = False
+            fits_gpu_ram = estimated <= int(ram_bytes)
+            verdict = "fits_ram" if fits_gpu_ram else "does_not_fit"
+    elif vram_bytes is None and ram_bytes is None:
+        verdict = "unknown"
+    else:
+        vram = int(vram_bytes or 0)
+        ram = int(ram_bytes or 0)
+        fits_gpu = vram > 0 and estimated <= vram
+        fits_gpu_ram = estimated <= vram + ram
+        if fits_gpu:
+            verdict = "fits_gpu"
+        elif fits_gpu_ram:
+            verdict = "fits_gpu_ram" if vram > 0 else "fits_ram"
+        else:
+            verdict = "does_not_fit"
+    return {
+        "model_bytes": model_bytes, "kv_bytes": kv_bytes, "estimated_bytes": estimated,
+        "context": context, "backend": backend, "verdict": verdict,
+        "fits_gpu": fits_gpu, "fits_gpu_ram": fits_gpu_ram,
+        "note": "Estimate only; the real memory use is decided when the model loads.",
+    }
+
+
+def default_offload(record: dict, *, backend: str = "cuda", context: int | None = None,
+                    vram_bytes: int | None = None) -> dict:
+    """Default GPU-layer choice: all that fit in graphics memory, else CPU/partial fallback."""
+    if backend == "cpu":
+        return {"backend": "cpu", "gpu_layers": 0, "all_layers": False}
+    if vram_bytes is None or int(vram_bytes) <= 0:
+        return {"backend": "cpu", "gpu_layers": 0, "all_layers": False}
+    fit = fit_estimate(record, context=context, backend=backend, vram_bytes=vram_bytes)
+    layers = record.get("block_count")
+    need = fit["estimated_bytes"]
+    if need > 0 and need <= int(vram_bytes):
+        return {"backend": backend, "gpu_layers": 99, "all_layers": True}
+    if type(layers) is int and layers > 0 and need > 0:
+        partial = max(1, min(layers, int(layers * int(vram_bytes) / need)))
+        return {"backend": backend, "gpu_layers": partial, "all_layers": False}
+    return {"backend": "cpu", "gpu_layers": 0, "all_layers": False}
+
 
 def resolve_record_files(record: dict, *, data_dir=None, models_dir=None, environ=None) -> list[Path]:
     """Absolute paths of a record's files under the current models folder."""
