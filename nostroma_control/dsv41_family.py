@@ -1,9 +1,12 @@
 """DeepSeek-V4.1-Flash-1214 (`nostroma-dsv41`) family metadata, GSQ-RCO quant catalog, and companion sidecar helpers.
 
-Single-line release flip: update `GSQ_REPO` (and `terminal/data/dsv41-sources.json`), or set `NOSTROMA_DSV41_SOURCE`
-for pre-release / local testing. Direct multi-shard GGUF loading (zero pack step; `--model <shard1>` triggers
+Revisions are pinned to commits in `data/dsv41-sources.json` and in setup.py (`HF_REVISIONS`/`REPO_PINS`).
+`NOSTROMA_DSV41_SOURCE` is for pre-release / local testing with a mirror that keeps the
+`/owner/repo/resolve/<commit>/` URL layout; downloads still require a matching pin and fail closed otherwise.
+Direct multi-shard GGUF loading (zero pack step; `--model <shard1>` triggers
 `nostroma-dsv41`'s built-in `discover_model_shards()`), 3-format Engram auto-selection (IQ4_NL GGUF default
-103.00 GiB -> Q8_0 GGUF -> official 1214 MXFP8 safetensors model-00047/00048 ~189.12 GiB), DSpark-3 MoE drafter
+103.00 GiB; Q8_0 GGUF recognized only when supplied locally because the pinned GSQ revision does not publish it;
+official 1214 MXFP8 safetensors model-00047/00048 ~189.12 GiB), DSpark-3 MoE drafter
 (`dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf`) ON by default with adaptive backoff, and Vision
 (`mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf` / `mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf`) with CPU (0 VRAM)
 default on < 22 GB discrete cards and GPU default on >= 24 GB / UMA.
@@ -105,7 +108,7 @@ ENGRAM_MXFP8_GIB = 189.12           # official 1214 model-00047/00048.safetensor
 ENGRAM_BF16_GIB = ENGRAM_MXFP8_GIB
 ENGRAM_FORMAT_LABELS = {
     "iq4_nl": "IQ4_NL GGUF (103.0 GiB)",
-    "q8_0": "Q8_0 GGUF (100.8 GiB)",
+    "q8_0": "Q8_0 GGUF (100.8 GiB, local only; not published at pinned revision)",
     "mxfp8": "Official 1214 MXFP8 safetensors (189.1 GiB, model-00047/00048)",
     "bf16": "Official 1214 MXFP8 safetensors (189.1 GiB, model-00047/00048)",
     "gguf": "Engram GGUF",
@@ -538,6 +541,7 @@ def build_repo(build: str) -> tuple[str, str, str]:
 
 
 def urls_for(filename: str, src: str | None = None) -> list[str]:
+    """URLs for `filename`; an override must preserve the pinned `/owner/repo/resolve/<commit>/` layout to be downloadable."""
     if src:
         return [f"{src.rstrip('/')}/{filename}"]
     override = source_override()

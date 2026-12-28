@@ -1,5 +1,5 @@
 {
- "note": "Release gate and download sources for DeepSeek-V4.1-Flash-1214 (nostroma-dsv41). Revisions are pinned to commits and must match HF_REVISIONS and REPO_PINS in setup.py. Use NOSTROMA_DSV41_SOURCE for local/pre-release testing.",
+ "note": "Release gate and download sources for DeepSeek-V4.1-Flash-1214 (nostroma-dsv41). Revisions are pinned to commits and must match HF_REVISIONS and REPO_PINS in setup.py. Do not list an Engram Q8_0 file: the pinned GSQ revision does not publish it. NOSTROMA_DSV41_SOURCE may point to a mirror with the same /owner/repo/resolve/<commit>/ layout for local/pre-release testing; downloads without a matching pin fail closed.",
  "released": true,
  "gsq_repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
  "gsq_revision": "02631ea947c2548e52b520d72a8fe63d43804bf5",

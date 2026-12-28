@@ -23,9 +23,10 @@ Each build is named `DeepSeek-V4.1-Flash-1214-GSQ-RCO-<build>-0000N-of-00005.ggu
 
 Companion files (selected automatically when they sit beside the model or in `<data>/models/deepseek41`):
 
-- **Engram table** (required for the full model): `DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf` (103.0 GiB, default),
-  `DeepSeek-V4.1-Flash-1214-Engram-Q8_0.gguf` (100.8 GiB), or the official MXFP8 safetensors
-  `model-00047-of-00048.safetensors` + `model-00048-of-00048.safetensors` (189.1 GiB).
+- **Engram table** (required for the full model): `DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf` (103.0 GiB, default), or
+  the official MXFP8 safetensors `model-00047-of-00048.safetensors` + `model-00048-of-00048.safetensors` (189.1 GiB).
+  A locally supplied `DeepSeek-V4.1-Flash-1214-Engram-Q8_0.gguf` (100.8 GiB) is also recognized, but the pinned GSQ
+  revision does not publish it, so Nostroma cannot download it.
 - **DSpark-3 drafter** (optional, on by default): `dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf` (7.92 GiB).
 - **Vision** (optional): `mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf` (0.48 GiB) or
   `mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf` (0.91 GiB). Pictures run on the CPU below 22 GB of VRAM, on the GPU on

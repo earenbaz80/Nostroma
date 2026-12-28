@@ -812,7 +812,7 @@ DSV41_FAMILIES = {
         "arch": dsv41_family.ARCH,
         "dsv41": True,
         "vision": True,
-        "about": "DeepSeek-V4.1-Flash-1214 MoE multimodal reasoning model (Engram IQ4_NL/Q8_0/MXFP8 safetensors, DSpark-3 MoE drafter, ViT vision, 1M context): "
+        "about": "DeepSeek-V4.1-Flash-1214 MoE multimodal reasoning model (Engram IQ4_NL GGUF or MXFP8 safetensors; Q8_0 GGUF local only, not published at the pinned revision; DSpark-3 MoE drafter, ViT vision, 1M context): "
                  "GSQ-RCO IQ1_S / IQ1_M / IQ2_XXS (1.50-2.00 bpw, 5-shard GGUF) from 12 GB+ GPUs with automatic RAM overflow + hot expert VRAM pool",
         "license": dsv41_family.LICENSE_NOTE,
         "models": {b: {"about": dsv41_family.BUILD_ABOUT[b], "ram_gb": dsv41_fit.MIN_RAM_GIB, "format": "gguf",

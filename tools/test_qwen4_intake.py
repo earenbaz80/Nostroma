@@ -189,8 +189,10 @@ class RealSets(unittest.TestCase):
         text = "\n".join(v["blockers"])
         self.assertIn("deepseek41", text)
         self.assertIn("nostroma-dsv41", text)
-        self.assertIn("joyai-llm", text)           # the pre-tokenizer
         self.assertIn("MXFP4", text)               # a quant type with no kernel in any Qwen path list
+        self.assertIn("[43]", text)                # a GGML type id the reader does not know yet
+        self.assertEqual(r["tokenizer"]["pre"], "joyai-llm")
+        self.assertEqual(r["tokenizer"]["pre_rule"], "deepseek3")   # the pre-tokenizer is recognized, not a blocker
         self.assertEqual(v["backends"], [])
         self.assertEqual(len(r["files"]), 9)
 
