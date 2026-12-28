@@ -91,7 +91,7 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
   - Expose only entries whose config matches a usable live library record with `arch: "gguf"`, with `configPath`, id, title, context, backend, `source: "gguf"` and ready/missing state, in the shape `native-control` uses.
   - Focused tests: config generation, profile name, invalid/missing configs, no native validation call.
 
-- [ ] **1.6 Engine availability check.**
+- [x] **1.6 Engine availability check.**
   - Add `gguf_engine.availability` helper (implementation in `gguf_engine.py` may land in Phase 2; the Control-level interface and tests land here).
   - v1 open only on `windows-x86_64` when an installed package or the signed feed provides a fitting CUDA or CPU engine; other platforms/backends return a plain unavailable reason.
   - Offline with no installed engine returns not downloadable until the feed can be checked.
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | in progress (1.1–1.5 done) | generic run configs, profiles and settings | focused tests pass |
+| 1 — Control foundation | in progress (1.1–1.6 done) | engine availability | focused tests pass |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -294,3 +294,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | 1.3 | `transfer.download` gained optional `headers` and `bad`; defaults still delete a mismatched partial and drop Authorization on cross-origin redirects. Job state/cancel markers live in `<data>/gguf/jobs/`; per-model locks in `<data>/gguf/locks/`. | Existing setup/update behavior stays unchanged while generic downloads get resume, diagnosis and one-job-per-model serialization. |
 | 2026-12-28 | 1.4 | Local records keep canonical absolute shard paths and no SHA-256; projector files and DeepSeek-V4.1 are refused outright, while other non-chat headers are stored as unsupported records. | Avoids copying local files and keeps the generic import separate from `models.plan_import`. |
 | 2026-12-28 | 1.5 | Run configs live at `<data>/gguf/runs/<id>.json` with a `profiles.py` profile of the same id; default backend is `cpu` with 0 GPU layers, GPU backends default to 99 unless given. `save_settings` accepts only backend, context_length, gpu_layers and engine_version; entries skip missing/invalid configs and carry both the fixed fields and native-control aliases. Removal deletes only a download's managed folder and record/config/profile, never local files. | Keeps generic configs and profiles outside the install folder while allowing a future allowlisted bridge; generic validation stays separate from native settings. |
+| 2026-12-28 | 1.6 | `gguf_engine.availability` takes an optional verified feed object or loader and scans installed `nostroma-gguf` manifests under `<components>/gguf/engine/`; Phase 1 never fetches the feed or checks signatures itself. Only `windows-x86_64` with a CUDA or CPU package opens; an offline computer with no installed package stays closed even if a feed object is passed. | Gives the app and Terminal one gate now, while the signed-feed parsing and package verification land with the Phase 2 engine component. |
