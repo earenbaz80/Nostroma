@@ -76,11 +76,16 @@ class Dsv41CatalogAndSources(unittest.TestCase):
 
     def test_single_constant_repo_and_env_override(self):
         self.assertEqual(fam.GSQ_REPO, "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF")
+        self.assertRegex(fam.GSQ_REVISION, r"^[0-9a-f]{40}$")
+        self.assertRegex(fam.OFFICIAL_REVISION, r"^[0-9a-f]{40}$")
         doc = json.loads((ROOT / "data" / "dsv41-sources.json").read_text(encoding="utf-8"))
         self.assertEqual(doc["gsq_repo"], fam.GSQ_REPO)
+        self.assertEqual(doc["gsq_revision"], fam.GSQ_REVISION)
+        self.assertEqual(doc["official_revision"], fam.OFFICIAL_REVISION)
         with mock.patch.dict(os.environ, {fam.SOURCE_ENV: ""}, clear=False):
             self.assertEqual(fam.sources("GSQ-RCO-IQ1_S"),
-                             [f"https://huggingface.co/{fam.GSQ_REPO}/resolve/main/{s}" for s in fam.shards_of("GSQ-RCO-IQ1_S")])
+                             [f"https://huggingface.co/{fam.GSQ_REPO}/resolve/{fam.GSQ_REVISION}/{s}" for s in fam.shards_of("GSQ-RCO-IQ1_S")])
+            self.assertIn(f"/resolve/{fam.OFFICIAL_REVISION}/", fam.companion_url(fam.ENGRAM_SAFETENSORS_SHARDS[0]))
         with mock.patch.dict(os.environ, {fam.SOURCE_ENV: "https://mirror.example.test/ds41"}, clear=False):
             self.assertEqual(fam.sources("GSQ-RCO-IQ1_S"),
                              [f"https://mirror.example.test/ds41/{s}" for s in fam.shards_of("GSQ-RCO-IQ1_S")])

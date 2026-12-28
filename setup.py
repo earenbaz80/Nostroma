@@ -108,6 +108,8 @@ HF_REVISIONS = {
     "unsloth/Qwen3.8-Flash-Next-GGUF": "38bb39ee97821de2c9009abb7e93950eec396e66",                   # 2026-09-30
     "unsloth/Qwen3.6-35B-A3B-MTP-GGUF": "5bc3e238d916f48a861bac2f8a1990a0e9b7e98d",                  # 2026-10-12
     "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF": "1ada08422e404aca51ab9df665f089f34c419c6b",           # 2026-10-13
+    dsv41_family.GSQ_REPO: dsv41_family.GSQ_REVISION,
+    dsv41_family.OFFICIAL_REPO: dsv41_family.OFFICIAL_REVISION,
 }
 
 
@@ -150,8 +152,13 @@ def file_pin(url: str):
     if m is None:
         return None
     name = m.group("path").rsplit("/", 1)[-1]
-    by_commit = REV_PINS.get((m.group("repo"), m.group("rev")), {})        # a repository with files at more than one commit (UNSLOTH_V31_REVISION)
-    return by_commit[name] if name in by_commit else REPO_PINS.get(m.group("repo"), {}).get(name)
+    repo, rev = m.group("repo"), m.group("rev")
+    by_commit = REV_PINS.get((repo, rev), {})        # a repository with files at more than one commit (UNSLOTH_V31_REVISION)
+    if name in by_commit:
+        return by_commit[name]
+    if _dsv41_repo(repo) and rev != HF_REVISIONS.get(repo):   # DeepSeek pins belong to their revision: main or any other commit has no pin
+        return None
+    return REPO_PINS.get(repo, {}).get(name)
 
 
 # ModelScope (www.modelscope.cn) hosts every repository above under the same name, with the same file paths and
@@ -163,6 +170,17 @@ def file_pin(url: str):
 MS_DEFAULT = "https://www.modelscope.cn"
 SOURCES = ("auto", "modelscope", "huggingface")
 HF_FILE = re.compile(r"^https?://[^/]+/(?P<repo>[^/]+/[^/]+)/resolve/(?P<rev>[^/]+)/(?P<path>.+)$")
+
+
+def _dsv41_repo(repo: str) -> bool:
+    """True for either DeepSeek-V4.1-Flash-1214 repository: those files are downloaded only with a pin."""
+    return repo in {dsv41_family.GSQ_REPO, dsv41_family.OFFICIAL_REPO, dsv41_family.gsq_repo(), dsv41_family.official_repo()}
+
+
+def _dsv41_url(url: str) -> bool:
+    """True for a URL of either DeepSeek-V4.1-Flash-1214 repository."""
+    m = HF_FILE.match(url)
+    return bool(m and _dsv41_repo(m.group("repo")))
 _sources = {}                                      # model_source()'s answer per (NOSTROMA_SOURCE, HF_ENDPOINT, host)
 _ms_files = {}
 
@@ -837,6 +855,9 @@ def dsv41_fetch(a, filename: str, folder: Path, own: bool) -> Path:
     urls = dsv41_family.urls_for(filename)
     if not urls:
         fail(f"no download source for {filename} is configured", f"put the file in {dst.parent} or set {dsv41_family.SOURCE_ENV}")
+    if file_pin(urls[0]) is None:
+        fail(f"{filename} has no pinned size and SHA-256 for its download source",
+             f"update Nostroma, or put {filename} in {dst.parent} yourself")
     dst.parent.mkdir(parents=True, exist_ok=True)
     download(urls[0], dst, filename)
     return dst
@@ -858,6 +879,56 @@ def dsv41_fetch_optional(a, filename: str, folder: Path, own: bool, what: str) -
         warn(f"{filename} could not be fetched: {what} is off (run this again when a source has it, or put the file in {folder})")
         return None
 
+# DeepSeek-V4.1-Flash-1214 files at the commits in HF_REVISIONS: name -> (bytes, sha256), the Hub's LFS pointers.
+# GSQ-RCO shards (three builds, 15 files), Engram IQ4_NL, DSpark-3 drafter and both vision mmproj files.  The GSQ
+# repository publishes no Engram Q8_0 GGUF at this commit, so it has no pin and dsv41_fetch refuses it.
+DSV41_GSQ_FILES = {
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00001-of-00005.gguf":
+        (5779749, "ff517301221edbf118db71da53ac416d99e2b0de1222eab9d75d633e1b44e3f2"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00002-of-00005.gguf":
+        (20674880256, "57b587cdfea6fcb396cd8935a9accc7d696a062d7cf8c90e1861d28b364a806e"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00003-of-00005.gguf":
+        (19119145088, "5579211f9f7efe8cbdeac62a7ddf322b614a2600f0dffb8a740be216036e30fe"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00004-of-00005.gguf":
+        (39443632000, "888a290b3c3462187c3bd5ea44bc19c90c54f9e8decd8ebe8dad27ce1ec2e564"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00005-of-00005.gguf":
+        (24596993728, "d7b32ac2e780d6fe4ccd9785c41d380df6c7b003d7d737f4f72c301152a15db8"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00001-of-00005.gguf":
+        (5779749, "d382675d3c36746e39bc332d8917df124b4f27c8383c4ae3700cf436d4dcbf60"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00002-of-00005.gguf":
+        (39906244064, "733b153bb47ba1e4e988f0ce4e293a2181c76379cdd8987342ef5aa204dc43e8"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00003-of-00005.gguf":
+        (39052700384, "d1847b0e7cffc0fca110de5107ecb17055c06dcce3140e84b30e28ad301291ca"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00004-of-00005.gguf":
+        (39715165312, "ce383262780b36df5e2ab1f0395b4c0eb0f95d37d1c722dfd5b543ab71f34665"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00005-of-00005.gguf":
+        (2359809152, "9d989b9513fee606692b72cbcd64ea443d99fec89cd634074c1beaa5f35fa105"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00001-of-00005.gguf":
+        (5779751, "821a0a6fed78fd0e20cddb78a2fca1b48279dc68041f0d7d15b6b25dad69cbbf"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00002-of-00005.gguf":
+        (39822993184, "735a420392c1d334efeeb51d6e419aae7ddd8ed72489c8d2f9f35293933db723"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00003-of-00005.gguf":
+        (39185697280, "d1e2283185acfb61d0829f524f5397dbbdbdffaadd0491705c7b8415847099d7"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00004-of-00005.gguf":
+        (38856356416, "440ee858b909d66a2e1cb09a39dbda60901ad2a25ce2d919e777ff4249988735"),
+    "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00005-of-00005.gguf":
+        (20934862400, "d94ab5ae0c9d0ec6807d1c47b485c1afd6af512b7202835c7ac459b63b4f4f5d"),
+    "DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf":
+        (110595290720, "ddac0174e07f396ddf1933e651b6e595681cadee1bb8719179ccae79fd3c214a"),
+    "dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf":
+        (8506280032, "f8ce47f0f921eadd18993bfbbefb90d8382b47fc18e2379a487473035adb9bdd"),
+    "mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf":
+        (518043616, "56150486a6f469ffc780d11fe75a2f6b506e632889c1b46176823ba7bcf3091d"),
+    "mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf":
+        (972208096, "2ea2e7ba633ce29279d184392314874258cf34fb6d7f9be4572e2cc2e6f82cde"),
+}
+# The official checkpoint's Engram MXFP8 safetensors shards at the commit in HF_REVISIONS.
+DSV41_OFFICIAL_FILES = {
+    "model-00047-of-00048.safetensors":
+        (101535150936, "d2f2b00b1913d0c508acee1c04051c648ce9dcf4e0328702fc5f0ed4d14dc7bf"),
+    "model-00048-of-00048.safetensors":
+        (101537926640, "56f2a0e34e77d02ced3a9a25569283b1836dd0480faeb5c26811d9fdb70e9ead"),
+}
 # Every model file Nostroma downloads has a fixed size and SHA-256: (repository, file name) -> (bytes, sha256).  download()
 # checks the file against it as soon as it is whole (a wrong file is deleted and setup stops), and stops before the
 # download when the server's size is not the pinned one.  The files are fetched from the commits in HF_REVISIONS.
@@ -868,6 +939,8 @@ REPO_PINS = {
     UNSLOTH_REPO: {**UNSLOTH_V31_SHARDS, **UNSLOTH_SHARDS, **UNSLOTH_IQ4_XS_SHARDS, **UNSLOTH_BIG_SHARDS},
     "unsloth/Qwen3.6-35B-A3B-MTP-GGUF": QWEN36_FILES,
     "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF": GYRO_FILES,
+    dsv41_family.GSQ_REPO: DSV41_GSQ_FILES,
+    dsv41_family.OFFICIAL_REPO: DSV41_OFFICIAL_FILES,
 }
 # the files of a repository at a commit other than HF_REVISIONS' (UNSLOTH_V31_REVISION): (repository, commit) -> name -> (bytes, sha256); file_pin looks here first
 REV_PINS = {(UNSLOTH_REPO, UNSLOTH_V31_REVISION): {**UNSLOTH_V31_SHARDS, **UNSLOTH_Q4_V31_SHARDS}}
@@ -3279,6 +3352,9 @@ def download(url, dst: Path, what=None):
         ok(f"{what or dst.name} already downloaded")
         return
     pin_here = file_pin(url) if url.startswith(("http://", "https://")) else None
+    if pin_here is None and _dsv41_url(url):
+        fail(f"{what or dst.name} has no pinned size and SHA-256 at its revision",
+             "update Nostroma: DeepSeek-V4.1-Flash-1214 files are downloaded only from a pinned revision and name")
     if pin_here and dst.is_file() and dst.stat().st_size == pin_here[0] and not dst.with_name(dst.name + ".part").exists():
         # a file copied in by hand (or whose mark was lost) that is the pinned size: check it here, no network, so a PC with every file
         # but no internet can start
@@ -3323,6 +3399,9 @@ def download(url, dst: Path, what=None):
             break
         except urllib.error.HTTPError as e:
             if e.code == 404 and hf_unpinned(url) != url:  # the pinned revision is gone from the repository
+                if _dsv41_url(url):
+                    fail(f"the pinned version of {what or dst.name} is no longer on Hugging Face",
+                         "update Nostroma: DeepSeek-V4.1-Flash-1214 files are never downloaded unpinned")
                 if not allow_unpinned():
                     fail(f"the pinned version of {what or dst.name} is no longer on Hugging Face",
                          "update Nostroma: a newer version pins the files that are there now")

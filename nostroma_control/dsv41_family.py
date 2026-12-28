@@ -29,9 +29,9 @@ ORIGINAL_REPO = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
 
 # ---- Single-constant HF repo configuration (1-line flip for public launch) ----
 GSQ_REPO = "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF"
-GSQ_REVISION = "main"
+GSQ_REVISION = "02631ea947c2548e52b520d72a8fe63d43804bf5"
 OFFICIAL_REPO = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
-OFFICIAL_REVISION = "main"
+OFFICIAL_REVISION = "1589ebaad349c28fa53ee02584ff0b48c1728522"
 
 # ---- GSQ-RCO 3-quant 5-shard split GGUF catalog (direct GGUF, no pack step) ----
 GSQ_BUILDS = ("GSQ-RCO-IQ1_S", "GSQ-RCO-IQ1_M", "GSQ-RCO-IQ2_XXS")

@@ -815,12 +815,14 @@ class Runner:
             return str(self._local_pack.get("shape") or "") or None
         try:
             mod = self.catalog.nostroma.setup_module()
-            fam = (getattr(mod, "FAMILIES", None) or {}).get(self.s.family) or {}
-            shape = fam.get("shape")
+            tables = getattr(mod, "FAMILIES", None)
+            fam = tables.get(self.s.family) if isinstance(tables, dict) else None
+            shape = fam.get("shape") if isinstance(fam, dict) else None
             if isinstance(shape, str) and shape:
                 return shape
-            own = (getattr(mod, "DSV41_FAMILIES", None) or {}).get(self.s.family) or {}
-            if own.get("dsv41"):
+            dsv41 = getattr(mod, "DSV41_FAMILIES", None)
+            own = dsv41.get(self.s.family) if isinstance(dsv41, dict) else None
+            if isinstance(own, dict) and own.get("dsv41") is True:
                 from nostroma_control import dsv41_family
                 return dsv41_family.SHAPE
             return None
@@ -833,9 +835,13 @@ class Runner:
             return str(self._local_pack.get("title") or "") or None
         try:
             mod = self.catalog.nostroma.setup_module()
-            title = ((getattr(mod, "FAMILIES", None) or {}).get(self.s.family) or {}).get("title") \
-                or ((getattr(mod, "DSV41_FAMILIES", None) or {}).get(self.s.family) or {}).get("title")
-            return title if isinstance(title, str) and title else None
+            for table_name in ("FAMILIES", "DSV41_FAMILIES"):
+                table = getattr(mod, table_name, None)
+                fam = table.get(self.s.family) if isinstance(table, dict) else None
+                title = fam.get("title") if isinstance(fam, dict) else None
+                if isinstance(title, str) and title:
+                    return title
+            return None
         except Exception:                                    # noqa: BLE001
             return None
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import io
+import json
 import re
 import sys
 import tempfile
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 import setup  # noqa: E402
+from nostroma_control import dsv41_family as dsv41  # noqa: E402
 
 REPO = "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
 HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -113,6 +115,92 @@ class EveryFileIsPinned(unittest.TestCase):
     def test_an_unknown_file_has_no_pin(self):
         self.assertIsNone(setup.file_pin(pinned_url("nothing.gguf")))
         self.assertIsNone(setup.file_pin("https://example.com/a/b/resolve/main/x.gguf"))
+
+
+class DeepSeekFilesArePinned(unittest.TestCase):
+    def test_revisions_are_concrete_commits_in_setup_and_sources(self):
+        self.assertEqual(setup.HF_REVISIONS[dsv41.GSQ_REPO], dsv41.GSQ_REVISION)
+        self.assertEqual(setup.HF_REVISIONS[dsv41.OFFICIAL_REPO], dsv41.OFFICIAL_REVISION)
+        self.assertEqual(dsv41.GSQ_REVISION, "02631ea947c2548e52b520d72a8fe63d43804bf5")
+        self.assertEqual(dsv41.OFFICIAL_REVISION, "1589ebaad349c28fa53ee02584ff0b48c1728522")
+        doc = json.loads((ROOT / "data" / "dsv41-sources.json").read_text(encoding="utf-8"))
+        self.assertEqual((doc["gsq_revision"], doc["official_revision"]), (dsv41.GSQ_REVISION, dsv41.OFFICIAL_REVISION))
+        for url in (dsv41.companion_url(dsv41.ENGRAM_IQ4_FILE), dsv41.companion_url(dsv41.ENGRAM_SAFETENSORS_SHARDS[0])):
+            self.assertRegex(url, r"/resolve/[0-9a-f]{40}/")
+            self.assertNotIn("/resolve/main/", url)
+
+    def test_every_published_deepseek_file_has_size_and_sha256(self):
+        for build in dsv41.BUILDS:
+            for name in dsv41.shards_of(build):
+                with self.subTest(build=build, file=name):
+                    pin = setup.file_pin(dsv41.companion_url(name))
+                    self.assertEqual(pin, setup.DSV41_GSQ_FILES[name])
+                    self.assertEqual(pin[0], dsv41.size_of(name))
+                    self.assertRegex(pin[1], HEX)
+        for name in (dsv41.ENGRAM_IQ4_FILE, dsv41.DSPARK_FILE, dsv41.MMPROJ_FILE, dsv41.MMPROJ_BF16_FILE):
+            with self.subTest(file=name):
+                pin = setup.file_pin(dsv41.companion_url(name))
+                self.assertEqual(pin, setup.DSV41_GSQ_FILES[name])
+                self.assertEqual(pin[0], dsv41.size_of(name))
+        for name in dsv41.ENGRAM_SAFETENSORS_SHARDS:
+            with self.subTest(file=name):
+                pin = setup.file_pin(dsv41.companion_url(name))
+                self.assertEqual(pin, setup.DSV41_OFFICIAL_FILES[name])
+                self.assertRegex(pin[1], HEX)
+        self.assertEqual(len(setup.REPO_PINS[dsv41.GSQ_REPO]), 19)
+        self.assertEqual(len(setup.REPO_PINS[dsv41.OFFICIAL_REPO]), 2)
+
+    def test_a_file_or_revision_without_pin_has_no_pin(self):
+        base = f"https://huggingface.co/{dsv41.GSQ_REPO}/resolve"
+        self.assertIsNone(setup.file_pin(f"{base}/{dsv41.GSQ_REVISION}/not-published.gguf"))
+        self.assertIsNone(setup.file_pin(f"{base}/main/{dsv41.ENGRAM_IQ4_FILE}"))
+
+
+class DeepSeekMissingPinFailsClosed(unittest.TestCase):
+    def test_dsv41_fetch_refuses_a_file_without_a_pin(self):
+        url = f"https://huggingface.co/{dsv41.GSQ_REPO}/resolve/{dsv41.GSQ_REVISION}/not-published.gguf"
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(dsv41, "urls_for", return_value=[url]), \
+                mock.patch.object(setup, "download") as download, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                setup.dsv41_fetch(mock.Mock(gguf_dir=None, models_dir=d), "not-published.gguf", Path(d), False)
+            self.assertEqual(cm.exception.code, 1)
+            download.assert_not_called()
+            self.assertFalse((Path(d) / "not-published.gguf").exists())
+
+    def test_dsv41_fetch_refuses_an_unpinned_revision(self):
+        url = dsv41.companion_url(dsv41.ENGRAM_IQ4_FILE).replace(dsv41.GSQ_REVISION, "main")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(dsv41, "urls_for", return_value=[url]), \
+                mock.patch.object(setup, "download") as download, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                setup.dsv41_fetch(mock.Mock(gguf_dir=None, models_dir=d), dsv41.ENGRAM_IQ4_FILE, Path(d), False)
+            self.assertEqual(cm.exception.code, 1)
+            download.assert_not_called()
+
+    def test_download_refuses_a_deepseek_url_without_a_pin_before_network(self):
+        url = f"https://huggingface.co/{dsv41.GSQ_REPO}/resolve/{dsv41.GSQ_REVISION}/not-published.gguf"
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(setup.netpolicy, "urlopen") as urlopen, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                setup.download(url, Path(d) / "not-published.gguf")
+            self.assertEqual(cm.exception.code, 1)
+            urlopen.assert_not_called()
+
+    def test_deepseek_pinned_404_never_falls_back_to_main(self):
+        url = dsv41.companion_url(dsv41.ENGRAM_IQ4_FILE)
+        seen = []
+
+        def urlopen(req, timeout=None):
+            seen.append((req.get_method(), req.full_url))
+            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(setup.netpolicy, "urlopen", urlopen), \
+                mock.patch.dict(setup.os.environ, {"NOSTROMA_SOURCE": "huggingface", "NOSTROMA_ALLOW_UNPINNED": "1"}), \
+                mock.patch.object(setup, "_unpinned_said", []), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                setup.download(url, Path(d) / dsv41.ENGRAM_IQ4_FILE)
+            self.assertEqual(cm.exception.code, 1)
+        self.assertEqual([m for m, _ in seen], ["HEAD"])
+        self.assertTrue(all("/resolve/main/" not in u for _, u in seen))
 
 
 class DownloadChecksThePin(unittest.TestCase):
