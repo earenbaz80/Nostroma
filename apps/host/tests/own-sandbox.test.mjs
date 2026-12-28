@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isSandboxedCommand, kernelSandboxBackend, nodePermissionGatesNetwork, prepareSandbox, removeSandboxDir, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
-import { WIN_APP_CONTAINER, windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
+import { WIN_APP_CONTAINER, appContainerNodeOptions, windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
 import { translateReadOnlyPowerShell } from '../server/agent/own-readonly-powershell.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
@@ -619,4 +619,15 @@ test('own sandbox: mirror cleanup retries a failed rmSync and warns when the fol
   assert.equal(stuckWarnings.length, 1);
   assert.match(stuckWarnings[0], /could not remove.*after 3 attempts.*folder still busy/);
   assert.equal(existsSync(stuckDir), true, 'a folder that cannot be removed is left in place and reported');
+});
+
+test('own sandbox Windows: the AppContainer test-isolation workaround is only used before libuv 1.53', () => {
+  const modern = new Set(['--test-isolation', '--experimental-test-isolation']);
+  assert.equal(appContainerNodeOptions({ versions: { uv: '1.52.1' }, allowedFlags: modern }), '--test-isolation=none');
+  assert.equal(appContainerNodeOptions({ versions: { uv: '1.53.0' }, allowedFlags: modern }), '', 'libuv 1.53+ keeps normal child pipes and IPC');
+  assert.equal(appContainerNodeOptions({ versions: { uv: '1.54.2' }, allowedFlags: modern }), '');
+  assert.equal(appContainerNodeOptions({ versions: { uv: '2.0.0' }, allowedFlags: modern }), '');
+  assert.equal(appContainerNodeOptions({ versions: { uv: '1.52.1' }, allowedFlags: new Set(['--experimental-test-isolation']) }), '--experimental-test-isolation=none');
+  assert.equal(appContainerNodeOptions({ versions: { uv: '1.52.1' }, allowedFlags: new Set() }), '', 'an old runtime without the flag gets no unknown option');
+  assert.equal(appContainerNodeOptions({ versions: {}, allowedFlags: modern }), '--test-isolation=none', 'missing uv version stays conservative');
 });

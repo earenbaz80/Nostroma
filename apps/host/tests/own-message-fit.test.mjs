@@ -121,7 +121,7 @@ test('own fit: summarizeOwnHistory uses one auxiliary call with a language rule 
     ],
     stream: async input => { seen = input; return { content: '  Earlier summary.  ' }; },
   });
-  assert.equal(summary, 'Earlier summary.');
+  assert.equal(summary, 'Critical constraints (verbatim):\n- (none stated in the earlier messages)\n\nEarlier summary.');
   assert.equal(seen.messages.length, 2);
   assert.match(seen.messages[0].content, /language/);
   assert.match(seen.messages[1].content, /earlier question[\s\S]*earlier answer/);
@@ -247,7 +247,7 @@ test('own runtime: a near-full chat summarizes earlier messages first and sends 
   const mainRequest = streamCalls[2].messages;
   assert.equal(streamCalls[2].summaryRequest, false);
   const summaryMessage = mainRequest.find(message => message.role === 'assistant');
-  assert.match(summaryMessage.content, /^Summary of the earlier conversation:\nEarlier summary\.$/);
+  assert.match(summaryMessage.content, /^Summary of the earlier conversation:\nCritical constraints \(verbatim\):\n- \(none stated in the earlier messages\)\n\nEarlier summary\.$/);
   const serialized = JSON.stringify(mainRequest);
   assert.equal(serialized.includes('earlier question'), false);
   assert.equal(serialized.includes('earlier answer'), false);
@@ -299,4 +299,30 @@ test('own runtime: an empty summary falls back to the original history without a
   assert.equal(serialized.includes('earlier answer'), true);
   assert.equal(frames.some(frame => frame.type === 'delta' && frame.noteReason === 'compacted'), false);
   assert.equal(frames.filter(frame => frame.type === 'done').at(-1).finishReason, 'stop');
+});
+
+test('own fit: summarizeOwnHistory keeps critical constraints verbatim and caps the result', async () => {
+  const seen = [];
+  const summary = await summarizeOwnHistory({
+    target: localTarget(32768),
+    history: [
+      { role: 'user', content: 'Do not touch package.json. Explain the build.' },
+      { role: 'assistant', content: 'The build uses Vite.' },
+    ],
+    stream: async input => { seen.push(input); return { content: 'Build recap.' }; },
+  });
+  assert.match(seen[0].messages[0].content, /Critical constraints \(verbatim\)/);
+  assert.match(summary, /^Critical constraints \(verbatim\):\n- Do not touch package\.json\.\n\nBuild recap\.$/);
+  const capped = await summarizeOwnHistory({
+    target: localTarget(32768),
+    history: [
+      { role: 'user', content: `No cambies la API pública. ${'long '.repeat(400)}` },
+      { role: 'assistant', content: 'ok' },
+    ],
+    stream: async () => ({ content: 'Recap '.repeat(500) }),
+    maxChars: 900,
+  });
+  assert.ok(capped.length <= 900);
+  assert.ok(capped.includes('Critical constraints (verbatim):'));
+  assert.ok(capped.includes('No cambies la API pública.'));
 });

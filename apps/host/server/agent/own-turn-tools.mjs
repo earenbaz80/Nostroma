@@ -19,7 +19,7 @@ import {
 
 export function createTurnTools({
   provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
-  checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
+  checksAfterEditOn, chatId, turn, webAllowed, emit, withLocalFileHint,
   cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
   quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
   hasUnverifiedEdit, getGuardStopped, getMessages, setPendingRound, persistTurn, notePendingResult,
@@ -155,7 +155,14 @@ export function createTurnTools({
           executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
           return;
         }
-        checkpointCall({ name: call.name, args: hookArgs });
+        const parallelCheckpoint = checkpointCall({ name: call.name, args: hookArgs });
+        if (parallelCheckpoint && parallelCheckpoint.ok === false) {
+          const safeReason = redact(`The change was not made because a restore point could not be created: ${parallelCheckpoint.reason ?? 'unknown error'}`, secrets);
+          finalizeResult(call, gateErrorJson(safeReason, 'checkpoint_failed'));
+          applyLoopGuard(call);
+          executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
+          return;
+        }
         const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
         finalizeResult(call, withLocalFileHint(raw));
         await postToolHook(call.name, hookArgs, call.id, call.result);
@@ -253,7 +260,16 @@ export function createTurnTools({
           showDenied(call, safeReason);
           continue;
         }
-        checkpointCall({ name: call.name, args: hookArgs });
+        const checkpoint = checkpointCall({ name: call.name, args: hookArgs });
+        if (checkpoint && checkpoint.ok === false) {
+          const safeReason = redact(`The change was not made because a restore point could not be created: ${checkpoint.reason ?? 'unknown error'}`, secrets);
+          finalizeResult(call, gateErrorJson(safeReason, 'checkpoint_failed'));
+          applyLoopGuard(call);
+          if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
+          notePendingResult(call);
+          showDenied(call, safeReason);
+          continue;
+        }
         let verificationBlockedByJobs = false;
         if (checksAfterEditOn && SHELL_TOOLS.has(call.name) && call.prepared?.ok
           && classifyVerificationCommand(call.prepared.args?.command)) {

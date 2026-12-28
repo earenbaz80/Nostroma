@@ -25,7 +25,13 @@ export const DEFAULT_SUMMARY_TIMEOUT_MS = 30_000;
 export const SUMMARY_COOLDOWN_MS = 5 * 60 * 1000;
 export const SUMMARY_FAILURE_PAUSE_AT = 2;
 const SUMMARY_TEXT_LIMIT = 6000;
-const SUMMARY_SYSTEM_PROMPT = 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Write it in the language the person used.';
+/** Room kept for critical constraints (verbatim) and for the deterministic recap. */
+export const CRITICAL_CONSTRAINTS_LIMIT = 3000;
+export const CRITICAL_CONSTRAINTS_HEADING = 'Critical constraints (verbatim):';
+const CRITICAL_CONSTRAINTS_NONE = '(none stated in the earlier messages)';
+const FALLBACK_RECAP_LIMIT = 1600;
+const SUMMARY_SYSTEM_PROMPT = 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Always keep every critical constraint, prohibition, required value and exact name from the person verbatim, under the heading "Critical constraints (verbatim):". Write it in the language the person used.';
+const CRITICAL_CONSTRAINT_PATTERN = /(?<![\p{L}\p{N}_])(?:must(?:\s+not)?|mustn['’]t|never|always|only|do\s+not|don['’]t|should\s+not|shouldn['’]t|cannot|can['’]t|without\s+(?:changing|modifying|touching)|keep|preserve|at\s+least|at\s+most|exactly|nunca|jamás|siempre|solo|sólo|únicamente|no\s+(?:cambies|modifiques|borres|toques|uses|agregues|añadas|elimines|alteres|cambies|modifiquemos|eliminemos|borremos)|sin\s+(?:cambiar|modificar|tocar|romper)|conserva|mantén|mantener|preserva|prohibido|evita|debes|debe(?:n)?|tiene\s+que|no\s+debes|ne\s+pas|ne\s+jamais|jamais|toujours|seulement|uniquement|sans\s+(?:changer|modifier|toucher)|conserve|garde|préserve|ne\s+modifie|ne\s+supprime|niemals|nie|immer|nur|ausschließlich|ohne\s+zu\s+ändern|bewahre|behalte|ändere\s+nicht|muss|darf\s+nicht|não\s+(?:altere|mude|remova|toque|use)|nunca|sempre|apenas|somente|sem\s+alterar|mantenha|preserve|non\s+cambiare|mai|senza\s+cambiare|mantieni|nooit|altijd|alleen|niet\s+wijzigen|behoud|bewaar|никогда|всегда|только|не\s+(?:меняй|трогай|удаляй)|сохрани|никогда\s+не)(?![\p{L}\p{N}_])/iu;
 
 const textOf = content => (typeof content === 'string'
   ? content
@@ -33,6 +39,64 @@ const textOf = content => (typeof content === 'string'
     ? content.map(part => (part?.type === 'text' ? String(part.text ?? '') : part?.text ? String(part.text) : '')).join(' ')
     : '');
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+function constraintCandidates(text) {
+  const pieces = [];
+  for (const rawLine of String(text ?? '').split(/\r?\n/)) {
+    const line = rawLine.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, '');
+    if (!line) continue;
+    for (const sentence of line.split(/(?<=[.!?;])\s+/u)) {
+      const item = sentence.trim();
+      if (item) pieces.push(item);
+    }
+  }
+  return pieces;
+}
+
+/**
+ * Critical constraints and prohibitions stated by the person earlier, kept verbatim. Only user
+ * messages are scanned, in any language, and the newest copy of each exact sentence is kept once.
+ * Older constraints win over newer duplicates; the total is bounded by maxChars.
+ */
+export function criticalConstraints(messages, { maxChars = CRITICAL_CONSTRAINTS_LIMIT } = {}) {
+  const limit = Number.isFinite(maxChars) && maxChars > 0 ? Math.trunc(maxChars) : CRITICAL_CONSTRAINTS_LIMIT;
+  const found = [];
+  const seen = new Set();
+  let used = 0;
+  for (const message of Array.isArray(messages) ? messages : []) {
+    if (message?.role !== 'user') continue;
+    for (const piece of constraintCandidates(messageText(message))) {
+      if (!CRITICAL_CONSTRAINT_PATTERN.test(piece)) continue;
+      const key = piece.toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key)) continue;
+      if (piece.length > limit - used) continue;
+      seen.add(key);
+      found.push(piece);
+      used += piece.length + 1;
+      if (used >= limit) return found;
+    }
+  }
+  return found;
+}
+
+/** The deterministic verbatim constraints block; always present, with an explicit none line. */
+export function criticalConstraintBlock(messages, { maxChars = CRITICAL_CONSTRAINTS_LIMIT } = {}) {
+  const items = criticalConstraints(messages, { maxChars });
+  const body = items.length
+    ? items.map(item => `- ${item}`).join('\n')
+    : `- ${CRITICAL_CONSTRAINTS_NONE}`;
+  return `${CRITICAL_CONSTRAINTS_HEADING}\n${body}`;
+}
+
+/** Put the verbatim constraints block in front of a model summary, bounded to limit characters. */
+export function composeSummaryWithConstraints(summary, messages, { limit = SUMMARY_TEXT_LIMIT, maxConstraintChars = CRITICAL_CONSTRAINTS_LIMIT } = {}) {
+  const totalLimit = Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : SUMMARY_TEXT_LIMIT;
+  const block = criticalConstraintBlock(messages, { maxChars: maxConstraintChars });
+  const raw = String(summary ?? '').trim();
+  const room = Math.max(0, totalLimit - block.length - (raw ? 2 : 0));
+  const recap = room > 0 ? clip(raw, room) : '';
+  return recap ? `${block}\n\n${recap}` : clip(block, totalLimit);
+}
 
 /** Plain text of one message content (strings or text parts). */
 export function messageText(message) {
@@ -184,7 +248,7 @@ function toolCallsById(body) {
   return map;
 }
 
-/** A short, deterministic recap when no auxiliary summary can be had. */
+/** A short, deterministic recap when no auxiliary summary can be had, with constraints verbatim first. */
 export function deterministicSummary(messages) {
   const lines = [];
   let used = 0;
@@ -202,11 +266,12 @@ export function deterministicSummary(messages) {
       const isStub = text === TOOL_PRUNE_PLACEHOLDER || text.startsWith(OLD_STUB_PREFIX) || text.startsWith(DUPLICATE_STUB_PREFIX);
       line = isStub ? `Tool result: ${text}` : `Tool result omitted: ${messageText(message).length} characters`;
     } else continue;
-    if (used + line.length > 1600) { lines.push('… older messages omitted'); break; }
+    if (used + line.length > FALLBACK_RECAP_LIMIT) { lines.push('… older messages omitted'); break; }
     lines.push(line);
     used += line.length + 1;
   }
-  return `Earlier conversation summary (automatic fallback):\n${lines.join('\n') || '(no text)'}`;
+  const block = criticalConstraintBlock(messages);
+  return `${block}\n\nEarlier conversation summary (automatic fallback):\n${lines.join('\n') || '(no text)'}`;
 }
 
 /** Replace the auxiliary call with a bounded wait; returns null on error, empty reply, timeout or Stop. */
@@ -381,6 +446,8 @@ export async function compactOwnMessages({
     if (!summary) {
       summary = deterministicSummary(prefix);
       fallback = true;
+    } else {
+      summary = composeSummaryWithConstraints(summary, prefix);
     }
     summary = clip(summary, SUMMARY_TEXT_LIMIT);
     const next = [...(system ? [system] : []), summaryMessage(summary), ...tail];

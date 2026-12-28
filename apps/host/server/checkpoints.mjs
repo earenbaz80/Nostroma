@@ -58,11 +58,33 @@ const CHECKPOINT_MAX_FILES = 2000;
  * Copy the files a write, edit or shell command is about to change, before it runs, under the
  * chat's session id. Used by the own loop (the Harness gate has its own copy of this logic).
  * A new file is recorded as absent, so a restore removes it. A file too large to copy is recorded
- * without a copy. Never throws: a restore point is a safety net, not a reason a change must fail.
+ * without a copy in the best-effort mode. `prepareCheckpoint` is the fail-closed form: any skipped,
+ * truncated, unreadable, uncopyable or unwritable file means no restore point exists and the caller
+ * must not make the change.
  * @returns {string|null} the new restore point's id, or null when nothing was copied
  */
-export function snapshotBeforeCall({ dir, sessionId, workspace = null, name, args } = {}) {
-  if (!dir || !sessionId) return null;
+export function snapshotBeforeCall(options = {}) {
+  const result = snapshotInternal({ ...options, strict: false });
+  return result.ok ? result.id : null;
+}
+
+/**
+ * Fail-closed restore point for an edit: returns { ok: true, id } only when every target was
+ * recorded and copied (or was absent before the change). Never throws.
+ * @returns {{ok:true, id:string} | {ok:false, reason:string}}
+ */
+export function prepareCheckpoint(options = {}) {
+  return snapshotInternal({ ...options, strict: true });
+}
+
+function snapshotInternal({ dir, sessionId, workspace = null, name, args, strict = false } = {}) {
+  const fail = reason => ({ ok: false, reason });
+  if (!dir || !sessionId) {
+    return strict
+      ? fail('No session is recorded for this chat, so no restore point can be made.')
+      : { ok: true, id: null };
+  }
+  let folder = null;
   try {
     const callArgs = args && typeof args === 'object' ? args : {};
     const workdir = workspace ?? process.cwd();
@@ -70,23 +92,34 @@ export function snapshotBeforeCall({ dir, sessionId, workspace = null, name, arg
     let allowMissing = false;
     if (name === 'write' || name === 'edit') {
       const raw = callArgs.file_path ?? callArgs.path;
-      if (!raw) return null;
+      if (!raw) return strict
+        ? fail('The file path is missing, so no restore point can be made.')
+        : { ok: true, id: null };
       targets.push(resolve(workdir, String(raw)));
       allowMissing = true;
     } else if (CHECKPOINT_SHELL_TOOLS.has(String(name))) {
       const command = String(callArgs.command ?? '');
-      if (!command.trim()) return null;
+      if (!command.trim()) return strict
+        ? fail('The shell command is empty, so no restore point can be made.')
+        : { ok: true, id: null };
       allowMissing = true;
       const shellCwd = typeof callArgs.workdir === 'string' ? resolve(workdir, callArgs.workdir)
         : typeof callArgs.cwd === 'string' ? resolve(workdir, callArgs.cwd) : workdir;
       targets.push(...shellDeleteTargets(command, shellCwd));
-      if (!targets.length) return null;
-    } else return null;
+      if (!targets.length) return strict
+        ? fail('The shell command did not name a file that can be checkpointed.')
+        : { ok: true, id: null };
+    } else return strict ? fail('This tool does not change files, so it has no restore point.') : { ok: true, id: null };
 
     const files = [];
+    const problems = [];
     const seen = new Set();
     const budget = { bytes: 0 };
     const pathKey = value => (process.platform === 'win32' ? resolve(value).toLowerCase() : resolve(value));
+    const skip = (absolute, reason) => {
+      if (strict) { problems.push(reason); return; }
+      files.push({ path: absolute, existed: true, size: 0, bytes: 0, skipped: reason });
+    };
     const add = path => {
       const absolute = resolve(path);
       if (absolute === resolve(dirname(absolute))) return;
@@ -99,38 +132,88 @@ export function snapshotBeforeCall({ dir, sessionId, workspace = null, name, arg
         if (allowMissing) files.push({ path: absolute, existed: false, size: 0, bytes: 0 });
         return;
       }
-      if (stat.isSymbolicLink()) return;
+      if (stat.isSymbolicLink()) {
+        if (strict) problems.push(`${baseName(absolute)} is a symbolic link, so it cannot be checkpointed.`);
+        return;
+      }
       if (stat.isFile()) {
-        if (stat.size > CHECKPOINT_MAX_BYTES || budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL_BYTES || files.length >= CHECKPOINT_MAX_FILES) {
-          files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+        if (stat.size > CHECKPOINT_MAX_BYTES) {
+          if (strict) problems.push(`${baseName(absolute)} is larger than the ${CHECKPOINT_MAX_BYTES / (1024 * 1024)} MB checkpoint limit, so it cannot be saved before the change.`);
+          else files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+          return;
+        }
+        if (budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL_BYTES) {
+          skip(absolute, `The files in this change are larger than the ${CHECKPOINT_MAX_TOTAL_BYTES / (1024 * 1024)} MB checkpoint limit.`);
+          return;
+        }
+        if (files.length >= CHECKPOINT_MAX_FILES) {
+          if (strict) problems.push(`The change touches more than ${CHECKPOINT_MAX_FILES} files, so it cannot be checkpointed.`);
+          else files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
           return;
         }
         files.push({ path: absolute, existed: true, size: stat.size, bytes: stat.size });
         budget.bytes += stat.size;
         return;
       }
-      if (!stat.isDirectory() || files.length >= CHECKPOINT_MAX_FILES) return;
+      if (!stat.isDirectory()) return;
+      if (files.length >= CHECKPOINT_MAX_FILES) {
+        if (strict) problems.push(`The change touches more than ${CHECKPOINT_MAX_FILES} files, so it cannot be checkpointed.`);
+        return;
+      }
       let entries = [];
-      try { entries = readdirSync(absolute, { withFileTypes: true }); } catch { return; }
-      for (const entry of entries) add(join(absolute, entry.name));
+      try { entries = readdirSync(absolute, { withFileTypes: true }); }
+      catch (error) {
+        if (strict) problems.push(`${baseName(absolute)} could not be read for the restore point: ${error?.message ?? error}`);
+        return;
+      }
+      for (const entry of entries) {
+        add(join(absolute, entry.name));
+        if (strict && problems.length) return;
+      }
     };
-    for (const target of targets) add(target);
-    if (!files.length) return null;
+    for (const target of targets) {
+      add(target);
+      if (strict && problems.length) break;
+    }
+    if (problems.length) return fail(problems[0]);
+    if (!files.length) return strict
+      ? fail('Nothing could be recorded in a restore point, so the change was not made.')
+      : { ok: true, id: null };
 
     const at = new Date().toISOString();
     const id = `${at.replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
-    const folder = join(dir, sessionId, id);
+    folder = join(dir, sessionId, id);
     mkdirSync(folder, { recursive: true });
+    let copyProblem = null;
     files.forEach((file, index) => {
       if (!file.bytes) return;
       const stored = files.length === 1 ? 'blob' : `blob-${index}`;
       try { copyFileSync(file.path, join(folder, stored)); file.stored = stored; }
-      catch { file.bytes = 0; file.skipped = 'could not copy'; }
+      catch (error) {
+        if (strict) {
+          copyProblem ??= `${baseName(file.path)} could not be copied for the restore point: ${error?.message ?? error}`;
+          file.bytes = 0;
+          file.skipped = 'could not copy';
+        } else { file.bytes = 0; file.skipped = 'could not copy'; }
+      }
     });
+    if (copyProblem) {
+      try { rmSync(folder, { recursive: true, force: true }); } catch { /* keep the reason */ }
+      return fail(copyProblem);
+    }
+    if (strict && files.some(file => file.skipped)) {
+      try { rmSync(folder, { recursive: true, force: true }); } catch { /* keep the reason */ }
+      return fail(files.find(file => file.skipped)?.skipped === 'could not copy'
+        ? 'A file could not be copied for the restore point.'
+        : 'A file could not be saved in the restore point.');
+    }
     writeFileSync(join(folder, 'meta.json'), JSON.stringify({ at, sessionId, files }, null, 2));
     pruneCheckpoints({ dir, sessionId });
-    return id;
-  } catch { return null; }
+    return { ok: true, id };
+  } catch (error) {
+    if (folder && strict) { try { rmSync(folder, { recursive: true, force: true }); } catch { /* best effort */ } }
+    return strict ? fail(`No restore point could be made: ${error?.message ?? error}`) : { ok: true, id: null };
+  }
 }
 
 /** The time of a point, from its meta or from the timestamp in its folder name. */

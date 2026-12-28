@@ -14,8 +14,8 @@ import { join } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import {
-  applyCompactionState, compactOwnMessages, deterministicSummary,
-  markerOf, summaryMessage,
+  applyCompactionState, compactOwnMessages, criticalConstraintBlock, criticalConstraints,
+  deterministicSummary, markerOf, summaryMessage,
 } from '../server/agent/own-compaction.mjs';
 import { FIT_TEXT } from '../server/agent/context-fit.mjs';
 import { SUMMARY_LANGUAGE_RULE } from '../server/agent/context-budget.mjs';
@@ -25,6 +25,7 @@ const tempDir = t => {
   t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   return dir;
 };
+const NONE = 'Critical constraints (verbatim):\n- (none stated in the earlier messages)';
 const localFor = (context, baseUrl = 'http://127.0.0.1:1/v1') => [
   { id: 'local-1', label: 'Compact', modelId: 'compact-model', baseUrl, key: '', context },
 ];
@@ -92,7 +93,7 @@ test('own compaction: old tool output is pruned before summarising and the newes
   assert.ok(seen[0].messages.at(-1).content.includes(SUMMARY_LANGUAGE_RULE), 'the summary request keeps the language rule');
   assert.deepEqual(result.messages.slice(0, 3), [
     { role: 'system', content: 'system prompt' },
-    { role: 'assistant', content: 'Summary of the earlier conversation:\nShort older summary.' },
+    { role: 'assistant', content: `Summary of the earlier conversation:\n${NONE}\n\nShort older summary.` },
     { role: 'user', content: 'newest question' },
   ]);
   assert.equal(result.messages.some(message => message.role === 'tool' && message.content === 'newest tool output'), true);
@@ -236,7 +237,7 @@ test('own compaction: two failed or useless summaries pause the auxiliary call a
     ...base, now: 100_000, stream: async () => { calls += 1; return { content: 'Fresh summary.' }; },
   });
   assert.equal(recovered.fallback, false);
-  assert.equal(recovered.summary, 'Fresh summary.');
+  assert.equal(recovered.summary, `${NONE}\n\nFresh summary.`);
   assert.equal(calls, 3);
   assert.equal(state.failures, 0);
   assert.equal(state.pauseUntil, 0);
@@ -300,7 +301,7 @@ test('own compaction: a second compact while a summary is in flight uses the det
   release();
   const done = await first;
   assert.equal(done.summarized, true);
-  assert.equal(done.summary, 'Fresh summary.');
+  assert.equal(done.summary, `${NONE}\n\nFresh summary.`);
   assert.equal(state.inFlight, false);
   assert.equal(state.failures, 0);
 });
@@ -438,7 +439,7 @@ test('own runtime "/compact" reports measured before/after figures and reuses th
   const sentText = JSON.stringify(sent);
   assert.equal(sentText.includes(oldQuestion), false, 'the next turn does not resend the summarized older message');
   assert.equal(sentText.includes(oldAnswer), false);
-  assert.ok(sent.some(message => message.role === 'assistant' && message.content === 'Summary of the earlier conversation:\nShort older summary.'));
+  assert.ok(sent.some(message => message.role === 'assistant' && message.content === `Summary of the earlier conversation:\n${NONE}\n\nShort older summary.`));
   assert.ok(sent.some(message => message.role === 'user' && message.content === latestQuestion));
   assert.ok(sent.some(message => message.role === 'user' && message.content === 'follow-up question'));
   assert.ok(nextFrames.some(frame => frame.type === 'done'));
@@ -491,7 +492,7 @@ test('own runtime: automatic compaction runs between tool rounds when measured p
   const finalRequest = streamCalls.filter(call => !call.summaryRequest).at(-1).messages;
   const serialized = JSON.stringify(finalRequest);
   assert.equal(serialized.includes('OLD-HISTORY'), false, 'older history is replaced before the next model request');
-  assert.ok(finalRequest.some(message => message.role === 'assistant' && message.content === 'Summary of the earlier conversation:\nAuto summary.'));
+  assert.ok(finalRequest.some(message => message.role === 'assistant' && message.content === `Summary of the earlier conversation:\n${NONE}\n\nAuto summary.`));
   assertPairsIntact(finalRequest);
   const note = frames.find(frame => frame.type === 'delta' && frame.noteReason === 'compacted');
   assert.ok(note, 'the chat is told the older messages were summarized');
@@ -522,4 +523,72 @@ test('agent bridge: /compact delegates to the own runtime', async t => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].chatId, 'own-chat');
   assert.deepEqual(frames.map(frame => frame.type), ['delta']);
+});
+
+test('own compaction: critical constraints stay verbatim in the model summary and in the fallback', async () => {
+  const constraints = [
+    'Never change the public API names.',
+    'You must keep the value $ERROR_TOKEN exactly.',
+    'No cambies el formato de salida.',
+    'Ne jamais supprimer les tests existants.',
+    'Ändere nicht die Lizenzdatei.',
+    'Non cambiare il nome del file.',
+    'Nunca borres la carpeta dist.',
+    'Никогда не удаляй файлы миграций.',
+  ];
+  const oldUser = { role: 'user', content: `Refactor the parser carefully.\n${constraints.join('\n')}\nNever change the public API names.` };
+  const messages = [
+    { role: 'system', content: 'system prompt' },
+    oldUser,
+    { role: 'assistant', content: 'I will refactor the parser.' },
+    { role: 'user', content: 'Continue with the parser now.' },
+  ];
+  assert.deepEqual(criticalConstraints([oldUser]), constraints, 'each critical sentence is kept once and verbatim');
+  const target = { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 };
+  const seen = [];
+  const model = await compactOwnMessages({
+    messages, target, window: 32768,
+    stream: async input => { seen.push(input); return { content: 'The parser refactor continues.' }; },
+    count: async () => 100,
+  });
+  assert.equal(model.summarized, true);
+  assert.equal(model.fallback, false);
+  assert.match(seen[0].messages[0].content, /Critical constraints \(verbatim\)/);
+  for (const constraint of constraints) assert.ok(model.summary.includes(constraint), `model summary keeps: ${constraint}`);
+  assert.equal(model.summary.split('Never change the public API names.').length - 1, 1, 'duplicates are stored once');
+  assert.ok(model.summary.includes('Critical constraints (verbatim):'));
+  assert.ok(model.summary.includes('The parser refactor continues.'));
+  assert.ok(model.summary.length < 6000);
+  assert.ok(model.messages[1].content.startsWith('Summary of the earlier conversation:\nCritical constraints (verbatim):'));
+
+  const fallback = await compactOwnMessages({
+    messages, target, window: 32768, stream: async () => { throw new Error('summary service down'); },
+    count: async () => 100,
+  });
+  assert.equal(fallback.summarized, true);
+  assert.equal(fallback.fallback, true);
+  assert.match(fallback.summary, /automatic fallback/i);
+  for (const constraint of constraints) assert.ok(fallback.summary.includes(constraint), `fallback keeps: ${constraint}`);
+  assert.ok(fallback.summary.length < 6000);
+  assert.equal(deterministicSummary(messages.slice(1, 3)).includes(criticalConstraintBlock(messages.slice(1, 3))), true);
+});
+
+test('own compaction: the constraints block is bounded and leaves room for the recap under 6000 characters', async () => {
+  const lines = Array.from({ length: 400 }, (_, i) => `Never remove release file ${i} from the archive.`);
+  const messages = [
+    { role: 'system', content: 'system' },
+    { role: 'user', content: `Release rules:\n${lines.join('\n')}` },
+    { role: 'assistant', content: 'Understood.' },
+    { role: 'user', content: 'Start the release.' },
+  ];
+  const result = await compactOwnMessages({
+    messages, target: { kind: 'local', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', contextMax: 32768 },
+    window: 32768, stream: null, count: async () => 100,
+  });
+  assert.equal(result.fallback, true);
+  assert.ok(result.summary.includes('Critical constraints (verbatim):'));
+  assert.ok(result.summary.includes('Never remove release file 0 from the archive.'));
+  assert.ok(result.summary.length <= 6000, `summary stays under the limit: ${result.summary.length}`);
+  assert.ok(result.summary.includes('automatic fallback'));
+  assert.equal(criticalConstraints(messages).join('\n').length <= 3000, true, 'constraints stop at 3000 characters');
 });

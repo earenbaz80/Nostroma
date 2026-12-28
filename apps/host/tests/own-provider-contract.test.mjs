@@ -8,11 +8,17 @@ import { buildOwnRequest, readsPictures, thinkingKwargs } from '../server/agent/
 
 const local = { kind: 'local', provider: 'nostroma-local', modelId: 'local-m', baseUrl: 'http://127.0.0.1:1/v1', vision: true, supportsMedium: true };
 const api = { kind: 'api', provider: 'openai-chat', protocol: 'openai-chat', modelId: 'api-m', baseUrl: 'https://api.example/v1', vision: true };
+const anthropic = { kind: 'api', provider: 'anthropic', protocol: 'anthropic', modelId: 'claude-m', baseUrl: 'https://api.anthropic.com', vision: true };
 
 test('provider contract: adapter identity and capabilities are frozen and stable', () => {
-  assert.deepEqual(Object.keys(OWN_PROVIDERS).sort(), ['nostroma-local', 'openai-chat', 'unknown']);
+  assert.deepEqual(Object.keys(OWN_PROVIDERS).sort(), ['anthropic', 'nostroma-local', 'openai-chat', 'unknown']);
   assert.equal(providerFor(local).id, 'nostroma-local');
   assert.equal(providerFor(api).id, 'openai-chat');
+  assert.equal(providerFor(anthropic).id, 'anthropic');
+  assert.equal(providerFor({ kind: 'api', protocol: 'anthropic' }).id, 'anthropic');
+  assert.equal(providerFor(anthropic).local, false);
+  assert.equal(providerFor(anthropic).remote, true);
+  assert.equal(Object.isFrozen(OWN_PROVIDERS.anthropic), true);
   assert.equal(providerFor({ modelId: 'm' }).id, 'unknown');
   assert.equal(providerFor({ kind: 'local', provider: 'openai-chat' }).id, 'openai-chat', 'an explicit provider wins');
   assert.equal(Object.isFrozen(OWN_PROVIDERS), true);
@@ -29,6 +35,12 @@ test('provider contract: adapter identity and capabilities are frozen and stable
   assert.equal(providerContract(api).local, false);
   assert.equal(providerContract(api).remote, true);
   assert.equal(providerContract(api).capabilities.thinkingKwargs, false);
+  assert.deepEqual(providerContract(anthropic).capabilities, {
+    pictureInput: true, thinkingKwargs: false, toolArgumentRepair: false, outputClamping: false,
+    promptTokens: false, smallSteps: false, tokenCounting: false,
+  });
+  assert.equal(providerContract({ ...anthropic, vision: false }).capabilities.pictureInput, false);
+  assert.equal(readsPictures({ ...anthropic, reads: false }), false);
   assert.equal(providerFor(null).id, 'unknown');
 });
 

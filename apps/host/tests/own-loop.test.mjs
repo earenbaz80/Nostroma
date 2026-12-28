@@ -63,11 +63,13 @@ test('own model: routes list local models and openai-chat connections; other pro
   const connections = [
     { id: 'conn-chat', name: 'Provider', protocol: 'openai-chat', baseUrl: 'https://api.example/v1', apiKey: 'secret-key', models: [{ id: 'gpt-x', name: 'GPT X', contextMax: 64000 }] },
     { id: 'conn-anth', name: 'Anthropic', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey: 'k', models: [{ id: 'claude', name: 'Claude' }] },
+    { id: 'conn-resp', name: 'Responses', protocol: 'openai-responses', baseUrl: 'https://api.example/v1', apiKey: 'k', models: [{ id: 'resp', name: 'Resp' }] },
   ];
   const routes = listOwnRoutes({ localInstances: local, connections });
-  assert.deepEqual(routes.map(r => r.route).sort(), ['own-api-conn-chat', 'own-local']);
+  assert.deepEqual(routes.map(r => r.route).sort(), ['own-api-conn-anth', 'own-api-conn-chat', 'own-local']);
   assert.equal(routes.find(r => r.kind === 'local').contextWindow, 8192);
-  assert.equal(routes.find(r => r.kind === 'api').contextWindow, 64000);
+  assert.equal(routes.find(r => r.kind === 'api' && r.connectionId === 'conn-chat').contextWindow, 64000);
+  assert.equal(routes.find(r => r.connectionId === 'conn-anth').protocol, 'anthropic');
 
   const localTarget = resolveOwnRoute({ instanceId: 'loc-1' }, { localInstances: local, connections });
   assert.equal(localTarget.modelId, 'llama');
@@ -80,9 +82,12 @@ test('own model: routes list local models and openai-chat connections; other pro
   assert.equal(apiTarget.contextMax, 64000);
   assert.equal(apiTarget.apiKey, 'secret-key');
 
+  const anthropicTarget = resolveOwnRoute({ connectionId: 'conn-anth', modelId: 'claude' }, { localInstances: local, connections });
+  assert.equal(anthropicTarget.protocol, 'anthropic');
+  assert.equal(anthropicTarget.provider, 'anthropic');
   assert.throws(
-    () => resolveOwnRoute({ connectionId: 'conn-anth', modelId: 'claude' }, { localInstances: local, connections }),
-    err => err.code === 'own-route-unsupported' && /OpenAI-compatible/.test(err.message),
+    () => resolveOwnRoute({ connectionId: 'conn-resp', modelId: 'resp' }, { localInstances: local, connections }),
+    err => err.code === 'own-route-unsupported' && /Anthropic Messages/.test(err.message),
   );
   assert.throws(() => resolveOwnRoute({ instanceId: 'gone' }, { localInstances: local, connections }), err => err.code === 'model-unavailable');
   assert.throws(() => resolveOwnRoute(null, { localInstances: [], connections }), err => err.code === 'model-unavailable');

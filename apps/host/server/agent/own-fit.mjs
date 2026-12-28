@@ -12,6 +12,7 @@ import { COUNT_ABOVE_CHARS, countTokens, decideFit } from './context-fit.mjs';
 import { withSummaryLanguage } from './context-budget.mjs';
 import { compactionHeadroom, localOutputBudget } from './profile.mjs';
 import { providerFor } from './own-providers.mjs';
+import { composeSummaryWithConstraints } from './own-compaction.mjs';
 
 /**
  * Turn one model usage report into the measured pressure of the request it just finished.
@@ -116,12 +117,12 @@ export async function summarizeOwnHistory({ target, history = [], stream, signal
   const messages = withSummaryLanguage([
     {
       role: 'system',
-      content: 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Write it in the language the person used.',
+      content: 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Always keep every critical constraint, prohibition, required value and exact name from the person verbatim, under the heading "Critical constraints (verbatim):". Write it in the language the person used.',
     },
     { role: 'user', content: `Summarize this earlier conversation:\n\n${transcript}` },
   ]);
   const streamed = await stream({ target, messages, signal, thinking: 'Off' });
   const summary = typeof streamed?.content === 'string' ? streamed.content.trim() : '';
   if (!summary) return null;
-  return summary.length > maxChars ? `${summary.slice(0, maxChars - 1)}…` : summary;
+  return composeSummaryWithConstraints(summary, history, { limit: maxChars });
 }

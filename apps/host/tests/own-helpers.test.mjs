@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
-import { createHelperTools, helperRoutes, helperLimit } from '../server/agent/own-helpers.mjs';
+import { createHelperTools, createOwnHelpers, helperRoutes, helperLimit } from '../server/agent/own-helpers.mjs';
 import { modelProblem, resolveModel } from '../server/agent/model-routes.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 
@@ -273,4 +273,171 @@ test('own helpers: changing Manual to Bypass settles the helper approval and run
   await running;
   assert.equal(readFileSync(file, 'utf8').trim(), 'one');
   assert.equal(r.runtime.pendingFor('mid').length, 0);
+});
+
+function directHelperRig({ target, stream, registry, checkpoint = null, traces = null, sessionId = 'sess-helper-traces' }) {
+  const sleeps = [];
+  const frames = [];
+  const turn = { mode: 'bypass', controller: new AbortController(), stopping: false };
+  const helpers = createOwnHelpers({
+    chatId: 'helper-direct', turn, parentTarget: target, routeOptions: () => ({}), registry, stream,
+    emit: frame => frames.push(frame), askApproval: async () => 'rejected', gateFor: () => ({ action: 'allow' }),
+    hooks: null, checkpoint, allowWeb: () => {}, onEdit: null, canAskNow: () => true,
+    redactText: value => String(value ?? ''), redactCard: card => card, systemPrompt: 'Helper system.',
+    toolContext: { workspace: tmpdir() }, now: Date.now, log: () => {},
+    traces, sessionId, requestId: 'req-helper', prices: null,
+    sleep: async ms => { sleeps.push(ms); }, summaryTimeoutMs: 500,
+  });
+  return { helpers, sleeps, frames, turn };
+}
+
+test('own helpers: retries, LoopGuard repetition steering and model/tool/turn traces are recorded', async t => {
+  const target = { kind: 'local', provider: 'nostroma-local', modelId: 'helper-model', baseUrl: 'http://127.0.0.1:1/v1', contextMax: 32768 };
+  const executed = [];
+  const events = [];
+  let streamCalls = 0;
+  const stream = async () => {
+    streamCalls += 1;
+    if (streamCalls === 1) { const error = new Error('busy'); error.status = 503; throw error; }
+    if (streamCalls === 2 || streamCalls === 3) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: `r${streamCalls}`, name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+        usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+      };
+    }
+    return {
+      content: 'Finished reading.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [],
+      usage: { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 },
+    };
+  };
+  const registry = {
+    openAiSchemas: () => [{ type: 'function', function: { name: 'read', description: 'Read a file.', parameters: { type: 'object', properties: { file_path: { type: 'string' } } } } }],
+    prepare: (name, argsText) => {
+      if (name !== 'read') return { ok: false, code: 'unknown_tool', message: 'unknown tool' };
+      try { return { ok: true, args: JSON.parse(argsText), key: 'read:a.txt' }; }
+      catch { return { ok: false, code: 'invalid_arguments', message: 'bad arguments' }; }
+    },
+    runTool: async (name, argsText) => {
+      executed.push({ name, args: JSON.parse(argsText) });
+      return JSON.stringify({ ok: true, output: 'file body', exitCode: 0 });
+    },
+  };
+  const traces = { record: (sid, event) => events.push({ sid, ...event }) };
+  const { helpers, sleeps } = directHelperRig({ target, stream, registry, traces });
+  t.after(() => { helpers.dispose(); helpers.stopAll(); });
+  const started = await helpers.spawn({ description: 'Reader', prompt: 'Read a.txt.' });
+  assert.match(started, /^started subagent /);
+  assert.equal(await waitFor(() => helpers.activeCount() === 0), true, 'the helper finished');
+  assert.equal(executed.length, 1, 'the repeated read is steered and never runs twice');
+  assert.equal(sleeps.length, 1, 'one retry delay was used');
+  assert.match(helpers.takeReports(), /Finished reading\./);
+
+  for (const event of events) {
+    assert.equal(event.sid, 'sess-helper-traces');
+    assert.equal(event.helper, true);
+    assert.equal(event.helperId.length > 0, true);
+    assert.equal(event.agentName, 'Reader');
+    assert.equal(event.chatId, 'helper-direct');
+    assert.equal(event.requestId, 'req-helper');
+  }
+  const retry = events.find(event => event.kind === 'retry');
+  assert.ok(retry, 'a retry trace is recorded');
+  assert.equal(retry.attempt, 1);
+  assert.ok(retry.delayMs > 0);
+  assert.equal(retry.status, 503);
+  const models = events.filter(event => event.kind === 'model');
+  assert.equal(models.length, 3);
+  assert.equal(models[0].retries, 1);
+  assert.equal(models[0].tokensIn, 10);
+  assert.equal(models[0].tokensOut, 2);
+  assert.equal(models[0].costUsd, 0, 'a local helper model is free');
+  assert.equal(models[0].ok, true);
+  assert.equal(models.every(event => Number.isFinite(event.latencyMs)), true);
+  const tools = events.filter(event => event.kind === 'tool');
+  assert.equal(tools.length, 2);
+  assert.equal(tools[0].state, 'done');
+  assert.equal(tools[0].exitCode, 0);
+  assert.equal(tools[1].state, 'denied');
+  assert.equal(tools[1].name, 'read');
+  const turn = events.find(event => event.kind === 'turn');
+  assert.equal(turn.status, 'completed');
+  assert.equal(turn.tokensIn, 32);
+  assert.equal(turn.tokensOut, 7);
+  assert.equal(turn.retries, 1);
+  assert.equal(turn.costUsd, 0);
+  assert.equal(Number.isFinite(turn.durationMs), true);
+});
+
+test('own helpers: old tool outputs are pruned for room and a failed restore point denies the edit', async t => {
+  const target = { kind: 'api', provider: 'openai-chat', protocol: 'openai-chat', modelId: 'helper-compact', baseUrl: 'http://127.0.0.1:1/v1', contextMax: 4000 };
+  const executed = [];
+  const events = [];
+  const mainRequests = [];
+  let mainCalls = 0;
+  let checkpointCalls = 0;
+  const stream = async ({ messages }) => {
+    mainCalls += 1;
+    mainRequests.push([...messages]);
+    if (mainCalls === 1) {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'big1', name: 'read', arguments: JSON.stringify({ file_path: 'big.txt' }) }],
+        usage: { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105 } };
+    }
+    if (mainCalls === 2) {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'big2', name: 'read', arguments: JSON.stringify({ file_path: 'big2.txt' }) }],
+        usage: { prompt_tokens: 6000, completion_tokens: 5, total_tokens: 6005 } };
+    }
+    if (mainCalls === 3) {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'write1', name: 'write', arguments: JSON.stringify({ file_path: 'x.txt', content: 'new' }) }],
+        usage: { prompt_tokens: 6000, completion_tokens: 5, total_tokens: 6005 } };
+    }
+    return { content: 'Stopped after the blocked write.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [],
+      usage: { prompt_tokens: 100, completion_tokens: 4, total_tokens: 104 } };
+  };
+  const registry = {
+    openAiSchemas: () => [
+      { type: 'function', function: { name: 'read', parameters: { type: 'object' } } },
+      { type: 'function', function: { name: 'write', parameters: { type: 'object' } } },
+    ],
+    prepare: (name, argsText) => { const args = JSON.parse(argsText); return { ok: true, args, key: `${name}:${args.file_path ?? ''}` }; },
+    runTool: async (name, argsText) => {
+      const args = JSON.parse(argsText);
+      executed.push({ name, args });
+      return JSON.stringify({ ok: true, output: `${'x'.repeat(40000)}:${args.file_path}`, exitCode: 0 });
+    },
+  };
+  const traces = { record: (sid, event) => events.push({ sid, ...event }) };
+  const checkpoint = ({ name }) => {
+    if (name === 'write' || name === 'edit') { checkpointCalls += 1; return { ok: false, reason: 'disk full' }; }
+    return { ok: true, id: 'cp-none' };
+  };
+  const { helpers } = directHelperRig({ target, stream, registry, checkpoint, traces, sessionId: 'sess-helper-compact' });
+  t.after(() => { helpers.dispose(); helpers.stopAll(); });
+  const started = await helpers.spawn({ description: 'Editor', prompt: 'Never change the public API. Read big.txt.' });
+  assert.match(started, /^started subagent /);
+  assert.equal(await waitFor(() => helpers.activeCount() === 0), true, 'the helper finished');
+  assert.equal(mainCalls, 4);
+  assert.equal(executed.length, 2, 'only the two reads ran; the write was blocked before execution');
+  assert.deepEqual(executed.map(call => call.args.file_path), ['big.txt', 'big2.txt']);
+  assert.equal(checkpointCalls, 1, 'the write asked for a restore point');
+  const round3 = mainRequests[2];
+  const pruned = round3.find(message => message.role === 'tool' && message.tool_call_id === 'big1');
+  assert.match(pruned.content, /^\[older read output removed:/, 'the oldest tool output is pruned for room');
+  assert.ok(pruned.content.length < 1000);
+  const kept = round3.find(message => message.role === 'tool' && message.tool_call_id === 'big2');
+  assert.ok(kept.content.length > 40000, 'the newest tool pair stays whole');
+  const round4 = mainRequests[3];
+  const writeResult = round4.find(message => message.role === 'tool' && message.tool_call_id === 'write1');
+  assert.ok(writeResult, 'the blocked write result is sent back to the model');
+  assert.match(writeResult.content, /checkpoint_failed/);
+  assert.match(writeResult.content, /disk full/);
+  const serialized = JSON.stringify(round4);
+  assert.equal(serialized.includes('Never change the public API.'), true, 'the critical constraint stays verbatim in the helper history');
+  const deniedTool = events.find(event => event.kind === 'tool' && event.state === 'denied');
+  assert.ok(deniedTool);
+  assert.equal(deniedTool.name, 'write');
+  assert.equal(events.some(event => event.kind === 'turn' && event.status === 'completed'), true);
 });

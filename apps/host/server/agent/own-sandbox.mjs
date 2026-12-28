@@ -48,7 +48,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -476,7 +476,17 @@ function toLinuxPath(value, platform) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
 }
 
-function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null) {
+const RESERVED_SANDBOX_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'TERM', 'NODE_OPTIONS', 'NODE_PATH', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'BASH_ENV', 'ENV', 'PROMPT_COMMAND']);
+const safeExtraEnv = extraEnv => Object.fromEntries(
+  Object.entries(extraEnv && typeof extraEnv === 'object' ? extraEnv : {})
+    .filter(([key, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)
+      && !RESERVED_SANDBOX_ENV.has(key.toUpperCase())
+      && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+      && !/[\0\r\n]/.test(String(value)))
+    .map(([key, value]) => [key, String(value)]),
+);
+
+function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, extraEnv = {}) {
   const env = {
     PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}${maven?.ok ? toolchainBin(maven.home, '/toolchain/maven') : ''}${gradle?.ok ? toolchainBin(gradle.home, '/toolchain/gradle') : ''}${uv?.ok ? `${uv.bin}:` : ''}${poetry?.ok ? `${poetry.bin}:` : ''}${pipenv?.ok ? `${pipenv.bin}:` : ''}${venv?.linux ? '/tmp/.venv/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
     HOME: '/tmp',
@@ -527,8 +537,9 @@ function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv =
     env.GOTOOLCHAIN = 'local';
     env.CGO_ENABLED = '0';
   }
+  const merged = { ...env, ...safeExtraEnv(extraEnv) };
   const args = [];
-  for (const [name, value] of Object.entries(env)) args.push('--setenv', name, value);
+  for (const [name, value] of Object.entries(merged)) args.push('--setenv', name, value);
   return args;
 }
 
@@ -542,7 +553,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null, extraEnv = {} }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -587,7 +598,7 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, 
   if (maven?.ok && maven.javaConf) args.push('--ro-bind-try', maven.javaConf, maven.javaConf);
   if (gradle?.ok && gradle.javaConf) args.push('--ro-bind-try', gradle.javaConf, gradle.javaConf);
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
-  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle, uv, poetry, pipenv, venv), ...inner);
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle, uv, poetry, pipenv, venv, extraEnv), ...inner);
   return args;
 }
 
@@ -595,7 +606,7 @@ function realNodePath() {
   try { return realpathSync(process.execPath); } catch { return process.execPath; }
 }
 
-function copyMirror(workspace, mirror, { includeNodeModules = false } = {}) {
+function copyMirror(workspace, mirror, { includeNodeModules = false, extraFiles = [] } = {}) {
   const root = resolve(workspace);
   cpSync(root, mirror, {
     recursive: true,
@@ -616,6 +627,16 @@ function copyMirror(workspace, mirror, { includeNodeModules = false } = {}) {
       return true;
     },
   });
+  // Explicit read-only helper files (hook scripts staged by the caller) are copied into a fixed
+  // folder of the disposable mirror and disappear with it; host files and secrets stay outside.
+  const staged = (Array.isArray(extraFiles) ? extraFiles : [])
+    .filter(file => file && typeof file.source === 'string' && typeof file.name === 'string' && file.name)
+    .map((file, index) => ({ source: file.source, name: `${index}-${file.name.replace(/[\\/\0]/g, '_')}` }));
+  if (staged.length) {
+    const extraDir = join(mirror, '.nostroma-hooks');
+    mkdirSync(extraDir, { recursive: true });
+    for (const file of staged) copyFileSync(file.source, join(extraDir, file.name));
+  }
 }
 
 function linkNodeModules(workspace, mirror) {
@@ -809,7 +830,7 @@ function kernelToolchainsFor(command, { packageScript = false } = {}) {
   };
 }
 
-function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null, readOnly = false, packageScript = false } = {}) {
+function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null, readOnly = false, packageScript = false, extraFiles = [], extraEnv = {}, innerTimeoutMs = 0 } = {}) {
   const backend = kernelSandboxBackend(platform);
   if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
   let kernelCommand = command;
@@ -823,7 +844,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     dir = mkdtempSync(join(tmpdir(), 'nostroma-kernel-sandbox-'));
     const mirror = join(dir, 'workspace');
     mkdirSync(mirror, { recursive: true });
-    copyMirror(workspace, mirror);
+    copyMirror(workspace, mirror, { extraFiles });
     const nodeModulesPath = join(resolve(workspace), 'node_modules');
     const nodeModules = existsSync(nodeModulesPath) ? nodeModulesPath : null;
     let gitDir = null;
@@ -852,7 +873,12 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
       : ['/bin/bash', '-lc', kernelShellCommand(kernelCommand, maven, gradle, uv, venv, pipenv)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, gitDir, inner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform) });
+    // A caller with its own timeout (hooks) wraps the inner command so timeout(1) kills the
+    // whole process group inside the namespace: the hook and every child it started.
+    const guardedInner = Number.isFinite(innerTimeoutMs) && innerTimeoutMs > 0
+      ? ['/usr/bin/timeout', '--signal=TERM', '--kill-after=2s', `${Math.max(0.1, innerTimeoutMs / 1000)}s`, ...inner]
+      : inner;
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, gitDir, inner: guardedInner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform), extraEnv });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };
@@ -882,7 +908,7 @@ function nativeWindowsRequested(platform, windowsBackend) {
  * selected explicitly). Same disposable mirror and policy as the kernel sandbox, with a staged
  * read-only Node/Python toolchain and a Job Object for the tree.
  */
-function prepareNativeWindowsSandbox(root, { command, env = process.env, platform = 'win32', readOnly = false, packageScript = false, timeoutMs = 0 }) {
+function prepareNativeWindowsSandbox(root, { command, env = process.env, platform = 'win32', readOnly = false, packageScript = false, timeoutMs = 0, extraFiles = [], extraEnv = {} }) {
   const backend = windowsAppContainerBackend(platform);
   if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
   let dir;
@@ -894,8 +920,8 @@ function prepareNativeWindowsSandbox(root, { command, env = process.env, platfor
     // node_modules breaks Node's realpathSync. Copy it into the disposable mirror for Node and
     // package-script runs instead; secrets and .git are still filtered out.
     const includeNodeModules = !readOnly && (isNodeCommand(command) || isCanonicalCheckCommand(command) || packageScript);
-    copyMirror(root, mirror, { includeNodeModules });
-    const prepared = prepareWindowsAppContainer({ dir, mirror, workspace: root, command, env, readOnly, timeoutMs });
+    copyMirror(root, mirror, { includeNodeModules, extraFiles });
+    const prepared = prepareWindowsAppContainer({ dir, mirror, workspace: root, command, env, readOnly, timeoutMs, extraEnv: safeExtraEnv(extraEnv) });
     if (!prepared.ok) {
       try { prepared.undo?.(); } catch { /* none */ }
       removeSandboxDir(dir);
@@ -918,15 +944,15 @@ function prepareNativeWindowsSandbox(root, { command, env = process.env, platfor
   }
 }
 
-function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform, windowsBackend = null, timeoutMs = 0 } = {}) {
+function preparePythonSandbox(workspace, command, { env = process.env, platform = process.platform, windowsBackend = null, timeoutMs = 0, extraFiles = [], extraEnv = {}, innerTimeoutMs = 0 } = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { ok: false, error: 'no_workspace' };
   const invocation = pythonInvocation(command);
   if (!invocation) return { ok: false, error: SANDBOX_UNSUPPORTED };
   if (nativeWindowsRequested(platform, windowsBackend)) {
-    return prepareNativeWindowsSandbox(root, { command, env, platform, timeoutMs });
+    return prepareNativeWindowsSandbox(root, { command, env, platform, timeoutMs, extraFiles, extraEnv });
   }
-  return prepareKernelSandbox(root, { command, env, platform, kind: 'python', invocation });
+  return prepareKernelSandbox(root, { command, env, platform, kind: 'python', invocation, extraFiles, extraEnv, innerTimeoutMs });
 }
 
 /**
@@ -964,7 +990,7 @@ function resolveNodePackageScript(root, raw) {
 }
 
 /** Node's own permission sandbox: a disposable mirror with network, children and outside paths denied. */
-function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPermission = nodePermissionGatesNetwork() } = {}) {
+function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPermission = nodePermissionGatesNetwork(), extraFiles = [], extraEnv = {} } = {}) {
   // Node before v25 has no network permission under --permission. Do not run any direct Node
   // command (or canonical Node package check) with an open network, so fail closed unless the
   // kernel sandbox is used.
@@ -1003,7 +1029,7 @@ function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPer
     dir = mkdtempSync(join(tmpdir(), 'nostroma-sandbox-'));
     const mirror = join(dir, 'workspace');
     mkdirSync(mirror, { recursive: true });
-    copyMirror(root, mirror);
+    copyMirror(root, mirror, { extraFiles });
     const nodeModules = linkNodeModules(root, mirror);
     const temp = join(dir, 'tmp');
     mkdirSync(temp, { recursive: true });
@@ -1018,6 +1044,7 @@ function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPer
     const pathValue = `${shimDir}${delimiter}${safeEnv.PATH ?? safeEnv.Path ?? ''}`;
     const cleanEnv = {
       ...safeEnv,
+      ...safeExtraEnv(extraEnv),
       PATH: pathValue,
       Path: pathValue,
       TMP: temp, TEMP: temp, TMPDIR: temp,
@@ -1036,39 +1063,39 @@ function prepareNodePermissionSandbox(root, raw, { env = process.env, networkPer
  * Prepare a disposable mirror and the command to run inside it.
  * @returns {{ok:true, dir:string, mirror:string, cwd:string, env:NodeJS.ProcessEnv, cleanup:()=>boolean, launch:{file:string,args:string[]}}} | {ok:false, error:string}
  */
-export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false, networkPermission = nodePermissionGatesNetwork(), windowsBackend = null, timeoutMs = 0 } = {}) {
+export function prepareSandbox(workspace, { command, env = process.env, platform = process.platform, packageScript = false, networkPermission = nodePermissionGatesNetwork(), windowsBackend = null, timeoutMs = 0, extraFiles = [], extraEnv = {}, innerTimeoutMs = 0 } = {}) {
   const root = String(workspace ?? '').trim();
   if (!root) return { ok: false, error: 'no_workspace' };
   const raw = String(command ?? '').trim();
   if (!raw) return { ok: false, error: SANDBOX_UNSUPPORTED };
   if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
   const nativeWin = nativeWindowsRequested(platform, windowsBackend);
-  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform, windowsBackend, timeoutMs });
+  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform, windowsBackend, timeoutMs, extraFiles, extraEnv, innerTimeoutMs });
   if (isNodeCommand(raw)) {
-    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, timeoutMs });
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, timeoutMs, extraFiles, extraEnv });
     if (kernelNodeAvailable(platform) && kernelSandboxBackend(platform).ok) {
-      return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell' });
+      return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', extraFiles, extraEnv, innerTimeoutMs });
     }
-    return prepareNodePermissionSandbox(root, raw, { env, networkPermission });
+    return prepareNodePermissionSandbox(root, raw, { env, networkPermission, extraFiles, extraEnv });
   }
   if (isCanonicalCheckCommand(raw)) {
-    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript, timeoutMs });
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript, timeoutMs, extraFiles, extraEnv });
     if (kernelSandboxBackend(platform).ok) {
-      return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript });
+      return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript, extraFiles, extraEnv, innerTimeoutMs });
     }
     // Native Windows without AppContainer and macOS have no bubblewrap. A canonical package check whose script is a
     // direct Node program still runs under the Node permission mirror instead of refusing.
     const script = packageScript ? null : resolveNodePackageScript(root, raw);
-    if (script) return prepareNodePermissionSandbox(root, script, { env, networkPermission });
+    if (script) return prepareNodePermissionSandbox(root, script, { env, networkPermission, extraFiles, extraEnv });
     return { ok: false, error: SANDBOX_UNSUPPORTED };
   }
   if (isReadOnlyShell(raw)) {
-    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, readOnly: true, timeoutMs });
-    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true });
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, readOnly: true, timeoutMs, extraFiles, extraEnv });
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true, extraFiles, extraEnv, innerTimeoutMs });
   }
   if (packageScript) {
-    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript: true, timeoutMs });
-    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true });
+    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript: true, timeoutMs, extraFiles, extraEnv });
+    return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true, extraFiles, extraEnv, innerTimeoutMs });
   }
   return { ok: false, error: SANDBOX_UNSUPPORTED };
 }

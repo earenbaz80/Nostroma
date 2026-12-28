@@ -1,13 +1,13 @@
 /**
- * The small streaming OpenAI Chat Completions client for Nostroma's own agent loop.
- *
- * Phase 1 routes are ready local instances and saved `openai-chat` API connections. Other API
- * protocols return a plain `own-route-unsupported` error until their adapter exists. Keys never
- * go to disk or logs.
+ * The streaming client for Nostroma's own agent loop: local Nostroma instances and saved
+ * `openai-chat` connections speak OpenAI Chat Completions, and saved `anthropic` connections
+ * speak Anthropic Messages through the adapter in own-anthropic.mjs. Other API protocols return
+ * a plain `own-route-unsupported` error until their adapter exists. Keys never go to disk or logs.
  */
 
 import { localEfforts } from './profile.mjs';
 import { buildOwnRequest } from './own-request.mjs';
+import { buildAnthropicRequest, readAnthropicStream } from './own-anthropic.mjs';
 import { providerFor } from './own-providers.mjs';
 import {
   LOCAL_MARKUP_LIMIT, LocalMarkupFilter, RunawayGuard, ThinkTagFilter, clampOutputTokens,
@@ -24,6 +24,7 @@ export class OwnModelError extends Error {
 }
 
 const ASSUMED_API_CONTEXT = 128_000;
+const SUPPORTED_API_PROTOCOLS = new Set(['openai-chat', 'anthropic']);
 const slug = value => String(value ?? '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
 
 /** The routes the own runtime can offer now, in the same shape as the bridge's status routes. */
@@ -39,11 +40,11 @@ export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
     });
   });
   connections.forEach(conn => {
-    if (conn?.protocol !== 'openai-chat') return;
+    if (!SUPPORTED_API_PROTOCOLS.has(conn?.protocol)) return;
     for (const model of conn.models ?? []) {
       routes.push({
         route: `own-api-${slug(conn.id).slice(0, 12)}`,
-        kind: 'api', provider: 'openai-chat', protocol: 'openai-chat', connectionId: conn.id, connectionName: conn.name,
+        kind: 'api', provider: conn.protocol, protocol: conn.protocol, connectionId: conn.id, connectionName: conn.name,
         modelId: model.id, name: model.name || model.id,
         contextWindow: model.contextMax ?? ASSUMED_API_CONTEXT,
         input: model.vision !== false && model.reads !== false ? ['text', 'image'] : ['text'],
@@ -59,9 +60,9 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
     const conn = connections.find(c => c.id === choice.connectionId);
     const model = conn?.models?.find(m => m.id === choice.modelId);
     if (!conn || !model) throw new OwnModelError('This API model is no longer available. Choose another model in the chat picker.', 'model-unavailable');
-    if (conn.protocol !== 'openai-chat') throw new OwnModelError('This model connection is not OpenAI-compatible, so the own coding agent cannot use it yet. Pick an OpenAI-compatible model, or switch back to the Harness.', 'own-route-unsupported');
+    if (!SUPPORTED_API_PROTOCOLS.has(conn.protocol)) throw new OwnModelError('This model connection uses a protocol the own coding agent does not support yet. Pick an OpenAI Chat Completions or Anthropic Messages model, or switch back to the Harness.', 'own-route-unsupported');
     return {
-      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', protocol: 'openai-chat', provider: 'openai-chat', name: model.name || model.id, modelId: model.id,
+      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', protocol: conn.protocol, provider: conn.protocol, name: model.name || model.id, modelId: model.id,
       baseUrl: conn.baseUrl, apiKey: conn.apiKey || '', contextMax: model.contextMax ?? ASSUMED_API_CONTEXT, connectionId: conn.id,
       vision: model.vision !== false && model.reads !== false, reads: model.reads,
       pricing: model.pricing ?? conn.pricing ?? null,
@@ -95,7 +96,11 @@ function retryAfterMsOf(value) {
  * collected text, reasoning, usage, finish reason and any complete tool calls.
  */
 export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null, promptTokens = null } = {}) {
-  const local = providerFor(target).local;
+  const provider = providerFor(target);
+  if (provider.id === 'anthropic') {
+    return streamAnthropicChat({ target, messages, tools, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens, temperature, stop });
+  }
+  const local = provider.local;
   let effectiveMaxTokens = maxTokens;
   if (local && Number(target.contextMax) > 0) {
     const prompt = Math.max(Number(promptTokens) || 0, estimateRequestTokens(messages, tools));
@@ -332,4 +337,47 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     ...(local ? { markupMarkers: runawayGuard?.markers ?? 0 } : {}),
     ...(runaway ? { runaway } : {}),
   };
+}
+
+/** Stream one Anthropic Messages completion and return the same shape as the OpenAI client. */
+async function streamAnthropicChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, temperature = null, stop = null } = {}) {
+  const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
+  const url = /\/v1$/.test(base) ? `${base}/messages` : `${base}/v1/messages`;
+  const headers = {
+    'content-type': 'application/json',
+    accept: 'text/event-stream',
+    'anthropic-version': '2023-06-01',
+  };
+  if (target.apiKey) headers['x-api-key'] = target.apiKey;
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST', headers, signal,
+      body: JSON.stringify(buildAnthropicRequest({ target, messages, tools, maxTokens, temperature, stop })),
+    });
+  } catch (e) {
+    if (e?.name === 'AbortError' || signal?.aborted) throw e;
+    throw new OwnModelError('The model server could not be reached. Check that the model is loaded and try again.', 'own-model-unreachable', e?.message ?? String(e));
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const text = await res.text();
+      try { const parsed = JSON.parse(text); detail = parsed?.error?.message ?? parsed?.message ?? text; } catch { detail = text; }
+    } catch { /* body may be empty */ }
+    const message = res.status === 401 || res.status === 403
+      ? 'The model server rejected the API key. Check the connection in Settings, then try again.'
+      : `The model request failed (HTTP ${res.status}).${detail ? ` ${String(detail).slice(0, 300)}` : ''}`;
+    const error = new OwnModelError(message, 'own-model-http', detail || null);
+    error.status = res.status;
+    const after = retryAfterMsOf(res.headers?.get?.('retry-after'));
+    if (after) error.retryAfterMs = after;
+    throw error;
+  }
+  try {
+    return await readAnthropicStream(res, { onDelta, onReasoning, onUsage, onToolCallDelta });
+  } catch (e) {
+    if (e?.name === 'AbortError' || signal?.aborted) throw e;
+    throw new OwnModelError('The model response stopped unexpectedly. Try again.', 'own-model-stream', e?.message ?? String(e));
+  }
 }

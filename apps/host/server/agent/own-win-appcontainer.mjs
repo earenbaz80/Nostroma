@@ -16,12 +16,11 @@
  * which names child stdio and IPC pipes under the global \\.\pipe\uv namespace. AppContainer only
  * permits named pipes under \\.\pipe\LOCAL, so CreateNamedPipe fails with access denied and libuv
  * retries forever: child_process.spawn with stdio 'pipe' or 'ipc' hangs. libuv fixed this in
- * 1.53.0 (libuv#5181; Node issue #66374, backport PRs #66282 and #68591 are still open as of
- * 2026-12-27). The backend cannot change the pipe namespace from outside Node: it runs
- * `node --test` with `--test-isolation=none` through NODE_OPTIONS so the runner stays in one
- * process, and tests that must start a child use stdio 'ignore' or 'inherit'. Other pipes stay
- * blocked until the staged Node runtime includes libuv 1.53.0; do not grant extra AppContainer
- * privileges to work around it.
+ * 1.53.0 (libuv#5181), so Node runtimes with libuv 1.53.0 or newer use normal pipes and IPC.
+ * For older runtimes only (libuv < 1.53.0), `appContainerNodeOptions()` adds
+ * `--test-isolation=none` through NODE_OPTIONS so `node --test` stays in one process; other
+ * commands ignore it. Tests that must start a child on those older runtimes use stdio 'ignore'
+ * or 'inherit'. Do not grant extra AppContainer privileges to work around the old limit.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -624,10 +623,27 @@ function unmapMirrorDrive(letter) {
 }
 
 /**
+ * NODE_OPTIONS for a Node process inside the AppContainer. libuv 1.53.0 fixed the named-pipe
+ * namespace (\\.\pipe\uv -> \\.\pipe\LOCAL), so newer runtimes need no workaround and keep
+ * normal child_process pipes/IPC. Older runtimes (Node 24/26 with libuv 1.52.x) force the test
+ * runner in-process; an unparsable or missing uv version keeps the conservative workaround.
+ */
+export function appContainerNodeOptions({ versions = process.versions, allowedFlags = process.allowedNodeEnvironmentFlags } = {}) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(versions?.uv ?? ''));
+  const libuvFixed = Boolean(match) && (Number(match[1]) > 1 || (Number(match[1]) === 1 && Number(match[2]) >= 53));
+  if (libuvFixed) return '';
+  try {
+    if (allowedFlags?.has?.('--test-isolation')) return '--test-isolation=none';
+    if (allowedFlags?.has?.('--experimental-test-isolation')) return '--experimental-test-isolation=none';
+  } catch { /* fall through */ }
+  return '';
+}
+
+/**
  * Prepare the launch for one native Windows AppContainer run. The caller already created the
  * mirror and copied the workspace without secrets.
  */
-export function prepareWindowsAppContainer({ dir, mirror, workspace, command, env = process.env, readOnly = false, nodeModules = null, timeoutMs = 0 }) {
+export function prepareWindowsAppContainer({ dir, mirror, command, env = process.env, readOnly = false, nodeModules = null, timeoutMs = 0, extraEnv = {} }) {
   const backend = windowsAppContainerBackend('win32');
   if (!backend.ok) return { ok: false, error: 'sandbox_unsupported', reason: backend.reason };
   let undo = () => true;
@@ -682,7 +698,7 @@ export function prepareWindowsAppContainer({ dir, mirror, workspace, command, en
     const gitCmd = 'C:\\Program Files\\Git\\cmd';
     if (existsSync(gitCmd)) pathParts.push(gitCmd);
     const pathValue = pathParts.filter(Boolean).join(';');
-    const childEnv = { ...env };
+    const childEnv = { ...env, ...(extraEnv && typeof extraEnv === 'object' ? extraEnv : {}) };
     const safe = {};
     for (const [key, value] of Object.entries(childEnv)) {
       if (key.toUpperCase() === 'PATH' || key.toUpperCase() === 'TEMP' || key.toUpperCase() === 'TMP' || key.toUpperCase() === 'TMPDIR') continue;
@@ -694,11 +710,11 @@ export function prepareWindowsAppContainer({ dir, mirror, workspace, command, en
     safe.TMP = tmp;
     safe.TMPDIR = tmp;
     // Node 24-26 bundles libuv 1.52, whose global named-pipe names are denied inside an
-    // AppContainer, so child processes with piped stdio hang before starting. Force the test
-    // runner in-process (as the Node permission fallback does) so node --test runs; other
-    // commands ignore the flag.
-    safe.NODE_OPTIONS = process.allowedNodeEnvironmentFlags?.has?.('--test-isolation') ? '--test-isolation=none'
-      : process.allowedNodeEnvironmentFlags?.has?.('--experimental-test-isolation') ? '--experimental-test-isolation=none' : '';
+    // AppContainer, so child processes with piped stdio hang before starting. Only those older
+    // runtimes get the in-process test runner workaround; libuv 1.53+ keeps normal pipes/IPC.
+    const nodeOptions = appContainerNodeOptions();
+    if (nodeOptions) safe.NODE_OPTIONS = nodeOptions;
+    else delete safe.NODE_OPTIONS;
     safe.SystemRoot = systemRoot;
     safe.windir = systemRoot;
 

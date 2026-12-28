@@ -6,7 +6,7 @@
 import { createOwnHelpers } from './own-helpers.mjs';
 import { adjudicate } from './gate-policy.mjs';
 import { workspaceShellPolicy } from './own-shell-policy.mjs';
-import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
+import { prepareCheckpoint, snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
 import { hasFreshPass, isCodePath } from './own-verification-evidence.mjs';
 import { redact } from './redact.mjs';
 import { redactCard } from './own-loop-support.mjs';
@@ -21,6 +21,7 @@ export function createTurnHelpers({
   preToolHook, postToolHook, prompt, toolContext, thinking, now, log, secrets,
   currentToolsView, webAllowed, modelTouched, workspace, noteTouchedPath, onCodeEdit,
   checkpointsDir, record, turnCheckpoints, changed, verifyEvidence,
+  traces = null, sessionId = null, requestId = null, prices = null, sleep = null, summaryTimeoutMs = 30_000,
 }) {
   const gateFor = call => {
     const view = currentToolsView();
@@ -42,14 +43,32 @@ export function createTurnHelpers({
     return decision;
   };
 
+  // Edits need a real restore point: if any file is skipped, too large, unreadable or cannot be
+  // copied, the tool call is denied with checkpoint_failed and the workspace stays as it was.
   const checkpointCall = ({ name, args }) => {
     try {
+      if (name === 'write' || name === 'edit') {
+        if (!record?.sessionId) {
+          const reason = 'No session is recorded for this chat, so the change was not made without a restore point.';
+          log(`own · checkpoint failed: ${redact(reason, secrets)}`);
+          return { ok: false, reason };
+        }
+        const result = prepareCheckpoint({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
+        if (!result.ok) {
+          const reason = String(result.reason ?? 'No restore point could be made.');
+          log(`own · checkpoint failed: ${redact(reason, secrets)}`);
+          return { ok: false, reason };
+        }
+        turnCheckpoints.push(result.id);
+        return { ok: true, id: result.id };
+      }
       const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
       if (id) turnCheckpoints.push(id);
-      return id;
+      return { ok: true, id: id ?? null };
     } catch (e) {
-      log(`own · checkpoint failed: ${redact(String(e?.message ?? e), secrets)}`);
-      return null;
+      const reason = `No restore point could be made: ${e?.message ?? e}`;
+      log(`own · checkpoint failed: ${redact(reason, secrets)}`);
+      return { ok: false, reason };
     }
   };
 
@@ -112,6 +131,12 @@ export function createTurnHelpers({
     thinking,
     now,
     log,
+    traces,
+    sessionId: sessionId ?? record?.sessionId ?? null,
+    requestId,
+    prices,
+    sleep,
+    summaryTimeoutMs,
   });
 
   return { gateFor, checkpointCall, autoRollback, hasRollback: () => Boolean(rollbackPromise), helpers };

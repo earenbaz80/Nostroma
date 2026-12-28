@@ -16,10 +16,22 @@
  * tool call and its stderr (or stdout, or a plain sentence) becomes the reason. PostToolUse runs
  * after the tool and never changes or undoes its result; a failing post hook is reported and
  * logged. A hooks.json that cannot be parsed blocks PreToolUse calls until it is fixed.
+ *
+ * Hooks run inside the same disposable-mirror sandbox as shell tools, with a clean environment
+ * (allow-listed variables plus the hook's explicit `env`), no network and no access to the real
+ * workspace or host files. A Node/Python script outside the workspace is copied into the mirror
+ * and its path is rewritten; mirror writes are discarded. Hooks are policy/observation hooks:
+ * report through the exit code, stdout and stderr. Timeouts kill the whole process tree. A shell
+ * string or any other command that cannot run in the sandbox fails closed. Cleanup removes the
+ * mirror after every hook.
  */
-import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { cleanEnvironment } from './safe-env.mjs';
+import { killTree } from './own-process.mjs';
+import { prepareSandbox } from './own-sandbox.mjs';
 
 export const HOOK_EVENTS = ['PreToolUse', 'PostToolUse'];
 export const HOOK_DEFAULT_TIMEOUT_MS = 5000;
@@ -82,34 +94,166 @@ function hookEntry(entry) {
   return { command, args, shell: entry.shell === true || args.length === 0 && /\s/.test(command), timeoutMs, env: entry.env, cwd: entry.cwd };
 }
 
-function runOneHook(hook, payload, { workspace, dataDir }) {
-  return new Promise(resolve => {
-    const env = { ...process.env };
-    if (hook.env && typeof hook.env === 'object') {
-      for (const [key, value] of Object.entries(hook.env)) if (value !== undefined && value !== null) env[key] = String(value);
+const insideRoot = (root, candidate) => {
+  const rel = relative(resolve(root), resolve(candidate));
+  return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel));
+};
+
+const quoteArg = value => {
+  const text = String(value);
+  return /^[A-Za-z0-9_./:=@+-]+$/.test(text) ? text : `"${text.replace(/(["\\])/g, '\\$1')}"`;
+};
+
+/** Turn a hook entry into a sandboxable node/python command with staged script files. */
+function sandboxCommand(hook, root) {
+  const rawCommand = String(hook.command ?? '').trim();
+  if (!rawCommand) return { ok: false, sandboxError: 'the hook has no command.' };
+  if (hook.shell) {
+    return { ok: false, sandboxError: 'shell string hooks cannot run in the hook sandbox; use command + args with node or python.' };
+  }
+  const base = basename(rawCommand).toLowerCase();
+  const isPathCommand = isAbsolute(rawCommand) || /[\\/]/.test(rawCommand);
+  if (isPathCommand && !existsSync(rawCommand)) {
+    return { ok: false, spawnError: `The hook command "${rawCommand}" was not found.` };
+  }
+  let kind = null;
+  if (rawCommand === process.execPath || base === 'node' || base === 'node.exe') kind = 'node';
+  else if (['python', 'python.exe', 'python3', 'python3.exe', 'py', 'py.exe'].includes(base)) kind = 'python';
+  if (!kind) {
+    return { ok: false, sandboxError: `only Node and Python commands can run in the hook sandbox (got "${rawCommand}").` };
+  }
+  let hostCwd = resolve(root);
+  if (typeof hook.cwd === 'string' && hook.cwd) {
+    const candidate = isAbsolute(hook.cwd) ? resolve(hook.cwd) : resolve(root, hook.cwd);
+    if (!insideRoot(root, candidate) || !existsSync(candidate)) {
+      return { ok: false, sandboxError: 'the hook cwd is outside the workspace mirror.' };
     }
-    const cwd = typeof hook.cwd === 'string' && hook.cwd
-      ? hook.cwd
-      : (workspace && existsSync(workspace) ? workspace : (existsSync(dataDir) ? dataDir : undefined));
-    let child;
+    hostCwd = candidate;
+  }
+  const rawArgs = Array.isArray(hook.args) ? hook.args.map(String) : [];
+  if (rawArgs.some(arg => /[\0\r\n]/.test(arg))) {
+    return { ok: false, sandboxError: 'a hook argument contains a newline or NUL byte.' };
+  }
+  const extraFiles = [];
+  let scriptSeen = false;
+  let inlineCode = false;
+  const stagedScript = absolute => {
+    const source = resolve(absolute);
+    const safeName = basename(source).replace(/[\\/\0]/g, '_');
+    const name = `${extraFiles.length}-${safeName}`;
+    extraFiles.push({ source, name: safeName });
+    return `.nostroma-hooks/${name}`;
+  };
+  const args = [];
+  for (const arg of rawArgs) {
+    if (arg.startsWith('-')) {
+      if (['-e', '--eval', '-p', '--print', '-c', '-m'].includes(arg)) inlineCode = true;
+      args.push(arg);
+      continue;
+    }
+    if (kind === 'node' && !scriptSeen && !inlineCode) {
+      scriptSeen = true;
+      const abs = isAbsolute(arg) ? resolve(arg) : resolve(hostCwd, arg);
+      if (insideRoot(root, abs)) { args.push(relative(root, abs).split(sep).join('/')); continue; }
+      if (existsSync(abs) && statSync(abs).isFile()) { args.push(stagedScript(abs)); continue; }
+      args.push(arg);
+      continue;
+    }
+    if (kind === 'python' && !scriptSeen && !inlineCode) {
+      if (/\.py$/i.test(arg)) {
+        scriptSeen = true;
+        const abs = isAbsolute(arg) ? resolve(arg) : resolve(hostCwd, arg);
+        if (insideRoot(root, abs)) { args.push(relative(root, abs).split(sep).join('/')); continue; }
+        if (existsSync(abs) && statSync(abs).isFile()) { args.push(stagedScript(abs)); continue; }
+        args.push(arg);
+        continue;
+      }
+    }
+    if (inlineCode && !/[\\/]/.test(arg) && !isAbsolute(arg)) { args.push(arg); continue; }
+    const looksPath = isAbsolute(arg) || /[\\/]/.test(arg) || arg.startsWith('.');
+    if (looksPath) {
+      const abs = isAbsolute(arg) ? resolve(arg) : resolve(hostCwd, arg);
+      if (insideRoot(root, abs)) { args.push(relative(root, abs).split(sep).join('/')); continue; }
+      if (existsSync(abs) && statSync(abs).isFile()) return { ok: false, sandboxError: `the hook argument "${arg}" is outside the workspace mirror.` };
+      if (isAbsolute(arg)) return { ok: false, sandboxError: `the hook argument "${arg}" is outside the workspace mirror.` };
+    }
+    args.push(arg);
+  }
+  const bin = kind === 'node' ? 'node' : (process.platform === 'win32' ? 'python' : 'python3');
+  return { ok: true, command: `${bin}${args.length ? ` ${args.map(quoteArg).join(' ')}` : ''}`, extraFiles };
+}
+
+// Timeout of a kernel-sandboxed hook: the host launcher is killed AND any process left in the
+// WSL/bwrap namespace is found by the per-run token in its environment and killed inside.
+function killSandboxedProcesses(prepared, token) {
+  if (!token) return;
+  const file = basename(String(prepared?.launch?.file ?? '')).toLowerCase();
+  if (file !== 'wsl.exe' && file !== 'bwrap') return;
+  const marker = `NOSTROMA_HOOK_TOKEN=${token}`;
+  const script = `for p in /proc/[0-9]*; do if tr '\\0' '\\n' < "$p/environ" 2>/dev/null | grep -Fqx '${marker}'; then kill -9 "\${p#/proc/}" 2>/dev/null || true; fi; done`;
+  try {
+    if (file === 'wsl.exe' && process.platform === 'win32') {
+      spawnSync('wsl.exe', ['-e', 'sh', '-c', script], { stdio: 'ignore', windowsHide: true, timeout: 8000 });
+    } else if (file === 'bwrap') {
+      spawnSync('sh', ['-c', script], { stdio: 'ignore', timeout: 5000 });
+    }
+  } catch { /* best effort; the host tree was already killed */ }
+}
+
+function runOneHook(hook, payload, { workspace, dataDir }) {
+  return new Promise(done => {
+    const hookToken = randomUUID();
+    let child = null;
+    let startedAt = 0;
+    let kernelSandbox = false;
     let settled = false;
     let stdout = '';
     let stderr = '';
     let timedOut = false;
     let spawnError = null;
     let timer = null;
-    const finish = (code, signal) => {
+    let forceTimer = null;
+    let cleanup = null;
+    const finish = (code, signal, extra = {}) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      resolve({ code, signal, timedOut, spawnError, stdout, stderr });
+      if (forceTimer) clearTimeout(forceTimer);
+      try { cleanup?.(); } catch { /* the mirror is best effort after the result */ }
+      done({ code, signal, timedOut, spawnError, stdout, stderr, ...extra });
     };
+    const root = workspace && existsSync(workspace) ? resolve(workspace)
+      : (dataDir && existsSync(dataDir) ? resolve(dataDir) : null);
+    if (!root) {
+      finish(null, null, { sandboxError: 'there is no workspace or data folder to sandbox the hook in.' });
+      return;
+    }
+    const spec = sandboxCommand(hook, root);
+    if (!spec.ok) {
+      finish(null, null, spec.spawnError ? { spawnError: new Error(spec.spawnError) } : { sandboxError: spec.sandboxError });
+      return;
+    }
+    const explicitEnv = {};
+    if (hook.env && typeof hook.env === 'object') {
+      for (const [key, value] of Object.entries(hook.env)) if (value !== undefined && value !== null) explicitEnv[key] = String(value);
+    }
+    const env = cleanEnvironment(process.env, explicitEnv);
+    const prepared = prepareSandbox(root, {
+      command: spec.command, env, timeoutMs: hook.timeoutMs, extraFiles: spec.extraFiles,
+      extraEnv: { ...explicitEnv, NOSTROMA_HOOK_TOKEN: hookToken }, innerTimeoutMs: hook.timeoutMs,
+    });
+    if (!prepared.ok) {
+      finish(null, null, { sandboxError: `the hook sandbox could not start (${prepared.error ?? 'sandbox_unsupported'}).` });
+      return;
+    }
+    cleanup = prepared.cleanup;
+    kernelSandbox = prepared.backend === 'wsl-bwrap' || prepared.backend === 'bwrap';
+    startedAt = Date.now();
     try {
-      if (hook.shell) {
-        child = spawn(hook.command, [], { cwd, env, shell: true, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-      } else {
-        child = spawn(hook.command, hook.args, { cwd, env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-      }
+      child = spawn(prepared.launch.file, prepared.launch.args, {
+        cwd: prepared.cwd, env: prepared.env, shell: false, windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32',
+      });
     } catch (e) {
       spawnError = e;
       finish(null, null);
@@ -123,14 +267,24 @@ function runOneHook(hook, payload, { workspace, dataDir }) {
     child.stdout?.on('data', collect('stdout'));
     child.stderr?.on('data', collect('stderr'));
     child.on('error', error => { spawnError = error; finish(null, null); });
-    child.on('close', (code, signal) => finish(code, signal));
+    child.on('close', (code, signal) => {
+      // In the kernel sandbox, timeout(1) kills the inner process group and exits 124/137.
+      if (!timedOut && kernelSandbox && hook.timeoutMs > 0
+        && Date.now() - startedAt >= hook.timeoutMs * 0.75
+        && (code === 124 || code === 137)) timedOut = true;
+      finish(code, signal);
+    });
+    // Kernel hooks get their timeout inside the sandbox; the host timer is the fallback for a
+    // launcher that does not exit, a detached child or a missing timeout(1).
     timer = setTimeout(() => {
       if (settled) return;
       timedOut = true;
-      try { child.kill('SIGKILL'); } catch { /* already gone */ }
-      // If the process does not close right away (a shell on Windows), do not hang the turn.
-      setTimeout(() => finish(null, 'SIGKILL'), 250).unref?.();
-    }, hook.timeoutMs);
+      // Kill the whole tree: the sandbox launcher, bwrap/wsl, the hook and any child it started.
+      if (child) killTree(child, process.platform);
+      killSandboxedProcesses(prepared, hookToken);
+      forceTimer = setTimeout(() => finish(null, 'SIGKILL'), 500);
+      forceTimer.unref?.();
+    }, hook.timeoutMs + (kernelSandbox ? 3000 : 0));
     timer.unref?.();
     try {
       child.stdin?.on('error', () => {});
@@ -176,6 +330,7 @@ export function createHooks({ dataDir, log = () => {} }) {
       ...(event === 'PostToolUse' ? { result: boundedResult(result) } : {}),
     };
     const errors = [];
+    const outputs = [];
     let ran = 0;
     for (const entry of entries) {
       const spec = hookEntry(entry);
@@ -183,6 +338,17 @@ export function createHooks({ dataDir, log = () => {} }) {
       ran += 1;
       const label = typeof entry === 'object' && entry !== null && typeof entry.name === 'string' && entry.name
         ? entry.name : `${spec.command}${spec.args.length ? ` ${spec.args.join(' ')}` : ''}`;
+      outputs.push({
+        label, code: outcome.code ?? null, signal: outcome.signal ?? null,
+        stdout: String(outcome.stdout ?? '').slice(0, HOOK_RESULT_LIMIT),
+        stderr: String(outcome.stderr ?? '').slice(0, HOOK_RESULT_LIMIT),
+      });
+      if (outcome.sandboxError) {
+        const message = `hook "${label}" could not start in the sandbox: ${outcome.sandboxError}`;
+        if (event === 'PreToolUse') return { allow: false, reason: message, hook: label, ran };
+        errors.push(message);
+        continue;
+      }
       if (outcome.spawnError) {
         const message = `hook "${label}" could not start: ${outcome.spawnError?.message ?? outcome.spawnError}`;
         if (event === 'PreToolUse') return { allow: false, reason: message, hook: label, ran };
@@ -202,7 +368,7 @@ export function createHooks({ dataDir, log = () => {} }) {
       }
     }
     if (errors.length) log(`own · post hooks reported: ${errors.join('; ')}`);
-    return event === 'PreToolUse' ? { allow: true, ran } : { allow: true, ran, errors };
+    return event === 'PreToolUse' ? { allow: true, ran, outputs } : { allow: true, ran, errors, outputs };
   }
   return {
     file: hooksFile(dataDir),

@@ -534,6 +534,7 @@ export function createOwnRuntime({
           noteCodeEditPaths(verifyEvidence, [editedPath]);
         },
         checkpointsDir, record, turnCheckpoints, changed, verifyEvidence,
+        traces, sessionId: record.sessionId, requestId, prices, sleep, summaryTimeoutMs,
       });
       gateFor = helpersFlow.gateFor;
       const { checkpointCall, autoRollback, hasRollback } = helpersFlow;

@@ -18,6 +18,12 @@ import { modelProblem, resolveModel, routeList } from './model-routes.mjs';
 import { listOwnRoutes, resolveOwnRoute } from './own-model.mjs';
 import { providerFor } from './own-providers.mjs';
 import { repairToolArguments } from './own-local.mjs';
+import { LoopGuard } from './own-guardrails.mjs';
+import { compactOwnMessages, estimateOwnTokens } from './own-compaction.mjs';
+import { fitThreshold, measureOwnUsage } from './own-fit.mjs';
+import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES } from './own-errors.mjs';
+import { costUsdFor } from './own-observability.mjs';
+import { countTokens } from './context-fit.mjs';
 import { SUBAGENT_GUIDANCE } from './plugins/nostroma-models.mjs';
 
 /** At least 4 helpers per chat; more only when the local engine has more request slots. */
@@ -119,8 +125,26 @@ export function createOwnHelpers({
   toolContext = {},
   now = () => Date.now(),
   log = () => {},
+  traces = null,
+  sessionId = null,
+  requestId = null,
+  prices = null,
+  sleep = null,
+  summaryTimeoutMs = 30_000,
 }) {
   const children = new Map(); // childId -> child
+  const wait = async ms => {
+    if (typeof sleep === 'function') return sleep(ms);
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
+  };
+  const recordTrace = (child, data) => {
+    if (!sessionId || typeof traces?.record !== 'function') return;
+    try {
+      traces.record(sessionId, {
+        helper: true, helperId: child.id, agentName: child.name, chatId, requestId, ...data,
+      });
+    } catch { /* trace writes never break a helper */ }
+  };
   const reports = [];
   let waiters = [];
   let disposed = false;
@@ -191,6 +215,13 @@ export function createOwnHelpers({
 
   const finishHelper = (child, { kind = 'completed', error = null, closing = '' } = {}) => {
     if (child.done) return;
+    const totals = child.totals ?? { tokensIn: 0, tokensOut: 0, costUsd: 0, costKnown: true, retries: 0 };
+    recordTrace(child, {
+      kind: 'turn', status: kind, durationMs: Math.max(0, now() - (child.startedAt ?? now())),
+      tokensIn: totals.tokensIn, tokensOut: totals.tokensOut, retries: totals.retries,
+      costUsd: totals.costKnown ? Number((Number(totals.costUsd) || 0).toFixed(6)) : null,
+      ...(kind === 'failed' ? { errorCode: error?.code ?? 'helper_error', error: String(error?.message ?? error ?? '') } : {}),
+    });
     const reason = kind === 'aborted'
       ? { kind: 'aborted' }
       : kind === 'failed'
@@ -215,15 +246,35 @@ export function createOwnHelpers({
 
   const failResult = (message, code = 'tool-denied') => JSON.stringify({ ok: false, error: { code, message } });
 
+  const exitCodeOf = raw => {
+    try {
+      const parsed = JSON.parse(String(raw ?? ''));
+      return Number.isInteger(parsed?.exitCode) ? parsed.exitCode : null;
+    } catch { return null; }
+  };
+
   async function runHelper(child, { target, prompt }) {
     const signal = child.controller.signal;
+    const provider = providerFor(target);
     const helperContext = { ...toolContext, signal, helper: true, helperId: child.id };
     const messages = [
       { role: 'system', content: `${systemPrompt}${systemPrompt ? '\n\n' : ''}You are a helper agent working on one task for this chat. Do the task with the available tools and reply with the result.` },
       { role: 'user', content: prompt },
     ];
+    const guard = new LoopGuard();
+    const summaryState = { failures: 0, pauseUntil: 0 };
     let closing = '';
     let rounds = 0;
+    let contextTokens = 0;
+
+    const traceTool = (call, state, startedAt, raw = null) => {
+      const exitCode = exitCodeOf(raw);
+      recordTrace(child, {
+        kind: 'tool', round: rounds, callId: call.id, name: call.name, state,
+        durationMs: Math.max(0, now() - startedAt),
+        ...(exitCode == null ? {} : { exitCode }),
+      });
+    };
 
     try {
       feed(child, event('step/start', { turn: 1, step: 1 }));
@@ -233,36 +284,115 @@ export function createOwnHelpers({
           return finishHelper(child, { kind: 'failed', error: new Error('The helper used too many steps and was stopped.') });
         }
         rounds += 1;
-        let seenUsage = false;
-        const schemas = registry.openAiSchemas(helperContext).filter(schema => !HELPER_BLOCKED_TOOLS.has(schema?.function?.name));
-        let streamed;
-        try {
-          streamed = await stream({
-            target,
-            messages,
-            ...(schemas.length ? { tools: schemas } : {}),
-            signal,
-            thinking: null,
-            onDelta: text => {
-              if (!text) return;
-              feed(child, { type: 'assistant-stream', frame: { type: 'chunk', chunk: { type: 'text-delta', text } } });
-            },
-            onReasoning: () => {},
-            onUsage: usage => {
-              if (!usage) return;
-              seenUsage = true;
-              feedUsage(child, usage);
-            },
-            onToolCallDelta: () => {},
-          });
-        } catch (error) {
-          if (signal.aborted || turn?.controller?.signal?.aborted || error?.name === 'AbortError') {
-            return finishHelper(child, { kind: 'aborted' });
+
+        // Compact earlier helper turns when the window fills, using the same rule and summary path
+        // as the main loop; the newest tool-call/result pair stays whole.
+        if (Number(target?.contextMax) > 0 && messages.length > 2) {
+          const pressure = Math.max(contextTokens, estimateOwnTokens(messages));
+          if (pressure >= fitThreshold(target.contextMax)) {
+            const compacted = await compactOwnMessages({
+              messages, target, window: target.contextMax, stream, signal,
+              summaryTimeoutMs, summaryState,
+              ...(provider.countsTokens ? {
+                count: ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }),
+              } : {}),
+            }).catch(() => null);
+            if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
+            if (compacted?.changed) {
+              messages.splice(0, messages.length, ...compacted.messages);
+              contextTokens = estimateOwnTokens(messages);
+            }
           }
-          return finishHelper(child, { kind: 'failed', error });
+        }
+
+        const schemas = registry.openAiSchemas(helperContext).filter(schema => !HELPER_BLOCKED_TOOLS.has(schema?.function?.name));
+        const roundStartedAt = now();
+        let streamed = null;
+        let retriesThisCall = 0;
+        let callUsage = null;
+        let usageCallbackSeen = false;
+        let textSeen = false;
+        for (;;) {
+          callUsage = null;
+          usageCallbackSeen = false;
+          textSeen = false;
+          try {
+            streamed = await stream({
+              target,
+              messages,
+              ...(schemas.length ? { tools: schemas } : {}),
+              signal,
+              thinking: null,
+              onDelta: text => {
+                if (!text) return;
+                textSeen = true;
+                feed(child, { type: 'assistant-stream', frame: { type: 'chunk', chunk: { type: 'text-delta', text } } });
+              },
+              onReasoning: () => {},
+              onUsage: usage => {
+                if (!usage) return;
+                usageCallbackSeen = true;
+                callUsage = usage;
+                const measuredNow = measureOwnUsage(usage);
+                if (measuredNow?.context) contextTokens = measuredNow.context;
+                feedUsage(child, usage);
+              },
+              onToolCallDelta: () => {},
+            });
+            break;
+          } catch (error) {
+            if (signal.aborted || turn?.controller?.signal?.aborted || error?.name === 'AbortError') {
+              return finishHelper(child, { kind: 'aborted' });
+            }
+            const failure = classifyModelError(error);
+            if (!failure.retryable || textSeen || retriesThisCall >= MAX_MODEL_RETRIES) {
+              recordTrace(child, {
+                kind: 'model', round: rounds, model: target?.name ?? target?.modelId ?? '', local: provider.local,
+                latencyMs: Math.max(0, now() - roundStartedAt), tokensIn: null, tokensOut: null,
+                retries: retriesThisCall, costUsd: null, ok: false,
+                errorCode: failure.code ?? error?.code ?? null,
+                status: Number.isInteger(error?.status) ? error.status : null,
+              });
+              return finishHelper(child, { kind: 'failed', error });
+            }
+            retriesThisCall += 1;
+            child.totals.retries += 1;
+            const delay = retryDelayMs(retriesThisCall, failure);
+            recordTrace(child, {
+              kind: 'retry', round: rounds, attempt: retriesThisCall, delayMs: delay,
+              code: failure.code ?? error?.code ?? null,
+              status: Number.isInteger(error?.status) ? error.status : null,
+              message: redactText(failure.message ?? String(error?.message ?? error)),
+            });
+            log(`own helper "${child.name}" · model request failed; retry ${retriesThisCall}/${MAX_MODEL_RETRIES} in ${delay} ms (${redactText(failure.details || failure.message)})`);
+            await wait(delay);
+            if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
+          }
         }
         if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
-        if (!seenUsage && streamed?.usage) feedUsage(child, streamed.usage);
+        if (!usageCallbackSeen && streamed?.usage) {
+          feedUsage(child, streamed.usage);
+          const measuredNow = measureOwnUsage(streamed.usage);
+          if (measuredNow?.context) contextTokens = measuredNow.context;
+        }
+        const measured = measureOwnUsage(streamed?.usage ?? callUsage);
+        if (measured) {
+          child.totals.tokensIn += measured.prompt ?? 0;
+          child.totals.tokensOut += measured.completion ?? 0;
+          if (measured.context) contextTokens = measured.context;
+        }
+        const callCost = costUsdFor({
+          target, tokensIn: measured?.prompt ?? null, tokensOut: measured?.completion ?? null, prices,
+        });
+        if (callCost == null) {
+          if (!provider.local && measured) child.totals.costKnown = false;
+        } else child.totals.costUsd += callCost;
+        recordTrace(child, {
+          kind: 'model', round: rounds, model: target?.name ?? target?.modelId ?? '', local: provider.local,
+          latencyMs: Math.max(0, now() - roundStartedAt), tokensIn: measured?.prompt ?? null,
+          tokensOut: measured?.completion ?? null, retries: retriesThisCall, costUsd: callCost, ok: true,
+          ...(measured?.cacheRead != null ? { cachedTokens: measured.cacheRead, cacheHitRate: measured.cacheHitRate } : {}),
+        });
 
         if (typeof streamed?.content === 'string' && streamed.content) {
           closing = streamed.content;
@@ -279,7 +409,6 @@ export function createOwnHelpers({
           return finishHelper(child, { kind: 'failed', error: new Error('The helper’s tool call was cut off before it finished.') });
         }
 
-        const provider = providerFor(target);
         const calls = rawCalls.map((raw, index) => {
           const rawName = typeof raw?.name === 'string' ? raw.name : '';
           const name = provider.local ? rawName.trim().replace(/^functions\./, '') : rawName;
@@ -289,8 +418,15 @@ export function createOwnHelpers({
           const repaired = name && provider.repairsToolArguments ? repairToolArguments(rawArgsText, { local: true }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `hcall_${rounds}_${index}_${randomUUID().slice(0, 8)}`;
-          return { id, name, argsText };
+          const prepared = name ? registry.prepare(name, argsText, helperContext)
+            : { ok: false, code: 'unknown_tool', message: 'The tool is not registered.' };
+          return { id, name, argsText, prepared };
         });
+        const before = guard.beforeRound(calls);
+        if (before.action === 'stop') {
+          return finishHelper(child, { kind: 'failed', error: new Error('The helper repeated the same tool calls too many times and was stopped.') });
+        }
+        const steered = before.action === 'steer' ? (before.results ?? new Map()) : new Map();
         messages.push({
           role: 'assistant',
           content: typeof streamed?.content === 'string' ? streamed.content : '',
@@ -301,12 +437,20 @@ export function createOwnHelpers({
 
         for (const call of calls) {
           if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
+          const callStartedAt = now();
           feed(child, event('tool/call', { callId: call.id, name: call.name, arguments: call.argsText }));
-          const prepared = call.name ? registry.prepare(call.name, call.argsText, helperContext) : { ok: false, code: 'unknown_tool', message: 'The tool is not registered.' };
+          if (steered.has(call.id)) {
+            const raw = String(steered.get(call.id) ?? failResult('The helper repeated the same call. Take a different step.', 'repeat_call'));
+            feedResult(child, call.id, raw, true);
+            traceTool(call, 'denied', callStartedAt, raw);
+            messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
+            continue;
+          }
+          const prepared = call.prepared;
           if (!prepared.ok) {
             const raw = failResult(prepared.message ?? 'The arguments were not valid.', prepared.code ?? 'invalid_arguments');
-            const failed = resultFailed(raw);
-            feedResult(child, call.id, raw, failed);
+            feedResult(child, call.id, raw, true);
+            traceTool(call, 'error', callStartedAt, raw);
             messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
             continue;
           }
@@ -323,6 +467,7 @@ export function createOwnHelpers({
             const code = decision.secret === true ? 'secret_blocked' : decision.reason === PLAN_REFUSAL ? 'plan-refused' : 'tool-denied';
             const raw = failResult(reason, code);
             feedResult(child, call.id, raw, true);
+            traceTool(call, 'denied', callStartedAt, raw);
             messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
             continue;
           }
@@ -354,6 +499,7 @@ export function createOwnHelpers({
               feed(child, event('approval/decided', { id: approvalId, outcome: refused ? 'rejected' : outcome }));
               const raw = failResult(refused ? PLAN_REFUSAL : 'The user denied this tool call. Nothing ran.', refused ? 'plan-refused' : 'approval-denied');
               feedResult(child, call.id, raw, true);
+              traceTool(call, 'denied', callStartedAt, raw);
               messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
               continue;
             }
@@ -368,11 +514,24 @@ export function createOwnHelpers({
             if (!pre?.allow) {
               const raw = failResult(`A hook blocked this tool call: ${pre?.reason ?? 'no reason was given'}`, 'hook_blocked');
               feedResult(child, call.id, raw, true);
+              traceTool(call, 'denied', callStartedAt, raw);
               messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
               continue;
             }
           }
-          if (checkpoint) { try { checkpoint({ name: call.name, args: hookArgs }); } catch { /* restore point is best effort */ } }
+          if (checkpoint) {
+            let point;
+            try { point = checkpoint({ name: call.name, args: hookArgs }); }
+            catch (error) { point = { ok: false, reason: error?.message ?? String(error) }; }
+            if (point === false || (point && typeof point === 'object' && point.ok === false)) {
+              const reason = point?.reason ?? 'No restore point could be made.';
+              const raw = failResult(`The change was not made because a restore point could not be created: ${reason}`, 'checkpoint_failed');
+              feedResult(child, call.id, raw, true);
+              traceTool(call, 'denied', callStartedAt, raw);
+              messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
+              continue;
+            }
+          }
           let raw;
           try {
             raw = await registry.runTool(call.name, call.argsText, {
@@ -382,22 +541,32 @@ export function createOwnHelpers({
           } catch (error) {
             raw = failResult(error?.message ?? 'The tool failed.', 'tool_error');
           }
+          const toolRaw = raw;
           if (hooks?.postToolUse) {
-            try { await hooks.postToolUse({ name: call.name, args: hookArgs, callId: hookCallId, result: raw }); }
+            try { await hooks.postToolUse({ name: call.name, args: hookArgs, callId: hookCallId, result: toolRaw }); }
             catch { /* a post hook cannot undo the call */ }
           }
           if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
-          const failed = resultFailed(raw);
-          if (!failed && onEdit && (call.name === 'write' || call.name === 'edit')) {
+          const toolFailed = resultFailed(toolRaw);
+          if (!toolFailed && onEdit && (call.name === 'write' || call.name === 'edit')) {
             try {
-              const parsed = JSON.parse(String(raw ?? ''));
+              const parsed = JSON.parse(String(toolRaw ?? ''));
               const editedPath = String(prepared.args?.file_path ?? prepared.args?.path ?? '');
               if (parsed?.ok === true && editedPath) onEdit({ name: call.name, path: editedPath });
             } catch { /* keep the tool result */ }
           }
+          const exitCode = exitCodeOf(toolRaw);
+          const outcome = guard.afterCall({
+            id: call.id, name: call.name, prepared, argsText: call.argsText, result: toolRaw,
+            ...(exitCode == null ? {} : { rawExitCode: exitCode }),
+          });
+          if (outcome?.override) raw = outcome.override;
+          const failed = resultFailed(raw);
           feedResult(child, call.id, raw, failed);
+          traceTool(call, failed ? 'error' : 'done', callStartedAt, raw);
           messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
         }
+        guard.commitRound();
       }
     } catch (error) {
       if (signal.aborted || turn?.controller?.signal?.aborted || error?.name === 'AbortError') {
@@ -439,6 +608,7 @@ export function createOwnHelpers({
     const child = {
       id, name: projector.name, task: prompt, projector,
       controller: new AbortController(), done: false, runner: null,
+      startedAt: now(), totals: { tokensIn: 0, tokensOut: 0, costUsd: 0, costKnown: true, retries: 0 },
     };
     children.set(id, child);
     emitRow(child);

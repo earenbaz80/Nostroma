@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { cleanOwnHistory } from '../server/agent/own-request.mjs';
-import { checkOwnFit } from '../server/agent/own-fit.mjs';
 import { FIT_TEXT } from '../server/agent/context-fit.mjs';
 import { GUARD_NOTES } from '../server/agent/turn-guard.mjs';
 
@@ -104,7 +103,7 @@ test('own remote context: a near-full API chat summarizes older history and reco
   assert.equal(mainRequest[0].role, 'system', 'the system prompt stays first');
   assert.ok(mainRequest[0].content.length > 0);
   const summary = mainRequest.find(message => message.role === 'assistant');
-  assert.match(summary.content, /^Summary of the earlier conversation:\nRemote earlier summary\.$/);
+  assert.match(summary.content, /^Summary of the earlier conversation:\nCritical constraints \(verbatim\):\n- \(none stated in the earlier messages\)\n\nRemote earlier summary\.$/);
   const serialized = JSON.stringify(mainRequest);
   assert.equal(serialized.includes('earlier question'), false, 'old history is replaced by the summary');
   assert.equal(serialized.includes('earlier answer'), false);
@@ -203,7 +202,7 @@ test('own remote context: automatic compaction between tool rounds keeps the sys
   const messages = mainRequests[0];
   assert.equal(messages[0].role, 'system');
   assert.ok(messages[0].content.length > 0, 'the system prompt is kept');
-  assert.ok(messages.some(message => message.role === 'assistant' && message.content === 'Summary of the earlier conversation:\nRemote compacted summary.'), 'the summary replaces older turns');
+  assert.ok(messages.some(message => message.role === 'assistant' && message.content === 'Summary of the earlier conversation:\nCritical constraints (verbatim):\n- (none stated in the earlier messages)\n\nRemote compacted summary.'), 'the summary replaces older turns');
   assert.ok(messages.some(message => message.role === 'assistant' && Array.isArray(message.tool_calls) && message.tool_calls.some(call => call.id === 'read-1')), 'the newest tool call stays');
   assert.ok(messages.some(message => message.role === 'tool' && message.tool_call_id === 'read-1'), 'the newest tool result stays');
   const serialized = JSON.stringify(messages);

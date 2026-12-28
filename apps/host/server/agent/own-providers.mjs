@@ -56,6 +56,22 @@ const OPENAI_CHAT = Object.freeze({
   countsTokens: false,
 });
 
+const ANTHROPIC = Object.freeze({
+  id: 'anthropic',
+  kind: 'api',
+  local: false,
+  remote: true,
+  pictureInput: target => target.vision !== false && target.reads !== false,
+  thinkingKwargs: () => null,
+  requestExtras: () => ({}),
+  defaultTemperature: requested => requested,
+  repairsToolArguments: false,
+  clampsOutputTokens: false,
+  usesPromptTokens: false,
+  suggestsSmallSteps: false,
+  countsTokens: false,
+});
+
 const UNKNOWN = Object.freeze({
   id: 'unknown',
   kind: 'unknown',
@@ -76,6 +92,7 @@ const UNKNOWN = Object.freeze({
 export const OWN_PROVIDERS = Object.freeze({
   'nostroma-local': LOCAL,
   'openai-chat': OPENAI_CHAT,
+  anthropic: ANTHROPIC,
   unknown: UNKNOWN,
 });
 
@@ -85,6 +102,7 @@ export function providerFor(target) {
   const declared = typeof target.provider === 'string' ? target.provider : null;
   if (declared && Object.hasOwn(OWN_PROVIDERS, declared)) return OWN_PROVIDERS[declared];
   if (target.kind === 'local') return LOCAL;
+  if (target.protocol === 'anthropic') return ANTHROPIC;
   if (target.kind === 'api' || target.protocol === 'openai-chat') return OPENAI_CHAT;
   return UNKNOWN;
 }
