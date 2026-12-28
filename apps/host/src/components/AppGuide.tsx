@@ -104,7 +104,7 @@ export const GUIDE: GuideSection[] = [
       { name: 'Downloads', text: 'Each download names its size and roughly how long it will take on this connection. A download can be paused and resumed; the file is checked when it finishes, and a partial file is not offered as a model.' },
       { name: 'API models', text: 'Providers you added under Models provider appear here as models with an API mark. They answer without loading anything into the card, and they bill the provider’s account, not this machine.' },
       { name: 'Model folder', text: 'Where model files live. It can be moved in Settings → Storage; the list follows the folder, so an external drive can hold the models and the app still sees them.' },
-      { name: 'Qwen4 35B A3B', text: 'A model from the update feed, listed after the built-in families. Two sizes are offered: UD-Q4_K_XL and Q8_0. Installing it downloads its own engine for this computer from the signed feed. It runs text only, with no draft layer, up to 128K context.' },
+      { name: 'Qwen4 35B A3B', text: 'A model with its own engine, listed after the other built-in families. All 22 Unsloth quantizations are offered, from UD-IQ1_S (21.3 GB) to UD-Q8_K_XL (62.3 GB); UD-Q4_K_XL and Q8_0 are the measured sizes. Installing it downloads its own engine for this computer from the signed feed. It runs text only, with no draft layer, up to 128K context.' },
     ],
   },
   {

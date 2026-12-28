@@ -1,9 +1,9 @@
 import type {NativeFamily,NativeSize} from './native';
 import {tr} from './i18n';
-import {nvfp4Version} from './native-names';
+import {nvfp4Version,quantName} from './native-names';
 export interface CatalogVersion extends NativeSize{sourceFamily:string;edition:string;images:boolean}
 export interface CatalogModel extends Omit<NativeFamily,'sizes'>{sizes:CatalogVersion[]}
-export function nativeVersionLabel(model:string){const nv=nvfp4Version(model);if(nv)return tr(nv.name);return tr(({Q2_0:'Fastest',IQ2_XS:'Compact',IQ3_XXS:'Balanced',IQ3_S:'High quality',IQ1_M:'Coding','Gyro-S':'Smallest','Gyro-M':'Small memory'} as Record<string,string>)[model]??model);}
+export function nativeVersionLabel(model:string){const name=quantName(model),nv=nvfp4Version(name);if(nv)return tr(nv.name);return tr(({Q2_0:'Fastest',IQ2_XS:'Compact',IQ3_XXS:'Balanced',IQ3_S:'High quality',IQ1_M:'Coding','Gyro-S':'Smallest','Gyro-M':'Small memory'} as Record<string,string>)[name]??name);}
 export const catalogVersionLabel=(version:CatalogVersion)=>{const label=nativeVersionLabel(version.model);return [tr(version.edition),label===version.model&&version.edition?'':label].filter(Boolean).join(' · ');};
 /**
  * Models whose picture files Load fetches by itself (nostroma_control/pictures.py): the Flash-Next GGUF families, which share the original's reader (Swift has its own file).
@@ -44,11 +44,37 @@ const QWEN36_USE:Record<string,string>={
  'UD-Q6_K_XL':'Good for higher quality on a PC with about 44 GB of RAM. This 6-bit size is closer to the full Qwen3.6 model.',
  Q8_0:'Good for the closest to the full Qwen3.6 model on a PC with about 52 GB of RAM. This 8-bit size is the largest Qwen3.6 version.'
 };
+const QWEN4_USE:Record<string,string>={
+ 'UD-IQ1_S':'Good for the smallest Qwen4 download and light memory use. Around 1 bit gives the lowest quality of the Qwen4 sizes, so use it for simple tasks.',
+ 'UD-IQ1_M':'Good for a small Qwen4 download when there is a little more room than UD-IQ1_S. Around 1 bit gives modest quality; pick a larger size for harder work.',
+ 'UD-IQ2_XXS':'Good for everyday Qwen4 chat when disk or memory is tight. This 2-bit size is the smallest 2-bit Qwen4 version.',
+ 'UD-IQ2_XS':'Good for everyday Qwen4 chat with a small download. This 2-bit size adds quality over UD-IQ2_XXS at a modest size increase.',
+ 'UD-IQ2_S':'Good for Qwen4 on a PC with little memory. This 2-bit size is larger than UD-IQ2_XS and smaller than the 3-bit versions.',
+ 'UD-IQ2_M':'Good for Qwen4 when a 2-bit download is wanted with more room for quality. It is the largest 2-bit Qwen4 version.',
+ 'UD-Q2_K_XL':'Good for low-memory PCs that want more Qwen4 quality than plain 2-bit. Some 3-bit experts improve answers with a modest size increase.',
+ 'UD-IQ3_XXS':'Good for balanced Qwen4 use. This 3-bit size gives better answers than the 2-bit versions and needs less memory than the 4-bit ones.',
+ 'UD-IQ3_S':'Good for stronger Qwen4 answers when speed matters less. This 3-bit size improves on UD-IQ3_XXS.',
+ 'UD-Q3_K_XL':'Good for stronger Qwen4 answers when there is room for a bigger model. It mixes 3-bit and some 4-bit experts for quality above UD-IQ3_XXS.',
+ 'UD-IQ4_NL':'Good for everyday Qwen4 work with non-linear 4-bit experts. It is between the 3-bit sizes and UD-Q4_K_XL in size.',
+ 'UD-IQ4_XS':'Good for everyday Qwen4 work, smaller than UD-Q4_K_XL. On a PC with less RAM than the intake estimate, part of it is read from the SSD.',
+ 'UD-Q4_K_S':'Good for 4-bit Qwen4 on a PC with slightly less room than UD-Q4_K_XL needs. It is the smaller 4-bit K-quant size.',
+ 'UD-Q4_K_M':'Good for 4-bit Qwen4 with more quality than UD-Q4_K_S and a smaller download than UD-Q4_K_XL.',
+ 'UD-Q4_K_XL':'Good for the best balance of quality, speed and memory for most Qwen4 setups. This is the measured Qwen4 size, up to 128K context.',
+ 'UD-Q5_K_S':'Good for higher Qwen4 quality on a larger PC. It is 5-bit and smaller than UD-Q5_K_XL.',
+ 'UD-Q5_K_M':'Good for higher Qwen4 quality on a larger PC, between UD-Q5_K_S and UD-Q5_K_XL in size.',
+ 'UD-Q5_K_XL':'Good for high Qwen4 quality on a PC with about 60 GB of RAM. It is 5-bit and larger than UD-Q4_K_XL.',
+ 'UD-Q6_K':'Good for very high Qwen4 quality on a large PC. This 6-bit size is smaller than UD-Q6_K_XL.',
+ 'UD-Q6_K_XL':'Good for very high Qwen4 quality on a large PC with about 73 GB of RAM. This 6-bit size is closer to the full model.',
+ 'Q8_0':'Good for reference Qwen4 quality on a very large PC. This 8-bit size keeps every expert at Q8_0; on this machine it was measured at 64K context.',
+ 'UD-Q8_K_XL':'Good for the largest Unsloth Qwen4 size, closest to Q8_0 quality with some larger experts. It needs a very large PC.',
+};
 const SWIFT_USE='Swift 1.5 is tuned to think less: its authors report 63% fewer thinking tokens and answers 1.8 times sooner.';
 /** What a version is good for and its trade-offs, in the person's language. */
 export function versionGoodFor(v:{model:string;sourceFamily?:string}):string{
- if(v.sourceFamily==='qwen36')return tr(QWEN36_USE[v.model]??'');
- const base=tr(VERSION_USE[v.model]??'');
+ const model=quantName(v.model);
+ if(v.sourceFamily==='qwen36')return tr(QWEN36_USE[model]??'');
+ if(String(v.sourceFamily??'').startsWith('qwen4'))return tr(QWEN4_USE[model]??'');
+ const base=tr(VERSION_USE[model]??'');
  if(!base)return '';
  return v.sourceFamily==='swift'?`${base} ${tr(SWIFT_USE)}`:base;
 }

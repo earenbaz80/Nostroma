@@ -7209,11 +7209,16 @@ def choices_from_config(cfg_path: Path) -> dict:
                 "vision": ("gpu" if vis.get("gpu") else "cpu") if isinstance(vis, dict) else "none", "esp": "off", "host": cfg.get("host"), "api_key": cfg.get("api_key"),
                 "port": cfg.get("port"), "gpu": cfg.get("gpu"), "layer_split": None,
                 "cuda": 12 if config_toolkit(cfg) == 12 else None, "vram_reserve_mib": None}
-    family = next((f for f, d in FAMILIES.items() if d["tag"] and tag.startswith(d["tag"])), "qwen")
-    model = (tag[len(FAMILIES[family]["tag"]):] if tag.startswith(FAMILIES[family]["tag"]) else tag).upper()
-    model = next((m for m in MODELS if m.upper() == model), model)       # (the catalog's spelling: UD-IQ4_XS-v31 has a lower-case v)
-    if model not in MODELS:                            # (sizes have no dash except UD-Q4_K_XL: the old rule)
-        model = tag.split("-")[-1].upper()
+    shape_match = next(((f, m) for f, d in FAMILIES.items() if d.get("shape") for m in MODELS
+                        if f in MODELS[m].get("families", ()) and m.lower() == tag.lower()), None)
+    if shape_match is not None:                        # Qwen4: its own tag is empty; the size key (qwen4-q8_0) is the whole tag
+        family, model = shape_match
+    else:
+        family = next((f for f, d in FAMILIES.items() if d["tag"] and tag.startswith(d["tag"])), "qwen")
+        model = (tag[len(FAMILIES[family]["tag"]):] if tag.startswith(FAMILIES[family]["tag"]) else tag).upper()
+        model = next((m for m in MODELS if m.upper() == model), model)       # (the catalog's spelling: UD-IQ4_XS-v31 has a lower-case v)
+        if model not in MODELS:                            # (sizes have no dash except UD-Q4_K_XL: the old rule)
+            model = tag.split("-")[-1].upper()
     a = cfg.get("args", [])
     val = lambda k: a[a.index(k) + 1] if k in a and a.index(k) + 1 < len(a) else None   # noqa: E731
     vis = cfg.get("vision")
@@ -8544,6 +8549,11 @@ def engine_families(eng: Path) -> set:
 _FEED_FAMILIES: dict = {}
 FEED_MODELS = None            # the feed's models added to the tables below (id -> FeedModel); None until a feed with a models member was read
 FEED_UNAVAILABLE: dict = {}   # id -> {"title", "by", "family", "reason"}: feed models the installed engine does not run, listed and never offered
+
+# Qwen4-35B-A3B with every Unsloth size built in (nostroma_control/qwen4_catalog.py): the signed feed still carries its
+# q4_lite engine, and the model's own entries are always offered, with no release-feed update needed for each size.
+from nostroma_control import qwen4_catalog as _qwen4_catalog
+_qwen4_catalog.register(globals())
 
 
 def feed_engine_families() -> set | None:

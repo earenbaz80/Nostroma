@@ -237,15 +237,17 @@ nostroma launch --family qwen36 --model UD-Q4_K_XL
 ## Qwen4-35B-A3B
 
 [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) has 35 billion parameters and 3 billion active per token
-(40 layers, 256 experts, Apache 2.0). It runs Unsloth's `UD-Q4_K_XL` (36.2 GB) or `Q8_0` (60.0 GB) files on its own
-`q4_lite` engine. It is a feed model, not one of the built-in setup choices. The integration has no draft layer and runs
-text only; do not use the Qwen3.8 MTP draft layer with it.
+(40 layers, 256 experts, Apache 2.0). It runs on its own `q4_lite` engine with no draft layer and text only; do not use
+the Qwen3.8 MTP draft layer with it. The app and setup offer all 22 Unsloth quantizations, from `UD-IQ1_S` (21.3 GB) to
+`UD-Q8_K_XL` (62.3 GB); the built-in catalog and pins are in
+[nostroma_control/qwen4_catalog.py](../nostroma_control/qwen4_catalog.py). `UD-Q4_K_XL` (36.2 GB) and `Q8_0` (60.0 GB)
+are the measured sizes.
 
 With `UD-Q4_K_XL`, measurements on an RTX 5060 Ti (16 GB) with 64 GB of RAM on Windows loaded the pack and answered at
-32K, 64K and 128K context. Prompt read was 1,668 / 2,424 / 2,105 tok/s and short-answer decode was 56–69 tok/s. `Q8_0`
-loaded on the same machine at 65,536 context; no speed measurement is recorded for it. That is one machine, not a
-hardware-wide speed or compatibility claim. Keep other hardware as untested. [QWEN4.md](QWEN4.md) lists the numbers,
-settings and limits.
+32K, 64K and 128K context: prompt read 1,668 / 2,424 / 2,105 tok/s and short-answer decode 56–69 tok/s. On the same
+machine at 65,536 context, `Q8_0` reached 49.1 tok/s short decode, 1,214.9 tok/s at a 4K prompt and 3,534.5 tok/s at a
+32K prompt (3-run medians). That is one machine and one speed suite per size, not a hardware-wide claim. Other sizes
+and hardware are untested. [QWEN4.md](QWEN4.md) lists the numbers, settings and limits.
 
 For a pack you already prepared:
 
@@ -256,9 +258,10 @@ nostroma launch --model-path "G:/Nostroma Models/models/Qwen4-35B-A3B-GGUF/Qwen4
 
 The feed entry is [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json); it pins revision
 `3260a77d6f04ad2a5b227b1915b6a1d148140fad`, both shard SHA-256 values of each size, `drafter: none` and a 131072-token
-context.
-The signed feed lists the model with its `q4_lite` engine for Windows and Linux CUDA 13, so the app's Models page offers
-it for download and fetches the engine when it is chosen.
+context. The signed feed lists the model with its `q4_lite` engine for Windows and Linux CUDA 13, so the app's Models
+page fetches the engine when Qwen4 is chosen. In the app, open Models → Qwen4 35B A3B → Version and pick any listed size
+(including the already downloaded `Q8_0`); the same sizes are available in `nostroma launch` and setup
+(`--family qwen4-35b-a3b --model qwen4-<quant>`).
 
 For more detail on pack preparation, testing and limits, see [QWEN4.md](QWEN4.md).
 

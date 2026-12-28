@@ -18,6 +18,9 @@ export const NVFP4_VERSIONS: Record<string, { name: string; note: string }> = {
 };
 export const nvfp4Version = (model: string) => NVFP4_VERSIONS[String(model ?? '').toUpperCase()];
 
+/** The quantization label of a version: Qwen4's catalog keys carry `qwen4-` in front so they stay unique in setup's size table. */
+export const quantName = (model: string) => String(model ?? '').replace(/^qwen4-(?=(?:UD-|IQ\d|Q\d|BF16))/i, '');
+
 export function nativeShortName(id: string): string {
   const lower = String(id ?? '').toLowerCase();
   for (const [prefix, label] of FAMILIES) {

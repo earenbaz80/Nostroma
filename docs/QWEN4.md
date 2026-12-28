@@ -6,11 +6,14 @@ Qwen3.8-Flash-Next and Qwen3.6-35B-A3B. For sizes and installation, see [MODELS.
 
 ## What runs today
 
-Qwen4-35B-A3B runs from Unsloth's `UD-Q4_K_XL` files (36.2 GB download) or `Q8_0` files (60.0 GB download) on its own
-`q4_lite` engine. The feed entry is
+Qwen4-35B-A3B runs on its own `q4_lite` engine. The app's Models page, setup and `nostroma launch` offer all 22 Unsloth
+quantizations, from `UD-IQ1_S` (21.3 GB) to `UD-Q8_K_XL` (62.3 GB); the catalog and its file pins are in
+[nostroma_control/qwen4_catalog.py](../nostroma_control/qwen4_catalog.py). `UD-Q4_K_XL` (36.2 GB) and `Q8_0` (60.0 GB)
+are the measured sizes. The feed entry is
 [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json). The signed feed lists the model and its
-`nostroma-q4-lite` engine packages for Windows and Linux CUDA 13, so the desktop app's Models page and `nostroma launch`
-offer Qwen4-35B-A3B and fetch the engine when it is chosen. The integration starts with:
+`nostroma-q4-lite` engine packages for Windows and Linux CUDA 13, so the desktop app and `nostroma launch` fetch the
+engine when Qwen4 is chosen. Other sizes have the same pinned files and layout but have not been loaded or measured on
+this machine. The integration starts with:
 
 - **Text only:** pictures are off. An `mmproj` file can be present, but the engine does not use it for Qwen4.
 - **No draft layer:** it uses the in-file MTP block only as counted metadata. Do not attach the Qwen3.8 MTP or Flash-Next
@@ -67,21 +70,42 @@ Engine startup reached the answering state in about 45–60 seconds at 64K and 1
 The Q8_0 set loaded on the `q4_lite` engine at 65,536 context on the same machine. Its native experts are 34,225,520,640
 bytes; the prepared pack is `qwen4-q8_0`. Five fixed-suite own-loop coding runs passed 8 of 25 tasks, against 7 of 25 for
 `UD-Q4_K_XL` the same day; the larger quantization did not fix the two failing tasks, and five runs each do not settle a
-quality difference. No speed or 128K-context measurement is recorded for Q8_0. Reports are
-`docs/coding-eval-own-q8_0-fixed-qwen4-*.json` and `docs/coding-eval-own-close-q8_0-fixed-qwen4-*.json`.
+quality difference. Reports are `docs/coding-eval-own-q8_0-fixed-qwen4-*.json` and
+`docs/coding-eval-own-close-q8_0-fixed-qwen4-*.json`.
+
+Speed suite on 2026-12-28 (`tools/nostroma_bench.py --config <qwen4-q8_0 install config> --port 8092 --runs 3 --long`),
+engine 0.1.62, CUDA, Q8_0, 65,536 context, `--kv int8`, text only, no draft layer, temperature 0, thinking off. All 9
+short-chat requests, 12 fresh-prompt requests and 3 agent sessions returned tokens; `failures` was empty and the suite
+lasted 157 s. This is a speed suite, not a correctness check.
+
+| Test | Prompt tokens | Prompt tok/s median (range) | Decode tok/s median (range) | First token s median (range) |
+| --- | ---: | --- | --- | --- |
+| Short chat, 100 new tokens (9 requests) | 57 (54–62) | not measured | 49.1 (38.9–54.4) | 0.89 (0.84–1.12) |
+| 4K prompt, fresh (3 runs) | 4,020 | 1,214.9 (1,208.7–1,220.4) | not measured | 3.34 (3.32–3.36) |
+| 16K prompt, fresh (3 runs) | 16,058 | 3,301.9 (3,298.3–3,354.4) | not measured | 4.91 (4.82–4.92) |
+| 32K prompt, fresh (3 runs) | 32,049 | 3,534.5 (3,510.8–3,536.6) | not measured | 9.11 (9.10–9.17) |
+| Agent follow-up turns (3 sessions) | 13,820 at the last turn | see below | 63.6 (53.1–72.1) | 2.52 (1.88–3.32) |
+
+The agent session defined four tools and continued from the model's own replies (64 new tokens per turn). The
+conversation cache reused 69.0% (69.0–69.2%) of follow-up prompt tokens; the last turn read 13,820 prompt tokens with
+2.52 s median first token. The raw report was generated in a temporary folder and is not committed. A separate
+non-streamed tool-call request (`get_weather` for Paris) returned one valid function call with `{"city":"Paris"}`
+(199 prompt tokens, 58 completion tokens, no text).
 
 ## Limits and untested paths
 
 - **Hardware coverage:** measured only on the Windows NVIDIA RTX 5060 Ti 16 GB configuration above. NVIDIA Linux, AMD
   HIP, Intel Arc, Apple silicon and NVIDIA DGX Spark have no Qwen4 measurement in this repository.
 - **Memory:** 64 GB of system RAM was present in the measurement. A smaller system was not tested. The 19.9 GiB expert
-  arena streams experts through the 9.6–10.7 GiB GPU cache; the model files are 36.2 GB on disk.
+  arena streams experts through the 9.6–10.7 GiB GPU cache; the `UD-Q4_K_XL` files are 36.2 GB on disk and the `Q8_0`
+  files are 60.0 GB.
 - **Context:** 128K is the largest measured context for `UD-Q4_K_XL`; `Q8_0` was measured at 65,536. 256K and beyond were
-  not tested.
+  not tested. The other 20 offered sizes have not been loaded or measured.
 - **Features:** pictures, parallel slots beyond one request, tuning presets and draft acceleration are not measured for
   Qwen4. Keep `--parallel 1`, `--vision off` and no draft layer.
 - **Packaging:** the signed feed carries the `qwen4-35b-a3b` model entry and the `nostroma-q4-lite` engine packages for
-  Windows and Linux CUDA 13. Other platforms and backends have no Qwen4 engine package yet.
+  Windows and Linux CUDA 13. The app and setup read the built-in catalog for all 22 sizes (`nostroma_control/qwen4_catalog.py`)
+  and fetch the engine from the signed feed. Other platforms and backends have no Qwen4 engine package yet.
 
 ## Testing
 

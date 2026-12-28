@@ -131,6 +131,18 @@ FALLBACK_FAMILIES = {
                                                               "~80 GB of RAM to keep every expert in RAM",
               "tag": "nvfp4-"},
 }
+try:                                                    # the Qwen4 family built into setup.py (same sizes and figures)
+    from nostroma_control import qwen4_catalog as _qwen4_catalog
+    for _qname, _qinfo in _qwen4_catalog.QUANTS.items():
+        FALLBACK_MODELS[f"qwen4-{_qname}"] = {"about": _qinfo["about"], "download_gb": _qinfo["download_gb"],
+                                               "ram_gb": _qinfo["ram_gb"], "arena_gb": _qinfo["arena_gb"],
+                                               "families": (_qwen4_catalog.FAMILY,), "vision": False}
+    FALLBACK_FAMILIES[_qwen4_catalog.FAMILY] = {
+        "title": _qwen4_catalog.TITLE,
+        "about": "A 35B model with 3B active parameters. It runs on its own q4_lite engine, text only, with no draft layer and up to 128K context.",
+        "tag": ""}
+except Exception:                                       # noqa: BLE001 - the minimal fallback still works without it
+    pass
 OWN_PATH_ENGINE = (0, 1, 45)   # the first engine that runs Qwen3.6-35B-A3B with pictures and parallel requests (setup.py MIN_ENGINE note)
 MEMORY_TIERS = ((62.0, "qwen", "IQ3_S"), (46.0, "qwen", "IQ3_XXS"), (38.0, "swift", "IQ2_XS"))   # as setup.py's: RAM + VRAM floors of the owner's 64 / 48 / 40 GB tiers
 # #3425 (owner's rule, same as setup.py's TIER_SYSTEM_RESERVE_GB): the floors count RAM + VRAM less the 5 GB Windows and the system keep
@@ -1371,6 +1383,7 @@ class Nostroma:
             out.append({"family": f, "title": fd["title"], "about": fd.get("about"),
                         "experimental": bool(fd.get("experimental")),
                         "images": any(x["images"] for x in sizes) if sizes else fd.get("vision", True) is not False,
+                        **({"feed": True} if fd.get("feed") else {}),
                         "sizes": sizes})
         return self._feed_rows(out, S)
 

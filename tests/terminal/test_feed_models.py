@@ -389,6 +389,28 @@ class Qwen4FeedEntry(unittest.TestCase):
                           ("Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf", 21760487616,
                            "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e")])
 
+    def test_the_builtin_catalog_offers_every_unsloth_size_with_the_published_pins(self):
+        import setup
+        from nostroma_control import qwen4_catalog
+        expected = {"Q8_0", "UD-IQ1_S", "UD-IQ1_M", "UD-IQ2_XXS", "UD-IQ2_XS", "UD-IQ2_S", "UD-IQ2_M",
+                    "UD-IQ3_XXS", "UD-IQ3_S", "UD-IQ4_NL", "UD-IQ4_XS", "UD-Q2_K_XL", "UD-Q3_K_XL",
+                    "UD-Q4_K_S", "UD-Q4_K_M", "UD-Q4_K_XL", "UD-Q5_K_S", "UD-Q5_K_M", "UD-Q5_K_XL",
+                    "UD-Q6_K", "UD-Q6_K_XL", "UD-Q8_K_XL"}
+        self.assertEqual(set(qwen4_catalog.QUANTS), expected)
+        entry = json.loads((ROOT / "packaging" / "qwen4-35b-a3b.entry.json").read_text(encoding="utf-8"))
+        for quant in entry["quants"]:
+            info = qwen4_catalog.QUANTS[quant["name"]]
+            self.assertEqual([tuple(f) for f in info["files"]], [(f["name"], f["size"], f["sha256"]) for f in quant["files"]])
+            self.assertEqual(info["download_gb"], round(sum(f["size"] for f in quant["files"]) / 1e9, 1))
+            self.assertEqual((info["ram_gb"], info["arena_gb"]), (quant["ram_gb"], quant["arena_gb"]))
+        fam = setup.FAMILIES[qwen4_catalog.FAMILY]
+        self.assertEqual((fam["shape"], fam["feed"], fam["tag"], fam["drafter"]), ("q4_lite", True, "", "none"))
+        self.assertEqual(len([m for m, d in setup.MODELS.items() if qwen4_catalog.FAMILY in d.get("families", ())]), 22)
+        self.assertEqual(setup.model_file(fam, "qwen4-Q8_0", 1), "Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf")
+        self.assertTrue(setup.model_hf(fam, "qwen4-UD-IQ3_XXS").endswith("/UD-IQ3_XXS/"))
+        self.assertEqual(setup.file_pin(setup.model_hf(fam, "qwen4-Q8_0") + setup.model_file(fam, "qwen4-Q8_0", 1))[0],
+                         38232743776)
+
 
 if __name__ == "__main__":
     logging.basicConfig()

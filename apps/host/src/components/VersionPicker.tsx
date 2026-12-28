@@ -4,7 +4,7 @@ import { Icon } from './ui';
 import { FloatingMenu } from './FloatingMenu';
 import { cx } from '../lib/format';
 import { versionNote, type CatalogVersion } from '../lib/native-catalog';
-import { nvfp4Version } from '../lib/native-names';
+import { nvfp4Version, quantName } from '../lib/native-names';
 import { fitOn, recommendedVersions, versionPlacement, versionGroups, type CacheChoice, type FitHardware, type PcPick } from '../lib/native-fit';
 
 /** The name a version goes by in the list: the quantization, with the maker only where the quantization alone would be ambiguous. */
@@ -14,12 +14,12 @@ export function versionName(v: CatalogVersion): string {
     case 'unsloth': return `Unsloth ${v.model}`;
     case 'nvfp4': return tr(nvfp4Version(v.model)?.name ?? v.model);
     case 'coder': return `Coder ${v.model}`;
-    default: return v.model;
+    default: return quantName(v.model);
   }
 }
 
 /** Who made a version (Details only): the family name of the quantization, a proper name in every language. */
-const MAKERS: Record<string, string> = { qwen: 'GSQ-RCO', coder: 'GSQ-RCO', swift: 'Swift', unsloth: 'Unsloth', gyro: 'Gyro', nvfp4: 'NVFP4' };
+const MAKERS: Record<string, string> = { qwen: 'GSQ-RCO', coder: 'GSQ-RCO', swift: 'Swift', unsloth: 'Unsloth', gyro: 'Gyro', nvfp4: 'NVFP4', 'qwen4-35b-a3b': 'Unsloth' };
 
 const gb = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} GB`;
 const whole = (n: number) => `${Math.round(n)} GB`;

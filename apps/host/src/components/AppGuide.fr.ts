@@ -261,7 +261,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Qwen4 35B A3B': {
         name: "Qwen4 35B A3B",
-        text: "Un modèle du flux de mises à jour, listé après les familles intégrées. Deux tailles sont proposées : UD-Q4_K_XL et Q8_0. Son installation télécharge son propre moteur pour cet ordinateur depuis le flux signé. Il fonctionne en texte seul, sans couche de brouillon, jusqu’à 128K de contexte.",
+        text: "Un modèle avec son propre moteur, listé après les autres familles intégrées. Les 22 quantifications d’Unsloth sont proposées, de UD-IQ1_S (21,3 GB) à UD-Q8_K_XL (62,3 GB) ; UD-Q4_K_XL et Q8_0 sont les tailles mesurées. Son installation télécharge son propre moteur pour cet ordinateur depuis le flux signé. Il fonctionne en texte seul, sans couche de brouillon, jusqu’à 128K de contexte.",
       },
     },
   },
