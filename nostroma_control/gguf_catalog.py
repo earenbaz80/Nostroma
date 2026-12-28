@@ -6,7 +6,6 @@ model groups, pinned files and classification hints. It never downloads model fi
 
 from __future__ import annotations
 
-import hashlib
 import ipaddress
 import json
 import os
@@ -14,7 +13,6 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
 from typing import Any, Iterable
 
 HF_DEFAULT = "https://huggingface.co"
@@ -287,3 +285,293 @@ def token_header_for_url(url: str, token: str | None, endpoint: str) -> dict[str
     if _same_origin(url, endpoint):
         return {"Authorization": f"Bearer {token}"}
     return {}
+
+
+# ----------------------------------------------------------------------------------------------------------- catalog requests
+
+class _CatalogRedirects(urllib.request.HTTPRedirectHandler):
+    """Keep the Hugging Face token only on the configured origin across redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            old_origin = _endpoint_origin(req.full_url)
+            new_origin = _endpoint_origin(new.full_url)
+            if old_origin != new_origin:
+                for name in list(new.headers):
+                    if name.lower() == "authorization":
+                        del new.headers[name]
+            parsed = urllib.parse.urlparse(new.full_url)
+            if parsed.scheme not in ("http", "https") or (parsed.scheme == "http" and not _is_loopback(parsed.hostname or "")):
+                raise GGUFError("Hugging Face redirected to an address that is not secure.", "redirect")
+        return new
+
+
+_OPENER = urllib.request.build_opener(_CatalogRedirects)
+_USER_AGENT = "nostroma-gguf/1"
+_JSON_LIMIT = 16 << 20
+
+
+def _card_url(repo: str, endpoint: str) -> str:
+    return f"{endpoint}/{repo}"
+
+
+def _license_of(meta: dict) -> str | None:
+    card = meta.get("cardData")
+    if isinstance(card, dict):
+        value = card.get("license")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
+            return ", ".join(item.strip() for item in value if item.strip()) or None
+    tags = meta.get("tags")
+    if isinstance(tags, list):
+        for tag in tags:
+            if isinstance(tag, str) and tag.lower().startswith("license:"):
+                name = tag.split(":", 1)[1].strip()
+                if name:
+                    return name
+    return None
+
+
+def _tags_of(meta: dict) -> list[str]:
+    tags = meta.get("tags")
+    out = [tag.strip() for tag in tags if isinstance(tag, str) and tag.strip()] if isinstance(tags, list) else []
+    pipeline = meta.get("pipeline_tag")
+    if isinstance(pipeline, str) and pipeline.strip() and pipeline.strip() not in out:
+        out.append(pipeline.strip())
+    return out
+
+
+def _gated_of(meta: dict) -> bool:
+    gated = meta.get("gated")
+    return gated is True or (isinstance(gated, str) and gated.lower() not in ("", "false", "none"))
+
+
+def _number_or_none(value: Any) -> int | None:
+    return value if type(value) is int and value >= 0 else None
+
+
+def _plain_http_error(exc: urllib.error.HTTPError, repo: str, card_url: str, what: str) -> GGUFError:
+    if exc.code in (401, 403):
+        return GGUFError(
+            f"This Hugging Face repository needs access. Open its model card, accept its license, and set HF_TOKEN if it still "
+            f"refuses access: {card_url}",
+            "gated",
+        )
+    if exc.code == 404:
+        return GGUFError(f"The Hugging Face repository or revision was not found: {repo}.", "not_found")
+    if exc.code == 429:
+        return GGUFError("Hugging Face is rate-limiting requests. Wait a moment and try again.", "rate_limited")
+    return GGUFError(f"Hugging Face answered {exc.code} while {what} for {repo}.", "http")
+
+
+def _get_json(url: str, *, endpoint: str, token: str | None, repo: str, card_url: str, what: str) -> Any:
+    headers = {"User-Agent": _USER_AGENT, "Accept": "application/json", **token_header_for_url(url, token, endpoint)}
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with _OPENER.open(request, timeout=30) as response:
+            raw = response.read(_JSON_LIMIT + 1)
+    except urllib.error.HTTPError as exc:
+        raise _plain_http_error(exc, repo, card_url, what) from None
+    except GGUFError:
+        raise
+    except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        reason = getattr(exc, "reason", exc)
+        raise GGUFError(f"Hugging Face could not be reached at {endpoint} ({type(reason).__name__}). Check your connection and try again.",
+                        "offline") from None
+    if len(raw) > _JSON_LIMIT:
+        raise GGUFError(f"Hugging Face returned more than {_JSON_LIMIT // (1 << 20)} MB while {what} for {repo}.", "too_large")
+    try:
+        return json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeError, ValueError):
+        raise GGUFError(f"Hugging Face returned an invalid answer while {what} for {repo}.", "invalid_response") from None
+
+
+def _token_from(environ, token: str | None) -> str | None:
+    if token is not None:
+        value = token
+    else:
+        value = (_env(environ).get(ENV_HF_TOKEN) or "")
+    value = value.strip() if isinstance(value, str) else ""
+    return value or None
+
+
+def _env(environ=None):
+    return os.environ if environ is None else environ
+
+
+def download_url(endpoint: str, repo: str, commit: str, repo_path: str) -> str:
+    """The commit-pinned download address for one sanitized repository path."""
+    validate_relative_path(repo_path)
+    if not isinstance(repo, str) or not _OWNER_REPO.fullmatch(repo):
+        raise GGUFError("A download needs a valid Hugging Face repository.", "repo")
+    if not isinstance(commit, str) or not _COMMIT_HEX.fullmatch(commit.lower()):
+        raise GGUFError("A download needs a pinned commit SHA from Hugging Face.", "pin")
+    quoted = "/".join(urllib.parse.quote(segment, safe="") for segment in repo_path.split("/"))
+    return f"{endpoint.rstrip('/')}/{repo}/resolve/{commit.lower()}/{quoted}"
+
+
+def _repo_from_meta(meta: Any, fallback: str) -> str:
+    if isinstance(meta, dict):
+        value = meta.get("id") or meta.get("modelId")
+        if isinstance(value, str) and value:
+            try:
+                return parse_repo_ref(value)
+            except GGUFError:
+                pass
+    return fallback
+
+
+def search_repositories(query: str, *, limit: int = 20, endpoint: str | None = None, environ=None,
+                        token: str | None = None) -> dict:
+    """Search Hugging Face for GGUF repositories. Returns plain metadata, never the token."""
+    text = query.strip() if isinstance(query, str) else ""
+    if not text or len(text) > 200 or any(ord(c) < 32 for c in text):
+        raise GGUFError("Enter a model name or keyword to search Hugging Face.", "query")
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise GGUFError("Search limit must be between 1 and 100.", "query")
+    ep = endpoint or hf_endpoint(environ)
+    token_value = _token_from(environ, token)
+    params = urllib.parse.urlencode({"search": text, "filter": "gguf", "limit": limit, "sort": "downloads",
+                                     "direction": -1})
+    url = f"{ep}/api/models?{params}"
+    data = _get_json(url, endpoint=ep, token=token_value, repo=text, card_url=_card_url("", ep).rstrip("/"), what="searching")
+    if not isinstance(data, list):
+        raise GGUFError("Hugging Face returned an unexpected search answer.", "invalid_response")
+    repos = []
+    for item in data[:limit]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            repo = parse_repo_ref(item.get("id") or item.get("modelId") or "", endpoint=ep)
+        except GGUFError:
+            continue
+        repos.append({
+            "repo": repo,
+            "url": _card_url(repo, ep),
+            "downloads": _number_or_none(item.get("downloads")),
+            "likes": _number_or_none(item.get("likes")),
+            "license": _license_of(item),
+            "tags": _tags_of(item),
+            "gated": _gated_of(item),
+        })
+    return {"query": text, "repos": repos, "count": len(repos)}
+
+
+def _tree_metadata(entry: Any, endpoint: str, token: str | None, repo: str, card_url: str) -> dict:
+    if not isinstance(entry, dict) or entry.get("type") not in (None, "file"):
+        return {}
+    path = entry.get("path")
+    if not isinstance(path, str):
+        return {}
+    # Only GGUF files matter, but unsafe GGUF paths fail the whole operation.
+    if path.lower().endswith(".gguf"):
+        validate_relative_path(path)
+    lfs = entry.get("lfs") if isinstance(entry.get("lfs"), dict) else {}
+    lfs_size = lfs.get("size")
+    tree_size = entry.get("size")
+    sha = str(lfs.get("oid") or "").lower()
+    sha = sha if _SHA256.fullmatch(sha) else None
+    if type(lfs_size) is int and lfs_size >= 0:
+        size = lfs_size
+    elif type(tree_size) is int and tree_size >= 0:
+        size = tree_size
+    else:
+        size = None
+    pin_reason = None
+    if sha is None:
+        pin_reason = "Hugging Face publishes no SHA-256 in LFS metadata for this file, so it cannot be downloaded safely."
+    elif size is None or size < 1:
+        pin_reason = "Hugging Face publishes no exact size in LFS metadata for this file, so it cannot be downloaded safely."
+    return {"path": path, "sha256": sha, "size": size, "pin_valid": pin_reason is None, "pin_reason": pin_reason}
+
+
+def open_repository(ref: str, *, revision: str = "main", endpoint: str | None = None, environ=None,
+                    token: str | None = None) -> dict:
+    """Resolve one revision to a commit and return its pinned GGUF groups and projectors."""
+    ep = endpoint or hf_endpoint(environ)
+    repo = parse_repo_ref(ref, endpoint=ep)
+    rev = revision.strip() if isinstance(revision, str) else ""
+    if not rev or len(rev) > MAX_REVISION_REF or not _REVISION_SAFE.fullmatch(rev) or ".." in rev:
+        raise GGUFError("Enter a revision name such as main, a tag or a commit hash.", "revision")
+    token_value = _token_from(environ, token)
+    card_url = _card_url(repo, ep)
+    info_url = f"{ep}/api/models/{repo}/revision/{urllib.parse.quote(rev, safe='')}"
+    info = _get_json(info_url, endpoint=ep, token=token_value, repo=repo, card_url=card_url, what="reading the repository")
+    if not isinstance(info, dict):
+        raise GGUFError("Hugging Face returned an unexpected repository answer.", "invalid_response")
+    commit = str(info.get("sha") or "").lower()
+    if not _COMMIT_HEX.fullmatch(commit):
+        raise GGUFError(f"Hugging Face did not name the commit for {repo} at revision {rev}.", "invalid_response")
+    tree_url = f"{ep}/api/models/{repo}/tree/{commit}?recursive=true&expand=true"
+    tree = _get_json(tree_url, endpoint=ep, token=token_value, repo=repo, card_url=card_url, what="reading the file list")
+    if not isinstance(tree, list):
+        raise GGUFError("Hugging Face returned an unexpected file list.", "invalid_response")
+    if len(tree) > MAX_TREE_FILES:
+        raise GGUFError("The repository has too many files to inspect safely.", "too_large")
+    metadata: dict[str, dict] = {}
+    gguf_paths: list[str] = []
+    for entry in tree:
+        row = _tree_metadata(entry, ep, token_value, repo, card_url)
+        if not row:
+            continue
+        path = row["path"]
+        if not path.lower().endswith(".gguf"):
+            continue
+        metadata[path] = row
+        gguf_paths.append(path)
+    raw_groups, raw_projectors = group_gguf_files(gguf_paths)
+    tags = _tags_of(info)
+    groups: list[dict] = []
+    for raw in raw_groups:
+        files: list[dict] = []
+        reasons: list[str] = []
+        if raw["problem"]:
+            reasons.append(raw["problem"])
+        for item in raw["files"]:
+            meta = metadata[item["path"]]
+            if not meta["pin_valid"] and meta["pin_reason"] and meta["pin_reason"] not in reasons:
+                reasons.append(meta["pin_reason"])
+            files.append({
+                "path": item["path"],
+                "name": item["name"],
+                "size": meta["size"],
+                "sha256": meta["sha256"],
+                "shard_index": item["shard_index"],
+            })
+        complete = bool(raw["complete"] and all(metadata[f["path"]]["pin_valid"] for f in files))
+        hinted, hint = file_hint(raw["base"], tags)
+        groups.append({
+            "group_key": raw["group_key"],
+            "dir": raw["dir"],
+            "base": raw["base"],
+            "quant": raw["quant"],
+            "files": files,
+            "total_bytes": sum((f["size"] or 0) for f in files),
+            "complete": complete,
+            "downloadable": complete,
+            "missing_shards": raw["missing_shards"],
+            "reason": reasons[0] if reasons else None,
+            "not_verified_for_text_chat": hinted,
+            "hint": hint,
+        })
+    projectors = []
+    for raw in raw_projectors:
+        meta = metadata.get(raw["path"], {})
+        projectors.append({"path": raw["path"], "name": raw["name"], "size": meta.get("size"),
+                           "usable": False, "reason": raw["reason"]})
+    return {
+        "repo": _repo_from_meta(info, repo),
+        "revision": rev,
+        "commit": commit,
+        "license": _license_of(info),
+        "card_url": card_url,
+        "endpoint": ep,
+        "gated": _gated_of(info),
+        "downloads": _number_or_none(info.get("downloads")),
+        "likes": _number_or_none(info.get("likes")),
+        "tags": tags,
+        "groups": groups,
+        "projectors": projectors,
+    }

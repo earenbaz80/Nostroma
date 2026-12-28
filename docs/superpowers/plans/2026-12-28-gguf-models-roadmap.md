@@ -64,7 +64,7 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
   - Refuse an existing target folder with different pins; never overwrite another record.
   - Focused tests: two models sharing Q4_K_M (7B/14B) are separate groups/ids/folders; split sets; duplicate names; ids stay stable; invalid paths refused.
 
-- [ ] **1.2 Hugging Face catalog and pins.**
+- [x] **1.2 Hugging Face catalog and pins.**
   - Search and repository reference parsing (`owner/repo`, Hugging Face URL), configured endpoint or `HF_ENDPOINT` only.
   - Resolve the revision once to a commit SHA; read file tree; show license/card link, model groups, sizes, shard completeness, projector files as not usable in v1, and unused files.
   - Require exact size and LFS SHA-256 for every file; construct download URLs from the configured endpoint, commit and sanitized path.
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | in progress (1.1 done) | `gguf_library` identity and records | focused tests pass |
+| 1 — Control foundation | in progress (1.1, 1.2 done) | pinned HF catalog and records | focused tests pass |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -290,3 +290,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 |---|---|---|---|
 | 2026-12-28 | Planning | Roadmap created from the finalized design document; no code started. | Owner asked for an autonomous roadmap after the design review. |
 | 2026-12-28 | 1.1 | Records are stored one file each under `<data>/gguf/library/<id>.json`; managed downloads use `<models>/gguf/<id>/<file>`. | Atomic per-record writes and an allowlisted path make partial writes and overwrites easier to refuse. |
+| 2026-12-28 | 1.2 | Hugging Face API calls use `/api/models/{repo}/revision/{ref}` then `/tree/{commit}?recursive=true&expand=true`; pins require `lfs.oid` SHA-256 and `lfs.size`. | One metadata source per commit keeps every download pinned and fails closed when LFS metadata is missing. |
