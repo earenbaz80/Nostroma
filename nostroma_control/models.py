@@ -41,7 +41,16 @@ SUPPORTED_SELECTIONS = frozenset({"qwen/Q2_0", "qwen/IQ2_XS", "qwen/IQ3_XXS", "q
                                    # round 0214: Unsloth's v3.1 sets (revision d9620119); the v3.1 UD-IQ4_XS has its own name, its Hub file names are UD-IQ4_XS's with four shards
                                    "unsloth/UD-IQ1_M", "unsloth/UD-Q2_0", "unsloth/UD-IQ2_XS", "unsloth/UD-Q2_K_XL", "unsloth/UD-IQ3_XXS",
                                    "unsloth/UD-Q3_K_XL", "unsloth/UD-IQ4_XS-v31",
-                                   "unsloth/Q8_0", "gyro/Gyro-S", "gyro/Gyro-M"})
+                                   "unsloth/Q8_0", "gyro/Gyro-S", "gyro/Gyro-M",
+                                   # Qwen4-35B-A3B: every Unsloth size in the built-in catalog (nostroma_control/qwen4_catalog.py)
+                                   "qwen4-35b-a3b/qwen4-Q8_0", "qwen4-35b-a3b/qwen4-UD-IQ1_M", "qwen4-35b-a3b/qwen4-UD-IQ1_S",
+                                   "qwen4-35b-a3b/qwen4-UD-IQ2_M", "qwen4-35b-a3b/qwen4-UD-IQ2_S", "qwen4-35b-a3b/qwen4-UD-IQ2_XS",
+                                   "qwen4-35b-a3b/qwen4-UD-IQ2_XXS", "qwen4-35b-a3b/qwen4-UD-IQ3_S", "qwen4-35b-a3b/qwen4-UD-IQ3_XXS",
+                                   "qwen4-35b-a3b/qwen4-UD-IQ4_NL", "qwen4-35b-a3b/qwen4-UD-IQ4_XS", "qwen4-35b-a3b/qwen4-UD-Q2_K_XL",
+                                   "qwen4-35b-a3b/qwen4-UD-Q3_K_XL", "qwen4-35b-a3b/qwen4-UD-Q4_K_M", "qwen4-35b-a3b/qwen4-UD-Q4_K_S",
+                                   "qwen4-35b-a3b/qwen4-UD-Q4_K_XL", "qwen4-35b-a3b/qwen4-UD-Q5_K_M", "qwen4-35b-a3b/qwen4-UD-Q5_K_S",
+                                   "qwen4-35b-a3b/qwen4-UD-Q5_K_XL", "qwen4-35b-a3b/qwen4-UD-Q6_K", "qwen4-35b-a3b/qwen4-UD-Q6_K_XL",
+                                   "qwen4-35b-a3b/qwen4-UD-Q8_K_XL"})
 
 
 def settings_path() -> Path:

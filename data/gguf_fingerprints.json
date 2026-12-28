@@ -453,6 +453,7 @@
    "Q8_0"
   ],
   "blk.N.attn_k.weight": [
+   "BF16",
    "IQ3_S",
    "IQ4_XS",
    "Q3_K",
@@ -465,6 +466,7 @@
    "F32"
   ],
   "blk.N.attn_output.weight": [
+   "BF16",
    "IQ3_S",
    "IQ4_XS",
    "Q4_K",
@@ -473,6 +475,7 @@
    "Q8_0"
   ],
   "blk.N.attn_q.weight": [
+   "BF16",
    "IQ3_S",
    "IQ4_XS",
    "Q2_0",
@@ -495,7 +498,15 @@
    "Q6_K",
    "Q8_0"
   ],
+  "blk.N.attn_qkv_gate.weight": [
+   "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
+   "Q8_0"
+  ],
   "blk.N.attn_v.weight": [
+   "BF16",
    "IQ4_XS",
    "Q3_K",
    "Q4_K",
@@ -504,23 +515,39 @@
    "Q8_0"
   ],
   "blk.N.ffn_down_exps.weight": [
+   "BF16",
+   "IQ2_S",
+   "IQ2_XS",
+   "IQ2_XXS",
+   "IQ3_S",
+   "IQ3_XXS",
    "IQ4_NL",
+   "IQ4_XS",
    "Q2_0",
+   "Q4_K",
    "Q5_0",
    "Q5_1",
+   "Q5_K",
+   "Q6_K",
    "Q8_0",
    "TQ2_T",
    "TQK7"
   ],
   "blk.N.ffn_down_shexp.weight": [
+   "BF16",
    "IQ4_NL",
    "Q2_0",
    "Q4_0",
+   "Q4_K",
    "Q5_0",
+   "Q5_K",
+   "Q6_K",
    "Q8_0"
   ],
   "blk.N.ffn_gate_exps.weight": [
+   "BF16",
    "IQ1_M",
+   "IQ1_S",
    "IQ2_S",
    "IQ2_XS",
    "IQ2_XXS",
@@ -530,6 +557,8 @@
    "Q2_0",
    "Q4_K",
    "Q5_K",
+   "Q6_K",
+   "Q8_0",
    "TQ2_T",
    "TQK6"
   ],
@@ -542,6 +571,7 @@
    "F32"
   ],
   "blk.N.ffn_gate_shexp.weight": [
+   "BF16",
    "IQ3_S",
    "IQ4_XS",
    "Q2_0",
@@ -552,7 +582,9 @@
    "Q8_0"
   ],
   "blk.N.ffn_up_exps.weight": [
+   "BF16",
    "IQ1_M",
+   "IQ1_S",
    "IQ2_S",
    "IQ2_XS",
    "IQ2_XXS",
@@ -562,10 +594,13 @@
    "Q2_0",
    "Q4_K",
    "Q5_K",
+   "Q6_K",
+   "Q8_0",
    "TQ2_T",
    "TQK6"
   ],
   "blk.N.ffn_up_shexp.weight": [
+   "BF16",
    "IQ3_S",
    "IQ4_XS",
    "Q2_0",
@@ -580,6 +615,13 @@
    "Q6_K",
    "Q8_0"
   ],
+  "blk.N.hc_attn_down_inject.weight": [
+   "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
+   "Q8_0"
+  ],
   "blk.N.hc_attn_inject.weight": [
    "BF16",
    "F32",
@@ -590,10 +632,20 @@
   ],
   "blk.N.hc_attn_up.weight": [
    "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
    "Q8_0"
   ],
   "blk.N.hc_ffn_down.weight": [
    "BF16",
+   "Q6_K",
+   "Q8_0"
+  ],
+  "blk.N.hc_ffn_down_inject.weight": [
+   "BF16",
+   "Q4_K",
+   "Q5_K",
    "Q6_K",
    "Q8_0"
   ],
@@ -607,6 +659,9 @@
   ],
   "blk.N.hc_ffn_up.weight": [
    "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
    "Q8_0"
   ],
   "blk.N.indexer.k_norm.weight": [
@@ -620,6 +675,36 @@
   ],
   "blk.N.indexer.q_proj.weight": [
    "BF16"
+  ],
+  "blk.N.nextn.eh_proj.weight": [
+   "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
+   "Q8_0"
+  ],
+  "blk.N.nextn.enorm.weight": [
+   "F32"
+  ],
+  "blk.N.nextn.hc_head_down.weight": [
+   "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
+   "Q8_0"
+  ],
+  "blk.N.nextn.hc_head_norm.weight": [
+   "F32"
+  ],
+  "blk.N.nextn.hc_head_up.weight": [
+   "BF16",
+   "Q4_K",
+   "Q5_K",
+   "Q6_K",
+   "Q8_0"
+  ],
+  "blk.N.nextn.hnorm.weight": [
+   "F32"
   ],
   "blk.N.ple_conv1d.weight": [
    "BF16",
@@ -659,6 +744,9 @@
    "F32",
    "Q5_K"
   ],
+  "blk.N.ssm_beta_alpha.weight": [
+   "Q8_0"
+  ],
   "blk.N.ssm_conv1d.weight": [
    "F32"
   ],
@@ -669,6 +757,7 @@
    "F32"
   ],
   "blk.N.ssm_out.weight": [
+   "BF16",
    "IQ3_S",
    "IQ4_XS",
    "Q3_K",
@@ -679,6 +768,7 @@
   ],
   "output.weight": [
    "IQ4_XS",
+   "Q4_K",
    "Q5_K",
    "Q6_K",
    "Q8_0"
@@ -697,14 +787,400 @@
    "Q8_0"
   ],
   "per_layer_token_embd.weight": [
-   "IQ4_NL"
+   "IQ4_NL",
+   "Q5_1",
+   "Q8_0"
   ],
   "token_embd.weight": [
    "IQ3_S",
+   "IQ4_NL",
    "IQ4_XS",
    "Q3_K",
+   "Q5_K",
    "Q6_K",
    "Q8_0"
   ]
+ },
+ "qwen4-35b-a3b/qwen4-Q8_0": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 59982224896,
+  "expert_bytes": {
+   "Q8_0": 35081158656
+  },
+  "experts_bpw": 8.5,
+  "bpw": 8.512,
+  "files": [
+   "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+   "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ1_M": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 22335069696,
+  "expert_bytes": {
+   "IQ1_M": 939524096,
+   "IQ2_S": 687865856,
+   "IQ2_XS": 1862270976,
+   "IQ2_XXS": 4982833152,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 2.163,
+  "bpw": 3.169,
+  "files": [
+   "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
+   "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ1_S": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 21261327872,
+  "expert_bytes": {
+   "IQ1_M": 939524096,
+   "IQ1_S": 2516582400,
+   "IQ2_XS": 620756992,
+   "IQ2_XXS": 3321888768,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 1.902,
+  "bpw": 3.017,
+  "files": [
+   "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+   "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ2_M": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 26601987584,
+  "expert_bytes": {
+   "IQ2_S": 1375731712,
+   "IQ3_S": 3690987520,
+   "IQ3_XXS": 7398752256,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 3.13,
+  "bpw": 3.775,
+  "files": [
+   "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
+   "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ2_S": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 25529327104,
+  "expert_bytes": {
+   "IQ2_S": 5502926848,
+   "IQ3_S": 1845493760,
+   "IQ3_XXS": 4110417920,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 2.886,
+  "bpw": 3.623,
+  "files": [
+   "UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+   "UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ2_XS": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 24463359488,
+  "expert_bytes": {
+   "IQ2_S": 4815060992,
+   "IQ2_XS": 3724541952,
+   "IQ3_XXS": 1644167168,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 2.577,
+  "bpw": 3.471,
+  "files": [
+   "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf",
+   "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ2_XXS": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 23385775616,
+  "expert_bytes": {
+   "IQ2_S": 2063597568,
+   "IQ2_XS": 3103784960,
+   "IQ2_XXS": 3321888768,
+   "IQ3_XXS": 822083584,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 2.366,
+  "bpw": 3.319,
+  "files": [
+   "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+   "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ3_S": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 29798186496,
+  "expert_bytes": {
+   "IQ3_S": 4613734400,
+   "IQ3_XXS": 1644167168,
+   "IQ4_XS": 6845104128,
+   "Q4_K": 2868903936
+  },
+  "experts_bpw": 3.87,
+  "bpw": 4.228,
+  "files": [
+   "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
+   "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ3_XXS": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 28724215296,
+  "expert_bytes": {
+   "IQ3_S": 4613734400,
+   "IQ3_XXS": 4932501504,
+   "IQ4_XS": 3422552064,
+   "Q4_K": 1660944384
+  },
+  "experts_bpw": 3.545,
+  "bpw": 4.076,
+  "files": [
+   "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+   "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ4_NL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 33091018240,
+  "expert_bytes": {
+   "IQ4_XS": 6845104128,
+   "Q4_K": 8455716864,
+   "Q5_K": 3506438144
+  },
+  "experts_bpw": 4.557,
+  "bpw": 4.696,
+  "files": [
+   "UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00001-of-00002.gguf",
+   "UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-IQ4_XS": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 32025533952,
+  "expert_bytes": {
+   "IQ4_XS": 11408506880,
+   "Q4_K": 6039797760,
+   "Q5_K": 553648128
+  },
+  "experts_bpw": 4.362,
+  "bpw": 4.545,
+  "files": [
+   "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+   "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q2_K_XL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 27670789632,
+  "expert_bytes": {
+   "IQ3_S": 2768240640,
+   "IQ3_XXS": 8220835840,
+   "IQ4_XS": 2281701376,
+   "Q4_K": 452984832
+  },
+  "experts_bpw": 3.325,
+  "bpw": 3.927,
+  "files": [
+   "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+   "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q3_K_XL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 30869995008,
+  "expert_bytes": {
+   "IQ3_S": 5536481280,
+   "IQ4_XS": 4563402752,
+   "Q4_K": 6492782592
+  },
+  "experts_bpw": 4.02,
+  "bpw": 4.381,
+  "files": [
+   "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
+   "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q4_K_M": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 35173580288,
+  "expert_bytes": {
+   "IQ4_XS": 2281701376,
+   "Q4_K": 7247757312,
+   "Q5_K": 9412018176,
+   "Q6_K": 1761607680
+  },
+  "experts_bpw": 5.016,
+  "bpw": 4.991,
+  "files": [
+   "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+   "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q4_K_S": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 34164760064,
+  "expert_bytes": {
+   "IQ4_XS": 2281701376,
+   "Q4_K": 9663676416,
+   "Q5_K": 7935623168
+  },
+  "experts_bpw": 4.817,
+  "bpw": 4.848,
+  "files": [
+   "UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf",
+   "UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q4_K_XL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 36228357632,
+  "expert_bytes": {
+   "Q4_K": 7247757312,
+   "Q5_K": 9412018176,
+   "Q6_K": 5284823040
+  },
+  "experts_bpw": 5.317,
+  "bpw": 5.141,
+  "files": [
+   "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+   "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q5_K_M": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 42367160320,
+  "expert_bytes": {
+   "Q5_K": 14763950080,
+   "Q6_K": 9468641280
+  },
+  "experts_bpw": 5.871,
+  "bpw": 6.012,
+  "files": [
+   "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+   "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q5_K_S": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 41247543296,
+  "expert_bytes": {
+   "IQ4_XS": 2281701376,
+   "Q4_K": 2415919104,
+   "Q5_K": 10334765056,
+   "Q6_K": 7707033600
+  },
+  "experts_bpw": 5.51,
+  "bpw": 5.853,
+  "files": [
+   "UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00001-of-00002.gguf",
+   "UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q5_K_XL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 43187974144,
+  "expert_bytes": {
+   "Q5_K": 11811160064,
+   "Q6_K": 12991856640
+  },
+  "experts_bpw": 6.01,
+  "bpw": 6.128,
+  "files": [
+   "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf",
+   "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q6_K": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 50936462848,
+  "expert_bytes": {
+   "Q5_K": 5905580032,
+   "Q6_K": 19377684480,
+   "Q8_0": 855638016
+  },
+  "experts_bpw": 6.333,
+  "bpw": 7.228,
+  "files": [
+   "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+   "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q6_K_XL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 52200480256,
+  "expert_bytes": {
+   "Q6_K": 26424115200,
+   "Q8_0": 855638016
+  },
+  "experts_bpw": 6.61,
+  "bpw": 7.407,
+  "files": [
+   "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+   "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
+ },
+ "qwen4-35b-a3b/qwen4-UD-Q8_K_XL": {
+  "arch": "qwen4exp",
+  "tensors": 912,
+  "bytes": 62279650816,
+  "expert_bytes": {
+   "BF16": 1610612736,
+   "Q8_0": 34225520640
+  },
+  "experts_bpw": 8.683,
+  "bpw": 8.838,
+  "files": [
+   "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+   "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf"
+  ],
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF"
  }
 }

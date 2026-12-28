@@ -52,18 +52,18 @@ class Verdict(unittest.TestCase):
 
     def test_expert_type_without_kernel(self):
         fp = self.fp("qwen/IQ3_S")
-        fp["expert_bytes"] = {"IQ1_S": 30_000_000_000}
+        fp["expert_bytes"] = {"Q4_0": 30_000_000_000}
         kind, sentence = SI.verdict(fp, self.table)
         self.assertEqual(kind, "no")
-        self.assertIn("IQ1_S", sentence)
+        self.assertIn("Q4_0", sentence)
 
     def test_untested_names_the_new_tensors(self):   # Unsloth UD-Q2_K_XL's case: known expert types, a new head type
         fp = self.fp("qwen/IQ3_XXS")
         fp["expert_bytes"] = {"IQ2_XS": 1, "IQ3_XXS": 2, "IQ4_NL": 3}
-        fp["roles"] = {"output.weight": ["Q4_K"], "token_embd.weight": ["Q3_K"]}
+        fp["roles"] = {"output.weight": ["Q4_0"], "token_embd.weight": ["Q3_K"]}
         kind, sentence = SI.verdict(fp, self.table)
         self.assertEqual(kind, "untested")
-        self.assertIn("output.weight Q4_K", sentence)
+        self.assertIn("output.weight Q4_0", sentence)
         self.assertNotIn("token_embd", sentence)
 
 
