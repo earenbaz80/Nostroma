@@ -217,10 +217,23 @@ def resolve_ref(base: str, ref: str, environ=None) -> str:
     return str(target)
 
 
+def _origin(url: str) -> tuple[str, str, int | None]:
+    parsed = urllib.parse.urlparse(url)
+    port = parsed.port
+    if port is None:
+        port = 443 if parsed.scheme == "https" else 80 if parsed.scheme == "http" else None
+    return parsed.scheme.lower(), (parsed.hostname or "").lower(), port
+
+
 class _PolicyRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         check_url_policy(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and _origin(req.full_url) != _origin(new.full_url):
+            for name in list(new.headers):
+                if name.lower() == "authorization":
+                    del new.headers[name]
+        return new
 
 
 _opener = netpolicy.build_opener(_PolicyRedirects)      # the network rule: the connection phase is bounded, a stalled read ends after 60 s
@@ -304,7 +317,8 @@ def sha256_file(path: Path) -> str:
 def download(location: str, partial: Path, *, size: int, sha256: str,
              progress: Callable[[int, int], None] | None = None,
              cancel: threading.Event | None = None, timeout: float = 60, what: str | None = None,
-             say: Callable[[str], None] | None = None) -> Path:
+             say: Callable[[str], None] | None = None, headers: dict[str, str] | None = None,
+             bad: Path | None = None) -> Path:
     """Fetch `location` into `partial` (resuming what is there) and return it once it has exactly `size` bytes and the
     SHA-256 `sha256`. An interrupted transfer keeps the partial file (`TransferError.resumable`); a complete file with the
     wrong hash is deleted, because resuming cannot repair it.
@@ -312,7 +326,11 @@ def download(location: str, partial: Path, *, size: int, sha256: str,
     The network rule (nostroma_control/netpolicy.py): a server that does not answer the first request fails in about 44 s (`Unreachable`, with
     `say` given a line naming the host after 5 s); once bytes have come, a dropped or stalled connection (no byte for 60 s, `timeout`) is
     resumed from the byte it reached, again and again while bytes keep coming, and the download stops only after 5 minutes in a row without a
-    new byte. There is no total time cap. `what` names the file in the messages ("the engine 0.1.59")."""
+    new byte. There is no total time cap. `what` names the file in the messages ("the engine 0.1.59").
+
+    `headers` adds request headers (a caller must pass an Authorization header only for its own trusted origin; redirects
+    to another origin drop it). `bad` keeps a completed file with the wrong hash at that path for diagnosis instead of deleting
+    it; the default stays deletion, exactly as before."""
     partial = Path(partial)
     partial.parent.mkdir(parents=True, exist_ok=True)
     have = partial.stat().st_size if partial.exists() else 0
@@ -327,7 +345,8 @@ def download(location: str, partial: Path, *, size: int, sha256: str,
             have = partial.stat().st_size if partial.exists() else 0
             clock.progress(have)
             try:
-                _transfer(location, partial, have, size, progress, cancel, timeout, first=first, what=what, say=say)
+                _transfer(location, partial, have, size, progress, cancel, timeout, first=first, what=what, say=say,
+                          headers=headers)
                 got = partial.stat().st_size if partial.exists() else 0
                 if got >= size or kind_of(location) not in ("http", "https") or got <= have:
                     break                                  # complete (or a local copy, or nothing new: the size check below says so)
@@ -352,6 +371,11 @@ def download(location: str, partial: Path, *, size: int, sha256: str,
         raise TransferError(f"{location} delivered {final} of {size} bytes; the partial file is kept and the next try resumes it",
                             resumable=True)
     if sha256_file(partial) != sha256.lower():
+        if bad is not None:
+            bad = Path(bad)
+            bad.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_replace(partial, bad)
+            raise ChecksumMismatch(f"{location} does not match the SHA-256 in the signed feed; the download was kept as {bad.name} for diagnosis")
         partial.unlink(missing_ok=True)
         raise ChecksumMismatch(f"{location} does not match the SHA-256 in the signed feed; the download was deleted")
     return partial
@@ -361,17 +385,23 @@ def _opener_for(stall: float):
     return _opener if stall == netpolicy.STALL_S else netpolicy.build_opener(_PolicyRedirects, stall=stall)
 
 
+def _atomic_replace(src: Path, dst: Path) -> None:
+    from nostroma_control import atomic
+    atomic.replace(src, dst)
+
+
 def _transfer(location, partial: Path, have: int, size: int, progress, cancel, timeout, *, first: bool = True, what: str = "the download",
-              say=None) -> None:
+              say=None, headers: dict[str, str] | None = None) -> None:
     kind = kind_of(location)
     done = have
     try:
         if kind in ("http", "https"):
             check_url_policy(location)
-            headers = {"User-Agent": _USER_AGENT}
+            request_headers = dict(headers or {})
+            request_headers["User-Agent"] = _USER_AGENT
             if have:
-                headers["Range"] = f"bytes={have}-"
-            request = urllib.request.Request(location, headers=headers)
+                request_headers["Range"] = f"bytes={have}-"
+            request = urllib.request.Request(location, headers=request_headers)
             opener = _opener_for(float(timeout or netpolicy.STALL_S))
             try:
                 answer = netpolicy.open_url(opener.open, request, say=say, check_memory=first)
@@ -381,7 +411,8 @@ def _transfer(location, partial: Path, have: int, size: int, progress, cancel, t
                 if have and not _resumes_at(response, have, size):
                     if response.status == 206:               # another range: its bytes are not the file's, ask again from the start
                         partial.unlink(missing_ok=True)
-                        return _transfer(location, partial, 0, size, progress, cancel, timeout, first=first, what=what, say=say)
+                        return _transfer(location, partial, 0, size, progress, cancel, timeout, first=first, what=what,
+                                         say=say, headers=headers)
                     have = done = 0                          # the server ignored the range and sent the whole file: start over, never append to a prefix
                 _copy(response, partial, "wb" if not have else "ab", done, size, progress, cancel)
         else:

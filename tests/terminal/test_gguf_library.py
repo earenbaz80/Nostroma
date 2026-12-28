@@ -201,11 +201,19 @@ class RecordTests(Base):
         target = gguf_library.prepare_managed_target(model_id, wanted)
         self.assertFalse(target.exists())
         target.mkdir(parents=True)
-        (target / "Model-Q4_K_M.gguf").write_bytes(b"0123456789")
-        # Files without a matching live record are never adopted or overwritten.
+        (target / "unexpected.gguf").write_bytes(b"not this model")
+        # A folder with files that do not belong to this record is never adopted or overwritten.
         with self.assertRaises(GGUFError) as ctx:
             gguf_library.prepare_managed_target(model_id, wanted)
         self.assertEqual(ctx.exception.code, "conflict")
+        (target / "unexpected.gguf").unlink()
+        (target / "Model-Q4_K_M.gguf").write_bytes(b"0123456789")
+        self.assertEqual(gguf_library.prepare_managed_target(model_id, wanted), target)
+        # A wrong-sized final file in a folder without a matching record is refused.
+        (target / "Model-Q4_K_M.gguf").write_bytes(b"short")
+        with self.assertRaises(GGUFError):
+            gguf_library.prepare_managed_target(model_id, wanted)
+        (target / "Model-Q4_K_M.gguf").write_bytes(b"0123456789")
         gguf_library.save_record(make_record(model_id, files=[{"path": f"{model_id}/Model-Q4_K_M.gguf",
                                                                "size": 10, "sha256": "c" * 64}]))
         self.assertEqual(gguf_library.prepare_managed_target(model_id, wanted), target)

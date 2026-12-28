@@ -24,6 +24,8 @@ SCALAR_BYTES = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1,
                 10: 8, 11: 8, 12: 8}
 CAPTURE_STRINGS = {"general.architecture", "tokenizer.ggml.model", "clip.projector_type"}
 PRESENCE_KEYS = {"tokenizer.ggml.tokens", "tokenizer.ggml.merges"}
+CAPTURE_SUFFIXES = (".context_length", ".block_count", ".embedding_length", ".attention.head_count",
+                    ".attention.head_count_kv", ".attention.key_length", ".attention.value_length", ".expert_count")
 
 
 class _Reader:
@@ -128,10 +130,14 @@ def inspect_metadata(path: Path) -> dict:
                 value_type = reader.u32()
                 if key in CAPTURE_STRINGS and value_type != 8:
                     raise ProfileError("GGUF architecture or tokenizer model is not a string", 5)
+                capture_number = key == "general.file_type" or key.endswith(CAPTURE_SUFFIXES)
                 value = reader.value(value_type, capture=key in CAPTURE_STRINGS or
-                                     key == "general.alignment")
+                                     key == "general.alignment" or capture_number)
                 if key in CAPTURE_STRINGS:
                     found[key] = value
+                elif capture_number:
+                    if type(value) is int:
+                        found[key] = value
                 elif key in PRESENCE_KEYS:
                     found[key] = value_type == 9 and isinstance(value, tuple) and \
                         value[0] == 8 and value[1] > 0
@@ -179,9 +185,25 @@ def inspect_metadata(path: Path) -> dict:
                 raise ProfileError("GGUF tensor payload is shorter than its directory requires", 5)
             if tensors == 1 and details.st_size - (data_start + required_payload_bytes) >= 64:
                 raise ProfileError("single-tensor GGUF shard has unexplained trailing bytes", 5)
+            def fit_value(suffix: str):
+                arch = found.get("general.architecture")
+                if isinstance(arch, str) and type(found.get(arch + suffix)) is int:
+                    return found[arch + suffix]
+                return next((value for key, value in found.items()
+                             if key.endswith(suffix) and type(value) is int), None)
+
             return {"architecture": found.get("general.architecture"),
                     "projector_type": found.get("clip.projector_type"),
                     "tokenizer_model": found.get("tokenizer.ggml.model"),
+                    "file_type": found.get("general.file_type") if type(found.get("general.file_type")) is int else None,
+                    "context_length": fit_value(".context_length"),
+                    "block_count": fit_value(".block_count"),
+                    "embedding_length": fit_value(".embedding_length"),
+                    "head_count": fit_value(".attention.head_count"),
+                    "head_count_kv": fit_value(".attention.head_count_kv"),
+                    "key_length": fit_value(".attention.key_length"),
+                    "value_length": fit_value(".attention.value_length"),
+                    "expert_count": fit_value(".expert_count"),
                     "tokenizer_tokens_present": found.get("tokenizer.ggml.tokens") is True,
                     "tokenizer_merges_present": found.get("tokenizer.ggml.merges") is True,
                     "tensor_count_reported": tensors, "tensor_count_scanned": tensors,

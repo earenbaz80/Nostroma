@@ -35,6 +35,7 @@ _RECORD_KEYS = frozenset({
     "head_count_kv", "key_length", "value_length", "file_type", "text_only",
 })
 _MAX_RECORD_BYTES = 1024 * 1024
+DEFAULT_CONTEXT = 8192
 
 
 # ----------------------------------------------------------------------------------------------------------- paths
@@ -112,6 +113,50 @@ def _check_id(model_id: Any) -> str:
     return model_id
 
 
+def default_context(declared_context: int | None) -> int:
+    """8,192 tokens, capped by the model's declared context."""
+    if type(declared_context) is int and declared_context > 0:
+        return min(DEFAULT_CONTEXT, declared_context)
+    return DEFAULT_CONTEXT
+
+
+def fields_from_metadata(info: dict, *, filename: str, repo: str = "", tags: Iterable[str] = ()) -> dict:
+    """Record fields decided by a GGUF header and its name/repository hints."""
+    declared = info.get("context_length") if type(info.get("context_length")) is int else None
+    classification = catalog.classify_metadata(architecture=info.get("architecture"),
+                                                projector_type=info.get("projector_type"),
+                                                filename=filename, repo=repo, tags=tags)
+    out = {
+        "status": classification["status"],
+        "loadable": classification["loadable"],
+        "reason": classification["reason"],
+        "architecture": info.get("architecture"),
+        "context_length": default_context(declared),
+        "declared_context_length": declared,
+    }
+    for key in ("block_count", "embedding_length", "head_count", "head_count_kv", "key_length", "value_length", "file_type"):
+        value = info.get(key)
+        out[key] = value if type(value) is int and value >= 0 else None
+    return out
+
+
+def estimate_kv_bytes(record: dict, context: int | None = None) -> int | None:
+    """Rough FP16 KV-cache estimate in bytes from header fields; None when unknown."""
+    context = record.get("context_length", DEFAULT_CONTEXT) if context is None else context
+    layers = record.get("block_count")
+    heads = record.get("head_count")
+    embed = record.get("embedding_length")
+    if type(context) is not int or context <= 0 or type(layers) is not int or layers <= 0:
+        return None
+    head_dim = embed // heads if type(heads) is int and heads > 0 and type(embed) is int and embed > 0 else None
+    key_len = record.get("key_length") or head_dim
+    value_len = record.get("value_length") or head_dim
+    kv_heads = record.get("head_count_kv") or heads
+    if not all(type(v) is int and v > 0 for v in (kv_heads, key_len, value_len)):
+        return None
+    return int(layers * kv_heads * (key_len + value_len) * 2 * context)
+
+
 # ----------------------------------------------------------------------------------------------------------- identity
 
 def _slug(text: str, limit: int = 40) -> str:
@@ -146,43 +191,49 @@ def file_lock(path: Path, *, blocking: bool = True, busy_message: str = "This mo
     """A small inter-process lock file next to the state it protects."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with _OUR_LOCK:
+    try:
         stream = path.open("a+b")
-        try:
-            if os.name == "nt":
-                import msvcrt
+    except PermissionError:
+        if not blocking:
+            raise GGUFError(busy_message, "busy") from None
+        raise
+    try:
+        if os.name == "nt":
+            import msvcrt
+            # Never read byte 0 here: another process may hold the byte-range lock,
+            # and Windows refuses a read of a locked byte. The file only needs one byte.
+            stream.seek(0, os.SEEK_END)
+            if stream.tell() == 0:
+                stream.write(b"0")
+                stream.flush()
+            stream.seek(0)
+            mode = msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK
+            try:
+                msvcrt.locking(stream.fileno(), mode, 1)
+            except OSError:
+                if not blocking:
+                    raise GGUFError(busy_message, "busy") from None
+                raise
+            try:
+                yield
+            finally:
                 stream.seek(0)
-                if not stream.read(1):
-                    stream.write(b"0")
-                    stream.flush()
-                stream.seek(0)
-                mode = msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK
-                try:
-                    msvcrt.locking(stream.fileno(), mode, 1)
-                except OSError:
-                    if not blocking:
-                        raise GGUFError(busy_message, "busy") from None
-                    raise
-                try:
-                    yield
-                finally:
-                    stream.seek(0)
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                flags = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
-                try:
-                    fcntl.flock(stream.fileno(), flags)
-                except OSError:
-                    if not blocking:
-                        raise GGUFError(busy_message, "busy") from None
-                    raise
-                try:
-                    yield
-                finally:
-                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
-        finally:
-            stream.close()
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            flags = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
+            try:
+                fcntl.flock(stream.fileno(), flags)
+            except OSError:
+                if not blocking:
+                    raise GGUFError(busy_message, "busy") from None
+                raise
+            try:
+                yield
+            finally:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+    finally:
+        stream.close()
 
 
 def _write_json_atomic(path: Path, value: dict) -> None:
@@ -432,6 +483,7 @@ def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=Non
             entries = list(target.iterdir())
         except OSError as exc:
             raise GGUFError(f"The model's managed folder could not be read ({type(exc).__name__}).", "io") from None
+        expected_sizes = {name: size for name, size, _sha in wanted}
         for entry in entries:
             if entry.is_symlink() or entry.name not in allowed:
                 raise GGUFError("The model's managed folder already contains other files, so nothing was changed.", "conflict")
@@ -439,10 +491,10 @@ def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=Non
                 if not entry.is_file():
                     raise GGUFError("The model's managed folder contains an unexpected entry, so nothing was changed.", "conflict")
                 try:
-                    if entry.stat().st_size != dict((name, size) for name, size, _sha in wanted)[entry.name]:
+                    if entry.stat().st_size != expected_sizes[entry.name]:
                         raise GGUFError("The model's managed folder already holds a different file, so nothing was changed.", "conflict")
                 except OSError:
                     raise GGUFError("The model's managed folder could not be read.", "io") from None
-        if entries and existing is None:
-            raise GGUFError("The model's managed folder already contains files without a library record, so nothing was changed.", "conflict")
+            elif entry.name in expected_sizes and not entry.is_file():
+                raise GGUFError("The model's managed folder contains an unexpected entry, so nothing was changed.", "conflict")
     return target

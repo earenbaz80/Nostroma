@@ -72,7 +72,7 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
   - Pre-download non-chat hints from tags/names; post-download classification from GGUF header and pinned engine's supported-model list; unsupported records stay out of the runnable family and show their reason; unknown files stay unverified.
   - Focused tests with a fake Hugging Face API/download server: pins, missing LFS hash refusal, path traversal, token non-disclosure, split/incomplete sets, non-chat hints and unsupported records.
 
-- [ ] **1.3 Pinned downloader.**
+- [x] **1.3 Pinned downloader.**
   - Resumable `.part` downloads under `<models>/gguf/<id>/`, free-space check, size and SHA-256 check, `.bad` on mismatch, cancel/resume, serialized per-model job, progress by file and total.
   - Factor or share the pinned download primitive without changing setup's existing pinned messages or behavior for current models. Add a regression test proving existing setup download behavior is unchanged.
   - Focused tests: resume, cancel, checksum mismatch, disk-full refusal, no write outside the record folder.
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | in progress (1.1, 1.2 done) | pinned HF catalog and records | focused tests pass |
+| 1 — Control foundation | in progress (1.1, 1.2, 1.3 done) | pinned downloader | focused tests and download regressions pass |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -291,3 +291,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | Planning | Roadmap created from the finalized design document; no code started. | Owner asked for an autonomous roadmap after the design review. |
 | 2026-12-28 | 1.1 | Records are stored one file each under `<data>/gguf/library/<id>.json`; managed downloads use `<models>/gguf/<id>/<file>`. | Atomic per-record writes and an allowlisted path make partial writes and overwrites easier to refuse. |
 | 2026-12-28 | 1.2 | Hugging Face API calls use `/api/models/{repo}/revision/{ref}` then `/tree/{commit}?recursive=true&expand=true`; pins require `lfs.oid` SHA-256 and `lfs.size`. | One metadata source per commit keeps every download pinned and fails closed when LFS metadata is missing. |
+| 2026-12-28 | 1.3 | `transfer.download` gained optional `headers` and `bad`; defaults still delete a mismatched partial and drop Authorization on cross-origin redirects. Job state/cancel markers live in `<data>/gguf/jobs/`; per-model locks in `<data>/gguf/locks/`. | Existing setup/update behavior stays unchanged while generic downloads get resume, diagnosis and one-job-per-model serialization. |
