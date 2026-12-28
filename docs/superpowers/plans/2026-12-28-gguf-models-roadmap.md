@@ -97,7 +97,7 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
   - Offline with no installed engine returns not downloadable until the feed can be checked.
   - Focused tests for Windows CUDA/CPU open, Linux/macOS closed, offline/no-package closed.
 
-- [ ] **1.7 Phase 1 checks.** Run all new focused tests plus existing model/profile/downloader regression tests. Commit each task; no UI or engine changes yet.
+- [x] **1.7 Phase 1 checks.** Run all new focused tests plus existing model/profile/downloader regression tests. Commit each task; no UI or engine changes yet.
 
 **Phase 1 exit:** library, catalog, download, records, local import, run configs and availability work offline against fakes; no default path changed; tests green.
 
@@ -275,7 +275,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
-| 1 — Control foundation | in progress (1.1–1.6 done) | engine availability | focused tests pass |
+| 1 — Control foundation | done (1.1–1.7; one existing profile test fails only because Node is absent in this shell) | 1fd92220 | New focused tests: 58 passed, 1 skipped. Existing model/downloader/profile regressions: 237 passed, 9 skipped, 1 environment failure. |
 | 2 — Engine component | todo | — | — |
 | 3 — Server adapter and API | todo | — | — |
 | 4 — Terminal, app and acceptance | todo | — | — |
@@ -295,3 +295,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | 1.4 | Local records keep canonical absolute shard paths and no SHA-256; projector files and DeepSeek-V4.1 are refused outright, while other non-chat headers are stored as unsupported records. | Avoids copying local files and keeps the generic import separate from `models.plan_import`. |
 | 2026-12-28 | 1.5 | Run configs live at `<data>/gguf/runs/<id>.json` with a `profiles.py` profile of the same id; default backend is `cpu` with 0 GPU layers, GPU backends default to 99 unless given. `save_settings` accepts only backend, context_length, gpu_layers and engine_version; entries skip missing/invalid configs and carry both the fixed fields and native-control aliases. Removal deletes only a download's managed folder and record/config/profile, never local files. | Keeps generic configs and profiles outside the install folder while allowing a future allowlisted bridge; generic validation stays separate from native settings. |
 | 2026-12-28 | 1.6 | `gguf_engine.availability` takes an optional verified feed object or loader and scans installed `nostroma-gguf` manifests under `<components>/gguf/engine/`; Phase 1 never fetches the feed or checks signatures itself. Only `windows-x86_64` with a CUDA or CPU package opens; an offline computer with no installed package stays closed even if a feed object is passed. | Gives the app and Terminal one gate now, while the signed-feed parsing and package verification land with the Phase 2 engine component. |
+| 2026-12-28 | 1.7 | Phase 1 gate: new focused tests `test_gguf_library/catalog/download/local_import/settings/engine_availability` = 58 passed, 1 skipped (downloaded-folder symlink refusal on Windows without symlink support). Existing `test_own_files`, `test_net_transfer`, `test_download_integrity` = 80 passed, 7 skipped; `test_models` = 14 passed; `test_models_inspect_paths`, `test_models_move`, `test_model_folder_case`, `test_model_id_dot`, `test_download_dedup`, `test_profile_identity_0213`, `test_replica_profile`, `test_shared_models_folder` = 124 passed, 1 skipped, 6 subtests; `test_profiles` = 19 passed, 1 skipped, 1 failed: `test_json_alias_is_one_shot_and_keeps_machine_errors` expects `nostroma code --plan` exit 5 without the agent component, but this shell has no `node` on PATH so `code_cmd` returns 2 ("Node 20 or newer is needed..."). Not caused by GGUF code (no changed path is used) and not fixed here. | Records the exact gate state without hiding the environment-only failure; Phase 2 must not start from a hidden red. |
