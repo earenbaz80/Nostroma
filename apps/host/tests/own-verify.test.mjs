@@ -21,7 +21,7 @@ import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 
 simulateNodeNetworkGate();
 import {
-  discoverProjectCheck, extractFailureLines, failingSourceLine, runProjectVerification, summarizeDiff,
+  discoverProjectCheck, extractFailureLines, failingSourceLine, nextFailingSourceHint, runProjectVerification, summarizeDiff,
 } from '../server/agent/own-verify.mjs';
 import {
   buildVerifyStopNudge, classifyVerificationCommand, createVerificationState, hasFreshPass,
@@ -1043,6 +1043,33 @@ test('own verify: a helper edit requires a fresh check before the final answer i
   const helper = frames.filter(frame => frame.type === 'agent').at(-1)?.agent;
   assert.equal(helper?.status, 'completed');
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: the next source hint follows the import used by the failing line', t => {
+  const dir = tempDir(t);
+  writeFiles(dir, {
+    'src/ledger.js': 'export function lineTotal() { return 0; }\n',
+    'src/tax.js': 'export function applyTax(cents, percent) { return cents + percent; }\n',
+    'test/step3.test.mjs': [
+      "import { lineTotal } from '../src/ledger.js';",
+      "import { applyTax } from '../src/tax.js';",
+      'assert.equal(lineTotal(), 1);',
+      'assert.equal(applyTax(850, 10), 935);',
+      '',
+    ].join('\n'),
+  });
+  const output = [
+    'Project check failed (exit code 1): npm run --silent test',
+    'Failure lines:',
+    'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:',
+    '860 !== 935',
+    '    at file:///workspace/test/step3.test.mjs:4:8',
+    'Failing line (test/step3.test.mjs:4):',
+    'assert.equal(applyTax(850, 10), 935);',
+  ].join('\n');
+  const hint = nextFailingSourceHint(dir, output);
+  assert.match(hint, /imported source file is src\/tax\.js/);
+  assert.doesNotMatch(hint, /src\/ledger\.js/);
 });
 
 test('own prompt: the project checks line is opt-in, separate from base and included in systemPrompt', t => {

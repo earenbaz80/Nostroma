@@ -621,13 +621,10 @@ test('own sandbox: mirror cleanup retries a failed rmSync and warns when the fol
   assert.equal(existsSync(stuckDir), true, 'a folder that cannot be removed is left in place and reported');
 });
 
-test('own sandbox Windows: the AppContainer test-isolation workaround is only used before libuv 1.53', () => {
+test('own sandbox Windows: AppContainer always keeps node --test in-process until a Node ships libuv 1.53', () => {
   const modern = new Set(['--test-isolation', '--experimental-test-isolation']);
+  assert.equal(appContainerNodeOptions({ allowedFlags: modern }), '--test-isolation=none');
   assert.equal(appContainerNodeOptions({ versions: { uv: '1.52.1' }, allowedFlags: modern }), '--test-isolation=none');
-  assert.equal(appContainerNodeOptions({ versions: { uv: '1.53.0' }, allowedFlags: modern }), '', 'libuv 1.53+ keeps normal child pipes and IPC');
-  assert.equal(appContainerNodeOptions({ versions: { uv: '1.54.2' }, allowedFlags: modern }), '');
-  assert.equal(appContainerNodeOptions({ versions: { uv: '2.0.0' }, allowedFlags: modern }), '');
-  assert.equal(appContainerNodeOptions({ versions: { uv: '1.52.1' }, allowedFlags: new Set(['--experimental-test-isolation']) }), '--experimental-test-isolation=none');
-  assert.equal(appContainerNodeOptions({ versions: { uv: '1.52.1' }, allowedFlags: new Set() }), '', 'an old runtime without the flag gets no unknown option');
-  assert.equal(appContainerNodeOptions({ versions: {}, allowedFlags: modern }), '--test-isolation=none', 'missing uv version stays conservative');
+  assert.equal(appContainerNodeOptions({ allowedFlags: new Set(['--experimental-test-isolation']) }), '--experimental-test-isolation=none');
+  assert.equal(appContainerNodeOptions({ allowedFlags: new Set() }), '', 'a runtime without the flag gets no unknown option');
 });

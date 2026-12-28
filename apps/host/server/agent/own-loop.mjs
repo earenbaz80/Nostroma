@@ -33,6 +33,7 @@ import {
 import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
+import { prewarmKernelSandbox } from './own-sandbox.mjs';
 import {
   MAX_VERIFY_STOP_NUDGES, createVerificationState, hasFreshPass, noteCodeEditPaths,
 } from './own-verification-evidence.mjs';
@@ -482,6 +483,7 @@ export function createOwnRuntime({
       checksAfterEditOn = context.checksAfterEditOn;
       messages = preparedMessages;
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: provider.local };
+      if (checksAfterEditOn || ['shell', 'bash', 'pwsh'].some(name => registry.isAvailable(name, toolContext))) prewarmKernelSandbox(platform);
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
       if (Array.isArray(resumeState?.messages) && resumeState.messages.length) {

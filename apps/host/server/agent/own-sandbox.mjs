@@ -46,7 +46,7 @@
  * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed
  * after the run.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
@@ -61,6 +61,78 @@ import { WIN_APP_CONTAINER, WINDOWS_BACKEND_ENV, prepareWindowsAppContainer, win
 
 export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
 export const POWERSHELL_UNSUPPORTED = 'powershell_unsupported';
+const PREWARM_SETTLE_MS = 20_000;
+const PREWARM_KEEPALIVE_SECONDS = 300;
+let prewarmState = 'idle';
+let prewarmChild = null;
+let prewarmSettleUntil = 0;
+let prewarmExitHooked = false;
+
+function hookPrewarmCleanup() {
+  if (prewarmExitHooked) return;
+  prewarmExitHooked = true;
+  process.once('exit', () => {
+    try { prewarmChild?.kill(); } catch { /* best effort */ }
+    prewarmChild = null;
+  });
+}
+
+/** True when Windows can use the WSL2 kernel sandbox now; false while a cold boot settles. */
+function kernelSandboxWarm(platform = process.platform) {
+  if (platform !== 'win32') return true;
+  if (prewarmState === 'booting') return false;
+  if (prewarmState === 'settling' && Date.now() < prewarmSettleUntil) return false;
+  return true;
+}
+
+/**
+ * Start the WSL2 distro in the background (Windows only) and keep it alive while the turn
+ * runs. A cold WSL2 boot takes tens of seconds and its boot services keep the distro busy for
+ * a while after that; until it settles, Windows callers fall back to the native AppContainer
+ * sandbox instead of blocking a turn. Never blocks the event loop.
+ */
+export function prewarmKernelSandbox(platform = process.platform) {
+  if (platform !== 'win32' || prewarmChild) return false;
+  if (prewarmState === 'settling' && Date.now() < prewarmSettleUntil) return false;
+  prewarmState = 'booting';
+  const bootStartedAt = Date.now();
+  try {
+    const boot = spawn('wsl.exe', ['-e', 'true'], { stdio: 'ignore', windowsHide: true });
+    prewarmChild = boot;
+    const failed = () => {
+      if (prewarmChild !== boot) return;
+      prewarmChild = null;
+      prewarmState = 'idle';
+    };
+    boot.on('error', failed);
+    boot.on('exit', code => {
+      if (prewarmChild !== boot) return;
+      prewarmChild = null;
+      if (code !== 0) { prewarmState = 'idle'; return; }
+      prewarmState = 'settling';
+      prewarmSettleUntil = Date.now() + (Date.now() - bootStartedAt > 5_000 ? PREWARM_SETTLE_MS : 0);
+      try {
+        const keep = spawn('wsl.exe', ['-e', 'sleep', String(PREWARM_KEEPALIVE_SECONDS)], { stdio: 'ignore', windowsHide: true });
+        prewarmChild = keep;
+        const ended = () => {
+          if (prewarmChild !== keep) return;
+          prewarmChild = null;
+          prewarmState = 'idle';
+        };
+        keep.on('error', ended);
+        keep.on('exit', ended);
+        keep.unref();
+      } catch { prewarmState = 'idle'; }
+    });
+    boot.unref();
+    hookPrewarmCleanup();
+    return true;
+  } catch {
+    prewarmChild = null;
+    prewarmState = 'idle';
+    return false;
+  }
+}
 const SKIP_TOP = new Set(['.git', 'node_modules', '.venv']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 // Any Node option that grants permissions (or turns the permission model into audit-only mode)
@@ -1069,8 +1141,16 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
   const raw = String(command ?? '').trim();
   if (!raw) return { ok: false, error: SANDBOX_UNSUPPORTED };
   if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
-  const nativeWin = nativeWindowsRequested(platform, windowsBackend);
-  if (isPythonCommand(raw)) return preparePythonSandbox(root, raw, { env, platform, windowsBackend, timeoutMs, extraFiles, extraEnv, innerTimeoutMs });
+  const forcedNative = platform === 'win32'
+    && (windowsBackend === 'appcontainer' || process.env[WINDOWS_BACKEND_ENV] === 'appcontainer');
+  const coldFallback = platform === 'win32' && !forcedNative && !kernelSandboxWarm(platform)
+    && windowsAppContainerBackend(platform).ok;
+  const nativeWin = coldFallback || nativeWindowsRequested(platform, windowsBackend);
+  if (isPythonCommand(raw)) {
+    return preparePythonSandbox(root, raw, {
+      env, platform, windowsBackend: nativeWin ? 'appcontainer' : windowsBackend, timeoutMs, extraFiles, extraEnv, innerTimeoutMs,
+    });
+  }
   if (isNodeCommand(raw)) {
     if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, timeoutMs, extraFiles, extraEnv });
     if (kernelNodeAvailable(platform) && kernelSandboxBackend(platform).ok) {

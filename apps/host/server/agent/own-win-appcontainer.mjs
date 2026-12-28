@@ -12,15 +12,15 @@
  * bubblewrap stays preferred when present; NOSTROMA_SANDBOX_BACKEND=appcontainer (or the explicit
  * `windowsBackend: 'appcontainer'` option) selects AppContainer anyway.
  *
- * Known limit: Node child_process pipes inside AppContainer. Node 24 and 26 bundle libuv 1.52.1,
- * which names child stdio and IPC pipes under the global \\.\pipe\uv namespace. AppContainer only
- * permits named pipes under \\.\pipe\LOCAL, so CreateNamedPipe fails with access denied and libuv
- * retries forever: child_process.spawn with stdio 'pipe' or 'ipc' hangs. libuv fixed this in
- * 1.53.0 (libuv#5181), so Node runtimes with libuv 1.53.0 or newer use normal pipes and IPC.
- * For older runtimes only (libuv < 1.53.0), `appContainerNodeOptions()` adds
- * `--test-isolation=none` through NODE_OPTIONS so `node --test` stays in one process; other
- * commands ignore it. Tests that must start a child on those older runtimes use stdio 'ignore'
- * or 'inherit'. Do not grant extra AppContainer privileges to work around the old limit.
+ * Known limit: Node child_process pipes inside AppContainer. Released Node 24 and 26 bundle
+ * libuv 1.52.1, which names child stdio and IPC pipes under the global \\.\pipe\uv namespace.
+ * AppContainer only permits named pipes under \\.\pipe\LOCAL, so CreateNamedPipe fails with
+ * access denied and libuv retries forever: child_process.spawn with stdio 'pipe' or 'ipc'
+ * hangs. No official Node release ships libuv 1.53 yet, so `appContainerNodeOptions()` always
+ * adds `--test-isolation=none` through NODE_OPTIONS when the runtime supports it, keeping
+ * `node --test` in one process; other commands ignore it. Tests that must start a child use
+ * stdio 'ignore' or 'inherit'. Do not grant extra AppContainer privileges to work around the
+ * limit.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -623,15 +623,12 @@ function unmapMirrorDrive(letter) {
 }
 
 /**
- * NODE_OPTIONS for a Node process inside the AppContainer. libuv 1.53.0 fixed the named-pipe
- * namespace (\\.\pipe\uv -> \\.\pipe\LOCAL), so newer runtimes need no workaround and keep
- * normal child_process pipes/IPC. Older runtimes (Node 24/26 with libuv 1.52.x) force the test
- * runner in-process; an unparsable or missing uv version keeps the conservative workaround.
+ * NODE_OPTIONS for a Node process inside the AppContainer. No official Node release includes
+ * libuv 1.53 yet, so the named-pipe limit applies to every supported runtime: force the test
+ * runner in-process when the Node release has the isolation flag, and add nothing when it does
+ * not.
  */
-export function appContainerNodeOptions({ versions = process.versions, allowedFlags = process.allowedNodeEnvironmentFlags } = {}) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(versions?.uv ?? ''));
-  const libuvFixed = Boolean(match) && (Number(match[1]) > 1 || (Number(match[1]) === 1 && Number(match[2]) >= 53));
-  if (libuvFixed) return '';
+export function appContainerNodeOptions({ allowedFlags = process.allowedNodeEnvironmentFlags } = {}) {
   try {
     if (allowedFlags?.has?.('--test-isolation')) return '--test-isolation=none';
     if (allowedFlags?.has?.('--experimental-test-isolation')) return '--experimental-test-isolation=none';
@@ -709,9 +706,9 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     safe.TEMP = tmp;
     safe.TMP = tmp;
     safe.TMPDIR = tmp;
-    // Node 24-26 bundles libuv 1.52, whose global named-pipe names are denied inside an
-    // AppContainer, so child processes with piped stdio hang before starting. Only those older
-    // runtimes get the in-process test runner workaround; libuv 1.53+ keeps normal pipes/IPC.
+    // Released Node 24-26 bundles libuv 1.52, whose global named-pipe names are denied inside
+    // an AppContainer, so child processes with piped stdio hang before starting. No official
+    // Node release has libuv 1.53 yet; always use the in-process test runner workaround.
     const nodeOptions = appContainerNodeOptions();
     if (nodeOptions) safe.NODE_OPTIONS = nodeOptions;
     else delete safe.NODE_OPTIONS;

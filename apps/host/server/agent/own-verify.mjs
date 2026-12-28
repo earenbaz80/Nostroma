@@ -15,7 +15,7 @@ import { shellEnvironment } from './safe-env.mjs';
 import { prepareSandbox, sandboxableScript, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
 import { watchProcess } from './own-process.mjs';
 
-/** Next source file to fix after a failed check, derived from the failing test's import. */
+/** Next source file to fix after a failed check, derived from the failing line's import. */
 export function nextFailingSourceHint(workspace, output) {
   if (!workspace) return '';
   try {
@@ -25,17 +25,50 @@ export function nextFailingSourceHint(workspace, output) {
     const testPath = join(workspace, ...failingTest.split('/'));
     if (!existsSync(testPath)) return '';
     const source = readFileSync(testPath, 'utf8');
-    const importRe = /(?:from\s+|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+    const root = String(resolve(workspace)).replace(/\\/g, '/');
+    const candidates = [];
+    const importRe = /\bimport\s+(?:type\s+)?([\s\S]*?)\s+from\s+['"](\.{1,2}\/[^'"]+)['"]/g;
     let match;
     while ((match = importRe.exec(source))) {
-      const spec = match[1];
+      const clause = match[1].trim();
+      const spec = match[2];
       const candidate = resolve(workspace, failingTest.split('/').slice(0, -1).join('/'), spec);
       if (!existsSync(candidate)) continue;
-      const root = String(resolve(workspace)).replace(/\\/g, '/');
       const rel = candidate.replace(/\\/g, '/').slice(root.length + 1);
       if (!rel || rel.startsWith('test/')) continue;
-      return `Next failing test: ${failingTest}. Its imported source file is ${rel}. Read only ${rel}, fix its bug with edit, then run the check again. Do not read files you already changed.`;
+      const bindings = new Set();
+      const named = /\{([\s\S]*?)\}/.exec(clause);
+      if (named) {
+        for (const part of named[1].split(',')) {
+          const item = part.trim();
+          if (!item) continue;
+          const pieces = item.split(/\s+as\s+/).map(piece => piece.trim());
+          if (pieces[0]) bindings.add(pieces[0]);
+          if (pieces[1]) bindings.add(pieces[1]);
+        }
+      }
+      const namespace = /\*\s+as\s+([A-Za-z_$][\w$]*)/.exec(clause);
+      if (namespace) bindings.add(namespace[1]);
+      const defaultBinding = clause.replace(/\{[\s\S]*?\}/, '').replace(/\*\s+as\s+[A-Za-z_$][\w$]*/, '').replace(/,/g, '').trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(defaultBinding)) bindings.add(defaultBinding);
+      candidates.push({ rel, bindings });
     }
+    if (!candidates.length) return '';
+    const hintFor = rel => `Next failing test: ${failingTest}. Its imported source file is ${rel}. Read only ${rel}, fix its bug with edit, then run the check again. Do not read files you already changed.`;
+    const escapedTest = failingTest.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lineMatch = new RegExp(`Failing line \\(${escapedTest}:(\\d+)\\)`).exec(text)
+      ?? new RegExp(`${escapedTest}:(\\d+)`).exec(text);
+    const lineText = lineMatch ? (source.split(/\r?\n/)[Number(lineMatch[1]) - 1] ?? '') : '';
+    if (lineText) {
+      const called = [];
+      for (const call of lineText.matchAll(/([A-Za-z_$][\w$]*)\s*(?:\.\s*([A-Za-z_$][\w$]*))?\s*\(/g)) {
+        if (call[2]) called.push(call[2]);
+        called.push(call[1]);
+      }
+      const hit = called.map(name => candidates.find(candidate => candidate.bindings.has(name))).find(Boolean);
+      if (hit) return hintFor(hit.rel);
+    }
+    return hintFor(candidates[0].rel);
   } catch { /* hint is optional */ }
   return '';
 }
