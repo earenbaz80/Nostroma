@@ -84,7 +84,7 @@
 .vitals__folded { color: var(--ns-ink-muted); }
 
 /* The strip ends where the composer's writing area ends: on a window too narrow
-   for four readings the row wraps rather than pushing past the edge. */
+   for four readings the row scrolls sideways rather than pushing past the edge. */
 @media (max-width: 767px) {
   .vitals__bar { display: none; }
   .vitals[data-folded='true'] .vitals__folded { display: none; }

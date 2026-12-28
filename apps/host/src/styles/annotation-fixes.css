@@ -138,8 +138,62 @@ html[data-motion='reduced'] .chat-agents .ns-icon { transition: none; }
 .composer { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-top-color: transparent; }
 .composer .ns-composer { background: var(--ns-surface); }
 .composer::before, .composer::after { display: none; }
-.ns-composer__bar, .chatsplit[data-preview='true'] .ns-composer__bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.ns-composer__bar > .spacer, .chatsplit[data-preview='true'] .ns-composer__bar > .spacer { display: block; flex: 1; min-width: 0; }
+/* The bar is one line of controls. When the column narrows (the Workbench opens, the sidebar
+   widens, or the window shrinks), the middle controls scroll sideways instead of moving onto
+   another line. Add and Send/Stop stay pinned to the two ends so they are always reachable;
+   the controls that scroll keep their own width. Labels cut by their box use the pointer/focus
+   autoscroll in lib/text-scroll.ts. */
+.ns-composer__bar, .chatsplit[data-preview='true'] .ns-composer__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ns-composer__bar::-webkit-scrollbar, .chatsplit[data-preview='true'] .ns-composer__bar::-webkit-scrollbar { display: none; }
+.ns-composer__bar > :not(.spacer), .chatsplit[data-preview='true'] .ns-composer__bar > :not(.spacer) { flex: none; }
+.ns-composer__bar > .spacer, .chatsplit[data-preview='true'] .ns-composer__bar > .spacer { display: block; flex: 1 0 0; min-width: 0; }
+/* Add is pinned to the left and Send/Stop to the right: the ring matches the composer
+   surface so the controls scrolling underneath do not show through the gap beside them. */
+.ns-composer__bar > .composer-add, .chatsplit[data-preview='true'] .ns-composer__bar > .composer-add {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: 0 0 0 6px var(--ns-surface);
+}
+.ns-composer__bar > .ns-btn, .chatsplit[data-preview='true'] .ns-composer__bar > .ns-btn {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+}
+.ns-composer__bar > .ns-btn--primary {
+  box-shadow: 0 0 0 6px var(--ns-surface), 0 6px 16px color-mix(in srgb, var(--ns-accent) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.ns-composer__bar > .ns-btn--secondary {
+  box-shadow: 0 0 0 6px var(--ns-surface);
+}
+/* Boxed labels and buttons across the interface keep one line. A label too long for its box
+   is cut with an ellipsis, and lib/text-scroll glides it while hovered or focused. */
+.ns-btn, .ns-tab, .ns-pill, .ns-badge, .composer-choice, .chat-model-picker, .chat-audit, .chat-agents, .chat-workbench-toggle, .telemetry__chip {
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ns-btn__label, .composer-choice__label, .chat-audit__label, .telemetry__text, .chat-agents__label, .chat-workbench-toggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ns-tabs, .editor-tabs { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ns-tabs::-webkit-scrollbar, .editor-tabs::-webkit-scrollbar { display: none; }
+.ns-tab, .editor-tabs button { flex: none; }
 /* Stop and Send are the same height: Stop (secondary) was 38px and Send (primary) 32px, so the whole message box moved 5px every time a reply started or ended. */
 .ns-composer__bar > .ns-btn:not(.ns-btn--icon) { height: 32px; min-height: 32px; box-sizing: border-box; }
 /* Send carries no word: the arrow is enough in a chat. It stays the primary button and keeps the square size. */
@@ -617,18 +671,18 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .subagents-overview-summary { padding:8px 0 12px; }
 @container chat-controls (max-width:560px) { .chat-agents__label { display:none; } }
 @container chat-controls (max-width:460px) { .chat-toolbar__conversation .chat-model-badge { max-width:112px; } }
-/* A narrow chat column: the controls that carry a word beside their icon keep
-   the icon and drop the word — their title says what they are — so the bar
-   stays on one line instead of wrapping under the message box and crowding it.
-   The mode keeps its word: it has no icon of its own. */
 /* The container is the column that holds the box and the readings row under it:
    the foot is a sibling of the message box, not inside it. */
 .composer__inner { container-type:inline-size; container-name:composer-box; }
-@container composer-box (max-width:700px) {
-  .ns-composer__bar .composer-choice:not(.composer-mode) .composer-choice__label,
+/* Labels stay on the controls while the bar scrolls between the pinned Add and
+   Send/Stop buttons. Only the narrowest phone column keeps the icons alone —
+   their title and aria-label say what they are. */
+@container composer-box (max-width:380px) {
+  .ns-composer__bar .composer-choice .composer-choice__label,
+  .ns-composer__bar .chat-model-picker > span:first-of-type,
   .ns-composer__bar .chat-model-picker > .chat-model-net,
   .ns-composer__bar .ns-btn__label { display:none; }
-  .ns-composer__bar .chat-model-picker { max-width: 190px; }
+  .ns-composer__bar .chat-model-picker { max-width:none; padding-inline:6px; gap:4px; }
   .ns-composer__bar > .ns-btn:has(> .ns-btn__label) { width:32px; min-width:32px; padding-inline:0; }
   .ns-composer__bar .composer-choice { padding-inline:6px; }
   /* The readings row: the audit's word and the subagents' go, so the numbers
@@ -636,14 +690,6 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
   .chat-audit__label { display:none; }
   .chat-audit { padding-inline:4px; }
   .composer__foot .chat-agents__label { display:none; }
-}
-/* The model picker is the one place that names the active model on a phone:
-   keep its name, drop the Local/Remote badge and the family glyph before it,
-   and let the text ellipsise rather than disappear. */
-@container composer-box (max-width:460px) {
-  .ns-composer__bar .chat-model-picker { max-width: 132px; }
-  .ns-composer__bar .chat-model-picker > .ns-icon:first-child { display:none; }
-  .ns-composer__bar .chat-model-picker > span:first-of-type { max-width: 96px; }
 }
 @container chat-controls (max-width:560px) { .chat-workbench-toggle > span { display:none; } }
 .chat-toolbar__previews { container-type:inline-size; container-name:preview-toolbar; }

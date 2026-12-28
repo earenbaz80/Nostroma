@@ -1767,18 +1767,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow: hidden;
 }
-/* Two lines before an ellipsis: in the 223px rail "Ningun modelo cargado"
-   and "Ver versiones del modelo" did not fit on one, and the cut landed in the
-   middle of a word. The chip grows with them. */
+/* One line each, cut with an ellipsis: the chip keeps the same size no matter
+   how long the state or the model hint is. The full text stays in its title. */
 .enginechip__title,
 .enginechip__sub {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  display: block;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .enginechip__title {
   font-size: var(--ns-fs-sm);
@@ -2589,15 +2587,22 @@ textarea.ns-input {
 }
 /* The readings row, and its own end: the numbers and the audit start at the
    left, the audit closing the readings above them, and the vitals finish at the
-   composer's right edge. On a narrow window the row wraps instead of pushing
-   past the column. */
+   composer's right edge. On a narrow window the row scrolls sideways instead of
+   wrapping or pushing past the column. */
 .composer__foot {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 10px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
+.composer__foot::-webkit-scrollbar { display: none; }
+.composer__foot > * { flex: none; }
 .composer__tail {
   display: flex;
   align-items: center;
@@ -2679,6 +2684,100 @@ textarea.ns-input {
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* The current project's actions: one card per action, with its explanation and its own button. */
+.project-actions {
+  display: grid;
+  gap: 14px;
+}
+.project-actions__project {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.project-actions__project > .ns-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ns-ink-muted);
+}
+.project-actions__project strong {
+  display: block;
+  font-size: var(--ns-fs-sm);
+  overflow-wrap: anywhere;
+}
+.project-actions__project p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.project-actions__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.project-actions__meta span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-actions__card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ns-line);
+  border-radius: 14px;
+}
+.project-actions__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-actions__head > .ns-icon {
+  flex: none;
+  color: var(--ns-ink-muted);
+}
+.project-actions__head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.project-actions__card > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.project-actions__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-sm);
+}
+.project-actions__list li {
+  overflow-wrap: anywhere;
+}
+.project-actions__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.project-actions__confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--ns-line);
+  border-radius: 10px;
+  background: var(--ns-surface-2);
+}
+.project-actions__confirm p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.project-actions .audit-changes {
+  margin-top: 0;
+}
+.project-actions__done {
+  color: var(--ns-accent);
+  font-weight: 600;
 }
 .contextpanel {
   width: 100%;
@@ -5011,7 +5110,7 @@ textarea.ns-input {
 [data-theme='dark'] *::-webkit-scrollbar-thumb { background-color: var(--ns-line); }
 .composer .ns-composer { padding: 16px; }
 .composer .ns-composer textarea { min-height: 76px; padding: 4px; }
-.ns-composer__bar { gap: 6px; align-items: center; flex-wrap: wrap; }
+.ns-composer__bar { gap: 6px; align-items: center; flex-wrap: nowrap; }
 .composer-add { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--ns-ink); background: var(--ns-surface-2); cursor: pointer; }
 .composer-choice { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ns-ink-muted); padding: 7px 4px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
 .composer-choice:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
@@ -5373,7 +5472,7 @@ html[data-nono-cue] .nono-switch::after {
 .anchored-popover .telepop__head { justify-content: space-between; }
 .context-meter { height: 6px; margin: 6px 0 10px; background: var(--ns-surface-2); border-radius: 999px; overflow: hidden; }
 .context-meter > span { display: block; height: 100%; background: var(--ns-accent); border-radius: inherit; }
-.telemetry { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 30px; flex-wrap: wrap; }
+.telemetry { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 30px; flex: none; flex-wrap: nowrap; }
 .telemetry__chip { white-space: nowrap; }
 .chat-template { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 16px; padding: 16px; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); color: var(--ns-ink); background: var(--ns-surface); text-align: left; font: inherit; cursor: pointer; }
 .chat-template strong { font-size: var(--ns-fs-sm); }

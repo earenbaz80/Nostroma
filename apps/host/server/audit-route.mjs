@@ -3,10 +3,15 @@ import { join, resolve } from 'node:path';
 import { auditLine, auditValue } from './audit-details.mjs';
 import { hostVersionFrom } from './app-version.mjs';
 import { isReadOnlyGit } from './agent/plugins/nostroma-gate.mjs';
+import { pushProjectBranch } from './github-project.mjs';
 import { error, json, readBody } from './util.mjs';
 
 /** The paths this module answers. */
-export const matchAudit = path => path === '/api/audit' || path === '/api/audit/diff' || path === '/api/audit/commit';
+export const matchAudit = path => path === '/api/audit'
+  || path === '/api/audit/diff'
+  || path === '/api/audit/commit'
+  || path === '/api/audit/git'
+  || path === '/api/audit/push';
 
 export async function handleAudit({
   req, res, method, path, url, store, hardware, chatStore, control, models, workspaces,
@@ -245,6 +250,76 @@ export async function handleAudit({
     if (!commit.ok) return error(res, 409, commit.err || commit.out || 'git did not make the commit.');
     const short = await askReadGit(folder, ['rev-parse', '--short', 'HEAD']);
     return json(res, 200, { commit: short.ok ? short.out : '' });
+  }
+
+  /* The current project's Git state for the project actions: branch, origin, pending changes and how many
+     commits are waiting to be pushed. It only reads, and it refuses a folder that is a subfolder of a repo
+     because saving and pushing act on the repository root only. */
+  if (path === '/api/audit/git' && method === 'GET') {
+    if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
+    const folder = String(url.searchParams.get('project') ?? '').trim();
+    if (!folder) return error(res, 400, 'A folder is needed.');
+    let target = null;
+    try { target = statSync(folder); } catch { target = null; }
+    if (!target || !target.isDirectory()) return error(res, 404, 'This project folder was not found.');
+    const top = await askGit(folder, ['rev-parse', '--show-toplevel']);
+    if (!top.ok || !top.out) return json(res, 200, { repo: false });
+    if (resolve(top.out) !== resolve(folder)) return json(res, 200, { repo: true, ownFolder: false, top: top.out });
+    const branch = await askGit(folder, ['symbolic-ref', '--short', 'HEAD']);
+    const remote = await askGit(folder, ['remote', 'get-url', 'origin']);
+    const status = await askGit(folder, ['status', '--porcelain']);
+    const head = await askGit(folder, ['rev-parse', '--verify', 'HEAD']);
+    const upstream = branch.ok && branch.out
+      ? await askGit(folder, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
+      : { ok: false, out: '' };
+    let ahead = null;
+    let behind = null;
+    if (upstream.ok && upstream.out) {
+      const a = await askGit(folder, ['rev-list', '--count', '@{u}..HEAD']);
+      const b = await askGit(folder, ['rev-list', '--count', 'HEAD..@{u}']);
+      if (a.ok && /^\d+$/.test(a.out)) ahead = Number(a.out);
+      if (b.ok && /^\d+$/.test(b.out)) behind = Number(b.out);
+    }
+    return json(res, 200, {
+      repo: true,
+      ownFolder: true,
+      branch: branch.ok && branch.out ? branch.out : null,
+      remote: remote.ok && remote.out ? remote.out : null,
+      changed: status.ok ? status.out.split('\n').filter(Boolean).length : 0,
+      upstream: upstream.ok && upstream.out ? upstream.out : null,
+      ahead,
+      behind,
+      hasCommits: head.ok,
+    });
+  }
+
+  /* The push the project actions offer: only the current branch of the named project, only to its origin,
+     never forced. The person presses the button after seeing the branch and the remote, and the token (when
+     one is saved) reaches git through the environment, never through an argument. */
+  if (path === '/api/audit/push' && method === 'POST') {
+    if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
+    const body = await readBody(req).catch((e) => { console.warn('[audit] cannot read the push request:', e.message); return {}; });
+    const folder = typeof body.project === 'string' ? body.project.trim() : '';
+    if (!folder) return error(res, 400, 'A folder is needed.');
+    let target = null;
+    try { target = statSync(folder); } catch { target = null; }
+    if (!target || !target.isDirectory()) return error(res, 404, 'This project folder was not found.');
+    const top = await askGit(folder, ['rev-parse', '--show-toplevel']);
+    if (!top.ok) return error(res, 409, 'git keeps no versions of this folder: it is not a repository.');
+    if (!top.out || resolve(top.out) !== resolve(folder)) return error(res, 409, `This folder is part of the repository at ${top.out}; push from that folder instead.`);
+    const branch = await askGit(folder, ['symbolic-ref', '--short', 'HEAD']);
+    if (!branch.ok || !branch.out) return error(res, 409, 'This project has no active branch to push.');
+    if (/[\s\x00-\x1f]/.test(branch.out)) return error(res, 400, 'That branch name cannot be pushed.');
+    const remote = await askGit(folder, ['remote', 'get-url', 'origin']);
+    if (!remote.ok || !remote.out) return error(res, 409, 'This project has no origin remote yet. Connect it with Git first.');
+    const head = await askGit(folder, ['rev-parse', '--verify', 'HEAD']);
+    if (!head.ok) return error(res, 409, 'This project has no commits yet. Save a commit before pushing changes.');
+    try {
+      const pushed = await pushProjectBranch({ cwd: folder, token: store.get()?.github?.token ?? '', branch: branch.out });
+      return json(res, 200, { branch: pushed.branch, remote: pushed.remote });
+    } catch (e) {
+      return error(res, 400, e instanceof Error ? e.message : String(e));
+    }
   }
 
   return false;

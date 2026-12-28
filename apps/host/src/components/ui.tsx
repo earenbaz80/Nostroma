@@ -55,9 +55,10 @@ type BtnProps = AriaAttributes & {
     className?: string;
 };
 export function Btn({ children, variant = 'secondary', size = 'md', icon, iconRight, block, title, disabled, active, type = 'button', onClick, className, ...aria }: BtnProps) {
+    const content = tr(children);
     return (<button {...aria} type={type} title={tr(title)} disabled={disabled} onClick={onClick} className={cx('ns-btn', `ns-btn--${variant}`, size === 'sm' && 'ns-btn--sm', size === 'lg' && 'ns-btn--lg', block && 'ns-btn--block', active && 'ns-btn--active', className)}>
       {tr(icon ? <Icon name={icon}/> : null)}
-      {tr(children)}
+      {typeof content === 'string' || typeof content === 'number' ? <span className="ns-btn__label">{content}</span> : content}
       {tr(iconRight ? <Icon name={iconRight}/> : null)}
     </button>);
 }

@@ -167,9 +167,9 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Sous-agents",
         text: "Le bouton à côté des mesures liste les assistants lancés par cette conversation et leur état. L’ouvrir affiche une ligne par assistant ; un assistant en échec ouvre les détails enregistrés par l’hôte.",
       },
-      'General audit': {
-        name: "Audit général",
-        text: "Demande à l’assistant d’auditer le projet en cours, de trouver et corriger ses erreurs et d’exécuter ses vérifications. Il travaille dans le dossier du projet comme pour toute demande et indique ce qu’il a modifié.",
+      'Project actions': {
+        name: "Actions du projet",
+        text: "Le bouton à côté des mesures ouvre les actions du projet dans lequel se trouve cette conversation. Audit général demande à l’assistant de vérifier le projet, d’exécuter ses tests, la vérification des types, le linter et la compilation, de corriger les erreurs réelles et d’indiquer ce qu’il a trouvé et modifié ; il ne fait ni commit ni push. Enregistrer les modifications liste les fichiers en attente, montre leurs changements et enregistre ceux que vous choisissez dans un commit avec le message que vous écrivez. Envoyer les modifications envoie les commits enregistrés de la branche actuelle vers origin après votre confirmation. Rien ne s’exécute tant que vous n’appuyez pas sur son bouton.",
       },
       'Vitals': {
         name: "Mesures système",

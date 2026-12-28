@@ -172,9 +172,9 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Subagentes',
         text: 'El botón junto a las lecturas enumera los ayudantes que inició esta conversación y en qué estado está cada uno. Al abrirlo se muestra una fila por ayudante; si uno falló, abre los detalles que registró el host.',
       },
-      'General audit': {
-        name: 'Auditoría general',
-        text: 'Pide al asistente que audite el proyecto en curso, encuentre y corrija sus errores y ejecute sus comprobaciones. Trabaja en la carpeta del proyecto como cualquier petición e informa de lo que cambió.',
+      'Project actions': {
+        name: 'Acciones del proyecto',
+        text: 'El botón junto a las lecturas abre las acciones del proyecto en el que está este chat. Auditoría general pide al asistente que revise el proyecto, ejecute sus pruebas, comprobaciones de tipos, linter y compilación, corrija errores reales e informe de lo que encontró y cambió; no hace commit ni push. Guardar cambios muestra los archivos pendientes, enseña sus cambios y guarda los elegidos en un commit con el mensaje que escribas. Subir cambios envía los commits guardados de la rama actual a origin después de que confirmes. Nada se ejecuta hasta que pulsas su botón.',
       },
       Vitals: {
         name: 'Vitales',

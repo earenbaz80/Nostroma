@@ -281,3 +281,90 @@ test('a path that climbs out, is absolute or is not there is refused', async t =
   assert.equal(gitIn(project, 'log', '-1', '--format=%s'), 'first', 'nothing was committed');
   assert.match(gitIn(project, 'status', '--porcelain'), /readme\.txt/, 'and the change is still there');
 });
+
+/* -------------------------------------------------------------------------------- project actions: status and push */
+
+/** A bare repository to stand in for origin, so the push stays on this computer. */
+function bareRemote(dir) {
+  mkdirSync(dir, { recursive: true });
+  gitIn(dir, 'init', '--bare', '-q');
+  return dir;
+}
+
+test('the project actions read the current branch, origin, pending changes and commits to push', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const plain = join(s.user, 'plain'); mkdirSync(plain, { recursive: true });
+  assert.deepEqual((await host.call('GET', `/api/audit/git?project=${encodeURIComponent(plain)}`)).body, { repo: false }, 'a plain folder is not a repository');
+  const project = repository(join(s.user, 'code'));
+  const remote = bareRemote(join(s.dir, 'origin.git'));
+  gitIn(project, 'remote', 'add', 'origin', remote);
+  const branch = gitIn(project, 'symbolic-ref', '--short', 'HEAD');
+  writeFileSync(join(project, 'readme.txt'), 'changed\n');
+  writeFileSync(join(project, 'new.txt'), 'new\n');
+  const before = await host.call('GET', `/api/audit/git?project=${encodeURIComponent(project)}`);
+  assert.equal(before.status, 200);
+  assert.equal(before.body.repo, true);
+  assert.equal(before.body.ownFolder, true);
+  assert.equal(before.body.branch, branch);
+  assert.equal(before.body.remote, remote);
+  assert.equal(before.body.changed, 2);
+  assert.equal(before.body.upstream, null, 'nothing is tracked before the first push');
+  assert.equal(before.body.ahead, null);
+  assert.equal(before.body.hasCommits, true);
+  gitIn(project, 'add', '-A');
+  gitIn(project, 'commit', '-q', '-m', 'second');
+  const pushed = await host.call('POST', '/api/audit/push', { project });
+  assert.equal(pushed.status, 200);
+  assert.equal(pushed.body.branch, branch);
+  assert.equal(pushed.body.remote, remote);
+  assert.equal(gitIn(remote, 'log', '-1', '--format=%s', `refs/heads/${branch}`), 'second', 'origin received the branch');
+  const after = await host.call('GET', `/api/audit/git?project=${encodeURIComponent(project)}`);
+  assert.equal(after.body.changed, 0);
+  assert.equal(after.body.upstream, `origin/${branch}`);
+  assert.equal(after.body.ahead, 0, 'the push left nothing waiting');
+});
+
+test('the project Git status needs the client header and names the repository that holds a subfolder', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const project = repository(join(s.user, 'code'));
+  assert.equal((await host.bare('GET', `/api/audit/git?project=${encodeURIComponent(project)}`)).status, 403);
+  assert.equal((await host.call('GET', '/api/audit/git')).status, 400);
+  assert.equal((await host.call('GET', `/api/audit/git?project=${encodeURIComponent(join(s.user, 'missing'))}`)).status, 404);
+  const inside = join(project, 'src'); mkdirSync(inside, { recursive: true });
+  const sub = await host.call('GET', `/api/audit/git?project=${encodeURIComponent(inside)}`);
+  assert.equal(sub.status, 200);
+  assert.equal(sub.body.repo, true);
+  assert.equal(sub.body.ownFolder, false);
+  assert.equal(resolve(sub.body.top), resolve(project), 'the top folder is named so the screen can point there');
+});
+
+test('push is refused without the client header, without a repository, without origin and before the first commit', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const project = repository(join(s.user, 'code'));
+  assert.equal((await host.bare('POST', '/api/audit/push', { project })).status, 403);
+  assert.equal((await host.call('POST', '/api/audit/push', {})).status, 400);
+  const plain = join(s.user, 'plain'); mkdirSync(plain, { recursive: true });
+  assert.equal((await host.call('POST', '/api/audit/push', { project: plain })).status, 409);
+  assert.equal((await host.call('POST', '/api/audit/push', { project: join(s.user, 'missing') })).status, 404);
+  const noOrigin = await host.call('POST', '/api/audit/push', { project });
+  assert.equal(noOrigin.status, 409);
+  assert.match(noOrigin.body.error, /no origin remote/);
+  const remote = bareRemote(join(s.dir, 'origin.git'));
+  gitIn(project, 'remote', 'add', 'origin', remote);
+  const fresh = join(s.user, 'fresh');
+  mkdirSync(fresh, { recursive: true });
+  gitIn(fresh, 'init', '-q');
+  gitIn(fresh, 'config', 'user.name', 'Nostroma test');
+  gitIn(fresh, 'config', 'user.email', 'test@example.invalid');
+  gitIn(fresh, 'remote', 'add', 'origin', remote);
+  const noCommits = await host.call('POST', '/api/audit/push', { project: fresh });
+  assert.equal(noCommits.status, 409);
+  assert.match(noCommits.body.error, /no commits yet/);
+  const inside = join(project, 'src'); mkdirSync(inside, { recursive: true });
+  const sub = await host.call('POST', '/api/audit/push', { project: inside });
+  assert.equal(sub.status, 409);
+  assert.match(sub.body.error, /part of the repository at/);
+});

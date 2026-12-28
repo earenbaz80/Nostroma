@@ -42,6 +42,7 @@ import { plainFailureText } from '../lib/plain-errors';
 import { contextRecovery } from '../lib/context-recovery';
 import { useLiveStatus } from '../lib/live-status';
 import { ApprovalDock, SCOPE } from '../components/ApprovalCard';
+import { ProjectActions } from '../components/ProjectActions';
 import { ReviewProposalCard, visibleProposals } from '../components/ReviewProposalCard';
 import { SEARCH_CHATS, SearchChatsCard, searchChatsData, searchChatsDataFromText } from '../components/SearchChatsCard';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
@@ -91,6 +92,15 @@ export function ChatScreen() {
             markRead(session.id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session?.id, messageCount, streaming]);
+    /* The project this chat works in: its own folder when it has one, else the workspace it belongs to.
+       The project actions only ever look at this folder. */
+    const chatFolder = useChatFolder(session?.id);
+    const activeWorkspace = useStore(s => s.workspaces.find(w => w.id === s.activeWorkspace) ?? null);
+    const currentProject = chatFolder
+        ? { path: chatFolder.path, name: chatFolder.name, exists: chatFolder.exists }
+        : activeWorkspace ? { path: activeWorkspace.path, name: activeWorkspace.name } : null;
+    const [projectActionsOpen, setProjectActionsOpen] = useState(false);
+    const openProjectActions = () => setProjectActionsOpen(true);
     const parked = useStore(s => (session ? s.parked[session.id] : undefined));
     const quotes = useStore(s => (session ? s.quotes[session.id] : undefined)) ?? NO_QUOTES;
     // Selecting words in a message offers to quote just them (#4785).
@@ -769,7 +779,7 @@ export function ChatScreen() {
           </div>
           {nonoCorner === 'top' ? face : null}
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={startGeneralAudit}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -777,6 +787,7 @@ export function ChatScreen() {
         <ArtifactPanel items={previews} onCloseTab={closeTab} selected={setupVisible ? null : selectedPreview} onSelect={selectPreview} onClose={() => setSelectedPreview(null)} inline={inlinePreview}/>
          {tr(resizeHandle)}
         </div>
+        <ProjectActions open={projectActionsOpen} onClose={() => setProjectActionsOpen(false)} project={currentProject} onAudit={startGeneralAudit}/>
       </>);
     }
     return (<>
@@ -819,7 +830,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={startGeneralAudit}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -829,6 +840,7 @@ export function ChatScreen() {
         <ArtifactPanel items={previews} onCloseTab={closeTab} selected={setupVisible || planShown ? null : selectedPreview} onSelect={selectPreview} onClose={() => setSelectedPreview(null)} inline={inlinePreview}/>
         {tr(resizeHandle)}
       </div>
+      <ProjectActions open={projectActionsOpen} onClose={() => setProjectActionsOpen(false)} project={currentProject} onAudit={startGeneralAudit}/>
     </>);
 }
 interface SlashCommand {
@@ -885,8 +897,8 @@ const NO_QUOTES: Quote[] = [];
 function quotedMessage(quotes: readonly Quote[], text: string): string {
     return quotes.length && !text.startsWith('/') ? composeQuoted(quotes.map(q => q.text), text) : text;
 }
-function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session, onPreview, textareaRef, onAudit, children, }: {
-    onAudit: () => void;
+function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session, onPreview, textareaRef, onActions, children, }: {
+    onActions: () => void;
     children?: React.ReactNode;
     draft: string;
     setDraft: (v: string) => void;
@@ -910,7 +922,27 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
     const [slashOpen, setSlashOpen] = useState(false);
     const [slashDismissed, setSlashDismissed] = useState(false);
     const slashHostRef = useRef<HTMLDivElement>(null);
+    const barRef = useRef<HTMLDivElement>(null), footRef = useRef<HTMLDivElement>(null);
     const ime = useRef(createImeGuard());
+    /* A vertical wheel over a one-line control row moves that row sideways, so the
+       controls hidden past the edge are easy to reach with any wheel or trackpad. */
+    useEffect(() => {
+        const rows = [barRef.current, footRef.current].filter((row): row is HTMLDivElement => !!row);
+        const wheel = (event: WheelEvent) => {
+            const row = event.currentTarget as HTMLDivElement;
+            if (row.scrollWidth - row.clientWidth < 2)
+                return;
+            const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+            if (!delta || Math.abs(event.deltaX) >= Math.abs(delta))
+                return;
+            event.preventDefault();
+            row.scrollLeft += delta;
+        };
+        for (const row of rows)
+            row.addEventListener('wheel', wheel, { passive: false });
+        return () => { for (const row of rows)
+            row.removeEventListener('wheel', wheel); };
+    }, []);
     const slashQuery = slashDismissed ? null : slashOpen ? '' : draft.startsWith('/') && !/\s/.test(draft) ? draft.slice(1) : null;
     const matches = slashQuery === null ? [] : commands.filter((c) => c.label.slice(1).startsWith(slashQuery.toLowerCase()));
     useEffect(() => { setSlashDismissed(false); }, [draft, session?.id]);
@@ -985,7 +1017,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
                 onSubmit();
             }
         }}/>
-          <div className="ns-composer__bar">
+          <div className="ns-composer__bar" ref={barRef}>
             <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setDraft(`${draft}${draft ? '\n\n' : ''}Attached ${name}\n\n${text}`); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
             <ChatModelPicker/>
             {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="ns-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" className="composer__send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}/>))}
@@ -994,12 +1026,12 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
         {tr(streaming && draft.trim() && whileBusy !== 'wait' ? <p className="xs muted composer__busy-hint" role="status">{tr(whileBusy === 'queue' ? "Enter sends it when the answer is done." : "Enter stops the answer here and sends it now.")}</p> : null)}
         {tr(!streaming && draft.trim() && session?.preferences?.mission === true ? <p className="xs muted composer__busy-hint" role="status">{tr('Mission: this message starts a goal that keeps working until it is done.')}</p> : null)}
         {projectFolder ? <p className="composer__folder" title={projectFolder.path}><Icon name="folder" size={12}/><span>{projectFolder.exists ? projectFolder.name : tr('{0} · not found', [projectFolder.name])}</span></p> : null}
-        {/* The readings row carries the audit at its right end: what the audit
-            looks at is what these numbers describe, so it belongs beside them
-            rather than on a line of its own under the composer. */}
-        {tr(<div className="composer__foot">
+        {/* The readings row carries the project actions at its right end: what these actions
+            change is what these numbers describe, so they belong beside them rather than on a
+            line of their own under the composer. */}
+        {tr(<div className="composer__foot" ref={footRef}>
           <ChatTelemetry session={session}/>
-          <div className="composer__tail"><button type="button" className="chat-audit" title={tr("General audit")} aria-label={tr("General audit")} onClick={onAudit}><Icon name="shield" size={13}/><span className="chat-audit__label">{tr("General audit")}</span></button><Vitals/></div>
+          <div className="composer__tail"><button type="button" className="chat-audit" title={tr("Project actions")} aria-label={tr("Project actions")} onClick={onActions}><Icon name="bolt" size={13}/><span className="chat-audit__label">{tr("Actions")}</span></button><Vitals/></div>
         </div>)}
         </div>
       </div>

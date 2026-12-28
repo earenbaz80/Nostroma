@@ -12,6 +12,16 @@
  */
 const MARK = 'data-overflow-x';
 const GLIDE = 'data-gliding';
+/* Controls with an icon beside their own text are not text-only leaves, but their
+   label still cuts and glides as one line. */
+const LABEL_CONTROL = 'button, .ns-btn, .ns-tab, .ns-pill, .ns-badge, .composer-choice, .chat-model-picker, .chat-audit, .chat-agents, .chat-workbench-toggle, .telemetry__chip';
+const hasOwnText = (el: HTMLElement) => {
+  for (const node of el.childNodes) {
+    if (node.nodeType === 3 && node.textContent?.trim())
+      return true;
+  }
+  return false;
+};
 /* About 50 px a second: fast enough to finish a cut name in a second, slow
    enough to read. A cut path can be much longer, so the same speed applies. */
 const GLIDE_MS = 40;
@@ -28,8 +38,10 @@ function scan() {
   for (const el of document.querySelectorAll<HTMLElement>('*')) {
     const marked = el.hasAttribute(MARK);
     /* A row's overflow belongs to the text inside it, not to the box: only an
-       element whose own first child is a text node can be the cut one. */
-    const leaf = el.children.length === 0 && el.firstChild?.nodeType === 3;
+       element whose own text is the cut content is marked. Label controls may also
+       have an icon beside their text, so their own text node counts too. */
+    const leaf = (el.children.length === 0 && el.firstChild?.nodeType === 3)
+      || (el.matches(LABEL_CONTROL) && hasOwnText(el));
     if (!leaf || el.scrollWidth <= el.clientWidth + 1) {
       if (marked) clears.push(el);
       continue;
