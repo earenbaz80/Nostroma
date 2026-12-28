@@ -88,8 +88,8 @@ function kernelSandboxWarm(platform = process.platform) {
 /**
  * Start the WSL2 distro in the background (Windows only) and keep it alive while the turn
  * runs. A cold WSL2 boot takes tens of seconds and its boot services keep the distro busy for
- * a while after that; until it settles, Windows callers fall back to the native AppContainer
- * sandbox instead of blocking a turn. Never blocks the event loop.
+ * a while after that; until it settles, canonical project checks fall back to the native
+ * AppContainer sandbox instead of blocking a turn. Never blocks the event loop.
  */
 export function prewarmKernelSandbox(platform = process.platform) {
   if (platform !== 'win32' || prewarmChild) return false;
@@ -1143,9 +1143,11 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
   if (isUnsupportedEcosystemCommand(raw)) return { ok: false, error: SANDBOX_UNSUPPORTED };
   const forcedNative = platform === 'win32'
     && (windowsBackend === 'appcontainer' || process.env[WINDOWS_BACKEND_ENV] === 'appcontainer');
-  const coldFallback = platform === 'win32' && !forcedNative && !kernelSandboxWarm(platform)
-    && windowsAppContainerBackend(platform).ok;
-  const nativeWin = coldFallback || nativeWindowsRequested(platform, windowsBackend);
+  const nativeWin = nativeWindowsRequested(platform, windowsBackend);
+  // Only canonical project checks use AppContainer while a cold WSL2 boot settles. Direct
+  // commands keep their normal backend so PID and process semantics do not change by timing.
+  const checkNativeWin = () => nativeWin || (platform === 'win32' && !forcedNative && !kernelSandboxWarm(platform)
+    && windowsAppContainerBackend(platform).ok);
   if (isPythonCommand(raw)) {
     return preparePythonSandbox(root, raw, {
       env, platform, windowsBackend: nativeWin ? 'appcontainer' : windowsBackend, timeoutMs, extraFiles, extraEnv, innerTimeoutMs,
@@ -1159,7 +1161,7 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
     return prepareNodePermissionSandbox(root, raw, { env, networkPermission, extraFiles, extraEnv });
   }
   if (isCanonicalCheckCommand(raw)) {
-    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript, timeoutMs, extraFiles, extraEnv });
+    if (checkNativeWin()) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript, timeoutMs, extraFiles, extraEnv });
     if (kernelSandboxBackend(platform).ok) {
       return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript, extraFiles, extraEnv, innerTimeoutMs });
     }
@@ -1174,7 +1176,7 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
     return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', readOnly: true, extraFiles, extraEnv, innerTimeoutMs });
   }
   if (packageScript) {
-    if (nativeWin) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript: true, timeoutMs, extraFiles, extraEnv });
+    if (checkNativeWin()) return prepareNativeWindowsSandbox(root, { command: raw, env, platform, packageScript: true, timeoutMs, extraFiles, extraEnv });
     return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true, extraFiles, extraEnv, innerTimeoutMs });
   }
   return { ok: false, error: SANDBOX_UNSUPPORTED };
