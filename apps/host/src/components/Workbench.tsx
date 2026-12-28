@@ -621,6 +621,33 @@ function Pane({ id, active, children }: { id: Tab; active: boolean; children: Re
   >{children}</section>;
 }
 
+type DevServerState = {
+  available: boolean;
+  command: string | null;
+  status: 'idle' | 'starting' | 'ready' | 'error' | 'stopped';
+  running: boolean;
+  url: string | null;
+  log: string;
+  error: string | null;
+  exitCode: number | null;
+};
+const NO_DEV_SERVER: DevServerState = { available: false, command: null, status: 'idle', running: false, url: null, log: '', error: null, exitCode: null };
+
+/** What the host answers about the current project's dev server, with every field present. */
+function devServerState(raw: Partial<DevServerState> | null | undefined): DevServerState {
+  const status = raw?.status;
+  return {
+    available: raw?.available === true,
+    command: typeof raw?.command === 'string' ? raw.command : null,
+    status: status === 'starting' || status === 'ready' || status === 'error' || status === 'stopped' ? status : 'idle',
+    running: raw?.running === true,
+    url: typeof raw?.url === 'string' && raw.url ? raw.url : null,
+    log: typeof raw?.log === 'string' ? raw.log : '',
+    error: typeof raw?.error === 'string' ? raw.error : null,
+    exitCode: typeof raw?.exitCode === 'number' ? raw.exitCode : null,
+  };
+}
+
 type LiveSaved = { split?: number; code?: boolean; preview?: boolean; follow?: boolean };
 const SPLIT_DEFAULT = 43;
 const SPLIT_FLOOR = 18;
@@ -680,6 +707,17 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const [pageText, setPageText] = useState('');
   const [pageError, setPageError] = useState('');
   const [originError, setOriginError] = useState('');
+  /* The current project's dev server: its state comes from the host, which owns
+     the process and its log. The preview points at its address while it is ready. */
+  const [dev, setDev] = useState<DevServerState>(NO_DEV_SERVER);
+  const [devBusy, setDevBusy] = useState(false);
+  const [devReload, setDevReload] = useState(0);
+  const devLog = useRef<HTMLPreElement>(null);
+  const devRunning = dev.status === 'starting' || dev.status === 'ready';
+  const devRunningRef = useRef(false);
+  devRunningRef.current = devRunning;
+  const rootNow = useRef('');
+  const alive = useRef(true);
   const timer = useRef<number | null>(null);
   const firstCode = useRef(true);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -696,6 +734,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
+  rootNow.current = root;
   /* Which of the project's pages this pane runs: '' is the newest, the way it
      always was; a path is the page the person picked, remembered per project. */
   const [pick, setPick] = useState(() => savedPage(root));
@@ -834,6 +873,67 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     return () => { stopped = true; };
   }, [follow, root]);
 
+  /* The project's dev server follows the active project: every poll reads the
+     state and log from the host while the dock is open. */
+  useEffect(() => {
+    setDev(NO_DEV_SERVER);
+    if (!root) return undefined;
+    let stopped = false;
+    const load = async () => {
+      try {
+        const answer = await api.get<Partial<DevServerState>>(`/api/dev-server?root=${encodeURIComponent(root)}`);
+        if (stopped) return;
+        const next = devServerState(answer);
+        setDev(previous => previous.available === next.available && previous.command === next.command
+          && previous.status === next.status && previous.running === next.running
+          && previous.url === next.url && previous.log === next.log && previous.error === next.error
+          && previous.exitCode === next.exitCode ? previous : next);
+      } catch { /* the host may be restarting: the next beat tries again */ }
+    };
+    void load();
+    const beat = window.setInterval(() => { void load(); }, 800);
+    return () => { stopped = true; window.clearInterval(beat); };
+  }, [root]);
+
+  /* Changing project, closing the dock or leaving the page stops the server that
+     was started from here, so no dev process is left running for a project nobody
+     is looking at. A closing page sends its stop with keepalive/beacon. */
+  useEffect(() => {
+    const stopForLeave = (keepalive: boolean) => {
+      if (!devRunningRef.current) return;
+      if (keepalive) {
+        try {
+          const body = JSON.stringify({ root });
+          if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+            navigator.sendBeacon('/api/dev-server/stop', new Blob([body], { type: 'application/json' }));
+            return;
+          }
+          if (typeof fetch === 'function') {
+            void fetch('/api/dev-server/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+            return;
+          }
+        } catch { /* the page is leaving */ }
+      }
+      void api.post('/api/dev-server/stop', { root }).catch(() => {});
+    };
+    const onHide = () => stopForLeave(true);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      stopForLeave(false);
+    };
+  }, [root]);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  useEffect(() => {
+    const el = devLog.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [dev.log, dev.error]);
+
   /* A different page, or another project, is a new document: it starts where the
      project says, and nothing from the last one is carried into it. */
   useEffect(() => {
@@ -892,6 +992,39 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   /* The project as one file: the host packs the folder into a .zip and the
      browser saves it, so the page on screen travels with the rest of the
      project's files. */
+  async function startDev() {
+    const target = root;
+    if (!target) return;
+    setDevBusy(true);
+    try {
+      const answer = devServerState(await api.post<Partial<DevServerState>>('/api/dev-server/start', { root: target }));
+      if (!alive.current || rootNow.current !== target) {
+        void api.post('/api/dev-server/stop', { root: target }).catch(() => {});
+        return;
+      }
+      setDev(answer);
+    } catch (cause) {
+      if (!alive.current || rootNow.current !== target) return;
+      setDev(previous => ({ ...previous, status: 'error', running: false, url: null, error: cause instanceof Error ? cause.message : String(cause) }));
+    } finally {
+      if (alive.current && rootNow.current === target) setDevBusy(false);
+    }
+  }
+
+  async function stopDev() {
+    const target = root;
+    if (!target) return;
+    setDevBusy(true);
+    try {
+      const answer = devServerState(await api.post<Partial<DevServerState>>('/api/dev-server/stop', { root: target }));
+      if (alive.current && rootNow.current === target) setDev(answer);
+    } catch {
+      /* the next poll reads what the host did */
+    } finally {
+      if (alive.current && rootNow.current === target) setDevBusy(false);
+    }
+  }
+
   async function exportProject() {
     if (!root) { setNoteError(true); setNote(tr('There is no project to export yet.')); return; }
     setNoteError(false);
@@ -917,6 +1050,8 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   }
 
   function run() {
+    if (dev.status === 'starting') return;
+    if (dev.status === 'ready' && dev.url) { setDevReload(value => value + 1); return; }
     if (follow) { reloadPage.current(); void keepFrame(); return; }
     if (timer.current) window.clearTimeout(timer.current);
     setRunning(code);
@@ -994,6 +1129,9 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
      relative stylesheet, image or script resolves there, and the stamp in the
      query is what makes the next edit read the file again. */
   const frameSrc = src;
+  const devStarting = dev.status === 'starting';
+  const devReady = dev.status === 'ready' && !!dev.url;
+  const showDevLog = devStarting || devReady || dev.status === 'error';
   const source = following ? (page?.path ?? '') : 'sandbox.html';
   return <Pane id="live" active={active}>
     <div className="workbench__bar">
@@ -1014,7 +1152,8 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     {/* The project's own tools, the way AI Studio keeps them over the preview:
         refresh, code, export and publish. */}
     <div className="live__buildbar" role="toolbar" aria-label={tr('Project tools')}>
-      <span className="live__buildlabel">{tr('Project')}</span>
+      {dev.available ? null : <span className="live__buildlabel">{tr('Project')}</span>}
+      {dev.available ? <button type="button" className="live__devbtn" data-running={devRunning || undefined} disabled={devBusy} title={tr(devRunning ? 'Stop dev server' : 'Start dev server')} aria-label={tr(devRunning ? 'Stop dev server' : 'Start dev server')} onClick={() => void (devRunning ? stopDev() : startDev())}><Icon name={devRunning ? 'pause' : 'play'} size={12} /><span>{tr(devRunning ? 'Stop dev server' : 'Start dev server')}</span></button> : null}
       <span className="spacer" />
       <button type="button" className="live__tool" title={tr('Refresh the preview')} aria-label={tr('Refresh the preview')} onClick={run}><Icon name="refresh" size={14} /></button>
       <button type="button" className="live__tool" data-active={!codeFolded || undefined} title={tr(codeFolded ? 'Show the code' : 'Hide the code')} aria-label={tr(codeFolded ? 'Show the code' : 'Hide the code')} onClick={() => setCodeFolded(value => !value)}><Icon name="file" size={14} /></button>
@@ -1128,7 +1267,19 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           <button type="button" className="live__fold" aria-expanded={!previewFolded} aria-label={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} title={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} onClick={() => setPreviewFolded(value => !value)}><Icon name="chevron" size={13} className={previewFolded ? 'live__chev' : undefined} /></button>
         </header>
         {previewFolded ? null : <div className="live__body">
-          {frameSrc ? <div className="sandbox__output">
+          {devStarting ? <div className="workbench__empty workbench__empty--compact">
+            <Icon name="play" size={24} />
+            <strong>{tr('Dev server')}</strong>
+            <p>{tr('Starting…')}</p>
+          </div> : devReady ? <div className="sandbox__output">
+            <iframe
+              key={`live-dev-${devReload}`}
+              ref={frame}
+              title={tr('Sandbox preview')}
+              sandbox="allow-scripts allow-same-origin"
+              src={dev.url ?? undefined}
+            />
+          </div> : frameSrc ? <div className="sandbox__output">
             {/* Following a project runs its page from the host, at an address of
                 its own: a stylesheet, an image or a script the page names
                 relatively resolves to the same route and is served from the
@@ -1147,7 +1298,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
               src={frameSrc ?? undefined}
               onLoad={placeBack}
             />
-            <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />
+            {showDevLog ? null : <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />}
           </div> : following ? <div className="workbench__empty workbench__empty--compact">
             <Icon name="play" size={24} />
             <strong>{tr(pageError || originError ? 'This media could not load.' : 'Nothing to run yet')}</strong>
@@ -1162,8 +1313,17 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
             />
             {/* A blank preview is the usual symptom of an error: the strip underneath
                 is where the page says what happened. */}
-            <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />
+            {showDevLog ? null : <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />}
           </div>}
+          {showDevLog ? <section className="devserver" aria-label={tr('Dev server log')}>
+            <div className="devserver__bar">
+              <span>{tr('Dev server')}</span>
+              <span className="devserver__status" data-status={dev.status}>{tr(dev.status === 'ready' ? 'Running' : dev.status === 'starting' ? 'Starting…' : dev.status === 'error' ? 'Failed' : 'Stopped')}</span>
+              {dev.url ? <span className="devserver__url" title={dev.url}>{dev.url}</span> : null}
+            </div>
+            {dev.error ? <p className="devserver__error" role="alert">{dev.error}</p> : null}
+            <pre className="devserver__lines" role="log" aria-live="polite" ref={devLog}>{dev.log || tr('Waiting for the server output…')}</pre>
+          </section> : null}
         </div>}
       </section>
     </div>

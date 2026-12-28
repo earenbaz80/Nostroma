@@ -189,6 +189,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Ausführung',
         text: 'Das Sampling, mit dem das Modell antwortet: Temperatur, Top-p und maximale Ausgabetokens. Speichern schreibt sie in die Engine, und die nächste Anfrage nutzt sie; Zurücksetzen stellt die empfohlenen Werte wieder her.',
       },
+      'Start dev server': {
+        name: 'Entwicklungsserver starten',
+        text: 'Die Schaltfläche Entwicklungsserver starten erscheint, wenn die package.json des Projekts ein Skript dev hat. Sie startet dieses Skript, zeigt seine Ausgabe unter der Vorschau, wartet, bis die lokale Adresse antwortet, und richtet die Vorschau auf diese Adresse. Entwicklungsserver stoppen beendet ihn; ein Projektwechsel oder das Schließen des Arbeitsbereichs beendet ihn ebenfalls.',
+      },
       'Project bar': {
         name: 'Projektleiste',
         text: 'Die Zeile über der Vorschau: lädt die Seite neu, zeigt oder verbirgt ihren Code, exportiert das ganze Projekt als ZIP-Datei und veröffentlicht das Projekt auf GitHub. Veröffentlichen legt das Repository an und lädt den Ordner hoch.',

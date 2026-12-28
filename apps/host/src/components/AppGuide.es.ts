@@ -194,6 +194,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Ejecutar',
         text: 'El muestreo con el que responde el modelo: Temperatura, Top-p y Máximo de tokens de salida. Guardar los escribe en el motor y la próxima petición los usa; Restablecer devuelve los recomendados.',
       },
+      'Start dev server': {
+        name: 'Arrancar el servidor de desarrollo',
+        text: 'El botón Arrancar el servidor de desarrollo aparece cuando el package.json del proyecto tiene un script dev. Arranca ese script, muestra su salida debajo de la vista previa, espera a que responda la dirección local y apunta la vista previa a esa dirección. Detener el servidor de desarrollo lo cierra; cambiar de proyecto o cerrar el área de trabajo también lo detiene.',
+      },
       'Project bar': {
         name: 'Barra del proyecto',
         text: 'La fila sobre la vista previa: recarga la página, muestra u oculta su código, exporta todo el proyecto como un archivo ZIP y publica el proyecto en GitHub. Publicar crea el repositorio y sube la carpeta.',

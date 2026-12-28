@@ -74,5 +74,10 @@
   "wb76": "Taille de l’aperçu",
   "wb77": "Bureau",
   "wb78": "Tablette",
-  "wb79": "Téléphone"
+  "wb79": "Téléphone",
+  "wb80": "Démarrer le serveur de développement",
+  "wb81": "Arrêter le serveur de développement",
+  "wb82": "Serveur de développement",
+  "wb83": "Journal du serveur de développement",
+  "wb84": "En attente de la sortie du serveur…"
 }

@@ -74,5 +74,10 @@
   "wb76": "Vorschaugröße",
   "wb77": "Desktop",
   "wb78": "Tablet",
-  "wb79": "Telefon"
+  "wb79": "Telefon",
+  "wb80": "Entwicklungsserver starten",
+  "wb81": "Entwicklungsserver stoppen",
+  "wb82": "Entwicklungsserver",
+  "wb83": "Protokoll des Entwicklungsservers",
+  "wb84": "Warte auf die Ausgabe des Servers…"
 }

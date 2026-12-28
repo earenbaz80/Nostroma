@@ -194,6 +194,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Executar',
         text: 'A amostragem com que o modelo responde: temperatura, top-p e máximo de tokens de saída. Guardar escreve-os no motor e o pedido seguinte usa-os; Restaurar predefinições devolve os valores recomendados.',
       },
+      'Start dev server': {
+        name: 'Iniciar o servidor de desenvolvimento',
+        text: 'O botão Iniciar o servidor de desenvolvimento aparece quando o package.json do projeto tem um script dev. Inicia esse script, mostra a saída abaixo da pré-visualização, espera até o endereço local responder e aponta a pré-visualização para esse endereço. Parar o servidor de desenvolvimento termina-o; mudar de projeto ou fechar o espaço de trabalho também o termina.',
+      },
       'Project bar': {
         name: 'Barra do projeto',
         text: 'A linha acima da pré-visualização: recarrega a página, mostra ou oculta o código, exporta todo o projeto como ficheiro ZIP e publica o projeto no GitHub. Publicar cria o repositório e envia a pasta.',

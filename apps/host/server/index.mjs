@@ -112,6 +112,7 @@ import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf } f
 import { childEnv, envVar } from './env-compat.mjs';
 import { createWorkspaces } from './workspaces.mjs';
 import { createTerminal } from './terminal.mjs';
+import { createDevServers } from './dev-server.mjs';
 import { WALLPAPER_MAX_BYTES, listWallpapers, saveWallpaper, wallpaperFile, wallpaperType } from './wallpapers.mjs';
 import { wallpaperFolder } from './wallpaper-folder.mjs';
 
@@ -544,6 +545,7 @@ const chatRoot = chatId => chatRootWith(chatId, agent.workingFolder?.(chatId));
 const uploads = createUploads({ dir: join(store.DATA_DIR, 'uploads'), folderOf: chatId => chatRoot(chatId), attachments: chatAttachments });
 try { uploads.sweep(); } catch { /* best effort */ }
 const terminal = createTerminal({ defaultCwd: WORKSPACE });
+const devServers = createDevServers();
 
 /**
  * The provider list can change under a saved project setting: a connection is removed, or the models it was saved
@@ -2207,6 +2209,35 @@ async function api(req, res, path, method, url) {
     } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }
 
+  /* The Workbench dev server: only from this computer, and only for a project in the workspace list. */
+  if ((path === '/api/dev-server' || path === '/api/dev-server/start' || path === '/api/dev-server/stop') && !isLocalRequest(req)) {
+    return error(res, 403, 'The dev server only runs on this computer.');
+  }
+  if (path === '/api/dev-server' && method === 'GET') {
+    const id = url.searchParams.get('root');
+    const found = id ? workspaces.find((w) => w.id === id) : null;
+    if (!found) return error(res, 404, 'That project is not in the workspace list.');
+    return json(res, 200, devServers.status(found.path));
+  }
+  if (path === '/api/dev-server/start' && method === 'POST') {
+    const body = await readBody(req);
+    const found = body.root ? workspaces.find((w) => w.id === String(body.root)) : null;
+    if (!found) return error(res, 404, 'That project is not in the workspace list.');
+    const state = devServers.start(found.path);
+    if (!state.available) return error(res, 400, state.error ?? 'This project has no dev script in package.json.');
+    return json(res, 200, state);
+  }
+  if (path === '/api/dev-server/stop' && method === 'POST') {
+    const body = await readBody(req);
+    if (body.all === true) {
+      devServers.stopAll();
+      return json(res, 200, { stopped: true });
+    }
+    const found = body.root ? workspaces.find((w) => w.id === String(body.root)) : null;
+    if (!found) return error(res, 404, 'That project is not in the workspace list.');
+    return json(res, 200, devServers.stop(found.path));
+  }
+
   /* The Workbench terminal: one real shell command at a time, only from this computer. */
   if ((path === '/api/terminal' || path === '/api/terminal/run' || path === '/api/terminal/stop') && !isLocalRequest(req)) {
     return error(res, 403, 'The terminal only runs on this computer.');
@@ -2946,6 +2977,7 @@ let stopping=false;
 const RESTART_CODE=75;
 const shutdown = async (code = 0) => {
   if(stopping)return;stopping=true;
+  devServers.stopAll();
   clearInterval(taskTimer);tasks.close();
   const timeout=setTimeout(()=>process.exit(Number.isInteger(code)?code:0),control?45000:10000);timeout.unref();   // stopping an engine through Control: drained (15 s), then ended; a restart that hangs still reads as a restart
   server.close();server.closeAllConnections?.();

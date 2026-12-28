@@ -189,6 +189,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Exécution",
         text: "L’échantillonnage avec lequel le modèle répond : température, top-p et nombre maximal de jetons de sortie. Enregistrer les écrit dans le moteur et la requête suivante les utilise ; Réinitialiser remet les valeurs recommandées.",
       },
+      'Start dev server': {
+        name: "Démarrer le serveur de développement",
+        text: "Le bouton Démarrer le serveur de développement apparaît quand le package.json du projet a un script dev. Il lance ce script, affiche sa sortie sous l’aperçu, attend que l’adresse locale réponde et pointe l’aperçu vers cette adresse. Arrêter le serveur de développement l’arrête ; changer de projet ou fermer l’espace de travail l’arrête aussi.",
+      },
       'Project bar': {
         name: "Barre du projet",
         text: "La ligne au-dessus de l’aperçu : recharge la page, affiche ou masque son code, exporte tout le projet en fichier ZIP et publie le projet sur GitHub. Publier crée le dépôt et envoie le dossier.",

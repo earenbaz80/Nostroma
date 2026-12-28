@@ -458,6 +458,70 @@
   text-transform: uppercase;
 }
 .sandbox__console-run:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+/* The dev server's output under the preview: its state, its address and the
+   process's own log, kept until the preview points at the server's address. */
+.devserver {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: 150px;
+  max-height: 45%;
+  border-top: 1px solid var(--ns-line);
+  background: var(--ns-code-bg);
+  color: var(--ns-code-ink);
+  font: 11px/1.5 var(--ns-font-mono);
+}
+.devserver__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ns-line);
+  color: var(--ns-ink-muted);
+  font: 600 11px/1 var(--ns-font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.devserver__status {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: var(--ns-r-pill);
+  background: var(--ns-surface-2);
+  color: var(--ns-accent-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.devserver__status[data-status='error'] { color: var(--ns-code-danger); }
+.devserver__url {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ns-ink-muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.devserver__error {
+  flex: none;
+  margin: 0;
+  padding: 5px 10px;
+  color: var(--ns-code-danger);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.devserver__lines {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 10px 7px;
+  overflow: auto;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .sandbox__console-run-page {
   min-width: 0;
   overflow: hidden;

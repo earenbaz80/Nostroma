@@ -74,5 +74,10 @@
   "wb76": "Tamaño de la vista previa",
   "wb77": "Escritorio",
   "wb78": "Tableta",
-  "wb79": "Teléfono"
+  "wb79": "Teléfono",
+  "wb80": "Arrancar el servidor de desarrollo",
+  "wb81": "Detener el servidor de desarrollo",
+  "wb82": "Servidor de desarrollo",
+  "wb83": "Registro del servidor de desarrollo",
+  "wb84": "Esperando la salida del servidor…"
 }

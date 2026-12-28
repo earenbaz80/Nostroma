@@ -74,5 +74,10 @@
   "wb76": "Preview size",
   "wb77": "Desktop",
   "wb78": "Tablet",
-  "wb79": "Phone"
+  "wb79": "Phone",
+  "wb80": "Start dev server",
+  "wb81": "Stop dev server",
+  "wb82": "Dev server",
+  "wb83": "Dev server log",
+  "wb84": "Waiting for the server output…"
 }
