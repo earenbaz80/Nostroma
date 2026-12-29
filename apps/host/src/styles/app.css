@@ -6769,3 +6769,8 @@ html[data-motion='reduced'] .native-progress__bar[data-indeterminate] > i { anim
 [data-gguf-entry] { align-items: flex-start; flex-wrap: wrap; }
 [data-gguf-entry] > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 [data-gguf-entry] > .ns-btn { flex: none; }
+
+/* Curated GGUF catalog rows: the model details wrap and the action label stays whole. */
+[data-gguf-catalog] { align-items: flex-start; flex-wrap: wrap; }
+[data-gguf-catalog] > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+[data-gguf-catalog] > .ns-btn { flex: none; }

@@ -15,6 +15,12 @@ type Entry = {
     vision?: boolean; projector?: string | null;
 };
 type Library = { models?: Entry[]; entries?: Entry[]; invalid?: { id: string; error: string }[] };
+type CatalogEntry = {
+    id: string; repo: string; commit: string; group_key: string; quant?: string; title: string;
+    license?: string | null; note?: string | null; vision?: boolean; projector?: string | null;
+    total_bytes?: number; installed?: { id: string; ready: boolean } | null;
+};
+type CatalogResponse = { entries?: CatalogEntry[] };
 type Availability = { available: boolean; downloadable?: boolean; message?: string | null; reason?: string | null; code?: string };
 type Choices = { newest?: string | null; previous?: string | null; pinned?: string | null; missing_pinned?: boolean; clear_pin_label?: string };
 type SettingsResponse = { settings: { id: string; title?: string; context_length: number; backend: string; engine_version?: string | null; vision?: boolean; projector?: string | null }; engine_choices: Choices };
@@ -31,6 +37,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
     const native = useNative();
     const [gate, setGate] = useState<Availability | null>(null);
     const [library, setLibrary] = useState<Library>({});
+    const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
     const [query, setQuery] = useState(''), [repos, setRepos] = useState<{ repo: string; license?: string | null }[]>([]);
     const [repoRef, setRepoRef] = useState(''), [files, setFiles] = useState<FilesResponse | null>(null);
     const [projector, setProjector] = useState('');
@@ -43,12 +50,14 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
 
     const refresh = useCallback(async () => {
         try {
-            const [avail, lib] = await Promise.all([
+            const [avail, lib, cat] = await Promise.all([
                 api.get<Availability>('/api/gguf/availability').catch(() => null),
                 api.get<Library>('/api/gguf/library').catch(() => ({})),
+                api.get<CatalogResponse>('/api/gguf/catalog').catch(() => null),
             ]);
             if (avail) setGate(avail);
             setLibrary(lib ?? {});
+            setCatalog(Array.isArray(cat?.entries) ? cat.entries : []);
         } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     }, []);
     useEffect(() => { void refresh(); }, [refresh]);
@@ -84,6 +93,18 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             setNotice(result?.record?.projector
                 ? 'Download finished. The model can read pictures from its vision projector when loaded.'
                 : 'Download finished.');
+            await refresh();
+        });
+    }
+    async function downloadCatalog(entry: CatalogEntry) {
+        if (!available || entry.installed) return;
+        await run('download-catalog', async () => {
+            setNotice('Downloading… completed parts are kept and resume if interrupted.');
+            await api.post<{ record?: Entry }>('/api/gguf/download', {
+                repo: entry.repo, revision: entry.commit, group: entry.group_key,
+                ...(entry.projector ? { projector: entry.projector } : {}),
+            });
+            setNotice('Download finished.');
             await refresh();
         });
     }
@@ -146,6 +167,15 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
         {notice ? <p className="small muted">{notice}</p> : null}
 
         <div className="stack">
+            {catalog.length ? <div className="stack" data-gguf-catalog-list>
+                <h3 className="h4">{tr('Recommended')}</h3>
+                <p className="small muted">{tr('Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.')}</p>
+                {catalog.map(entry => <div key={entry.id} className="row" data-gguf-catalog={entry.id}>
+                    <span><strong>{entry.title}</strong><small className="muted"> · {mb(entry.total_bytes)}{entry.license ? ` · ${entry.license}` : ''}{entry.note ? ` · ${entry.note}` : ''}</small></span>
+                    {entry.installed ? <span className="small muted" data-gguf-catalog-installed>{tr('Installed')}</span>
+                        : <Btn size="sm" disabled={!available || !!busy} title={!available ? tr(blockedText) : undefined} onClick={() => void downloadCatalog(entry)}>{tr('Download')}</Btn>}
+                </div>)}
+            </div> : null}
             <label className="small muted" htmlFor="gguf-search">{tr('Search Hugging Face for GGUF repositories')}</label>
             <div className="row">
                 <input id="gguf-search" className="field" value={query} onChange={e => setQuery(e.target.value)} placeholder="owner/repo or keywords" />

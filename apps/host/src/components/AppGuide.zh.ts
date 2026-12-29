@@ -225,7 +225,7 @@ export const GUIDE_ZH: GuideTranslation = {
     items: {
       "Otros modelos GGUF": {
         name: "其他 GGUF 模型",
-        text: "“模型”页面上的 Otros modelos GGUF 按钮会打开使用其独立可选引擎运行的其他 GGUF 模型。没有视觉投影器时仅使用文本；在下载前选择“Vision projector (optional)”，或在本地模型旁放一个 mmproj 文件，模型就能在聊天和 API 中读取图片。不提供结构化输出。若没有兼容引擎，该区域显示“Not available on this computer yet”，且不提供下载或加载。可搜索或粘贴仓库以查看许可证和文件，或选择“Use a local GGUF file…”添加已有文件。标记为“not verified for text chat”的文件不会被推荐。每个已安装模型都有加载或卸载、设置和移除；设置中包含上下文、CPU 或 GPU，以及“Engine version”，可选“Newest (automatic)”、保留的上一版本和模型固定的版本。选择或加载模型绝不会更新引擎。若因引擎版本较新而加载失败，会显示该版本；要不下更新就返回，可选择上一版本，或在所选后端缺少固定版本时按“Use newest (clear pin)”。已加载的通用模型在 Monitor 中只显示真实数据，缺失值显示为“—”；只有加载了视觉投影器时，聊天才提供图片。",
+        text: "“模型”页面上的 Otros modelos GGUF 按钮会打开使用其独立可选引擎运行的其他 GGUF 模型。没有视觉投影器时仅使用文本；在下载前选择“Vision projector (optional)”，或在本地模型旁放一个 mmproj 文件，模型就能在聊天和 API 中读取图片。不提供结构化输出。若没有兼容引擎，该区域显示“Not available on this computer yet”，且不提供下载或加载。可搜索或粘贴仓库以查看许可证和文件，或选择“Use a local GGUF file…”添加已有文件。标记为“not verified for text chat”的文件不会被推荐。每个已安装模型都有加载或卸载、设置和移除；设置中包含上下文、CPU 或 GPU，以及“Engine version”，可选“Newest (automatic)”、保留的上一版本和模型固定的版本。选择或加载模型绝不会更新引擎。若因引擎版本较新而加载失败，会显示该版本；要不下更新就返回，可选择上一版本，或在所选后端缺少固定版本时按“Use newest (clear pin)”。已加载的通用模型在 Monitor 中只显示真实数据，缺失值显示为“—”；只有加载了视觉投影器时，聊天才提供图片。顶部的“Recommended”列出了 Nostroma 挑选并验证的 GGUF 模型，每个都有下载按钮；Hugging Face 搜索在其下方。",
       },
       "Model family": {
         name: "模型系列",

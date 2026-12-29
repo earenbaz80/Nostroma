@@ -4029,5 +4029,6 @@
   "s9719": "适合在大型电脑上获得很高的 Qwen4 质量。这个 6 位尺寸小于 UD-Q6_K_XL。",
   "s9720": "适合在约 73 GB RAM 的大型电脑上获得很高的 Qwen4 质量。这个 6 位尺寸更接近完整模型。",
   "s9721": "适合在超大型电脑上获得参考级 Qwen4 质量。这个 8 位尺寸让所有专家都保持 Q8_0；在这台机器上以 64K 上下文实测。",
-  "s9722": "适合 Unsloth 最大的 Qwen4 尺寸，部分专家更大，最接近 Q8_0 质量。它需要一台超大型电脑。"
+  "s9722": "适合 Unsloth 最大的 Qwen4 尺寸，部分专家更大，最接近 Q8_0 质量。它需要一台超大型电脑。",
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "由 Nostroma 挑选并验证的精选 GGUF 模型。每次下载都使用已核对的修订版本。"
 }

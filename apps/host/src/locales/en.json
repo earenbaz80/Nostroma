@@ -4029,5 +4029,6 @@
   "s9719": "Good for very high Qwen4 quality on a large PC. This 6-bit size is smaller than UD-Q6_K_XL.",
   "s9720": "Good for very high Qwen4 quality on a large PC with about 73 GB of RAM. This 6-bit size is closer to the full model.",
   "s9721": "Good for reference Qwen4 quality on a very large PC. This 8-bit size keeps every expert at Q8_0; on this machine it was measured at 64K context.",
-  "s9722": "Good for the largest Unsloth Qwen4 size, closest to Q8_0 quality with some larger experts. It needs a very large PC."
+  "s9722": "Good for the largest Unsloth Qwen4 size, closest to Q8_0 quality with some larger experts. It needs a very large PC.",
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision."
 }

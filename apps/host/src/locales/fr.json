@@ -4029,5 +4029,6 @@
   "s9719": "Bonne pour une très haute qualité Qwen4 sur un gros PC. Cette taille 6 bits est plus petite qu’UD-Q6_K_XL.",
   "s9720": "Bonne pour une très haute qualité Qwen4 sur un gros PC d’environ 73 Go de RAM. Cette taille 6 bits est plus proche du modèle complet.",
   "s9721": "Bonne pour une qualité de référence Qwen4 sur un très gros PC. Cette taille 8 bits garde tous les experts en Q8_0\u00a0; sur cette machine, elle a été mesurée avec 64K de contexte.",
-  "s9722": "Bonne pour la plus grande taille Qwen4 d’Unsloth, la plus proche de la qualité Q8_0 avec quelques experts plus grands. Elle demande un très gros PC."
+  "s9722": "Bonne pour la plus grande taille Qwen4 d’Unsloth, la plus proche de la qualité Q8_0 avec quelques experts plus grands. Elle demande un très gros PC.",
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Modèles GGUF choisis et vérifiés par Nostroma. Chaque téléchargement utilise la révision vérifiée."
 }

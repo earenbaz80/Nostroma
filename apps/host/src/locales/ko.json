@@ -4029,5 +4029,6 @@
   "s9719": "큰 PC에서 매우 높은 Qwen4 품질을 얻기에 적합합니다. 이 6비트 크기는 UD-Q6_K_XL보다 작습니다.",
   "s9720": "약 73GB RAM이 있는 큰 PC에서 매우 높은 Qwen4 품질을 얻기에 적합합니다. 이 6비트 크기는 전체 모델에 더 가깝습니다.",
   "s9721": "매우 큰 PC에서 기준 Qwen4 품질을 얻기에 적합합니다. 이 8비트 크기는 모든 전문가를 Q8_0으로 유지하며, 이 기기에서는 64K 컨텍스트로 측정되었습니다.",
-  "s9722": "Unsloth의 가장 큰 Qwen4 크기에 적합하며, 일부 더 큰 전문가와 함께 Q8_0 품질에 가장 가깝습니다. 매우 큰 PC가 필요합니다."
+  "s9722": "Unsloth의 가장 큰 Qwen4 크기에 적합하며, 일부 더 큰 전문가와 함께 Q8_0 품질에 가장 가깝습니다. 매우 큰 PC가 필요합니다.",
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Nostroma가 고르고 검증한 GGUF 모델입니다. 각 다운로드는 확인된 리비전을 사용합니다."
 }
