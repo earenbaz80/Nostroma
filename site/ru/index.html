@@ -2,10 +2,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 24 локальных пакета моделей на вашем компьютере</title>
-  <meta name="description" content="Запускайте Qwen3.8-Flash-Next, Qwen3.6-35B-A3B и Qwen4-35B-A3B локально: 24 описанных пакета, собственные файлы GGUF для этих моделей, а при необходимости — API-модели. Общайтесь, программируйте, распознавайте изображения, запускайте задачи и используйте инструменты. Windows и Linux 0.2.17 доступны публично.">
-  <meta property="og:title" content="Nostroma — 24 локальных пакета на вашей машине">
-  <meta property="og:description" content="Три семейства Qwen, 24 описанных пакета, API-модели, когда нужно. Без аккаунта и без платы за токены при локальной работе модели.">
+  <title>Nostroma — Мощный ИИ на вашем собственном компьютере</title>
+  <meta name="description" content="Бесплатно и с открытым исходным кодом: настольное приложение, терминал и движок для больших моделей Qwen на вашем собственном оборудовании, с совместным использованием GPU, RAM и SSD. Без учётной записи и без оплаты за токены при локальном инференсе. Windows и Linux 0.2.17 доступны публично.">
+  <meta property="og:title" content="Nostroma — Мощный ИИ на вашем собственном компьютере">
+  <meta property="og:description" content="Бесплатно и с открытым исходным кодом. Настольное приложение, терминал и движок для больших моделей Qwen на вашем собственном оборудовании. Без учётной записи и без оплаты за токены при локальном инференсе.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="ru_RU">
@@ -22,15 +22,15 @@
   <header class="site-header" data-header="">
     <div class="header-bar shell">
       <a class="brand" href="#top" aria-label="Nostroma — главная">
-        <img src="../assets/nostroma-lockup-light.svg" width="186" height="48" alt="Nostroma">
+        <img src="../assets/nostroma-lockup-light.svg" width="176" height="48" alt="Nostroma">
       </a>
 
       <nav class="desktop-nav" aria-label="Основная">
-        <a href="#why">Почему локально</a>
-        <a href="#models">Модели</a>
+        <a href="#check">Проверить</a>
         <a href="#features">Функции</a>
-        <a href="#hardware">Оборудование</a>
         <a href="#install">Установка</a>
+        <a href="#models">Модели</a>
+        <a href="#hardware">Оборудование</a>
         <a href="#releases">Статус</a>
         <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Документация <span aria-hidden="true">↗</span></a>
       </nav>
@@ -61,12 +61,12 @@
 
     <div class="mobile-menu" id="site-menu" data-menu="" hidden="">
       <nav aria-label="Мобильное меню">
-        <a href="#why">Почему локально <span>01</span></a>
-        <a href="#models">Модели <span>02</span></a>
-        <a href="#features">Функции <span>03</span></a>
-        <a href="#interfaces">Интерфейсы <span>04</span></a>
-        <a href="#hardware">Оборудование <span>05</span></a>
-        <a href="#install">Установка <span>06</span></a>
+        <a href="#check">Проверить <span>01</span></a>
+        <a href="#features">Функции <span>02</span></a>
+        <a href="#install">Установка <span>03</span></a>
+        <a href="#models">Модели <span>04</span></a>
+        <a href="#interfaces">Интерфейсы <span>05</span></a>
+        <a href="#hardware">Оборудование <span>06</span></a>
         <a href="#releases">Статус <span>07</span></a>
         <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Документация <span>↗</span></a>
       </nav>
@@ -85,7 +85,7 @@
         </select>
       </label>
       <div class="mobile-menu__foot">
-        <a class="button button--amber" href="#install">Скачать для Windows <span aria-hidden="true">↓</span></a>
+        <a class="button button--amber" href="#install">Скачать <span aria-hidden="true">↓</span></a>
         <a class="text-link" href="https://github.com/earenbaz80/Nostroma" target="_blank" rel="noreferrer">Смотреть на GitHub <span aria-hidden="true">↗</span></a>
       </div>
       <p class="mobile-menu__meta">Nostroma 0.2.17 · движок 0.1.62 · Windows x64 и Linux x86_64</p>
@@ -110,21 +110,22 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            24 локальных пакета.<br>
-            <span class="highlight">Одна машина.</span>
+            Мощный ИИ на<br>
+            <span class="highlight">вашем собственном компьютере.</span>
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma запускает Qwen3.8-Flash-Next, Qwen3.6-35B-A3B и Qwen4-35B-A3B на вашем оборудовании. Движок может использовать видеокарту, системную память и SSD вместе, поэтому большой модели не нужно держать все веса в VRAM. Общайтесь, программируйте, распознавайте изображения, запускайте задачи и используйте инструменты. Подключайте API-модели, если нужно больше возможностей.
+            Nostroma — бесплатное настольное приложение с открытым исходным кодом, терминал и движок для больших моделей Qwen на вашем собственном оборудовании. Без учётной записи и без оплаты за токены при локальном инференсе. Движок совместно использует вашу видеокарту, системную память и SSD, поэтому большой модели не нужно держать все веса в VRAM. Общайтесь в чате, пишите код, читайте изображения, выполняйте задачи и используйте инструменты.
           </p>
 
           <div class="hero-actions" data-reveal="">
             <a class="button button--primary" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-windows-x64-setup.exe" target="_blank" rel="noreferrer">
               Скачать для Windows <span class="button__arrow" aria-hidden="true">↓</span>
             </a>
-            <a class="button button--ghost" href="#models">
-              Посмотреть все пакеты <span aria-hidden="true">↓</span>
+            <a class="button button--ghost" href="#check">
+              Проверьте ваше оборудование <span aria-hidden="true">↓</span>
             </a>
+            <a class="text-link hero-github" href="https://github.com/earenbaz80/Nostroma" target="_blank" rel="noreferrer">Смотреть на GitHub <span aria-hidden="true">↗</span></a>
           </div>
 
           <p class="hero-file" data-reveal="">
@@ -133,7 +134,7 @@
           </p>
 
           <p class="hero-caveat" data-reveal="">
-            Самый маленький оригинальный пакет Qwen3.8, Q2_0, требует 37.6 ГБ весов суммарно в RAM и VRAM, а не 37.6 ГБ VRAM. Самому маленькому варианту Gyro-S нужно 27.6 ГБ. 64 ГБ системной RAM вмещают все оригинальные размеры; 48 ГБ хватает для Q2_0 и IQ2_XS. Оставьте запас для системы и контекста.
+            Начните с Qwen3.6 по плану с 32 ГБ RAM и поддерживаемой видеокартой NVIDIA или AMD или проверьте ниже ваше точное оборудование. Для Windows и Linux есть установщики. Для macOS установщика пока нет, используется сборка из исходного кода; приложение Android — это подписанный APK в файлах выпуска GitHub.
           </p>
         </div>
 
@@ -166,7 +167,7 @@
         </div>
         <div>
           <dt>Системы</dt>
-          <dd>Windows <span>·</span> Linux <span>·</span> исходники macOS</dd>
+          <dd>Windows <span>·</span> Linux <span>·</span> macOS: только исходный код</dd>
         </div>
         <div>
           <dt>Лицензия</dt>
@@ -192,102 +193,13 @@
       </div>
     </div>
 
-    <section class="section" id="why" aria-labelledby="why-title">
+    <section class="section check-section" id="check" aria-labelledby="advisor-title">
       <div class="shell">
         <header class="section-head" data-reveal="">
           <span class="section-index">01</span>
-          <span class="section-kicker">Почему локально</span>
+          <span class="section-kicker">Проверка оборудования</span>
           <span class="section-rule" aria-hidden="true"></span>
         </header>
-
-        <div class="why-grid">
-          <div class="why-intro" data-reveal="">
-            <h2 id="why-title">Не аренда.<br><span class="ink-mark">Машина.</span></h2>
-            <p class="lede">
-              Полезная часть ИИ не должна останавливаться, когда заканчивается подписка. Nostroma переносит модель, файлы и работу на оборудование, которое вы контролируете.
-            </p>
-          </div>
-
-          <ol class="why-list">
-            <li data-reveal="">
-              <span class="why-num">01</span>
-              <div>
-                <h3>Без аккаунта. Без счётчика.</h3>
-                <p>Скачайте приложение и запустите локальную модель. Не нужно регистрироваться, пополнять баланс или платить за токены при локальной работе модели. Код распространяется по лицензии MIT.</p>
-              </div>
-            </li>
-            <li data-reveal="">
-              <span class="why-num">02</span>
-              <div>
-                <h3>Работа модели остаётся локальной.</h3>
-                <p>Запросы и файлы обрабатываются на вашем компьютере. Загрузки, обновления, API-модели и включённые сетевые инструменты — это отдельные решения.</p>
-              </div>
-            </li>
-            <li data-reveal="">
-              <span class="why-num">03</span>
-              <div>
-                <h3>Три локальных семейства. Больше — когда попросите.</h3>
-                <p>Приложение и Терминал устанавливают поддерживаемые модели Qwen. То же приложение может использовать модели из API, совместимого с OpenAI или Anthropic, включая сервер на другом компьютере.</p>
-              </div>
-            </li>
-          </ol>
-        </div>
-
-        <div class="architecture" data-reveal="">
-          <div class="architecture__head">
-            <div>
-              <p class="eyebrow">Модель по частям</p>
-              <h3 id="arch-title">GPU. RAM. SSD. Одна машина.</h3>
-            </div>
-            <span class="diagram-note">Упрощённая схема</span>
-          </div>
-
-          <div class="architecture__layers" aria-labelledby="arch-title">
-            <div class="arch-layer">
-              <span class="arch-layer__label">GPU <small>VRAM</small></span>
-              <div class="arch-blocks arch-blocks--gpu" aria-hidden="true">
-                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              </div>
-              <span class="arch-layer__meta">Горячие эксперты</span>
-            </div>
-            <div class="arch-layer">
-              <span class="arch-layer__label">Система <small>RAM</small></span>
-              <div class="arch-blocks arch-blocks--ram" aria-hidden="true">
-                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              </div>
-              <span class="arch-layer__meta">Тёплые эксперты</span>
-            </div>
-            <div class="arch-layer">
-              <span class="arch-layer__label">Хранилище <small>SSD</small></span>
-              <div class="arch-blocks arch-blocks--ssd" aria-hidden="true">
-                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              </div>
-              <span class="arch-layer__meta">Холодные эксперты</span>
-            </div>
-          </div>
-
-          <p class="architecture__note">
-            Nostroma использует разреженные модели со смесью экспертов. На каждом токене работают только некоторые эксперты; движок держит занятые рядом и читает остальные по мере необходимости. Размещение зависит от модели, пакета и памяти. При малом объёме RAM и небольшой карте большинство экспертов читается с SSD, и ответы намного медленнее.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="models" aria-labelledby="models-title">
-      <div class="shell">
-        <header class="section-head" data-reveal="">
-          <span class="section-index">02</span>
-          <span class="section-kicker">Модели</span>
-          <span class="section-rule" aria-hidden="true"></span>
-        </header>
-
-        <div class="models-head" data-reveal="">
-          <h2 id="models-title">Все локальные пакеты.<br><span class="ink-mark">В списке.</span></h2>
-          <p class="lede">
-            Три семейства Qwen, 24 описанных пакета и ваши файлы для этих семейств. Для каждого пакета ниже указана память из руководств. API-модели отдельно: они работают у провайдера и оплачиваются с того аккаунта.
-          </p>
-        </div>
-
         <div class="fit-band fit-band--advisor" data-advisor="" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">Начните здесь</p>
@@ -353,13 +265,13 @@
             <span data-advisor-text="speed-stream">Да, читает с SSD</span>
             <span data-advisor-text="pack-none">Нет совместимого пакета</span>
             <span data-advisor-text="download-default">66–76 ГБ</span>
-            <span data-advisor-text="download-qwen36">22.9 ГБ</span>
-            <span data-advisor-text="download-gyro">58.5 ГБ</span>
+            <span data-advisor-text="download-qwen36">22,9 ГБ</span>
+            <span data-advisor-text="download-gyro">58,5 ГБ</span>
             <span data-advisor-text="download-not-stated">Не указано</span>
             <span data-advisor-text="note-lowram">Эксперты, которые не помещаются на видеокарту, читаются из RAM и SSD, поэтому ответы намного медленнее.</span>
             <span data-advisor-text="note-qwen36">Qwen3.6 помещается в план 32 ГБ на NVIDIA и AMD. Он оставляет на видеокарте всех экспертов, которых может, а остальное считает на CPU.</span>
-            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B — ещё один вариант для этой памяти и карты NVIDIA на 16 ГБ: на RTX 5060 Ti 16 ГБ с 64 ГБ RAM модель измерена с UD-Q4_K_XL при контексте до 128K, а Q8_0 загружено с контекстом 65,536, только текст. Оба пакета, 36.2 ГБ и 60.0 ГБ, есть в каталоге.</span>
-            <span data-advisor-text="note-low-memory">Самый маленький задокументированный план начинается с 32 ГБ RAM. Gyro-S требуется 27.6 ГБ RAM и VRAM.</span>
+            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B — ещё один вариант для этой памяти и карты NVIDIA на 16 ГБ: на RTX 5060 Ti 16 ГБ с 64 ГБ RAM модель измерена с UD-Q4_K_XL при контексте до 128K, а Q8_0 загружено с контекстом 65,536, только текст. Оба пакета, 36,2 ГБ и 60,0 ГБ, есть в каталоге.</span>
+            <span data-advisor-text="note-low-memory">Самый маленький задокументированный план начинается с 32 ГБ RAM. Gyro-S требуется 27,6 ГБ RAM и VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc запускает Qwen3.8-Flash-Next в Linux через Терминал. Qwen3.6 не работает на Intel Arc. Ограничения для каждой карты смотрите в руководстве Intel Arc.</span>
             <span data-advisor-text="note-apple">Apple Silicon использует сборку из исходников, а не установщик приложения. Gyro-S — запасной вариант с экономией памяти, он медленнее.</span>
             <span data-advisor-text="note-apple-build">Apple Silicon использует сборку из исходного кода, а не установщик приложения.</span>
@@ -373,210 +285,13 @@
           </p>
         </div>
 
-        <div class="catalog-tools" data-catalog-tools="">
-          <label class="catalog-search">
-            <span class="catalog-search__icon" aria-hidden="true">⌕</span>
-            <input class="catalog-search__input" type="search" data-catalog-search="" placeholder="Поиск пакетов..." aria-label="Поиск пакетов...">
-          </label>
-          <div class="catalog-filters" role="group" aria-label="Фильтр пакетов моделей">
-            <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">Все</button>
-            <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
-            <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
-            <button type="button" class="catalog-chip" data-catalog-filter="qwen4" aria-pressed="false">Qwen4</button>
-          </div>
-          <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
-            <span data-expand-label="">Развернуть всё</span><span data-collapse-label="" hidden="">Свернуть всё</span>
-          </button>
-        </div>
-        <p class="catalog-empty" data-catalog-empty="" hidden="">Ни один пакет не соответствует этому запросу.</p>
-
-        <div class="catalog">
-          <details class="family" id="qwen38" data-family="qwen38" data-reveal="" open="">
-            <summary class="family-head">
-              <span class="overline">Основное семейство</span>
-              <h3 class="family-name">Qwen3.8-Flash-Next</h3>
-              <span class="family-copy">
-                Крупная модель со смесью экспертов. Четыре размера ISTA-DASLab — оригинальные; остальные группы — варианты или другие пакеты той же модели. Пакеты в меню установщика работают с изображениями, если установлен модуль распознавания изображений.
-              </span>
-            </summary>
-
-            <details class="pack-group" open="">
-              <summary class="pack-group__head">
-                <h4>ISTA-DASLab <span class="pack-tag">Рекомендуется</span></h4>
-                <span class="pack-group__meta">Оригинальные веса. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Выбрать по памяти <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list" role="table" aria-label="Пакеты ISTA-DASLab для Qwen3.8-Flash-Next">
-                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">RAM + VRAM</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q2_0</span><span role="cell">37.6 ГБ</span><span role="cell" class="pack-muted">66–76 ГБ</span><span role="cell">Самый быстрый из четырёх; хорошее качество. Начните здесь, если памяти мало.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ2_XS</span><span role="cell">39.2 ГБ</span><span role="cell" class="pack-muted">66–76 ГБ</span><span role="cell">Быстро; качество лучше, чем у Q2_0.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_XXS</span><span role="cell">47.0 ГБ</span><span role="cell" class="pack-muted">66–76 ГБ</span><span role="cell">Медленнее; отличное качество.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_S</span><span role="cell">54.8 ГБ</span><span role="cell" class="pack-muted">Не указано</span><span role="cell">Самый медленный; лучший. Совпадает с полной моделью на опубликованных тестах.</span></li>
-              </ul>
-              <p class="pack-foot">В руководстве указано 66–76 ГБ загрузки для первых трёх размеров в сумме; для IQ3_S размер не указан.</p>
-            </details>
-
-            <details class="pack-group">
-              <summary class="pack-group__head">
-                <h4>Coder <span class="pack-tag pack-tag--quiet">Для программирования</span></h4>
-                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Руководство Coder <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list">
-                <li class="pack-row"><span class="pack-name">IQ1_M</span><span>план на ~32 ГБ RAM</span><span class="pack-muted">Не указано</span><span>Половина экспертов, выбранных для кода. Слабее вне кода и для текста не на английском. Авторы сообщают о 91% от результата полной модели на SWE-bench Verified.</span></li>
-              </ul>
-            </details>
-
-            <details class="pack-group">
-              <summary class="pack-group__head">
-                <h4>Unsloth <span class="pack-tag pack-tag--quiet">Больше бит</span></h4>
-                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Заметки о качестве и скорости <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list" role="table" aria-label="Пакеты Unsloth для Qwen3.8-Flash-Next">
-                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">RAM для всех экспертов</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 ГБ</span><span role="cell">94 ГБ</span><span role="cell">Самый маленький пакет Unsloth. Первый выбор установщика в этой группе.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">~88 ГБ</span><span role="cell">111 ГБ</span><span role="cell">Больше бит, выше качество. Нужна большая машина.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q5_K_XL</span><span role="cell">~108 ГБ</span><span role="cell">158 ГБ</span><span role="cell">Ближе к полной модели; медленнее и больше.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 ГБ</span><span role="cell">169 ГБ</span><span role="cell">Очень близко к полной модели; рассчитайте место на диске.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 ГБ</span><span role="cell">188 ГБ</span><span role="cell">Эталон. Самая большая загрузка и расход памяти.</span></li>
-              </ul>
-            </details>
-
-            <details class="pack-group">
-              <summary class="pack-group__head">
-                <h4>Gyro <span class="pack-tag pack-tag--quiet">Экономия памяти</span></h4>
-                <span class="pack-group__meta">от agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Руководство Gyro <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list" role="table" aria-label="Пакеты Gyro для Qwen3.8-Flash-Next">
-                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">Память</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 ГБ</span><span role="cell">58.5 ГБ</span><span role="cell">Самый маленький вариант; качество ниже. Запасной вариант, а не выбор для скорости.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 ГБ</span><span role="cell">92.0 ГБ</span><span role="cell">Качество около IQ3_XXS при меньшем объёме памяти GPU. На 16–21% медленнее Q2_0 на измеренных картах.</span></li>
-              </ul>
-            </details>
-
-            <details class="pack-group">
-              <summary class="pack-group__head">
-                <h4>Swift 1.5 <span class="pack-tag pack-tag--quiet">Дообучение</span></h4>
-                <span class="pack-group__meta">от UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Руководство Swift <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list">
-                <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>Как у ISTA IQ2_XS</span><span class="pack-muted">Не указано</span><span>Думает намного меньше перед ответом; качество примерно то же. Действует своя лицензия.</span></li>
-                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>Как у ISTA IQ3_XXS</span><span class="pack-muted">Не указано</span><span>Тот же компромисс при более высокой точности.</span></li>
-                <li class="pack-row"><span class="pack-name">IQ3_S</span><span>Как у ISTA IQ3_S</span><span class="pack-muted">Не указано</span><span>Самый большой размер Swift.</span></li>
-              </ul>
-            </details>
-
-            <details class="pack-group">
-              <summary class="pack-group__head">
-                <h4>NVFP4 <span class="pack-tag pack-tag--quiet">Только NVIDIA</span></h4>
-                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">Руководство NVFP4 <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list">
-                <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 ГБ RAM</span><span>128 ГБ</span><span>Собственная конвертация Nostroma. Лучшее качество из трёх.</span></li>
-                <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 ГБ RAM</span><span>128 ГБ</span><span>Чекпойнт NVIDIA, сконвертированный для Nostroma. Тот же размер и скорость, что у NVFP4.</span></li>
-                <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 ГБ RAM</span><span>102 ГБ загрузки + 110 ГБ свободного места для подготовки</span><span>Модель NVIDIA, обученная для FP4. Немного быстрее на коротких запросах. Конвертация занимает 20–40 минут и временное место на диске.</span></li>
-              </ul>
-              <p class="pack-foot">Только NVIDIA. Карты RTX 50 работают с FP4 нативно; другие карты NVIDIA запускают NVFP4 с 8-битной точностью.</p>
-            </details>
-
-            <details class="pack-group">
-              <summary class="pack-group__head">
-                <h4>OrcaRouter Uncensored <span class="pack-tag pack-tag--quiet">Вручную</span></h4>
-                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Шаги установки <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list">
-                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>~50 ГиБ RAM + буферы</span><span>85.2 ГБ</span><span>Ручная конвертация из исходников. Кэш VRAM подстраивается под карту. Это не пункт меню установщика.</span></li>
-              </ul>
-            </details>
-          </details>
-
-          <details class="family" id="qwen36" data-family="qwen36" data-reveal="" open="">
-            <summary class="family-head">
-              <span class="overline">Второе семейство</span>
-              <h3 class="family-name">Qwen3.6-35B-A3B</h3>
-              <span class="family-copy">
-                35 млрд параметров, 3 млрд активных на токен, 256 экспертов, Apache 2.0. Nostroma запускает GGUF от Unsloth с черновым слоем MTP на собственном пути движка. Модель понимает изображения и может обслуживать до восьми запросов одновременно, если позволяет память. Только NVIDIA и AMD.
-              </span>
-            </summary>
-
-            <details class="pack-group" open="">
-              <summary class="pack-group__head">
-                <h4>Unsloth <span class="pack-tag">Единственный провайдер</span></h4>
-                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Руководство Qwen3.6 <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list" role="table" aria-label="Пакеты Unsloth для Qwen3.6-35B-A3B">
-                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">Планы RAM для</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 ГБ</span><span role="cell">22.9 ГБ</span><span role="cell">4 бита, самый маленький. Измерено: 117.8 токенов/с на R9700 и 59.7 на RTX 3060 (только декодирование).</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">44 ГБ</span><span role="cell">32.6 ГБ</span><span role="cell">6 бит, ближе к полной модели.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 ГБ</span><span role="cell">37.8 ГБ</span><span role="cell">8 бит, ближе всего к полной модели.</span></li>
-              </ul>
-              <p class="pack-foot">Скорости измерены с движком 0.1.45, только декодирование. Модуль работы с изображениями добавляет 0.9 ГБ. Движок держит на карте столько экспертов, сколько может, а остальные вычисляет на CPU.</p>
-            </details>
-          </details>
-
-          <details class="family" id="qwen4" data-family="qwen4" data-reveal="" open="">
-            <summary class="family-head">
-              <span class="overline">Третье семейство</span>
-              <h3 class="family-name">Qwen4-35B-A3B</h3>
-              <span class="family-copy">
-                35 млрд параметров, 3 млрд активных на токен, 40 слоёв, 256 экспертов, Apache 2.0. Nostroma запускает файлы UD-Q4_K_XL и Q8_0 от Unsloth на собственном движке q4_lite. Только текст, без чернового слоя, контекст до 128K. Измерено в Windows с NVIDIA RTX 5060 Ti 16 ГБ и 64 ГБ RAM; другое оборудование не проверялось.
-              </span>
-            </summary>
-
-            <details class="pack-group" open="">
-              <summary class="pack-group__head">
-                <h4>Unsloth <span class="pack-tag">Единственный провайдер</span></h4>
-                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Руководство Qwen4 <span aria-hidden="true">↗</span></a></span>
-              </summary>
-              <ul class="pack-list" role="table" aria-label="Пакеты Unsloth для Qwen4-35B-A3B">
-                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">Измеренная конфигурация</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 ГБ RAM + 16 ГБ VRAM</span><span role="cell">36.2 ГБ</span><span role="cell">Только текст, без чернового слоя. Ответы со скоростью 56–69 токенов/с, чтение запросов 31K–130K со скоростью 1,668–2,424 токенов/с.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">64 ГБ RAM + 16 ГБ VRAM</span><span role="cell">60.0 ГБ</span><span role="cell">8 бит, ближе всего к полной модели. Загружено с контекстом 65,536; измерений скорости или на 128K нет.</span></li>
-              </ul>
-              <p class="pack-foot">UD-Q4_K_XL измерено с движком 0.1.62, CUDA, --kv int8 и контекстом до 128K; Q8_0 загружено с контекстом 65,536. Движок q4_lite поступает из ленты обновлений для Windows и Linux CUDA 13; для других бэкендов пакета пока нет.</p>
-            </details>
-          </details>
-        </div>
-
-        <div class="model-facts">
-          <article class="model-fact" data-reveal="">
-            <p class="mono-label">Ваши файлы</p>
-            <h3>Файлы GGUF, которые у вас уже есть</h3>
-            <p>Укажите в Терминале папку или один файл <code>.gguf</code> для поддерживаемого семейства. Сначала посмотрите план; ничего не копируется и не меняется.</p>
-            <pre><code>nostroma launch --model-path /models/IQ3_XXS --plan
-nostroma models import /models/IQ3_XXS --plan</code></pre>
-            <p class="model-fact__note">Только поддерживаемые семейства. Для произвольного GGUF загрузка не гарантируется.</p>
-          </article>
-
-          <article class="model-fact" data-reveal="">
-            <p class="mono-label">API-модели</p>
-            <h3>Модели от провайдера</h3>
-            <p>Добавьте подключение в Настройки → Провайдер моделей. Список берётся из <a href="https://models.dev" target="_blank" rel="noreferrer">models.dev</a>, или укажите собственный адрес и ID модели.</p>
-            <ul class="fact-list">
-              <li>OpenAI Chat Completions</li>
-              <li>OpenAI Responses</li>
-              <li>Anthropic Messages</li>
-            </ul>
-            <p class="model-fact__note">Провайдер выставляет счёт на тот аккаунт. Запросы покидают ваш компьютер. Поддержка изображений и рассуждений зависит от модели.</p>
-          </article>
-
-          <article class="model-fact" data-reveal="">
-            <p class="mono-label">Необязательно</p>
-            <h3>Модель изображений</h3>
-            <p>Qwen-Image-2.1-Turbo создаёт изображения по запросу: Q4_K_M, Q6_K или Q8_0 (4.2–7.6 ГБ), текстовый энкодер на 5.1 ГБ и VAE на 0.7 ГБ.</p>
-            <p class="model-fact__note">Установка из исходников может его собрать; генерация изображений не входит в обычную установку приложения. Лицензия Qwen Research.</p>
-            <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/IMAGES.md" target="_blank" rel="noreferrer">Руководство по изображениям <span aria-hidden="true">↗</span></a>
-          </article>
-        </div>
-
-        <p class="catalog-note" data-reveal="">
-          Порядок провайдеров — рекомендация, а не рейтинг скорости или качества: ISTA-DASLab, Unsloth, Gyro, затем остальные. Gyro экономит память и работает медленнее. Установщик может предварительно выбрать другой размер при малом объёме памяти, поэтому прочитайте план перед загрузкой. В выпуске может быть другой список: страница моделей приложения и <code>nostroma launch --plan</code> являются источником истины. У некоторых файлов пакетов и весов модели есть свои лицензии.
-        </p>
       </div>
     </section>
 
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="shell">
         <header class="section-head" data-reveal="">
-          <span class="section-index">03</span>
+          <span class="section-index">02</span>
           <span class="section-kicker">Функции</span>
           <span class="section-rule" aria-hidden="true"></span>
         </header>
@@ -584,7 +299,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">Больше, чем<br><span class="ink-mark">просто чат.</span></h2>
           <p class="lede">
-            В приложении разговор остаётся рядом с файлами, инструментами и компьютером. Это возможности текущей сборки из исходников 0.2.17 — с ограничениями, которые важно знать.
+            Приложение держит разговор рядом с файлами, инструментами и машиной. Сначала пять вещей. Остальное — в одном клике, вместе с важными ограничениями.
           </p>
         </div>
 
@@ -699,7 +414,11 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>Включать или отключать каждый навык</li>
             </ul>
           </article>
+        </div>
 
+        <details class="features-more" data-reveal="">
+          <summary><span>Дополнительные функции</span><span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="feature-grid feature-grid--more">
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">06</span>
             <h3>Безопасно пробовать</h3>
@@ -813,9 +532,11 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>Движок: собственная проверка обновлений и безопасное обновление с загруженной моделью</li>
             </ul>
           </article>
-        </div>
 
-        <p class="features-next" data-reveal=""><strong>Также в 0.2.17:</strong> Задачи и запросы на слияние на GitHub, навыки, полученные в чате, навыки сообщества, точки восстановления, профили с необязательной блокировкой и проверки проекта, которые могут запускаться после правки в «Настройки → Инструменты». 0.2.17 опубликована.</p>
+          </div>
+        </details>
+
+        <p class="features-next" data-reveal=""><strong>Также в 0.2.17:</strong> Issues и pull requests GitHub, навыки, изученные из чата, навыки сообщества, точки восстановления, профили с необязательной блокировкой и проверки проекта, которые могут запускаться после редактирования в разделе «Настройки → Инструменты».</p>
 
         <p class="features-note" data-reveal="">
           Локальная работа модели не означает, что все функции работают без интернета. Загрузки, обновления, API-модели, туннели и сетевые инструменты — это отдельные решения.
@@ -824,187 +545,10 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
       </div>
     </section>
 
-    <section class="section" id="interfaces" aria-labelledby="interfaces-title">
-      <div class="shell">
-        <header class="section-head" data-reveal="">
-          <span class="section-index">04</span>
-          <span class="section-kicker">Интерфейсы</span>
-          <span class="section-rule" aria-hidden="true"></span>
-        </header>
-
-        <div class="interface-head" data-reveal="">
-          <h2 id="interfaces-title">Четыре способа войти.<br><span class="ink-mark">Одна машина.</span></h2>
-          <p class="lede">Используйте окно, подключите телефон, оставайтесь в терминале или направьте инструмент программирования на локальный сервер. Модель та же.</p>
-        </div>
-
-        <div class="interface-rows">
-          <article class="interface-row" data-reveal="">
-            <span class="interface-row__num">01</span>
-            <div class="interface-row__copy">
-              <h3>Настольное приложение</h3>
-              <p>Общайтесь, открывайте проект, смотрите файлы и держите предпросмотр открытым рядом с разговором. Windows и Linux.</p>
-            </div>
-            <span class="interface-row__tag">Windows и Linux</span>
-            <a class="interface-row__link" href="#install" aria-label="Перейти к разделу загрузки">Установка <span aria-hidden="true">↓</span></a>
-          </article>
-
-          <article class="interface-row" data-reveal="">
-            <span class="interface-row__num">02</span>
-            <div class="interface-row__copy">
-              <h3>Терминал</h3>
-              <p><code>nostroma launch</code> устанавливает движок и модель, спрашивает, что подходит, и запускает сервер. Скрипты и агенты используют ту же команду. <code>--plan</code> ничего не меняет.</p>
-            </div>
-            <span class="interface-row__tag">Windows и Linux</span>
-            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="Читать руководство по Терминалу">Документация <span aria-hidden="true">↗</span></a>
-          </article>
-
-          <article class="interface-row" data-reveal="">
-            <span class="interface-row__num">03</span>
-            <div class="interface-row__copy">
-              <h3>Локальный API</h3>
-              <p>Совместимая с OpenAI и Anthropic конечная точка для программ, которые вы уже используете. Направьте клиент на <code>127.0.0.1:8080</code>.</p>
-            </div>
-            <span class="interface-row__tag">OpenAI · Anthropic</span>
-            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="Читать описание API">Документация <span aria-hidden="true">↗</span></a>
-          </article>
-
-          <article class="interface-row" data-reveal="">
-            <span class="interface-row__num">04</span>
-            <div class="interface-row__copy">
-              <h3>Приложение для Android</h3>
-              <p>Подключите телефон к этому компьютеру в режиме Remote или запускайте небольшие модели прямо на телефоне. Скачайте подписанный APK из файлов релиза на GitHub.</p>
-            </div>
-            <span class="interface-row__tag">Remote · Этот телефон</span>
-            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Прочитать руководство по приложению для Android">Документация <span aria-hidden="true">↗</span></a>
-          </article>
-        </div>
-
-        <div class="terminal-plate" data-reveal="">
-          <div class="terminal-plate__bar">
-            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span>Терминал / локально</span>
-            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="Скопировано в буфер обмена." data-copy-fail="Выделите команду и скопируйте её вручную." aria-label="Скопировать команду nostroma launch --plan">Копировать <span aria-hidden="true">⧉</span></button>
-          </div>
-          <div class="terminal-plate__body">
-            <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># Ничего не загружается; показывается только план</span>
-<span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
-<span class="prompt">$</span> nostroma connect</code></pre>
-            <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>
-          </div>
-          <div class="terminal-plate__foot">
-            <span>Локальная конечная точка</span>
-            <code>http://127.0.0.1:8080/v1</code>
-            <span class="terminal-plate__tools">Claude Code · Codex CLI · OpenCode · oh-my-pi · pi.dev · Hermes Agent · OpenClaw · DeepSeek Harness</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section made" id="made" aria-labelledby="made-title">
-      <div class="made-grid shell">
-        <figure class="made-figure" data-reveal="">
-          <div class="made-frame">
-            <img src="../assets/images/pagoda-preview.jpg" width="720" height="414" alt="Воксельный сад с пагодой, вишнёвыми деревьями и небольшим прудом." loading="lazy" decoding="async">
-            <span class="made-frame__tag">Демо-материал</span>
-            <span class="made-frame__index">РИС. 01</span>
-          </div>
-          <figcaption>Демо воксельного сада · Готовый материал продукта · Не показатель скорости.</figcaption>
-        </figure>
-
-        <div class="made-copy" data-reveal="">
-          <p class="eyebrow">Демо <span class="slash">/</span> Не тест производительности</p>
-          <h2 id="made-title">Мир рядом<br><span class="ink-mark">с работой.</span></h2>
-          <p class="lede">
-            Приложение держит разговор рядом с работой: файлы, предпросмотр и модель на одном компьютере.
-          </p>
-          <p class="made-note">
-            Это демонстрационное изображение, а не тест производительности. Результат зависит от модели, пакета, оборудования и запроса.
-          </p>
-          <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MEDIA_KIT.md" target="_blank" rel="noreferrer">Медиакит и заметки к демо <span aria-hidden="true">↗</span></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="hardware" aria-labelledby="hardware-title">
-      <div class="shell">
-        <header class="section-head" data-reveal="">
-          <span class="section-index">05</span>
-          <span class="section-kicker">Оборудование</span>
-          <span class="section-rule" aria-hidden="true"></span>
-        </header>
-
-        <div class="hardware-head" data-reveal="">
-          <div>
-            <h2 id="hardware-title">Для карты, которая<br><span class="ink-mark">уже у вас есть.</span></h2>
-          </div>
-          <p class="lede">
-            Один установщик на поддерживаемую настольную систему; движок выбирается под вашу GPU. При первом запуске приложение скачивает движок для найденной карты. Опубликованная 0.2.17 содержит установщики для Windows x64 и Linux x86_64. Intel Arc и DGX Spark используют Терминал. Пакет Control и движок для Linux ARM64 ещё нужно собрать.
-          </p>
-        </div>
-
-        <div class="hardware-list" role="list" aria-label="Поддерживаемое оборудование">
-          <div class="hardware-row hardware-row--head">
-            <span>Чип</span><span>Система</span><span>Движок</span>
-          </div>
-          <article class="hardware-row" role="listitem" data-reveal="">
-            <div class="hardware-silicon">
-              <span class="hardware-brand">NVIDIA</span>
-              <strong>GeForce RTX 20 / 30 / 40 / 50</strong>
-              <small>Windows и Linux</small>
-            </div>
-            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
-            <div class="hardware-engine"><code>CUDA 12 / 13</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md#what-you-need" target="_blank" rel="noreferrer" aria-label="Руководство по установке NVIDIA">Руководство <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="hardware-row" role="listitem" data-reveal="">
-            <div class="hardware-silicon">
-              <span class="hardware-brand">AMD</span>
-              <strong>Radeon RX 6000 / 7000 / 9000</strong>
-              <small>Для RX 6000 проверка иная · R9700</small>
-            </div>
-            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
-            <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/AMD_HIP.md" target="_blank" rel="noreferrer" aria-label="Руководство по AMD HIP">Руководство <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="hardware-row" role="listitem" data-reveal="">
-            <div class="hardware-silicon">
-              <span class="hardware-brand">AMD</span>
-              <strong>Ryzen AI Max</strong>
-              <small>Экспериментально · Strix Halo</small>
-            </div>
-            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
-            <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/STRIX_HALO.md" target="_blank" rel="noreferrer" aria-label="Руководство Strix Halo">Руководство <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="hardware-row" role="listitem" data-reveal="">
-            <div class="hardware-silicon">
-              <span class="hardware-brand">Intel</span>
-              <strong>Серия Arc A / B</strong>
-              <small>Только Linux · без настольного установщика</small>
-            </div>
-            <div class="hardware-system"><span>Linux</span></div>
-            <div class="hardware-engine"><code>SYCL</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INTEL_ARC.md" target="_blank" rel="noreferrer" aria-label="Руководство Intel Arc">Руководство <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="hardware-row" role="listitem" data-reveal="">
-            <div class="hardware-silicon">
-              <span class="hardware-brand">NVIDIA</span>
-              <strong>DGX Spark</strong>
-              <small>Linux ARM64 · только Терминал</small>
-            </div>
-            <div class="hardware-system"><span>Linux</span></div>
-            <div class="hardware-engine"><code>CUDA</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DGX_SPARK_LINUX.md" target="_blank" rel="noreferrer" aria-label="Руководство DGX Spark">Руководство <span aria-hidden="true">↗</span></a></div>
-          </article>
-        </div>
-
-        <div class="hardware-note">
-          <p><strong>Какая модель где работает.</strong> Qwen3.8-Flash-Next работает на NVIDIA (Windows и Linux), AMD (Windows и Linux), Intel Arc (Linux) и DGX Spark. Сборка из исходников также запускает её и Gyro на Apple Silicon. Установщик приложения не поддерживает Apple silicon. Qwen3.6-35B-A3B работает на NVIDIA и AMD; она не работает на Intel Arc и Apple silicon. Пакет DGX Spark для Qwen3.6 есть, но не протестирован. Qwen4-35B-A3B измерена в Windows с NVIDIA (RTX 5060 Ti 16 ГБ, 64 ГБ ОЗУ); другое оборудование не тестировалось.</p>
-          <p>Поддерживаемая GPU не означает, что подойдёт каждая модель, пакет или функция. Проверьте руководство для своей карты. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Заметки по сборке для Mac <span aria-hidden="true">↗</span></a></p>
-        </div>
-      </div>
-    </section>
-
     <section class="install" id="install" aria-labelledby="install-title">
       <div class="shell">
         <header class="section-head section-head--dark" data-reveal="">
-          <span class="section-index">06</span>
+          <span class="section-index">03</span>
           <span class="section-kicker">Установка</span>
           <span class="section-rule" aria-hidden="true"></span>
         </header>
@@ -1016,6 +560,30 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <p class="install-intro">Установщик не содержит движок. При первом запуске Nostroma скачивает движок для найденной видеокарты с прогрессом и возможностью продолжить. Затем выберите модель и общайтесь. 0.2.17 содержит установщики для Windows x64 и Linux x86_64.</p>
         </div>
+
+        <ol class="install-steps">
+          <li data-reveal="">
+            <span>01</span>
+            <h3>Скачать</h3>
+            <p>Скачайте установщик для своей системы.</p>
+          </li>
+          <li data-reveal="">
+            <span>02</span>
+            <h3>Получить движок</h3>
+            <p>При первом запуске скачивается движок для найденной видеокарты. Доступны установщики для Windows x64 и Linux x86_64.</p>
+          </li>
+          <li data-reveal="">
+            <span>03</span>
+            <h3>Выберите модель</h3>
+            <p>Скачайте пакет модели, затем откройте чат. Полный размер первого запуска указан ниже.</p>
+          </li>
+        </ol>
+
+        <article class="first-start" data-reveal="">
+          <p class="mono-label">Первый запуск, полностью</p>
+          <h3>Сколько на самом деле составляет первая загрузка</h3>
+          <p>Установщик занимает 113 МБ в Windows или 242 МБ в Linux и не содержит движка. При первом запуске скачивается движок для вашей видеокарты; его размер зависит от карты. Затем вы выбираете модель: загрузки начинаются с 22,9 ГБ для Qwen3.6 UD-Q4_K_XL и достигают 188 ГБ для самого большого пакета Qwen3.8. Таким образом, самый маленький первый запуск — это около 23 ГБ плюс движок, а на вашем SSD должно быть место для установщика, движка, модели, контекста и временных файлов.</p>
+        </article>
 
         <div class="download-grid">
           <article class="download-panel download-panel--primary" data-reveal="">
@@ -1114,24 +682,6 @@ irm -TimeoutSec 120 "$env:NOSTROMA_FEED/install.ps1" | iex
 nostroma launch --plan --family qwen --model q2_0</code></pre>
         </div>
 
-        <ol class="install-steps">
-          <li data-reveal="">
-            <span>01</span>
-            <h3>Скачать</h3>
-            <p>Скачайте установщик для своей системы.</p>
-          </li>
-          <li data-reveal="">
-            <span>02</span>
-            <h3>Получить движок</h3>
-            <p>При первом запуске скачивается движок для найденной видеокарты. Доступны установщики для Windows x64 и Linux x86_64.</p>
-          </li>
-          <li data-reveal="">
-            <span>03</span>
-            <h3>Выберите модель</h3>
-            <p>Скачайте пакет, затем откройте чат.</p>
-          </li>
-        </ol>
-
         <div class="install-foot" data-reveal="">
           <p>Предпочитаете Терминал? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Читать руководство по запуску <span aria-hidden="true">↗</span></a></p>
           <p>Хотите собрать? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SOURCE_INSTALL.md" target="_blank" rel="noreferrer">Установка из исходников <span aria-hidden="true">↗</span></a></p>
@@ -1141,10 +691,458 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </section>
 
-    <section class="section releases" id="releases" aria-labelledby="releases-title">
+    <section class="section" id="models" aria-labelledby="models-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">04</span>
+          <span class="section-kicker">Модели</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="models-head" data-reveal="">
+          <h2 id="models-title">Все локальные пакеты.<br><span class="ink-mark">В списке.</span></h2>
+          <p class="lede">
+            Три семейства Qwen, 24 описанных пакета и ваши файлы для этих семейств. Для каждого пакета ниже указана память из руководств. API-модели отдельно: они работают у провайдера и оплачиваются с того аккаунта.
+          </p>
+        </div>
+
+        <div class="catalog-tools" data-catalog-tools="">
+          <label class="catalog-search">
+            <span class="catalog-search__icon" aria-hidden="true">⌕</span>
+            <input class="catalog-search__input" type="search" data-catalog-search="" placeholder="Поиск пакетов..." aria-label="Поиск пакетов...">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="Фильтр пакетов моделей">
+            <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">Все</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen4" aria-pressed="false">Qwen4</button>
+          </div>
+          <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
+            <span data-expand-label="">Развернуть всё</span><span data-collapse-label="" hidden="">Свернуть всё</span>
+          </button>
+        </div>
+        <p class="catalog-empty" data-catalog-empty="" hidden="">Ни один пакет не соответствует этому запросу.</p>
+
+        <div class="catalog">
+          <details class="family" id="qwen38" data-family="qwen38" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">Основное семейство</span>
+              <h3 class="family-name">Qwen3.8-Flash-Next</h3>
+              <span class="family-copy">
+                Крупная модель со смесью экспертов. Четыре размера ISTA-DASLab — оригинальные; остальные группы — варианты или другие пакеты той же модели. Пакеты в меню установщика работают с изображениями, если установлен модуль распознавания изображений.
+              </span>
+            </summary>
+
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
+                <h4>ISTA-DASLab <span class="pack-tag">Рекомендуется</span></h4>
+                <span class="pack-group__meta">Оригинальные веса. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Выбрать по памяти <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Пакеты ISTA-DASLab для Qwen3.8-Flash-Next">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">RAM + VRAM</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q2_0</span><span role="cell">37,6 ГБ</span><span role="cell" class="pack-muted">66–76 ГБ</span><span role="cell">Самый быстрый из четырёх; хорошее качество. Начните здесь, если памяти мало.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ2_XS</span><span role="cell">39,2 ГБ</span><span role="cell" class="pack-muted">66–76 ГБ</span><span role="cell">Быстро; качество лучше, чем у Q2_0.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_XXS</span><span role="cell">47,0 ГБ</span><span role="cell" class="pack-muted">66–76 ГБ</span><span role="cell">Медленнее; отличное качество.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_S</span><span role="cell">54,8 ГБ</span><span role="cell" class="pack-muted">Не указано</span><span role="cell">Самый медленный; лучший. Совпадает с полной моделью на опубликованных тестах.</span></li>
+              </ul>
+              <p class="pack-foot">В руководстве указано 66–76 ГБ загрузки для первых трёх размеров в сумме; для IQ3_S размер не указан.</p>
+            </details>
+
+            <details class="pack-group">
+              <summary class="pack-group__head">
+                <h4>Coder <span class="pack-tag pack-tag--quiet">Для программирования</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Руководство Coder <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">IQ1_M</span><span>план на ~32 ГБ RAM</span><span class="pack-muted">Не указано</span><span>Половина экспертов, выбранных для кода. Слабее вне кода и для текста не на английском. Авторы сообщают о 91% от результата полной модели на SWE-bench Verified.</span></li>
+              </ul>
+            </details>
+
+            <details class="pack-group">
+              <summary class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag pack-tag--quiet">Больше бит</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Заметки о качестве и скорости <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Пакеты Unsloth для Qwen3.8-Flash-Next">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">RAM для всех экспертов</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 ГБ</span><span role="cell">94 ГБ</span><span role="cell">Самый маленький пакет Unsloth. Первый выбор установщика в этой группе.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">~88 ГБ</span><span role="cell">111 ГБ</span><span role="cell">Больше бит, выше качество. Нужна большая машина.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q5_K_XL</span><span role="cell">~108 ГБ</span><span role="cell">158 ГБ</span><span role="cell">Ближе к полной модели; медленнее и больше.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 ГБ</span><span role="cell">169 ГБ</span><span role="cell">Очень близко к полной модели; рассчитайте место на диске.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 ГБ</span><span role="cell">188 ГБ</span><span role="cell">Эталон. Самая большая загрузка и расход памяти.</span></li>
+              </ul>
+            </details>
+
+            <details class="pack-group">
+              <summary class="pack-group__head">
+                <h4>Gyro <span class="pack-tag pack-tag--quiet">Экономия памяти</span></h4>
+                <span class="pack-group__meta">от agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Руководство Gyro <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Пакеты Gyro для Qwen3.8-Flash-Next">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">Память</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27,6 ГБ</span><span role="cell">58,5 ГБ</span><span role="cell">Самый маленький вариант; качество ниже. Запасной вариант, а не выбор для скорости.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 ГБ</span><span role="cell">92,0 ГБ</span><span role="cell">Качество около IQ3_XXS при меньшем объёме памяти GPU. На 16–21% медленнее Q2_0 на измеренных картах.</span></li>
+              </ul>
+            </details>
+
+            <details class="pack-group">
+              <summary class="pack-group__head">
+                <h4>Swift 1.5 <span class="pack-tag pack-tag--quiet">Дообучение</span></h4>
+                <span class="pack-group__meta">от UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Руководство Swift <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>Как у ISTA IQ2_XS</span><span class="pack-muted">Не указано</span><span>Думает намного меньше перед ответом; качество примерно то же. Действует своя лицензия.</span></li>
+                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>Как у ISTA IQ3_XXS</span><span class="pack-muted">Не указано</span><span>Тот же компромисс при более высокой точности.</span></li>
+                <li class="pack-row"><span class="pack-name">IQ3_S</span><span>Как у ISTA IQ3_S</span><span class="pack-muted">Не указано</span><span>Самый большой размер Swift.</span></li>
+              </ul>
+            </details>
+
+            <details class="pack-group">
+              <summary class="pack-group__head">
+                <h4>NVFP4 <span class="pack-tag pack-tag--quiet">Только NVIDIA</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">Руководство NVFP4 <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 ГБ RAM</span><span>128 ГБ</span><span>Собственная конвертация Nostroma. Лучшее качество из трёх.</span></li>
+                <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 ГБ RAM</span><span>128 ГБ</span><span>Чекпойнт NVIDIA, сконвертированный для Nostroma. Тот же размер и скорость, что у NVFP4.</span></li>
+                <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 ГБ RAM</span><span>102 ГБ загрузки + 110 ГБ свободного места для подготовки</span><span>Модель NVIDIA, обученная для FP4. Немного быстрее на коротких запросах. Конвертация занимает 20–40 минут и временное место на диске.</span></li>
+              </ul>
+              <p class="pack-foot">Только NVIDIA. Карты RTX 50 работают с FP4 нативно; другие карты NVIDIA запускают NVFP4 с 8-битной точностью.</p>
+            </details>
+
+            <details class="pack-group">
+              <summary class="pack-group__head">
+                <h4>OrcaRouter Uncensored <span class="pack-tag pack-tag--quiet">Вручную</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Шаги установки <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>~50 ГиБ RAM + буферы</span><span>85,2 ГБ</span><span>Ручная конвертация из исходников. Кэш VRAM подстраивается под карту. Это не пункт меню установщика.</span></li>
+              </ul>
+            </details>
+          </details>
+
+          <details class="family" id="qwen36" data-family="qwen36" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">Второе семейство</span>
+              <h3 class="family-name">Qwen3.6-35B-A3B</h3>
+              <span class="family-copy">
+                35 млрд параметров, 3 млрд активных на токен, 256 экспертов, Apache 2.0. Nostroma запускает GGUF от Unsloth с черновым слоем MTP на собственном пути движка. Модель понимает изображения и может обслуживать до восьми запросов одновременно, если позволяет память. Только NVIDIA и AMD.
+              </span>
+            </summary>
+
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag">Единственный провайдер</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Руководство Qwen3.6 <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Пакеты Unsloth для Qwen3.6-35B-A3B">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">Планы RAM для</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 ГБ</span><span role="cell">22,9 ГБ</span><span role="cell">4 бита, самый маленький. Измерено: 117.8 токенов/с на R9700 и 59.7 на RTX 3060 (только декодирование).</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">44 ГБ</span><span role="cell">32,6 ГБ</span><span role="cell">6 бит, ближе к полной модели.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 ГБ</span><span role="cell">37,8 ГБ</span><span role="cell">8 бит, ближе всего к полной модели.</span></li>
+              </ul>
+              <p class="pack-foot">Скорости измерены с движком 0.1.45, только декодирование. Модуль работы с изображениями добавляет 0,9 ГБ. Движок держит на карте столько экспертов, сколько может, а остальные вычисляет на CPU.</p>
+            </details>
+          </details>
+
+          <details class="family" id="qwen4" data-family="qwen4" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">Третье семейство</span>
+              <h3 class="family-name">Qwen4-35B-A3B</h3>
+              <span class="family-copy">
+                35 млрд параметров, 3 млрд активных на токен, 40 слоёв, 256 экспертов, Apache 2.0. Nostroma запускает файлы UD-Q4_K_XL и Q8_0 от Unsloth на собственном движке q4_lite. Только текст, без чернового слоя, контекст до 128K. Измерено в Windows с NVIDIA RTX 5060 Ti 16 ГБ и 64 ГБ RAM; другое оборудование не проверялось.
+              </span>
+            </summary>
+
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag">Единственный провайдер</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Руководство Qwen4 <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Пакеты Unsloth для Qwen4-35B-A3B">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Пакет</span><span role="columnheader">Измеренная конфигурация</span><span role="columnheader">Скачать</span><span role="columnheader">Простыми словами</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 ГБ RAM + 16 ГБ VRAM</span><span role="cell">36,2 ГБ</span><span role="cell">Только текст, без чернового слоя. Ответы со скоростью 56–69 токенов/с, чтение запросов 31K–130K со скоростью 1,668–2,424 токенов/с.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">64 ГБ RAM + 16 ГБ VRAM</span><span role="cell">60,0 ГБ</span><span role="cell">8 бит, ближе всего к полной модели. Загружено с контекстом 65,536; измерений скорости или на 128K нет.</span></li>
+              </ul>
+              <p class="pack-foot">UD-Q4_K_XL измерено с движком 0.1.62, CUDA, --kv int8 и контекстом до 128K; Q8_0 загружено с контекстом 65,536. Движок q4_lite поступает из ленты обновлений для Windows и Linux CUDA 13; для других бэкендов пакета пока нет.</p>
+            </details>
+          </details>
+        </div>
+
+        <div class="model-facts">
+          <article class="model-fact" data-reveal="">
+            <p class="mono-label">Ваши файлы</p>
+            <h3>Файлы GGUF, которые у вас уже есть</h3>
+            <p>Укажите в Терминале папку или один файл <code>.gguf</code> для поддерживаемого семейства. Сначала посмотрите план; ничего не копируется и не меняется.</p>
+            <pre><code>nostroma launch --model-path /models/IQ3_XXS --plan
+nostroma models import /models/IQ3_XXS --plan</code></pre>
+            <p class="model-fact__note">Только поддерживаемые семейства. Для произвольного GGUF загрузка не гарантируется.</p>
+          </article>
+
+          <article class="model-fact" data-reveal="">
+            <p class="mono-label">API-модели</p>
+            <h3>Модели от провайдера</h3>
+            <p>Добавьте подключение в Настройки → Провайдер моделей. Список берётся из <a href="https://models.dev" target="_blank" rel="noreferrer">models.dev</a>, или укажите собственный адрес и ID модели.</p>
+            <ul class="fact-list">
+              <li>OpenAI Chat Completions</li>
+              <li>OpenAI Responses</li>
+              <li>Anthropic Messages</li>
+            </ul>
+            <p class="model-fact__note">Провайдер выставляет счёт на тот аккаунт. Запросы покидают ваш компьютер. Поддержка изображений и рассуждений зависит от модели.</p>
+          </article>
+
+          <article class="model-fact" data-reveal="">
+            <p class="mono-label">Необязательно</p>
+            <h3>Модель изображений</h3>
+            <p>Qwen-Image-2.1-Turbo создаёт изображения по запросу: Q4_K_M, Q6_K или Q8_0 (4.2–7,6 ГБ), текстовый энкодер на 5,1 ГБ и VAE на 0,7 ГБ.</p>
+            <p class="model-fact__note">Установка из исходников может его собрать; генерация изображений не входит в обычную установку приложения. Лицензия Qwen Research.</p>
+            <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/IMAGES.md" target="_blank" rel="noreferrer">Руководство по изображениям <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+
+        <p class="catalog-note" data-reveal="">
+          Порядок провайдеров — рекомендация, а не рейтинг скорости или качества: ISTA-DASLab, Unsloth, Gyro, затем остальные. Gyro экономит память и работает медленнее. Установщик может предварительно выбрать другой размер при малом объёме памяти, поэтому прочитайте план перед загрузкой. В выпуске может быть другой список: страница моделей приложения и <code>nostroma launch --plan</code> являются источником истины. У некоторых файлов пакетов и весов модели есть свои лицензии.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="why" aria-labelledby="why-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">05</span>
+          <span class="section-kicker">Почему локально</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="why-grid">
+          <div class="why-intro" data-reveal="">
+            <h2 id="why-title">Не аренда.<br><span class="ink-mark">Ваш.</span></h2>
+            <p class="lede">
+              Полезная часть ИИ не должна останавливаться, когда заканчивается подписка. Nostroma переносит модель, файлы и работу на оборудование, которое вы контролируете.
+            </p>
+          </div>
+
+          <ol class="why-list">
+            <li data-reveal="">
+              <span class="why-num">01</span>
+              <div>
+                <h3>Без аккаунта. Без счётчика.</h3>
+                <p>Скачайте приложение и запустите локальную модель. Не нужно регистрироваться, пополнять баланс или платить за токены при локальной работе модели. Код распространяется по лицензии MIT.</p>
+              </div>
+            </li>
+            <li data-reveal="">
+              <span class="why-num">02</span>
+              <div>
+                <h3>Работа модели остаётся локальной.</h3>
+                <p>Запросы и файлы обрабатываются на вашем компьютере. Загрузки, обновления, API-модели и включённые сетевые инструменты — это отдельные решения.</p>
+              </div>
+            </li>
+            <li data-reveal="">
+              <span class="why-num">03</span>
+              <div>
+                <h3>Три локальных семейства. Больше — когда попросите.</h3>
+                <p>Приложение и Терминал устанавливают поддерживаемые модели Qwen. То же приложение может использовать модели из API, совместимого с OpenAI или Anthropic, включая сервер на другом компьютере.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="architecture" data-reveal="">
+          <div class="architecture__head">
+            <div>
+              <p class="eyebrow">Модель по частям</p>
+              <h3 id="arch-title">GPU, RAM и SSD вместе.</h3>
+            </div>
+            <span class="diagram-note">Упрощённая схема</span>
+          </div>
+
+          <div class="architecture__layers" aria-labelledby="arch-title">
+            <div class="arch-layer">
+              <span class="arch-layer__label">GPU <small>VRAM</small></span>
+              <div class="arch-blocks arch-blocks--gpu" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="arch-layer__meta">Горячие эксперты</span>
+            </div>
+            <div class="arch-layer">
+              <span class="arch-layer__label">Система <small>RAM</small></span>
+              <div class="arch-blocks arch-blocks--ram" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="arch-layer__meta">Тёплые эксперты</span>
+            </div>
+            <div class="arch-layer">
+              <span class="arch-layer__label">Хранилище <small>SSD</small></span>
+              <div class="arch-blocks arch-blocks--ssd" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="arch-layer__meta">Холодные эксперты</span>
+            </div>
+          </div>
+
+          <p class="architecture__note">
+            Nostroma использует разреженные модели со смесью экспертов. На каждом токене работают только некоторые эксперты; движок держит занятые рядом и читает остальные по мере необходимости. Размещение зависит от модели, пакета и памяти. При малом объёме RAM и небольшой карте большинство экспертов читается с SSD, и ответы намного медленнее.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="interfaces" aria-labelledby="interfaces-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">06</span>
+          <span class="section-kicker">Интерфейсы</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="interface-head" data-reveal="">
+          <h2 id="interfaces-title">Четыре способа войти.<br><span class="ink-mark">Та же модель.</span></h2>
+          <p class="lede">Используйте окно, подключите телефон, оставайтесь в терминале или направьте инструмент программирования на локальный сервер. Модель та же.</p>
+        </div>
+
+        <div class="interface-rows">
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">01</span>
+            <div class="interface-row__copy">
+              <h3>Настольное приложение</h3>
+              <p>Общайтесь, открывайте проект, смотрите файлы и держите предпросмотр открытым рядом с разговором. Windows и Linux.</p>
+            </div>
+            <span class="interface-row__tag">Windows и Linux</span>
+            <a class="interface-row__link" href="#install" aria-label="Перейти к разделу загрузки">Установка <span aria-hidden="true">↓</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">02</span>
+            <div class="interface-row__copy">
+              <h3>Терминал</h3>
+              <p><code>nostroma launch</code> устанавливает движок и модель, спрашивает, что подходит, и запускает сервер. Скрипты и агенты используют ту же команду. <code>--plan</code> ничего не меняет.</p>
+            </div>
+            <span class="interface-row__tag">Windows и Linux</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="Читать руководство по Терминалу">Документация <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">03</span>
+            <div class="interface-row__copy">
+              <h3>Локальный API</h3>
+              <p>Совместимая с OpenAI и Anthropic конечная точка для программ, которые вы уже используете. Направьте клиент на <code>127.0.0.1:8080</code>.</p>
+            </div>
+            <span class="interface-row__tag">OpenAI · Anthropic</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="Читать описание API">Документация <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">04</span>
+            <div class="interface-row__copy">
+              <h3>Приложение для Android</h3>
+              <p>Подключите телефон к этому компьютеру в режиме Remote или запускайте небольшие модели прямо на телефоне. Скачайте подписанный APK из файлов релиза на GitHub.</p>
+            </div>
+            <span class="interface-row__tag">Remote · Этот телефон</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Прочитать руководство по приложению для Android">Документация <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+
+        <div class="terminal-plate" data-reveal="">
+          <div class="terminal-plate__bar">
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>Терминал / локально</span>
+            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="Скопировано в буфер обмена." data-copy-fail="Выделите команду и скопируйте её вручную." aria-label="Скопировать команду nostroma launch --plan">Копировать <span aria-hidden="true">⧉</span></button>
+          </div>
+          <div class="terminal-plate__body">
+            <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
+<span class="comment"># Ничего не загружается; показывается только план</span>
+<span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
+<span class="prompt">$</span> nostroma connect</code></pre>
+            <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>
+          </div>
+          <div class="terminal-plate__foot">
+            <span>Локальная конечная точка</span>
+            <code>http://127.0.0.1:8080/v1</code>
+            <span class="terminal-plate__tools">Claude Code · Codex CLI · OpenCode · oh-my-pi · pi.dev · Hermes Agent · OpenClaw · DeepSeek Harness</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="hardware" aria-labelledby="hardware-title">
       <div class="shell">
         <header class="section-head" data-reveal="">
           <span class="section-index">07</span>
+          <span class="section-kicker">Оборудование</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="hardware-head" data-reveal="">
+          <div>
+            <h2 id="hardware-title">Для карты, которая<br><span class="ink-mark">уже у вас есть.</span></h2>
+          </div>
+          <p class="lede">
+            Один установщик на поддерживаемую настольную систему; движок выбирается под вашу GPU. При первом запуске приложение скачивает движок для найденной карты. Опубликованная 0.2.17 содержит установщики для Windows x64 и Linux x86_64. Intel Arc и DGX Spark используют Терминал. Пакет Control и движок для Linux ARM64 ещё нужно собрать.
+          </p>
+        </div>
+
+        <div class="hardware-list" role="list" aria-label="Поддерживаемое оборудование">
+          <div class="hardware-row hardware-row--head">
+            <span>Чип</span><span>Система</span><span>Движок</span>
+          </div>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">NVIDIA</span>
+              <strong>GeForce RTX 20 / 30 / 40 / 50</strong>
+              <small>Windows и Linux</small>
+            </div>
+            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
+            <div class="hardware-engine"><code>CUDA 12 / 13</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md#what-you-need" target="_blank" rel="noreferrer" aria-label="Руководство по установке NVIDIA">Руководство <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">AMD</span>
+              <strong>Radeon RX 6000 / 7000 / 9000</strong>
+              <small>Для RX 6000 проверка иная · R9700</small>
+            </div>
+            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
+            <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/AMD_HIP.md" target="_blank" rel="noreferrer" aria-label="Руководство по AMD HIP">Руководство <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">AMD</span>
+              <strong>Ryzen AI Max</strong>
+              <small>Экспериментально · Strix Halo</small>
+            </div>
+            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
+            <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/STRIX_HALO.md" target="_blank" rel="noreferrer" aria-label="Руководство Strix Halo">Руководство <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">Intel</span>
+              <strong>Серия Arc A / B</strong>
+              <small>Только Linux · без настольного установщика</small>
+            </div>
+            <div class="hardware-system"><span>Linux</span></div>
+            <div class="hardware-engine"><code>SYCL</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INTEL_ARC.md" target="_blank" rel="noreferrer" aria-label="Руководство Intel Arc">Руководство <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">NVIDIA</span>
+              <strong>DGX Spark</strong>
+              <small>Linux ARM64 · только Терминал</small>
+            </div>
+            <div class="hardware-system"><span>Linux</span></div>
+            <div class="hardware-engine"><code>CUDA</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DGX_SPARK_LINUX.md" target="_blank" rel="noreferrer" aria-label="Руководство DGX Spark">Руководство <span aria-hidden="true">↗</span></a></div>
+          </article>
+        </div>
+
+        <div class="hardware-note">
+          <p><strong>Какая модель где работает.</strong> Qwen3.8-Flash-Next работает на NVIDIA (Windows и Linux), AMD (Windows и Linux), Intel Arc (Linux) и DGX Spark. Сборка из исходников также запускает её и Gyro на Apple Silicon. Установщик приложения не поддерживает Apple silicon. Qwen3.6-35B-A3B работает на NVIDIA и AMD; она не работает на Intel Arc и Apple silicon. Пакет DGX Spark для Qwen3.6 есть, но не протестирован. Qwen4-35B-A3B измерена в Windows с NVIDIA (RTX 5060 Ti 16 ГБ, 64 ГБ ОЗУ); другое оборудование не тестировалось.</p>
+          <p>Поддерживаемая GPU не означает, что подойдёт каждая модель, пакет или функция. Проверьте руководство для своей карты. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Заметки по сборке для Mac <span aria-hidden="true">↗</span></a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section releases" id="releases" aria-labelledby="releases-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">08</span>
           <span class="section-kicker">Выпуски</span>
           <span class="section-rule" aria-hidden="true"></span>
         </header>
@@ -1154,7 +1152,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <p class="eyebrow">Статус версий</p>
             <h2 id="releases-title">Что выходит.<br><span class="ink-mark">Что ждёт.</span></h2>
           </div>
-          <p class="lede">Публичная загрузка — 0.2.17. 0.2.17 опубликована и указана ниже.</p>
+          <p class="lede">Текущая публичная загрузка — 0.2.17. Сведения о платформах и известные ограничения приведены ниже.</p>
         </div>
 
         <div class="release-status" role="list" aria-label="Статус версий">
@@ -1168,24 +1166,26 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           </article>
           <article class="release-card" role="listitem" data-reveal="">
             <div class="release-card__top">
-              <span class="mono-label">Следующий выпуск</span>
+              <span class="mono-label">Текущий выпуск</span>
               <span class="release-tag release-tag--public">Публичный</span>
             </div>
             <p class="release-number">0.2.17</p>
-            <p class="release-card__copy">Собраны и подписаны для Windows x64, Linux x64, Windows x64 AMD, Linux x64 AMD, Linux x64 NVIDIA и Linux x64 Intel Arc. Осталось собрать 2 пакета.</p>
+            <p class="release-card__copy">Это текущий публичный выпуск. Скачайте его в разделе установки выше.</p>
           </article>
           <article class="release-card" role="listitem" data-reveal="">
             <div class="release-card__top">
               <span class="mono-label">Движок и Control</span>
             </div>
             <p class="release-number">0.1.62</p>
-            <p class="release-card__copy">Версия движка и Control в 0.2.17. Приложение и Terminal — версии 0.2.17.</p>
+            <p class="release-card__copy">Версия движка и Control в 0.2.17. Приложение и Terminal имеют версию 0.2.17.</p>
           </article>
         </div>
 
+        <details class="release-more" data-reveal="">
+          <summary><span>Сведения о платформах и выпуске</span><span class="faq-plus" aria-hidden="true"></span></summary>
         <div class="release-systems-head" data-reveal="">
           <h3 id="release-systems-title">Системы в 0.2.17</h3>
-          <p>Собранные файлы входят в 0.2.17. Текущая загрузка — 0.2.17.</p>
+          <p>Скомпилированные файлы входят в текущий публичный выпуск 0.2.17.</p>
         </div>
 
         <div class="release-systems" role="table" aria-labelledby="release-systems-title">
@@ -1238,7 +1238,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
 
         <div class="release-detail-grid">
           <div class="release-changelog" data-reveal="">
-            <h3>Что изменилось в 0.2.17</h3>
+            <h3>Изменения в 0.2.17</h3>
             <ol class="release-changes">
               <li>
                 <div>
@@ -1267,7 +1267,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <li>
                 <div>
                   <h4>Замороженные пакеты dsv41 убраны</h4>
-                  <p>Пять замороженных пакетов dsv41 из прошлых выпусков не входят в 0.2.17.</p>
+                  <p>Пять замороженных пакетов dsv41 из предыдущих выпусков не входят в 0.2.17.</p>
                 </div>
               </li>
             </ol>
@@ -1280,14 +1280,40 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <p class="mono-label">Известные ограничения</p>
             <h3 id="release-limits-title">Перед загрузкой.</h3>
             <ul class="release-limits__list">
-              <li>0.2.17 опубликована. Откройте страницу выпусков, чтобы скачать её.</li>
+              <li>Текущий публичный выпуск — 0.2.17. Откройте страницу выпусков, чтобы увидеть все файлы.</li>
               <li>Осталось собрать 2 пакета. В таблице выше перечислены все ожидающие платформы и пакеты.</li>
-              <li>macOS не входит в 0.2.17.</li>
-              <li>Для 0.2.17 не опубликовано измерений скорости или качества.</li>
+              <li>В 0.2.17 для macOS нет установщика; используется сборка из исходного кода.</li>
+              <li>Для 0.2.17 не опубликовано никаких замеров скорости или качества.</li>
               <li>Обычный установщик для Windows и AppImage для Linux не содержат движка. При первом запуске приложение скачивает движок для найденной видеокарты.</li>
             </ul>
             <a class="text-link text-link--amber" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">Все выпуски <span aria-hidden="true">↗</span></a>
           </aside>
+        </div>        </details>
+
+      </div>
+    </section>
+
+    <section class="section made" id="made" aria-labelledby="made-title">
+      <div class="made-grid shell">
+        <figure class="made-figure" data-reveal="">
+          <div class="made-frame">
+            <img src="../assets/images/pagoda-preview.jpg" width="720" height="414" alt="Воксельный сад с пагодой, вишнёвыми деревьями и небольшим прудом." loading="lazy" decoding="async">
+            <span class="made-frame__tag">Демо-материал</span>
+            <span class="made-frame__index">РИС. 01</span>
+          </div>
+          <figcaption>Демо воксельного сада · Готовый материал продукта · Не показатель скорости.</figcaption>
+        </figure>
+
+        <div class="made-copy" data-reveal="">
+          <p class="eyebrow">Демо <span class="slash">/</span> Не тест производительности</p>
+          <h2 id="made-title">Мир рядом<br><span class="ink-mark">с работой.</span></h2>
+          <p class="lede">
+            Приложение держит разговор рядом с работой: файлы, предпросмотр и модель на одном компьютере.
+          </p>
+          <p class="made-note">
+            Это демонстрационное изображение, а не тест производительности. Результат зависит от модели, пакета, оборудования и запроса.
+          </p>
+          <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MEDIA_KIT.md" target="_blank" rel="noreferrer">Медиакит и заметки к демо <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
@@ -1295,7 +1321,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
     <section class="section" id="faq" aria-labelledby="faq-title">
       <div class="shell">
         <header class="section-head" data-reveal="">
-          <span class="section-index">08</span>
+          <span class="section-index">09</span>
           <span class="section-kicker">Вопросы</span>
           <span class="section-rule" aria-hidden="true"></span>
         </header>
@@ -1328,8 +1354,8 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <p>Локально: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B и Qwen4-35B-A3B, 24 описанных пакета. Можно также указать свои файлы GGUF для этих семейств. Отдельно можно добавить API-модели с OpenAI Chat Completions, OpenAI Responses или Anthropic Messages.</p>
             </details>
             <details>
-              <summary><span>Нужно ли 37.6 ГБ VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Нет. 37.6 ГБ — это веса Q2_0 в RAM и VRAM вместе. Самому маленькому пакету Gyro-S нужно 27.6 ГБ. Карта на 24 ГБ с 32 ГБ RAM запускает самые маленькие пакеты в режиме низкой памяти: большинство экспертов читается из RAM или SSD, ответы намного медленнее. 64 ГБ RAM вмещают все оригинальные размеры.</p>
+              <summary><span>Нужно ли 37,6 ГБ VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Нет. 37,6 ГБ — это веса Q2_0 в RAM и VRAM вместе. Самому маленькому пакету Gyro-S нужно 27,6 ГБ. Карта на 24 ГБ с 32 ГБ RAM запускает самые маленькие пакеты в режиме низкой памяти: большинство экспертов читается из RAM или SSD, ответы намного медленнее. 64 ГБ RAM вмещают все оригинальные размеры.</p>
             </details>
             <details>
               <summary><span>Можно ли использовать свои файлы GGUF?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1361,7 +1387,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>Какой размер загрузки модели?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>От 22.9 ГБ для Qwen3.6 UD-Q4_K_XL до 188 ГБ для Qwen3.8 Q8_0. Qwen4-35B-A3B скачивает 36.2 или 60.0 ГБ. Для трёх меньших оригинальных размеров ISTA-DASLab нужно скачать 66–76 ГБ; Gyro-S — 58.5 ГБ. Размер загрузки, место на диске и использование памяти — разные числа. Оставьте место для контекста и временных файлов.</p>
+              <p>От 22,9 ГБ для Qwen3.6 UD-Q4_K_XL до 188 ГБ для Qwen3.8 Q8_0. Qwen4-35B-A3B скачивает 36.2 или 60,0 ГБ. Для трёх меньших оригинальных размеров ISTA-DASLab нужно скачать 66–76 ГБ; Gyro-S — 58,5 ГБ. Размер загрузки, место на диске и использование памяти — разные числа. Оставьте место для контекста и временных файлов.</p>
             </details>
             </div>
           </div>
@@ -1374,17 +1400,17 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
     <div class="shell">
       <div class="footer-top">
         <div class="footer-brand">
-          <a href="#top" aria-label="Nostroma — главная"><img src="../assets/nostroma-lockup-dark.svg" width="186" height="48" alt="Nostroma"></a>
+          <a href="#top" aria-label="Nostroma — главная"><img src="../assets/nostroma-lockup-dark.svg" width="176" height="48" alt="Nostroma"></a>
           <p>Запустите модель.<br>Оставьте машину себе.</p>
         </div>
         <div class="footer-nav">
           <div>
             <span class="footer-label">Продукт</span>
-            <a href="#why">Почему локально</a>
-            <a href="#models">Модели</a>
+            <a href="#check">Проверить</a>
             <a href="#features">Функции</a>
-            <a href="#hardware">Оборудование</a>
             <a href="#install">Установка</a>
+            <a href="#models">Модели</a>
+            <a href="#hardware">Оборудование</a>
             <a href="#releases">Статус</a>
           </div>
           <div>
@@ -1425,16 +1451,26 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
     <div class="download-bar__inner shell">
       <div class="download-bar__info">
         <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate="">0.2.17</span></span>
-        <span class="download-bar__meta">Windows x64 · 113 МБ</span>
+        <span class="download-bar__meta" data-download-bar-meta="">Установщики для Windows и Linux</span>
       </div>
       <div class="download-bar__actions">
-        <a class="button button--amber button--small download-bar__cta" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-windows-x64-setup.exe" target="_blank" rel="noreferrer">
-          Скачать для Windows <span aria-hidden="true">↓</span>
+        <a class="button button--amber button--small download-bar__cta" href="#install" data-download-bar-cta="">
+          Скачать <span aria-hidden="true">↓</span>
         </a>
         <a class="download-bar__verify" href="#verify">Проверить SHA-256</a>
       </div>
     </div>
   </aside>
+
+  <div class="download-bar-texts" data-download-bar-texts="" hidden="" aria-hidden="true">
+    <span data-download-bar-text="windows">Скачать для Windows</span>
+    <span data-download-bar-text="linux">Скачать для Linux</span>
+    <span data-download-bar-text="other">Посмотреть варианты установки</span>
+    <span data-download-bar-text="check">Сначала проверьте ваше оборудование</span>
+    <span data-download-bar-text="meta-windows">Windows x64 · 113 МБ</span>
+    <span data-download-bar-text="meta-linux">Linux x86_64 · 242 МБ</span>
+    <span data-download-bar-text="meta-other">Установщики для Windows и Linux</span>
+  </div>
 
   <button class="to-top" type="button" data-to-top="" aria-label="Наверх" hidden="">↑</button>
 
