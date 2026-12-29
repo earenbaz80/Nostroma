@@ -258,7 +258,7 @@
       "quant": "Q4_K_M",
       "title": "Qwen3-0.6B · Q4_K_M",
       "license": "apache-2.0",
-      "note": "Qwen3 0.6B: the lightest chat model for old or weak computers.",
+      "note": "Qwen3 0.6B: the lightest chat model for old or weak computers. (Temporary test of the automatic refresh.)",
       "vision": false,
       "projector": null,
       "tags": [
@@ -270,7 +270,7 @@
         {
           "path": "Qwen3-0.6B-Q4_K_M.gguf",
           "size": 396705472,
-          "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
+          "sha256": "bc2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
         }
       ]
     },
