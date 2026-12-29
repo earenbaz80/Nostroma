@@ -3,8 +3,9 @@
 // temperature sampling with a seed through include/nostroma/nostra1/sampling.hpp).
 //
 //   * One dense layer kind (Nostra1-Tiny: 8 layers, 512 wide, 8/2 heads x 64, SwiGLU 1408, RoPE 64, context 4096).
-//   * Weights: F16 matrices and F32 norms as research/train/convert.py writes them, upcast to float on load.  Other
-//     tensor types are refused by name (quantized types are Phase 4).
+//   * Weights: matrices in F16, Q8_0 or Q4_0 and norms in F32, as research/train/convert.py writes them, dequantized
+//     to float on load.  Other tensor types are refused by name.  Q8_0: 32-element blocks of fp16 scale + int8;
+//     Q4_0: 32-element blocks of fp16 scale + 16 packed nibbles (element j low, j+16 high, value d*(q-8)).
 //   * No kernel of the Qwen engine is reused: the Qwen kernels pin Qwen dimensions.  The small kernels below take
 //     their sizes from the compiled geometry (nostra1_tiny.hpp) and the file's own shapes.
 //   * CLI: nostroma [--native|--model FILE] --tokens a,b,c [--gen N] [--temp T] [--seed S]; T 0 (the default) is
@@ -343,7 +344,7 @@ private:
         matvec_kernel<<<rows, 256, 256 * sizeof(float)>>>(y, x, w.d, rows, cols);
     }
 
-    /// Reads a tensor as float32 on the device: F32 copied as is, F16 upcast (the types the prototype writes).
+    /// Reads a tensor as float32 on the device: F32 copied as is, F16 upcast, Q8_0 and Q4_0 dequantized.
     Weight weight(const nostroma::GgufModel& m, const std::string& name) {
         size_t s = 0;
         const nostroma::TensorInfo* t = m.find(name, &s);
@@ -360,9 +361,34 @@ private:
                 std::memcpy(&bits, p + 2 * i, 2);
                 host[i] = __half2float(__ushort_as_half(bits));
             }
+        } else if (t->type == 2) {
+            if (n % 32) throw std::runtime_error("tensor " + name + " is Q4_0 with " + std::to_string(n) +
+                                                 " elements, not a multiple of 32");
+            for (size_t b = 0; b < n / 32; ++b) {
+                const uint8_t* blk = p + b * 18;
+                uint16_t bits = 0;
+                std::memcpy(&bits, blk, 2);
+                const float d = __half2float(__ushort_as_half(bits));
+                const uint8_t* qs = blk + 2;
+                for (int j = 0; j < 16; ++j) {
+                    host[b * 32 + j] = d * (float) ((int) (qs[j] & 0x0F) - 8);
+                    host[b * 32 + j + 16] = d * (float) ((int) (qs[j] >> 4) - 8);
+                }
+            }
+        } else if (t->type == 8) {
+            if (n % 32) throw std::runtime_error("tensor " + name + " is Q8_0 with " + std::to_string(n) +
+                                                 " elements, not a multiple of 32");
+            for (size_t b = 0; b < n / 32; ++b) {
+                const uint8_t* blk = p + b * 34;
+                uint16_t bits = 0;
+                std::memcpy(&bits, blk, 2);
+                const float d = __half2float(__ushort_as_half(bits));
+                const int8_t* q = reinterpret_cast<const int8_t*>(blk + 2);
+                for (int j = 0; j < 32; ++j) host[b * 32 + j] = d * (float) q[j];
+            }
         } else {
             throw std::runtime_error("tensor " + name + " is " + t->type_name() +
-                                     "; the nostra1 prototype reads F16 matrices and F32 norms only");
+                                     "; the nostra1 engine reads F16, Q8_0 or Q4_0 matrices and F32 norms only");
         }
         Weight w;
         w.n = n;

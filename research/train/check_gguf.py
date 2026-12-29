@@ -25,27 +25,30 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
 from model import load_checkpoint  # noqa: E402
 from gguf_reader import GGUFFile  # noqa: E402
+from gguf_writer import dequantize_q4_0, dequantize_q8_0  # noqa: E402
 import nostroma_tokenizer as ST  # noqa: E402
 
+FILE_TYPES = {"F16": 1, "Q4_0": 2, "Q8_0": 7}
 
-def expected_layout(cfg) -> dict[str, tuple[list[int], str]]:
+
+def expected_layout(cfg, matrix_type: str = "F16") -> dict[str, tuple[list[int], str]]:
     layout = {
-        "token_embd.weight": ([cfg.n_embd, cfg.vocab_size], "F16"),
+        "token_embd.weight": ([cfg.n_embd, cfg.vocab_size], matrix_type),
         "output_norm.weight": ([cfg.n_embd], "F32"),
-        "output.weight": ([cfg.n_embd, cfg.vocab_size], "F16"),
+        "output.weight": ([cfg.n_embd, cfg.vocab_size], matrix_type),
     }
     for i in range(cfg.n_layers):
         layout[f"blk.{i}.attn_norm.weight"] = ([cfg.n_embd], "F32")
         layout[f"blk.{i}.post_attention_norm.weight"] = ([cfg.n_embd], "F32")
-        layout[f"blk.{i}.attn_q.weight"] = ([cfg.n_embd, cfg.n_head * cfg.head_dim], "F16")
-        layout[f"blk.{i}.attn_k.weight"] = ([cfg.n_embd, cfg.n_head_kv * cfg.head_dim], "F16")
-        layout[f"blk.{i}.attn_v.weight"] = ([cfg.n_embd, cfg.n_head_kv * cfg.head_dim], "F16")
-        layout[f"blk.{i}.attn_output.weight"] = ([cfg.n_head * cfg.head_dim, cfg.n_embd], "F16")
+        layout[f"blk.{i}.attn_q.weight"] = ([cfg.n_embd, cfg.n_head * cfg.head_dim], matrix_type)
+        layout[f"blk.{i}.attn_k.weight"] = ([cfg.n_embd, cfg.n_head_kv * cfg.head_dim], matrix_type)
+        layout[f"blk.{i}.attn_v.weight"] = ([cfg.n_embd, cfg.n_head_kv * cfg.head_dim], matrix_type)
+        layout[f"blk.{i}.attn_output.weight"] = ([cfg.n_head * cfg.head_dim, cfg.n_embd], matrix_type)
         layout[f"blk.{i}.attn_q_norm.weight"] = ([cfg.head_dim], "F32")
         layout[f"blk.{i}.attn_k_norm.weight"] = ([cfg.head_dim], "F32")
-        layout[f"blk.{i}.ffn_gate.weight"] = ([cfg.n_embd, cfg.n_ff], "F16")
-        layout[f"blk.{i}.ffn_up.weight"] = ([cfg.n_embd, cfg.n_ff], "F16")
-        layout[f"blk.{i}.ffn_down.weight"] = ([cfg.n_ff, cfg.n_embd], "F16")
+        layout[f"blk.{i}.ffn_gate.weight"] = ([cfg.n_embd, cfg.n_ff], matrix_type)
+        layout[f"blk.{i}.ffn_up.weight"] = ([cfg.n_embd, cfg.n_ff], matrix_type)
+        layout[f"blk.{i}.ffn_down.weight"] = ([cfg.n_ff, cfg.n_embd], matrix_type)
     return layout
 
 
@@ -97,8 +100,14 @@ def main() -> int:
     if "<|im_end|>" not in md.get("tokenizer.chat_template", ""):
         errors.append("chat template lacks <|im_end|>")
 
-    # 3. tensors and exact bytes
-    layout = expected_layout(cfg)
+    # 3. tensors and bytes
+    matrix_types = sorted({t.type_name for t in gg.tensors if len(t.shape) == 2})
+    matrix_type = matrix_types[0] if len(matrix_types) == 1 and matrix_types[0] in FILE_TYPES else "F16"
+    if len(matrix_types) != 1 or matrix_type not in FILE_TYPES:
+        errors.append(f"matrix tensor types: {matrix_types}, want one of {sorted(FILE_TYPES)}")
+    if md.get("general.file_type") != FILE_TYPES[matrix_type]:
+        errors.append(f"general.file_type {md.get('general.file_type')!r} != {FILE_TYPES[matrix_type]} for {matrix_type}")
+    layout = expected_layout(cfg, matrix_type)
     got_tensors = {t.name: t for t in gg.tensors}
     missing = sorted(set(layout) - set(got_tensors))
     extra = sorted(set(got_tensors) - set(layout))
@@ -109,6 +118,8 @@ def main() -> int:
     raw = args.gguf.read_bytes()
     bytes_checked = 0
     mismatched = []
+    quant_stats = {"max_abs_error": 0.0, "max_rel_to_amax": 0.0}
+    quant_tol_amax = {"Q8_0": 0.004, "Q4_0": 0.16}        # max abs error relative to each tensor's max abs
     expected_bytes = {name: tensor for name, tensor in model.w.gguf_named()}
     for name, (shape, type_name) in layout.items():
         info = got_tensors.get(name)
@@ -119,15 +130,38 @@ def main() -> int:
         if info.type_name != type_name:
             errors.append(f"{name}: type {info.type_name}, want {type_name}")
         arr = expected_bytes[name].detach().to("cpu").float().numpy()
-        want = np.ascontiguousarray(arr, dtype="<f2").tobytes() if type_name == "F16" else \
-               np.ascontiguousarray(arr, dtype="<f4").tobytes()
         start = gg.data_start + info.offset
-        got = raw[start:start + len(want)]
-        bytes_checked += len(want)
-        if got != want:
-            mismatched.append(name)
+        if type_name in ("F32", "F16"):
+            want = np.ascontiguousarray(arr, dtype="<f2").tobytes() if type_name == "F16" else \
+                   np.ascontiguousarray(arr, dtype="<f4").tobytes()
+            got = raw[start:start + len(want)]
+            bytes_checked += len(want)
+            if got != want:
+                mismatched.append(name)
+        else:
+            nbytes = info.expected_bytes()
+            if nbytes is None:
+                errors.append(f"{name}: no block geometry for {type_name}")
+                continue
+            got = raw[start:start + nbytes]
+            if len(got) != nbytes:
+                errors.append(f"{name}: {nbytes} bytes expected at offset {info.offset}, file ends early")
+                continue
+            bytes_checked += nbytes
+            back = dequantize_q8_0(got) if type_name == "Q8_0" else dequantize_q4_0(got)
+            if back.size != arr.size:
+                errors.append(f"{name}: {type_name} has {back.size} values, want {arr.size}")
+                continue
+            diff = np.abs(back - arr.reshape(-1))
+            amax = float(np.max(np.abs(arr))) if arr.size else 0.0
+            max_err = float(np.max(diff)) if diff.size else 0.0
+            rel = max_err / amax if amax > 0 else 0.0
+            quant_stats["max_abs_error"] = max(quant_stats["max_abs_error"], max_err)
+            quant_stats["max_rel_to_amax"] = max(quant_stats["max_rel_to_amax"], rel)
+            if rel > quant_tol_amax[type_name] + 1e-6:
+                mismatched.append(name)
     if mismatched:
-        errors.append(f"tensor bytes differ from the checkpoint: {mismatched[:5]}")
+        errors.append(f"tensor bytes (or quantized values) differ from the checkpoint: {mismatched[:5]}")
 
     # 4. tokenizer from the GGUF
     tok = ST.Tokenizer.from_gguf(args.gguf)
@@ -151,9 +185,10 @@ def main() -> int:
         "bytes": len(raw),
         "reader": "tools/gguf_reader.py (repository GGUF v3 reader)",
         "architecture": md.get("general.architecture"),
-        "metadata_checked": len(wanted_meta) + 2,
+        "matrix_type": matrix_type,
+        "metadata_checked": len(wanted_meta) + 3,
         "tensors": {"expected": len(layout), "found": len(gg.tensors), "bytes_checked": bytes_checked,
-                    "mismatched": mismatched},
+                    "mismatched": mismatched, "quant_check": quant_stats if matrix_type != "F16" else None},
         "tokenizer": {"tokens": len(tokens), "merges": len(merges), "roundtrip": roundtrip,
                       "probe_ids": len(ids), "special": special},
         "errors": errors,

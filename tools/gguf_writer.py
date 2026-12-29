@@ -31,7 +31,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from gguf_reader import GGUF_MAGIC, GGUFFile  # noqa: E402
 
 # ggml_type ids we can write. Values match GGML_TYPES in gguf_reader.py.
-TYPE_IDS = {"F32": 0, "F16": 1, "Q2_0": 42}
+TYPE_IDS = {"F32": 0, "F16": 1, "Q4_0": 2, "Q8_0": 8, "Q2_0": 42}
 DEFAULT_ALIGNMENT = 32
 
 _META_IDS = {"u8": 0, "i8": 1, "u16": 2, "i16": 3, "u32": 4, "i32": 5, "f32": 6,
@@ -74,6 +74,85 @@ def dequantize_q2_0(raw: bytes) -> np.ndarray:
     return out
 
 
+def _round_half_away(x: np.ndarray) -> np.ndarray:
+    """roundf: nearest integer, halves away from zero."""
+    return np.sign(x) * np.floor(np.abs(x) + np.float32(0.5))
+
+
+# ------------------------------------------------------------------ Q8_0 / Q4_0, ggml block layout
+Q8_0_BLOCK, Q8_0_BYTES = 32, 34
+Q4_0_BLOCK, Q4_0_BYTES = 32, 18
+
+
+def quantize_q8_0(w: np.ndarray) -> bytes:
+    """(n,) float32 -> Q8_0 blocks (34 bytes: fp16 scale d + 32 int8; w = d*q). n multiple of 32."""
+    w = np.asarray(w, dtype=np.float32).reshape(-1)
+    if w.size % Q8_0_BLOCK:
+        raise ValueError(f"Q8_0 needs a multiple of {Q8_0_BLOCK} elements, got {w.size}")
+    blocks = w.reshape(-1, Q8_0_BLOCK)
+    amax = np.max(np.abs(blocks), axis=1)
+    d = (amax / np.float32(127.0)).astype(np.float16)
+    d_f = d.astype(np.float32)
+    inv = np.zeros_like(d_f)
+    nz = d_f != 0
+    inv[nz] = np.float32(1.0) / d_f[nz]
+    q = np.clip(_round_half_away(blocks * inv[:, None]), -127, 127).astype(np.int8)
+    out = np.empty((blocks.shape[0], Q8_0_BYTES), dtype=np.uint8)
+    out[:, :2] = d.astype("<f2").view(np.uint8).reshape(-1, 2)
+    out[:, 2:] = q.view(np.uint8)
+    return out.tobytes()
+
+
+def dequantize_q8_0(raw: bytes) -> np.ndarray:
+    """Inverse of quantize_q8_0: Q8_0 blocks -> float32 values."""
+    if len(raw) % Q8_0_BYTES:
+        raise ValueError(f"Q8_0 data is {len(raw)} bytes, not a multiple of {Q8_0_BYTES}")
+    arr = np.frombuffer(raw, dtype=np.uint8).reshape(-1, Q8_0_BYTES)
+    d = arr[:, :2].copy().view("<f2").reshape(-1).astype(np.float32)
+    q = arr[:, 2:].copy().view(np.int8).reshape(-1, Q8_0_BLOCK).astype(np.float32)
+    return (d[:, None] * q).reshape(-1)
+
+
+def quantize_q4_0(w: np.ndarray) -> bytes:
+    """(n,) float32 -> Q4_0 blocks (18 bytes: fp16 d + 16 packed nibbles). n multiple of 32.
+
+    ggml layout: d = max / -8 where max is the signed value of largest magnitude; id = 1/d;
+    q = clamp(trunc(x*id + 8.5), 0, 15); element j is the low nibble of byte j and element j+16
+    the high nibble, for j in 0..15; value = d * (q - 8).
+    """
+    w = np.asarray(w, dtype=np.float32).reshape(-1)
+    if w.size % Q4_0_BLOCK:
+        raise ValueError(f"Q4_0 needs a multiple of {Q4_0_BLOCK} elements, got {w.size}")
+    blocks = w.reshape(-1, Q4_0_BLOCK)
+    idx = np.argmax(np.abs(blocks), axis=1)
+    maxv = blocks[np.arange(blocks.shape[0]), idx]
+    d = (maxv / np.float32(-8.0)).astype(np.float16)
+    d_f = d.astype(np.float32)
+    inv = np.zeros_like(d_f)
+    nz = d_f != 0
+    inv[nz] = np.float32(1.0) / d_f[nz]
+    x0 = blocks * inv[:, None] + np.float32(8.5)
+    q = np.clip(np.trunc(x0), 0, 15).astype(np.uint8)
+    packed = (q[:, :16] & np.uint8(0x0F)) | ((q[:, 16:] & np.uint8(0x0F)) << np.uint8(4))
+    out = np.empty((blocks.shape[0], Q4_0_BYTES), dtype=np.uint8)
+    out[:, :2] = d.astype("<f2").view(np.uint8).reshape(-1, 2)
+    out[:, 2:] = packed
+    return out.tobytes()
+
+
+def dequantize_q4_0(raw: bytes) -> np.ndarray:
+    """Inverse of quantize_q4_0: Q4_0 blocks -> float32 values."""
+    if len(raw) % Q4_0_BYTES:
+        raise ValueError(f"Q4_0 data is {len(raw)} bytes, not a multiple of {Q4_0_BYTES}")
+    arr = np.frombuffer(raw, dtype=np.uint8).reshape(-1, Q4_0_BYTES)
+    d = arr[:, :2].copy().view("<f2").reshape(-1).astype(np.float32)
+    qs = arr[:, 2:]
+    low = (qs & np.uint8(0x0F)).astype(np.int16) - 8
+    high = (qs >> np.uint8(4)).astype(np.int16) - 8
+    q = np.concatenate([low, high], axis=1).astype(np.float32)
+    return (d[:, None] * q).reshape(-1)
+
+
 # ------------------------------------------------------------------ writer
 @dataclasses.dataclass
 class _Tensor:
@@ -112,6 +191,26 @@ class GGUFWriter:
         """F16 tensor; `shape` (GGUF order) overrides the array's own shape when the layout is transposed."""
         a = np.ascontiguousarray(arr, dtype="<f2")
         self.tensors.append(_Tensor(name, list(shape) if shape is not None else list(a.shape), "F16", a.tobytes()))
+
+    def add_q8_0(self, name: str, arr: np.ndarray, shape: list[int]) -> None:
+        """Q8_0 tensor; `arr` is (rows, in_features) and `shape` is the GGUF shape with shape[0] = in_features."""
+        a = np.asarray(arr, dtype=np.float32)
+        in_features = shape[0]
+        if a.ndim != 2 or a.shape[1] != in_features:
+            raise ValueError(f"{name}: expected (rows, {in_features}), got {a.shape}")
+        if a.shape[0] * in_features != int(np.prod(shape)):
+            raise ValueError(f"{name}: {a.shape} does not cover shape {shape}")
+        self.tensors.append(_Tensor(name, list(shape), "Q8_0", quantize_q8_0(a.reshape(-1))))
+
+    def add_q4_0(self, name: str, arr: np.ndarray, shape: list[int]) -> None:
+        """Q4_0 tensor; `arr` is (rows, in_features) and `shape` is the GGUF shape with shape[0] = in_features."""
+        a = np.asarray(arr, dtype=np.float32)
+        in_features = shape[0]
+        if a.ndim != 2 or a.shape[1] != in_features:
+            raise ValueError(f"{name}: expected (rows, {in_features}), got {a.shape}")
+        if a.shape[0] * in_features != int(np.prod(shape)):
+            raise ValueError(f"{name}: {a.shape} does not cover shape {shape}")
+        self.tensors.append(_Tensor(name, list(shape), "Q4_0", quantize_q4_0(a.reshape(-1))))
 
     def add_q2_0(self, name: str, arr: np.ndarray, shape: list[int]) -> None:
         """`arr` is (rows, in_features) row-major with every row `shape[0]` long; `shape` is the FULL

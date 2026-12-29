@@ -34,6 +34,8 @@ def main() -> int:
     ap.add_argument("--template", type=pathlib.Path, default=pathlib.Path("research/tokenizer/chat_template.jinja"))
     ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("research/train/runs/tiny-cpu/nostra1-tiny-f16.gguf"))
     ap.add_argument("--report", type=pathlib.Path, default=None)
+    ap.add_argument("--quant", choices=("f16", "q8_0", "q4_0"), default="f16",
+                    help="matrix type: f16 (default), q8_0 (ggml Q8_0 blocks) or q4_0 (ggml Q4_0 blocks); norms stay F32")
     args = ap.parse_args()
 
     model, blob = load_checkpoint(args.checkpoint, "cpu")
@@ -50,7 +52,9 @@ def main() -> int:
     writer.add("general.architecture", "nostra1")
     writer.add("general.type", "model")
     writer.add("general.name", "Nostra1-Tiny")
-    writer.add("general.file_type", 1, "u32")            # mostly F16
+    file_types = {"f16": 1, "q4_0": 2, "q8_0": 7}
+    tensor_type = {"f16": "F16", "q8_0": "Q8_0", "q4_0": "Q4_0"}[args.quant]
+    writer.add("general.file_type", file_types[args.quant], "u32")
     writer.add("general.quantization_version", 2, "u32")
     # nostra1.*: the keys the design note lists
     writer.add("nostra1.block_count", cfg.n_layers, "u32")
@@ -84,9 +88,15 @@ def main() -> int:
         if arr.ndim == 1:
             writer.add_f32(name, arr)                    # norms: F32, shape [dim]
             written.append({"name": name, "type": "F32", "shape": list(arr.shape)})
-        else:
+        elif args.quant == "f16":
             writer.add_f16(name, arr, gguf_shape)        # matrices: F16
             written.append({"name": name, "type": "F16", "shape": gguf_shape})
+        elif args.quant == "q8_0":
+            writer.add_q8_0(name, arr, gguf_shape)
+            written.append({"name": name, "type": "Q8_0", "shape": gguf_shape})
+        else:
+            writer.add_q4_0(name, arr, gguf_shape)
+            written.append({"name": name, "type": "Q4_0", "shape": gguf_shape})
     args.out.parent.mkdir(parents=True, exist_ok=True)
     writer.write(args.out)
 
@@ -101,6 +111,8 @@ def main() -> int:
         "bytes": len(raw),
         "sha256": hashlib.sha256(raw).hexdigest(),
         "architecture": "nostra1",
+        "quant": args.quant,
+        "file_type": file_types[args.quant],
         "tensors": written,
         "tensor_count": len(written),
         "tokenizer": {"tokens": len(tokens), "merges": len(merges), "pre": "nostra1"},
