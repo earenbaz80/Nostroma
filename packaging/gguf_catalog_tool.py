@@ -143,7 +143,7 @@ def cmd_verify(args) -> int:
         else:
             print(f"OK   {name}  ({_mib(entry['total_bytes'])}, commit {entry['commit'][:12]})")
     if problems:
-        print(f"{len(problems)} problem(s) found; nothing was changed.", file=sys.stderr)
+        print(f"{len(problems)} problem(s) found; nothing was changed.")
         return 1
     print(f"All {len(loaded['entries'])} entries match Hugging Face.")
     return 0
