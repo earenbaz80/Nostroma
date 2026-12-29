@@ -4,7 +4,8 @@
 1. The repository's GGUF reader (tools/gguf_reader.py) parses the file.
 2. Metadata: general.architecture, every nostra1.* key of the design note, tokenizer keys.
 3. Tensors: the exact names and shapes of the design note, in the exact types; the raw bytes
-   equal the checkpoint cast to F16 (matrices) and F32 (norms).
+   equal the checkpoint cast to F16 (matrices) and F32 (norms), or for Q8_0/Q4_0 matrices the
+   dequantized blocks stay within a fixed error of the checkpoint values.
 4. Tokenizer: tools/nostroma_tokenizer.py loads it from the GGUF and round-trips text, and the
    four special token ids are 0..3 as recorded.
 

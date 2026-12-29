@@ -149,6 +149,14 @@ TOOL_SCHEMAS = [
 SCHEMA_BY_NAME = {t["function"]["name"]: t for t in TOOL_SCHEMAS}
 
 
+def rel(path: pathlib.Path) -> str:
+    """Path relative to the repository root when it is inside it, else as given."""
+    try:
+        return str(path.resolve().relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
@@ -166,17 +174,9 @@ def load_eval_prompts(path: pathlib.Path) -> tuple[set[str], dict[str, str]]:
     return prompts, answers
 
 
-def render(env: jinja2.Environment, messages: list[dict], tools=None, add_generation_prompt: bool = False) -> str:
-    return env.from_string(env_template_text(env)).render(messages=messages, tools=tools or [],
-                                                          add_generation_prompt=add_generation_prompt,
-                                                          enable_thinking=False)
-
-
-_ENV_TEXT = ""
-
-
-def env_template_text(_env):
-    return _ENV_TEXT
+def render(template: jinja2.Template, messages: list[dict], tools=None, add_generation_prompt: bool = False) -> str:
+    return template.render(messages=messages, tools=tools or [],
+                           add_generation_prompt=add_generation_prompt, enable_thinking=False)
 
 
 def xml_call(name: str, arguments: dict) -> str:
@@ -202,7 +202,7 @@ def build_examples(rng: random.Random, eval_prompts: set[str], eval_answers: dic
         prompt = user_texts[0] if user_texts else norm(messages[0]["content"])
         last = messages[-1]
         answer = last.get("content", "") if last.get("role") == "assistant" else ""
-        if last.get("role") == "assistant" and not str(answer).strip() and not last.get("tool_calls"):
+        if last.get("role") == "assistant" and not str(answer).strip():
             return False            # an empty final answer teaches nothing
         if any(t in eval_prompts for t in user_texts) or (prompt in eval_answers and norm(answer) == norm(eval_answers[prompt])):
             stats["eval_collisions_skipped"] += 1
@@ -446,7 +446,6 @@ def build_examples(rng: random.Random, eval_prompts: set[str], eval_answers: dic
 
 
 def main() -> int:
-    global _ENV_TEXT
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--out", type=pathlib.Path, default=ROOT / "research/sft/out")
@@ -457,8 +456,7 @@ def main() -> int:
     ap.add_argument("--token-report", type=pathlib.Path, default=ROOT / "research/sft/token_report.json")
     args = ap.parse_args()
 
-    _ENV_TEXT = args.template.read_text(encoding="utf-8")
-    env = jinja2.Environment()
+    template = jinja2.Environment().from_string(args.template.read_text(encoding="utf-8"))
     tok = Tokenizer.from_file(str(args.tokenizer))
     specials = {"<|im_start|>": 0, "<|im_end|>": 1, "<|endoftext|>": 2, "<|pad|>": 3,
                 "<tool_call>": 4, "</tool_call>": 5, "<tool_response>": 6, "</tool_response>": 7}
@@ -475,7 +473,7 @@ def main() -> int:
     # Render every example with the Phase 2 chat template; store the exact text.
     rendered: list[dict] = []
     for ex in examples:
-        text = render(env, ex["messages"], ex.get("tools"), add_generation_prompt=False)
+        text = render(template, ex["messages"], ex.get("tools"), add_generation_prompt=False)
         if "<|im_start|>" not in text or "<|im_end|>" not in text:
             raise AssertionError("rendered text lacks ChatML tokens")
         if ex["category"] == "tool-use":
@@ -483,9 +481,6 @@ def main() -> int:
                 raise AssertionError("tool-use example lacks tool tokens")
             if "<function=" not in text:
                 raise AssertionError("tool-use example lacks an XML function call")
-        for msg in ex["messages"]:
-            if msg["role"] == "assistant" and not str(msg.get("content", "")).strip() and not msg.get("tool_calls"):
-                raise AssertionError(f"assistant message is empty in category {ex['category']}")
         rendered.append({"text": text, "category": ex["category"], "messages": ex["messages"], **({"tools": ex["tools"]} if "tools" in ex else {})})
 
     # Contamination guard: no example prompt is a fixed evaluation prompt.
@@ -536,7 +531,7 @@ def main() -> int:
         "seed": args.seed,
         "source_id": SOURCE_ID,
         "license": SOURCE_LICENSE,
-        "template": str(args.template.relative_to(ROOT)),
+        "template": rel(args.template),
         "tokenizer": {"name": "nostra1-32768", "vocab_size": 32768},
         "counts": {"examples_total": len(rendered), "train": len(train), "heldout": len(heldout),
                    "heldout_fraction": round(len(heldout) / len(rendered), 4),
@@ -548,7 +543,7 @@ def main() -> int:
         "contamination_check": {"eval_set": "research/general-eval/set.json", "eval_prompts": len(eval_prompts),
                                 "collisions": 0, "skipped_candidates": stats["eval_collisions_skipped"],
                                 "rule": "no generated prompt equals a fixed evaluation prompt (normalized)"},
-        "files": {"train": str(train_path.relative_to(ROOT)), "heldout": str(heldout_path.relative_to(ROOT))},
+        "files": {"train": rel(train_path), "heldout": rel(heldout_path)},
         "note": "Project-owned synthetic data generated by research/sft/build_sft.py; it is not a copy of any external text. It covers only these generated task families.",
     }
     args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

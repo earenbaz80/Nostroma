@@ -174,6 +174,8 @@ def main() -> int:
 
     rng = random.Random(args.seed + 1)
     log_path = args.out_dir / "log.jsonl"
+    if args.resume is None:
+        log_path.write_text("", encoding="utf-8")      # a fresh run starts its own log; a resumed run continues it
     started = time.time()
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
@@ -200,7 +202,7 @@ def main() -> int:
         torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
         optimizer.step()
         steps_done = step + 1
-        tokens_seen += int(xb.numel())
+        tokens_seen += int(xb.numel())                  # batch positions, padding included (same count as research/train/train.py)
         supervised_seen += int((yb != -100).sum())
         losses_window.append(float(loss.item()))
         if (step + 1) % args.log_every == 0 or step == start_step:

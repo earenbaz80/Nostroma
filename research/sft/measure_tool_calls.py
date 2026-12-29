@@ -45,24 +45,25 @@ def main() -> int:
     cases = [r for r in rows if r.get("category") == "tool-use"]
     results = []
     for row in cases:
-        first = next((m for m in row["messages"] if m["role"] == "assistant"), {})
-        want = ((first.get("tool_calls") or [{}])[0].get("function") or {}).get("name")
-        if want is None and row.get("tools"):
-            want = (row["tools"][0].get("function") or {}).get("name")
-        messages = [{"role": "system", "content": SYSTEM},
-                    {"role": "user", "content": row["messages"][1]["content"]}]
-        body = json.dumps({"model": args.model, "messages": messages, "tools": row.get("tools") or [],
+        want = (row["tools"][0].get("function") or {}).get("name")     # each tool-use example carries only the called tool
+        prompt = row["messages"][1]["content"]
+        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
+        body = json.dumps({"model": args.model, "messages": messages, "tools": row["tools"],
                            "temperature": 0, "max_tokens": args.max_output_tokens}).encode()
         req = urllib.request.Request(args.base_url + "/v1/chat/completions", data=body,
                                      headers={"Content-Type": "application/json"})
         t0 = time.time()
+        answer, call, source = "", None, None
         try:
             with urllib.request.urlopen(req, timeout=180) as resp:
                 data = json.load(resp)
             message = data["choices"][0]["message"]
             answer = message.get("content") or ""
             call = parse_call(answer)
-            if call is None and message.get("tool_calls"):
+            if call is not None:
+                source = "content"
+            elif message.get("tool_calls"):
+                # the server parsed the XML tool call out of the answer and moved it here
                 fn = (message["tool_calls"][0].get("function") or {})
                 call_args = fn.get("arguments")
                 if isinstance(call_args, str):
@@ -71,12 +72,14 @@ def main() -> int:
                     except ValueError:
                         call_args = {}
                 call = {"name": fn.get("name"), "arguments": call_args or {}}
+                source = "tool_calls"
         except Exception as exc:  # noqa: BLE001
-            answer, call = "", None
-            results.append({"error": repr(exc)})
-        results.append({"prompt": row["messages"][1]["content"], "expected_tool": want,
+            results.append({"prompt": prompt, "expected_tool": want, "error": repr(exc),
+                            "seconds": round(time.time() - t0, 2)})
+            continue
+        results.append({"prompt": prompt, "expected_tool": want,
                         "parseable": call is not None, "tool": call["name"] if call else None,
-                        "tool_matches": bool(call and call["name"] == want),
+                        "tool_matches": bool(call and call["name"] == want), "source": source,
                         "answer": answer[:400], "seconds": round(time.time() - t0, 2)})
     clean = [r for r in results if "error" not in r]
     report = {
