@@ -10343,7 +10343,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     config_bytes = Path(a.config).read_bytes() if a.config else b""
     cfg = parse_config_text(config_bytes.decode("utf-8-sig"), a.config) if a.config else {}   # Notepad adds a BOM
     split_joined_args(cfg)
-    if a.config and a.engine == "nostroma":
+    if a.config and a.engine == "nostroma" and str(cfg.get("arch") or "").strip().lower() != "gguf":
         cfg = apply_saved_tuning(cfg)
     attestation_key = os.environ.pop("NOSTROMA_OWNER_ATTEST_KEY", None)
     launch_attestation = None
@@ -10358,6 +10358,10 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         ready_path = ready_file.preflight(a.ready_file) if a.ready_file else None
     except ValueError as e:
         ap.error(str(e))
+    if a.engine == "nostroma" and str(cfg.get("arch") or "").strip().lower() == "gguf":
+        from serve import gguf_server
+        return gguf_server.run(cfg, a, ready_path=ready_path, launch_attestation=launch_attestation,
+                               lifecycle=notify_lifecycle)
     max_queue = a.max_queue if a.max_queue is not None else cfg.get("max_queue")
     if max_queue is not None and (isinstance(max_queue, bool) or not isinstance(max_queue, int)
                                   or not 0 <= max_queue <= 4096):
