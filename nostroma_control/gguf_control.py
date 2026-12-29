@@ -78,9 +78,7 @@ def cmd_prepare(args):
         if not isinstance(opts, dict):
             raise ValueError("Options must be a JSON object.")
         changes = {k: opts[k] for k in ("backend", "context_length", "gpu_layers", "engine_version") if k in opts}
-        settings = gguf_library.get_settings(args.model_id)
-        if changes:
-            settings = _save(args.model_id, changes)
+        settings = _save(args.model_id, changes)
         record = gguf_library.read_record(args.model_id)
         if not record.get("loadable"):
             return _error(f"This model is not usable for text chat: {record.get('reason')}.", 2)

@@ -1019,12 +1019,12 @@ def installed_entries(*, data_dir=None, models_dir=None, environ=None) -> list[d
             "config": path.name, "configPath": str(path), "source_config": str(path),
             "title": record["title"], "name": config["model_name"], "model_name": config["model_name"],
             "context": config["context_length"], "context_tokens": config["context_length"],
-            "backend": config["backend"], "source": "gguf",
+            "backend": config["backend"], "source": "gguf", "origin": record["source"],
             "ready": ready, "missing": missing, "state": "ready" if ready else "missing",
             "component_status": "present" if ready else "missing_or_invalid",
             "status": record["status"], "engine_version": config.get("engine_version") or None,
-            "quant": record.get("quant") or "", "disk_bytes": record["total_bytes"],
-            "size_bytes": record["total_bytes"], "text_only": True,
+            "quant": record.get("quant") or "", "total_bytes": record["total_bytes"],
+            "disk_bytes": record["total_bytes"], "size_bytes": record["total_bytes"], "text_only": True,
         })
     entries.sort(key=lambda item: item["id"])
     return entries

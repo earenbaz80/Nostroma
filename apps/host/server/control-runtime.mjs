@@ -369,12 +369,20 @@ export function createControl({ control = findControl(), env = process.env, run 
     async ggufDownload(repo, { revision = 'main', group = null, onEvent = null, signal = null } = {}) {
       const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), '--output', 'jsonl'];
       const result = await call(args, { timeoutMs: 6 * 3600_000, acquire: true, onLine: onEvent ?? (() => {}), signal });
-      if (result.code === 0 && result.json?.ok) return result.json;
+      if (result.code === 0 && result.json?.ok) {
+        const id = result.json?.record?.id;
+        if (typeof id === 'string' && id) await call(['settings-save', id, '{}'], { timeoutMs: 30_000, boot: 'gguf' }).catch(() => null);
+        return result.json;
+      }
       throw failure(result, 'The model could not be downloaded.');
     },
     async ggufImport(path) {
       const result = await call(['gguf', 'import', String(path ?? ''), '--output', 'json'], { timeoutMs: 120_000 });
-      if (result.json?.ok) return result.json;
+      if (result.json?.ok) {
+        const id = result.json?.record?.id;
+        if (typeof id === 'string' && id) await call(['settings-save', id, '{}'], { timeoutMs: 30_000, boot: 'gguf' }).catch(() => null);
+        return result.json;
+      }
       throw failure(result, 'The local model could not be added.');
     },
     async ggufRemove(model) {
