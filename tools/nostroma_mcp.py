@@ -541,6 +541,11 @@ def system_folders() -> list[Path]:
 
 
 # ------------------------------------------------------------------------------------------------ Nostroma
+def _family_context(fd: dict) -> dict:
+    """The family's own context limit for the app (feed Nostra1-Tiny: 4096); empty for every other family."""
+    return {"context": int(fd["context"])} if fd.get("context") else {}
+
+
 class Nostroma:
     """One Nostroma folder: what is installed there, the PC, and the processes this server started."""
 
@@ -1294,7 +1299,8 @@ class Nostroma:
                               "on_this_pc": self._mac_verdict(m, ram) if ram else None, "installed": tag in have, "id": tag})
             if sizes:
                 out.append({"family": family, "title": fd["title"], "about": fd.get("about"), "experimental": False,
-                            "images": any(x["images"] for x in sizes), "sizes": sizes})
+                            "images": any(x["images"] for x in sizes),
+                            **_family_context(fd), "sizes": sizes})
         return self._feed_rows(out, self.setup_module())
 
     def recommend(self, hw: dict) -> dict:
@@ -1448,6 +1454,7 @@ class Nostroma:
                         "experimental": bool(fd.get("experimental")),
                         "images": any(x["images"] for x in sizes) if sizes else fd.get("vision", True) is not False,
                         **({"feed": True} if fd.get("feed") else {}),
+                        **_family_context(fd),
                         "sizes": sizes})
         return self._feed_rows(out, S)
 
@@ -2350,6 +2357,11 @@ class Tools:
         if model not in sizes:
             raise ToolError(f"{families[family]['title']} has no {model}; its sizes: {', '.join(sizes)}")
         md = s.own_size(family, model) or models[model]   # Qwen3.6-35B-A3B: its sizes are not in setup's MODELS
+        ctx_cap = int(families[family].get("context") or 0)      # a feed model's own limit (Nostra1-Tiny: 4096), as setup.py enforces it
+        if ctx_cap and context is None:
+            context = ctx_cap
+        elif ctx_cap and int(context) > ctx_cap:
+            raise ToolError(f"{families[family]['title']} reads at most {ctx_cap} tokens of context; {context} was asked")
         mac = bool(hw.get("mac"))
         if mac:                                         # a Mac: no card to pick, no KV choice, no RAM mode: unified memory decides
             if rec.get("model") is None and model is not None and s.mac() and hw.get("ram_gb", 0) < s.mac().MIN_STREAM_RAM_GB:

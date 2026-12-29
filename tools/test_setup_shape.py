@@ -151,6 +151,43 @@ class Nostra1(base.Base):
         self.assertFalse(other.is_nostra1_family(other.FAMILIES["qwen4-test"]))
         self.assertTrue(all("budget" in m for m in other.MODELS.values() if "qwen4-test" in m.get("families", ())))
 
+    def test_the_catalog_reports_its_own_context_and_no_other_family_gets_one(self):
+        """The app reads each family's context from the catalog: Nostra1-Tiny carries 4096, built-in and other feed families carry none."""
+        import nostroma_mcp as M
+        hw = {"ram_gb": 64.0, "gpus": [{"index": 0, "name": "x", "vram_gb": 16.0, "usable": True}]}
+        n = M.Nostroma(ROOT)
+        n._setup_tried, n._setup = True, self.setup
+        rows = {r["family"]: r for r in n.model_table(hw)}
+        self.assertEqual(rows["nostra1-tiny"]["context"], 4096)
+        self.assertNotIn("context", rows["qwen"])
+        other = base.fresh_setup("setup_context_other")
+        feed_models.apply(other, base.parsed(base.flash_next()), None)
+        n2 = M.Nostroma(ROOT)
+        n2._setup_tried, n2._setup = True, other
+        self.assertNotIn("context", {r["family"]: r for r in n2.model_table(hw)}["qwen4-test"])
+        mac_rows = {r["family"]: r for r in n.model_table({"ram_gb": 64.0, "gpus": [], "mac": {"chip": "M4", "unified_gb": 64}})}
+        self.assertEqual(mac_rows["nostra1-tiny"]["context"], 4096)
+
+    def test_the_install_plan_takes_its_context_and_refuses_more(self):
+        """context omitted: the install runs at 4096 (never the 128K default); a longer one is refused before setup starts."""
+        import nostroma_mcp as M
+        n = M.Nostroma(ROOT)
+        n._setup_tried, n._setup = True, self.setup
+        n._hardware = lambda: {"os": "TestOS 1", "ram_gb": 64.0, "cpu": {"name": "Fake CPU", "cores": 12, "avx2": True, "avx512": False},
+                               "gpus": [{"index": 0, "name": "NVIDIA GeForce RTX 5060 Ti", "vram_gb": 15.9, "arch": "120", "vendor": "nvidia",
+                                         "problem": None, "usable": True}]}
+        t = M.Tools(n)
+        plan, args = t.install_plan("nostra1-tiny", "Q8_0-nostra1-tiny", None, "no", None, None, None, None, "auto", None, None)
+        self.assertEqual(args[args.index("--context") + 1], "4096")
+        self.assertEqual(plan["context"], 4096)
+        n._hardware = lambda: {"os": "macOS 15", "ram_gb": 64.0, "mac": {"chip": "M4", "unified_gb": 64},
+                               "gpus": [{"index": 0, "name": "Apple M4", "vram_gb": 48.0, "unified_gb": 64, "usable": True, "vendor": "apple"}]}
+        plan, args = t.install_plan("nostra1-tiny", "Q8_0-nostra1-tiny", None, "no", None, None, None, None, "auto", None, None)
+        self.assertEqual((args[args.index("--context") + 1], plan["context"]), ("4096", 4096))
+        with self.assertRaises(M.ToolError) as bad:
+            t.install_plan("nostra1-tiny", "Q8_0-nostra1-tiny", 8192, "no", None, None, None, None, "auto", None, None)
+        self.assertIn("4096", str(bad.exception))
+
 
 class EngineStep(base.Base):
     def setUp(self):

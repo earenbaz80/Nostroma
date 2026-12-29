@@ -38,7 +38,7 @@ test('2: pictures are on by default; a missing reader says nothing wordy and sav
 });
 
 test('6: the conversation context opens at 128K for every configuration, or the model largest size when that is smaller; a warning, never a refusal', async () => {
-  const { defaultContext, openingContext, contextIsTight, DEFAULT_CONTEXT } = await lib('src/lib/default-context.ts');
+  const { defaultContext, openingContext, contextIsTight, ownFamilyContext, DEFAULT_CONTEXT } = await lib('src/lib/default-context.ts');
   assert.equal(DEFAULT_CONTEXT, 131072);
   assert.equal(defaultContext([8192, 32768, 65536, 131072, 262144]), 131072);
   assert.equal(defaultContext([8192, 32768, 65536]), 65536, 'a model whose largest size is under 128K opens at its largest');
@@ -55,15 +55,24 @@ test('6: the conversation context opens at 128K for every configuration, or the 
   assert.equal(contextIsTight(8, 32768), false, '32K is the baseline: never a warning');
   assert.equal(contextIsTight(0, 131072), false, 'no card figure: no claim');
   assert.equal(contextIsTight(null, 131072), false);
+  assert.equal(ownFamilyContext({ context: 4096 }), 4096, 'a feed model\u2019s own limit (Nostra1-Tiny) is the only choice');
+  assert.equal(ownFamilyContext({ context: null }), 0, 'a family without its own limit keeps the catalog list');
+  assert.equal(ownFamilyContext(undefined), 0);
   // The page opens with the default, ignores the engine recommended context, warns inline and never lowers by itself.
   assert.match(models, /useKept\('models\.context', DEFAULT_CONTEXT\)/);
   assert.ok(!/rec\.context/.test(models), 'the engine recommendation is not what the page opens with');
-  assert.match(models, /setContext\(defaultContext\(native\.catalog\.contexts\)\)/, 'from the catalog list');
+  assert.match(models, /setContext\(ownFamilyContext\(f\) \|\| defaultContext\(native\.catalog\.contexts\)\)/, 'from the catalog list');
+  assert.match(models, /const familyOwn = ownFamilyContext\(selectedFamily\)/);
+  assert.match(models, /const contextList = familyOwn \? \[familyOwn\] : \(native\?\.catalog\?\.contexts \?\? \[8192, 32768, 65536, 131072, 262144\]\)/, 'the page limits the choices to the family\u2019s own context');
+  assert.match(models, /const context = familyOwn \|\| savedContext/);
+  assert.match(models, /if \(familyOwn\) return; setContextPicked\(true\)/, 'choosing the fixed size does not overwrite another model\u2019s saved context');
   assert.match(models, /contextIsTight\(fitHardware\.vram_gb, context, kv, selectedSize\?\.context_fit\) \? <p className="small muted native-spill-note"><Icon name="warning"/);
   assert.ok(!/setContext\([^)]*contextIsTight/.test(models), 'the warning never changes the context');
   assert.match(models, /cache=\{\{ context, kv, drafter: fitDrafter \}\}/, 'the version list follows the chosen context, as the card does');
   const guided = read('src/components/GuidedSetup.tsx');
-  assert.match(guided, /const context = pickedContext \?\? defaultContext\(contextList\)/, 'first-run opens at 128K on every card too');
+  assert.match(guided, /const contextList = familyOwn \? \[familyOwn\] : \(native\?\.catalog\?\.contexts \?\? \[131072\]\)/, 'first-run limits the choices to the family\u2019s own context');
+  assert.match(guided, /if \(familyOwn\) return; setContextTouched\(true\)/, 'first-run keeps another model\u2019s picked context');
+  assert.match(guided, /const context = pickedContext !== undefined && contextList\.includes\(pickedContext\) \? pickedContext : defaultContext\(contextList\)/, 'first-run opens at 128K on every card too');
   assert.ok(!/OLD_DEFAULT_CONTEXT|contextIsTight\(topCardGb, DEFAULT_CONTEXT/.test(guided), 'no fallback to 32K on a tight card');
   assert.match(guided, /contextIsTight\(topCardGb, context, 'int8', version\?\.context_fit\) \? <p className="small muted native-spill-note">/, 'the same inline warning, nothing lowered');
 });

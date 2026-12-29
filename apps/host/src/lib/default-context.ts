@@ -10,6 +10,12 @@ export { DEFAULT_CONTEXT };
 /** What the Models page used to open with: a saved model that holds exactly this has never had a context chosen for it. */
 export const OLD_DEFAULT_CONTEXT = 32768;
 
+/** A feed family's own context limit when the catalog names one (feed Nostra1-Tiny: 4096); 0 for every other family. */
+export function ownFamilyContext(family?: { context?: number | null } | null): number {
+  const own = Number(family?.context);
+  return Number.isFinite(own) && own > 0 ? own : 0;
+}
+
 /** The default among the sizes a model offers: 128K, or the largest size under it. */
 export function defaultContext(choices: readonly number[] | null | undefined): number {
   const sizes = (choices ?? []).filter(n => Number.isFinite(n) && n > 0);

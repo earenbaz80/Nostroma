@@ -244,6 +244,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Tabela de versões',
         text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Sob o nome da versão, cada linha mostra o modelo base e o ID exato do modelo. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso. Passe o ponteiro sobre uma versão, ou foque-a pelo teclado, para ver uma dica que diz para que ela é boa e quais são os seus prós e contras.',
       },
+      'Conversation context': {
+        name: 'Contexto da conversa',
+        text: 'O menu Contexto da conversa, abaixo da tabela de versões, define quanto texto o modelo pode ver de uma vez. A maioria das famílias oferece de 8K a 512K e abre em 128K. Um modelo com limite de contexto próprio oferece apenas esse tamanho: Nostra1-Tiny oferece 4K.',
+      },
       Load: {
         name: 'Carregar',
         text: 'Lê o modelo na placa de vídeo e o torna o que responde. Carregar substitui o que estava carregado; o aplicativo pergunta antes quando o modelo é maior que a placa e vai transbordar para a memória do sistema.',

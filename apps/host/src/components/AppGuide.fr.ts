@@ -239,6 +239,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Tableau des versions",
         text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Sous le nom de la version, chaque ligne indique le modèle de base et son ID exact de modèle. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local. Survolez une version, ou placez le focus dessus au clavier, pour voir une infobulle qui indique à quoi elle est bonne et ses compromis.",
       },
+      'Conversation context': {
+        name: "Contexte de la conversation",
+        text: "Le menu Contexte de la conversation, sous le tableau des versions, règle la quantité de texte que le modèle peut voir d’un coup. La plupart des familles proposent de 8K à 512K et s’ouvrent à 128K. Un modèle avec sa propre limite de contexte ne propose que cette taille : Nostra1-Tiny propose 4K.",
+      },
       'Load': {
         name: "Charger",
         text: "Lit le modèle dans la carte graphique et en fait celui qui répond. Le chargement remplace ce qui était chargé ; l’application demande d’abord confirmation quand le modèle est plus gros que la carte et déborderait dans la mémoire système.",

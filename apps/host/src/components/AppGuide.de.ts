@@ -239,6 +239,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Versionstabelle',
         text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Unter dem Versionsnamen zeigt jede Zeile das Basismodell und seine genaue Modell-ID. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei. Fahre mit dem Zeiger über eine Version oder fokussiere sie mit der Tastatur, um einen Tooltip zu sehen, der sagt, wofür sie gut ist und was ihre Vor- und Nachteile sind.',
       },
+      'Conversation context': {
+        name: 'Gesprächskontext',
+        text: 'Das Menü Gesprächskontext unter der Versionstabelle legt fest, wie viel Text das Modell auf einmal sehen kann. Die meisten Familien bieten 8K bis 512K und öffnen mit 128K. Ein Modell mit eigenem Kontextlimit bietet nur diese Größe: Nostra1-Tiny bietet 4K.',
+      },
       Load: {
         name: 'Laden',
         text: 'Liest das Modell in die Grafikkarte und macht es zu dem, das antwortet. Laden ersetzt das bisher Geladene; die App fragt zuerst, wenn das Modell größer als die Karte ist und in den Arbeitsspeicher ausweichen würde.',

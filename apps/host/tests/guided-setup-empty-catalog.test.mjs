@@ -151,3 +151,25 @@ test('GuidedSetup keeps a version the person already chose over the computed sta
  const chosen=await selectedStart(['iq3_s'],'IQ3_S',{step:2,manual:false,family:'qwen3.8',size:'swift-iq2_xs'});
  assert.equal(chosen.length,1);assert.match(chosen[0],/IQ2_XS/);
 });
+
+test('a family with its own context limit renders 4K in both model screens; a built-in family keeps 128K',async()=>{
+ const m=await load();
+ const row={id:'nostra1-tiny-q8_0-nostra1-tiny',model:'Q8_0-nostra1-tiny',download_gb:0.1,ram_needed_gb:0.3,about:'',on_this_pc:'fits',installed:false};
+ const contexts=[8192,32768,65536,131072];
+ try{
+  globalThis.__native={...base,jobs:[],catalog:{contexts,families:[{family:'nostra1-tiny',title:'Nostra1-Tiny',about:'',images:false,experimental:false,feed:true,context:4096,sizes:[row]}],recommendation:{family:'nostra1-tiny',model:row.model,context:4096},context_note:''}};
+  globalThis.__store=store();
+  globalThis.__kept={'models.family':'nostra1-tiny','models.size':row.id};
+  const pageHtml=m.renderToString(m.createElement(m.NativeModels));
+  assert.match(pageHtml,/4K/);assert.doesNotMatch(pageHtml,/128K/);
+  globalThis.__store={...store(),setup:{complete:false,choices:{onboarding:{step:2,manual:false}},app:{modelsDir:''}}};
+  const guidedHtml=m.renderToString(m.createElement(m.GuidedSetup));
+  assert.match(guidedHtml,/4K/);assert.doesNotMatch(guidedHtml,/128K/);
+  const qwenRow={...row,id:'iq3_s',model:'IQ3_S'};
+  globalThis.__native={...base,jobs:[],catalog:{contexts,families:[{family:'qwen',title:'Qwen3.8-Flash-Next',about:'',images:false,experimental:false,sizes:[qwenRow]}],recommendation:{family:'qwen',model:'IQ3_S',context:131072},context_note:''}};
+  globalThis.__store=store();
+  globalThis.__kept={};
+  const qwenHtml=m.renderToString(m.createElement(m.NativeModels));
+  assert.match(qwenHtml,/128K/);assert.doesNotMatch(qwenHtml,/4K/);
+ }finally{globalThis.__kept={};}
+});
