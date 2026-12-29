@@ -414,7 +414,12 @@ class Catalog:
             return list(dsv41_family.CONTEXTS)
         if family == "gguf":
             return [8192, 16384, 32768, 65536, 131072]
-        return self.contexts()
+        models, families, contexts, _src = self.tables()
+        cap = (families.get(family or "") or {}).get("context")
+        if cap:
+            under = [int(c) for c in contexts if int(c) <= int(cap)]
+            return under or [int(cap)]        # a small model (Nostra1-Tiny: 4096) offers its own limit, not the bigger sizes
+        return [int(c) for c in contexts]
 
     def recommendation(self, hw: dict | None = None) -> dict:
         return self.nostroma.recommend(hw or self.hardware())

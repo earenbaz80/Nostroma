@@ -286,6 +286,7 @@ def _dirs(model) -> set[str]:
 def _flash_next(setup, model) -> None:
     """A qwen4exp model: the family and size tables the Unsloth sets use (GGUF shards in the repository, packed on this PC), one MODELS entry for each size."""
     template = setup.FAMILIES.get("unsloth") or {}
+    nostra1 = bool(model.shape and shape_engine.is_nostra1_shape(model.shape))
     names_by_quant = {q.name: [f.name for f in q.files] for q in model.quants}
     files = {}
     for qname, names in names_by_quant.items():
@@ -306,6 +307,8 @@ def _flash_next(setup, model) -> None:
            "file": _ByQuant(files), "shards": 2, "tag": model.id + "-", "name": model.id, "vision": bool(model.pictures),
            "pack_args": list(template.get("pack_args", ["--compat-bf16"])), "sha256": dict(pins), "license": _licence(model), "feed": True,
            "drafter": model.drafter}
+    if nostra1:                                      # its engine reads the GGUF directly: the model's own context is the limit (Nostra1-Tiny: 4096)
+        fam["context"] = int(model.context or 4096)
     if model.mmproj is not None:
         fam.update(mmproj_hf=base + (model.mmproj.repo_path.rpartition("/")[0] + "/" if "/" in model.mmproj.repo_path else ""),
                    mmproj=model.mmproj.name, mmproj_sha256=(model.mmproj.size, model.mmproj.sha256))
@@ -318,7 +321,8 @@ def _flash_next(setup, model) -> None:
         entry = {"about": q.about or f"{q.name} quantization", "download_gb": gb, "ram_gb": q.ram_gb,
                  "arena_gb": q.arena_gb or round(gb * 0.93, 1), "families": (model.id,), "shards": len(q.files),
                  "file": files[q.name], "quant": q.name, "vision": bool(model.pictures)}
-        entry["budget"] = True                           # the Unsloth-set install: the GGUF read in place with a RAM budget of its experts (what the built-in UD sizes do). Without it
+        if not nostra1:
+            entry["budget"] = True                       # the Unsloth-set install: the GGUF read in place with a RAM budget of its experts (what the built-in UD sizes do). Without it
                                                          # setup picks the low-RAM mode on a PC with little RAM, which copies all the experts into a second file (77 GB for UD-Q4_K_XL)
         if engine:
             entry["engine"] = engine

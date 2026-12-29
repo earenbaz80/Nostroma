@@ -7270,6 +7270,12 @@ def engine_exe(eng: Path) -> str:
     return "component:nostroma-engine" if CONTROL else str(eng / EXE)
 
 
+def is_nostra1_family(fam: dict) -> bool:
+    """A feed model of the Nostra1 family: its engine reads the GGUF directly, so setup writes no pack (the tokenizer is extracted from the GGUF)."""
+    from nostroma_control import shape_engine
+    return bool(fam.get("shape") and shape_engine.is_nostra1_shape(fam["shape"]))
+
+
 def write_setup_config(cfg_path: Path, cfg: dict, source: Path | None = None, explicit: list[str] | None = None, after_carry=None) -> None:
     """#629: setup's run config, written over an earlier one for the same model without losing what the user added
     to it: the keys setup does not write are carried over (carry_over), and the earlier file is kept as
@@ -10237,6 +10243,7 @@ def main() -> int:
     SHAPE_ENGINE.clear()
     if fam.get("shape"):                               # a feed model of its own shape: its own engine component (nostroma_control/shape_engine.py)
         SHAPE_ENGINE["shape"], SHAPE_ENGINE["title"] = fam["shape"], fam.get("title")
+    nostra1 = is_nostra1_family(fam)
     if fam.get("ready") and hip:
         # not a risk the user could take: the HIP engine has no NVFP4 expert kernels at all, so it would not start
         fail(f"{fam['title']} runs on NVIDIA cards only: the AMD engine has no NVFP4 kernels",
@@ -10331,7 +10338,7 @@ def main() -> int:
     elif a.resident_budget_gib is not None:
         warn(f"--resident-budget-gib is for UD-Q4_K_XL and UD-IQ4_XS: {model} keeps all of its experts in RAM or in "
              "the low-RAM mode")
-    low_ram = low_ram_wanted(model, ram, a.low_ram)
+    low_ram = low_ram_wanted(model, ram, a.low_ram) and not nostra1     # Nostra1 reads its GGUF directly: no experts copy, no low-RAM mode
     # #642: the engines from RESIDENT_SPLIT_ENGINE run the low-RAM mode on the chosen cards as on one (decided below)
     if low_ram and multi and not resident_split() and not low_ram_together(a, model, ram, fallback_card(a, gpu, chosen), chosen):
         gpu = fallback_card(a, gpu, chosen)
@@ -10357,8 +10364,11 @@ def main() -> int:
     rec_ctx = 131072                                   # 128K on every card (owner, 2026-11-01); a card it leaves little room on is warned about below, never lowered
     # #406: the RAM rule is part of the recommendation (the smaller of the two), no longer a cap over the user's choice
     rec_ctx = min(rec_ctx, ram_ctx(model, ram, low_ram))
+    ctx_cap = int(fam.get("context") or 0)             # a feed model's own limit (Nostra1-Tiny: 4096), when its entry names one
     if a.context:
         ctx = a.context
+    elif ctx_cap and ctx_cap not in CONTEXTS:
+        ctx = ctx_cap
     else:
         say()
         say("  Context length = how much text the model can see at once (your chat, files, tool output).")
@@ -10372,6 +10382,9 @@ def main() -> int:
             say(f"  {i}) {c // 1024}K tokens{note}")
         ctx = CONTEXTS[int(ask("Context?", [str(i) for i in range(1, len(CONTEXTS) + 1)],
                                str(CONTEXTS.index(rec_ctx) + 1), a.yes)) - 1]
+    if ctx_cap and ctx > ctx_cap:
+        fail(f"{fam['title']} reads at most {ctx_cap} tokens of context; {ctx} was asked",
+             f"use --context {ctx_cap} or less")
     # #406 #364: a context past the RAM rule (an explicit --context, a pick in the list, or the earlier install's) is
     # kept, with what it risks.  It used to become 128K: users ran 256K fine where setup's estimate said no.
     need_gb = ctx_ram_need(model, ctx, low_ram)
@@ -10666,11 +10679,15 @@ def main() -> int:
         if not (pack / "tokenizer" / "vocab.json").exists():
             run([sys.executable, str(ROOT / "tools" / "nostroma_tokenizer.py"), "--gguf", str(shards[0]),
                  "--out", str(pack)], env=env)   # writes <pack>/tokenizer/
-    elif not (pack / "native_experts.txt").exists() or not (pack / "tokenizer" / "vocab.json").exists():
+    elif not nostra1 and (not (pack / "native_experts.txt").exists() or not (pack / "tokenizer" / "vocab.json").exists()):
         # every tensor as the GGUF stores it; the experts are read from the GGUF at start (seconds to build)
         # (UD-Q4_K_XL: --compat-bf16 - its Q8_0 hyper-connection projections become BF16, the form the engine reads)
         run([sys.executable, str(ROOT / "tools" / "iq_pack.py"), "--gguf", str(shards[0]), "--out", str(pack),
              *fam.get("pack_args", [])], env=env)
+    if nostra1:                                        # no native pack: the GGUF is read directly; only its tokenizer is extracted
+        if not (pack / "tokenizer" / "vocab.json").exists():
+            run([sys.executable, str(ROOT / "tools" / "nostroma_tokenizer.py"), "--gguf", str(shards[0]),
+                 "--out", str(pack)], env=env)
     if low_ram and not ready and not (pack / "experts.bin").exists():
         say(f"  Writing the experts into one file for the low-RAM mode (one time, {MODELS[model]['arena_gb']:.0f} GB) ...")
         run([sys.executable, str(ROOT / "tools" / "iq_pack.py"), "--gguf", str(shards[0]), "--out", str(pack),
@@ -10679,7 +10696,7 @@ def main() -> int:
     mtp = ready_paths(model, models_dir)["mtp"] if prepared else \
         (find_in(roots, "mtp/rt/experts.bin") or data / "mtp/rt/experts.bin").parent.parent
     rt = mtp / "rt"
-    corrupt = (rt / "experts.bin").exists() and not prepared and mtp_corrupt(mtp, env)
+    corrupt = (rt / "experts.bin").exists() and not prepared and not nostra1 and mtp_corrupt(mtp, env)
     if corrupt:
         warn("some MTP tensors are not the checkpoint's (a download mirror that ignored range requests, #327): "
              "fetching them again and rebuilding the draft layer")
@@ -10698,18 +10715,24 @@ def main() -> int:
                 env=env)
     # a setup run again without --draft-vocab keeps the subset this model's config chose before (cyrillic, fr, en)
     draft_vocab = a.draft_vocab or saved_draft_vocab(home() / f"nostroma-{tag.lower()}.json")
-    if (rt / "experts.bin").exists():
-        refresh_draft_vocab(rt, draft_vocab or "cjk")
-        ok(f"MTP draft layer: {rt}")
-    refresh_dflash2_vocab(data, draft_vocab or "cjk")        # an existing DFlash2 copy follows the choice too
-    for line in draft_vocab_note(gpu.get("vram_gb", 0.0), draft_vocab):   # #474: a recommendation, nothing changes
-        say("  " + line)
+    if nostra1:                                        # no draft layer and no drafter vocabulary for a Nostra1 model
+        pass
+    else:
+        if (rt / "experts.bin").exists():
+            refresh_draft_vocab(rt, draft_vocab or "cjk")
+            ok(f"MTP draft layer: {rt}")
+        refresh_dflash2_vocab(data, draft_vocab or "cjk")        # an existing DFlash2 copy follows the choice too
+        for line in draft_vocab_note(gpu.get("vram_gb", 0.0), draft_vocab):   # #474: a recommendation, nothing changes
+            say("  " + line)
 
     # ---- 7. the start script
     step(7, "writing the start script")
     sys.path.insert(0, str(ROOT / "tools"))
     from gguf_reader import GGUFFile                   # the PLE table's shard: shard 2 (original) or 1 (Swift)
-    if ready:   # the dense GGUF as --native and --native-dense-gguf (--native alone would look for a second shard),
+    ple = None
+    if nostra1:
+        model_args = ["--native", str(shards[0])]      # its own engine reads the GGUF directly and takes no Qwen flags
+    elif ready:   # the dense GGUF as --native and --native-dense-gguf (--native alone would look for a second shard),
         rp = ready_paths(model, models_dir)            # the FP8 n-gram table, the BF16 token embedding
         ple = rp["ple"]
         model_args = ["--pack", str(pack), "--native", str(rp["dense"]), "--native-dense-gguf", str(rp["dense"]),
@@ -10721,10 +10744,25 @@ def main() -> int:
         # (a 4-shard file: the engine finds the PLE table's shard itself from shard 1, the measured setup)
         model_args = ["--pack", str(pack), "--native", str(shards[0]),
                       *(["--ple-gguf", str(ple)] if len(shards) <= 2 else [])]
-    from nostroma_control import setup_config            # the seam: the lines that built the run config live in nostroma_control/setup_config.py
-    _built = setup_config.config_for(setup_config.SetupInputs(
-        a=a, adopted=adopted, chosen=chosen, cuda_tk=cuda_tk, draft_vocab=draft_vocab, eng=eng, engine_ver=engine_ver, esp=esp, fam=fam, family=family, gpu=gpu, hip=hip, in_budget=in_budget, lib_dirs=lib_dirs, low_ram=low_ram, meta=meta, mmproj=mmproj, model=model, model_args=model_args, models_dir=models_dir, multi=multi, pack=pack, ple=ple, port=port, q4_split=q4_split, ram=ram, reader=reader, ready=ready, rope_scale=rope_scale, rt=rt, scaling=scaling, shards=shards, tag=tag, vision=vision, ctx=ctx, kv=kv, resident=resident, budget=budget, GGUFFile=GGUFFile), sys.modules[__name__])
-    cfg, cfg_path, cal, args, ctx, kv, resident = (_built.cfg, _built.cfg_path, _built.cal, _built.args, _built.ctx, _built.kv, _built.resident)
+    if nostra1:                                        # a Nostra1 run config: the shape's engine component, the GGUF in place, no draft layer
+        cfg = {"exe": engine_exe(eng), "args": [*model_args, "--max-context", str(ctx)], "cwd": str(ROOT),
+               "tokenizer": str(pack / "tokenizer"),
+               "model_name": f"{fam['name']}-{model.lower()}" if not model.lower().startswith(f"{fam['name']}-") else model.lower(),
+               "log": str(home() / f"nostroma-{tag.lower()}.log"), "lib_dirs": lib_dirs, "port": port,
+               "arch": "nostra1", "backend": "cuda", "mtp": False, "drafting": "off"}
+        if a.host:
+            cfg["host"] = a.host
+        if a.api_key:
+            cfg["api_key"] = a.api_key
+        if a.browser is not None:
+            cfg["open_browser"] = a.browser
+        cfg_path = home() / f"nostroma-{tag.lower()}.json"
+        cal, args, resident = None, cfg["args"], False
+    else:
+        from nostroma_control import setup_config            # the seam: the lines that built the run config live in nostroma_control/setup_config.py
+        _built = setup_config.config_for(setup_config.SetupInputs(
+            a=a, adopted=adopted, chosen=chosen, cuda_tk=cuda_tk, draft_vocab=draft_vocab, eng=eng, engine_ver=engine_ver, esp=esp, fam=fam, family=family, gpu=gpu, hip=hip, in_budget=in_budget, lib_dirs=lib_dirs, low_ram=low_ram, meta=meta, mmproj=mmproj, model=model, model_args=model_args, models_dir=models_dir, multi=multi, pack=pack, ple=ple, port=port, q4_split=q4_split, ram=ram, reader=reader, ready=ready, rope_scale=rope_scale, rt=rt, scaling=scaling, shards=shards, tag=tag, vision=vision, ctx=ctx, kv=kv, resident=resident, budget=budget, GGUFFile=GGUFFile), sys.modules[__name__])
+        cfg, cfg_path, cal, args, ctx, kv, resident = (_built.cfg, _built.cfg_path, _built.cal, _built.args, _built.ctx, _built.kv, _built.resident)
     write_setup_config(cfg_path, cfg, adopted if adopted is not None and adopted.name == cfg_path.name else None, explicit_args(a),
                        after_carry=(lambda c: uma_cache_guard(c, model, gpu)) if gpu.get("uma") else None)
     script = write_run_script(tag, cfg_path, port, cfg.get("open_browser") is not False)

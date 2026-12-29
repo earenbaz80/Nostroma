@@ -87,6 +87,11 @@ def valid(shape) -> bool:
     return isinstance(shape, str) and shape != "gguf" and bool(SHAPE_RE.fullmatch(shape)) and "__" not in shape and component_id(shape) not in RESERVED
 
 
+def is_nostra1_shape(shape) -> bool:
+    """Does `shape` belong to the Nostra1 family (``nostra1_tiny``)? Its engine reads the GGUF directly (no native pack)."""
+    return isinstance(shape, str) and shape.startswith(NOSTRA1_PREFIX) and valid(shape)
+
+
 def component_id(shape: str) -> str:
     """``q4_lite`` -> ``nostroma-q4-lite``; DeepSeek-V4.1's ``dsv41`` uses the component id ``nostroma-dsv41``."""
     if shape == DSV41_SHAPE:

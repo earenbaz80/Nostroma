@@ -766,6 +766,19 @@ def setup_config_keys(wanted: str | None = None) -> list[tuple[str, Path, str]]:
     return found
 
 
+def _load_feed_models(catalog, feed_source: str) -> None:
+    """Bring the model list of the feed named on the command line (or NOSTROMA_UPDATE_FEED) into the catalog before it is read."""
+    import contextlib
+    import io
+    try:
+        setup = catalog.nostroma.setup_module()
+        if setup is not None and hasattr(setup, "feed_models_setup"):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                setup.feed_models_setup(feed_source, fetch=True)
+    except Exception:                                    # noqa: BLE001 - the cached list stays, as before
+        pass
+
+
 def run_launch(a: argparse.Namespace) -> int:
     from nostroma_cli.launch import store
     from nostroma_cli.launch.catalog import Catalog, CatalogUnavailable
@@ -857,6 +870,11 @@ def run_launch(a: argparse.Namespace) -> int:
             catalog = None
             if a.model or a.model_path:
                 return fail(str(e), 5)
+        if catalog is not None:
+            # a feed named on the command line (or NOSTROMA_UPDATE_FEED) also brings its model list (a Nostra1 model, for one)
+            feed_source = getattr(a, "feed", None) or os.environ.get("NOSTROMA_UPDATE_FEED")
+            if feed_source:
+                _load_feed_models(catalog, feed_source)
         if getattr(a, "model", None) and str(a.model).startswith("gguf-") and not getattr(a, "family", None):
             a.family = "gguf"
         s, notices = settings_from_args(a, catalog)

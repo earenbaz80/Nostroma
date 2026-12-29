@@ -33,6 +33,21 @@ def clean(entry: dict) -> dict:
     return entry
 
 
+def nostra1(**kw):
+    m = {"id": "nostra1-tiny", "title": "Nostra1-Tiny", "by": "Nostroma", "about": "own model test entry", "licence": "Apache-2.0",
+         "licence_url": "https://github.com/earenbaz80/Nostroma/blob/main/docs/NOSTRA1_TINY_NOTICE.md",
+         "family": "nostra1_nostra1_tiny", "repo": "test/Nostra1-Tiny-GGUF", "revision": base.REV,
+         "drafter": "none", "pictures": False, "context": 4096, "min_engine": "0.1.62",
+         "quants": [{"name": "F16", "about": "16-bit weights", "ram_gb": 0.26, "arena_gb": 0.1,
+                     "files": [{"name": "nostra1-tiny-sft-f16.gguf", "size": 113540864, "sha256": "1" * 64}]},
+                    {"name": "Q8_0", "about": "8-bit blocks", "ram_gb": 0.23, "arena_gb": 0.06,
+                     "files": [{"name": "nostra1-tiny-sft-q8_0.gguf", "size": 60948224, "sha256": "2" * 64}]},
+                    {"name": "Q4_0", "about": "4-bit blocks", "ram_gb": 0.21, "arena_gb": 0.03,
+                     "files": [{"name": "nostra1-tiny-sft-q4_0.gguf", "size": 32898816, "sha256": "3" * 64}]}]}
+    m.update(kw)
+    return m
+
+
 class Registered(base.Base):
     def setUp(self):
         super().setUp()
@@ -88,6 +103,42 @@ class Registered(base.Base):
         from nostroma_control import feed as feedmod
         self.assertNotIn("qwen4exp_q4_lite", ("qwen4exp", "qwen35moe"))
         self.assertIsNone(feedmod.FeedModel.shape.fget(base.parsed(base.flash_next())[0]))
+
+
+class Nostra1(base.Base):
+    """A Nostra1 feed model: the GGUF is read in place by its shape engine, context is the model's own 4,096, and no expert budget or draft layer applies."""
+
+    def setUp(self):
+        super().setUp()
+        self.result = feed_models.apply(self.setup, base.parsed(nostra1()), {"qwen4exp"})
+        self.fam = self.setup.FAMILIES["nostra1-tiny"]
+        self.sizes = {m.get("quant"): m for m in self.setup.MODELS.values() if "nostra1-tiny" in m.get("families", ())}
+
+    def test_it_is_registered_and_run_by_its_own_shape_engine(self):
+        self.assertEqual((self.result.registered, self.result.unavailable), (["nostra1-tiny"], {}))
+        self.assertEqual(self.fam["shape"], "nostra1_tiny")
+        self.assertTrue(shape_engine.is_nostra1_shape(self.fam["shape"]))
+        self.assertTrue(self.setup.is_nostra1_family(self.fam))
+        self.assertEqual(shape_engine.component_id(self.fam["shape"]), "nostroma-nostra1-tiny")
+        self.assertEqual(self.setup.engine_exe(Path("engine")), "component:nostroma-engine" if self.setup.CONTROL else str(Path("engine") / self.setup.EXE))
+        self.setup.SHAPE_ENGINE["shape"] = self.fam["shape"]
+        self.addCleanup(self.setup.SHAPE_ENGINE.clear)
+        self.assertEqual(self.setup.engine_exe(Path("engine")), "component:nostroma-nostra1-tiny")
+
+    def test_context_is_the_models_limit_and_sizes_have_no_expert_budget(self):
+        self.assertEqual(self.fam["context"], 4096)
+        self.assertEqual(set(self.sizes), {"F16", "Q8_0", "Q4_0"})
+        self.assertTrue(all("budget" not in m for m in self.sizes.values()))
+        self.assertEqual(self.sizes["F16"]["file"], "nostra1-tiny-sft-f16.gguf")
+        self.assertEqual(self.sizes["F16"]["download_gb"], 0.1)
+        self.assertTrue(all("engine" not in m for m in self.sizes.values()))
+
+    def test_other_feed_models_keep_their_expert_budget_and_have_no_context_limit(self):
+        other = base.fresh_setup("setup_plain_shape")
+        feed_models.apply(other, base.parsed(base.flash_next()), None)
+        self.assertNotIn("context", other.FAMILIES["qwen4-test"])
+        self.assertFalse(other.is_nostra1_family(other.FAMILIES["qwen4-test"]))
+        self.assertTrue(all("budget" in m for m in other.MODELS.values() if "qwen4-test" in m.get("families", ())))
 
 
 class EngineStep(base.Base):
@@ -197,6 +248,13 @@ class Launch(unittest.TestCase):
         with mock.patch.object(shape_engine, "ensure", side_effect=lambda shape, source, **kw: (kw["emit"]("There is no engine for this model (q4_lite)."), None)[1]):
             R.Runner.ensure_shape_engine(fake, "q4_lite")
         fake.no_engine.assert_called_once_with("There is no engine for this model (q4_lite).")
+
+    def test_the_launch_context_is_capped_by_the_models_own_limit(self):
+        from nostroma_cli.launch.catalog import Catalog
+        cat = object.__new__(Catalog)
+        cat.tables = lambda: ({}, {"nostra1-tiny": {"context": 4096}}, [8192, 16384, 32768], "setup.py")
+        self.assertEqual(Catalog.contexts_for(cat, "nostra1-tiny", "F16"), [4096])
+        self.assertEqual(Catalog.contexts_for(cat, "qwen", "IQ3_S"), [8192, 16384, 32768])
 
     def test_the_launch_lines_name_the_title(self):
         R, fake = self.runner({"q4lite-test": {"shape": "q4_lite", "title": "Q4 Lite Shape"}})

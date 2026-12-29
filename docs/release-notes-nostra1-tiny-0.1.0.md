@@ -19,6 +19,11 @@ what was not; the weights and feed entry are not published yet (P6.3).
 - Shape and feed support: `nostra1_tiny` maps to component `nostroma-nostra1-tiny`, family `nostra1_nostra1_tiny`;
   `tests/terminal/test_shape_engine.py` 56 passed, 7 skipped (2 subtests passed), including a signed local feed
   round-trip with a shape engine and a model entry.
+- Local signed feed test (throw-away key), Windows 11 x64, RTX 5060 Ti 15.9 GB, driver 621.47, engine 0.1.62 CUDA,
+  29 December 2026: `setup.py` fetched the shape engine, downloaded and checked Nostra1-Tiny F16 (113,540,864
+  bytes), extracted the tokenizer (32,768 tokens) and wrote a `--native` config at context 4,096; `nostroma launch`
+  offered F16, Q8_0-nostra1-tiny and Q4_0, installed the model on a clean profile, started it and answered a chat
+  request (`finish_reason` `stop`, 3 completion tokens).
 - General evaluation: 2 of 12 on `nostra1-general-set` (tool-format 2/2), against 0 of 12 for the `tiny-gpu`
   prototype and 12 of 12 for Qwen3.8-Flash-Next.
 - Tool calls: 25 of 25 held-out prompts produced a parseable XML `<tool_call>` with the expected tool name.
@@ -37,6 +42,8 @@ what was not; the weights and feed entry are not published yet (P6.3).
   (P4.4 states this plainly in `docs/MODELS.md`).
 - Other GPUs, operating systems, CPUs, or context sizes above 4,096.
 - App install / `nostroma launch` from the public feed: the weights and feed entry are not published (P6.1, P6.3).
+  The launch screens and the app UI were not viewed; only the `nostroma launch` catalog and command line were tested
+  against the local signed feed (RTX 5060 Ti, Windows 11, engine 0.1.62 CUDA, F16).
 
 ## Publication package (prepared, not uploaded)
 

@@ -321,8 +321,19 @@ and the own agent runtime (`research/runs/general-eval-nostra1-tiny-sft-20261229
 Limits: 4,096-token context (the own agent's full system prompt plus tools nearly fills it, so the coding tasks run
 out of window before a call); 56 M parameters cannot code or reason reliably; no picture input; no Mixture of
 Experts, MTP drafting or other-context sizes. The model is not yet in the public update feed or app catalog (P6.1,
-P6.3: the weights are not published). To run it from this checkout, start it behind `serve/` with the CUDA shape
-engine:
+P6.3: the weights are not published).
+
+Local signed feed test (throw-away Ed25519 key, not the public feed): Windows 11 x64, NVIDIA GeForce RTX 5060 Ti
+15.9 GB (driver 621.47), engine 0.1.62 (`build-nostra1`, CUDA 13.5, sm_120), Nostra1-Tiny F16 (113,540,864 bytes),
+29 December 2026, measured on this machine. `setup.py` fetched and checked the `nostra1_tiny` shape engine,
+downloaded and SHA-256 checked the F16 GGUF, extracted the tokenizer from it (32,768 tokens) and wrote the run
+config with `--native` and `--max-context 4096`. `nostroma launch --feed <local feed>` offered Nostra1-Tiny F16,
+Q8_0-nostra1-tiny and Q4_0 at context 4,096, installed it on a clean profile, started it, and `/v1/chat/completions`
+returned a reply (`finish_reason` `stop`, 3 completion tokens with `max_tokens` 8). The launch screens and the app
+were not viewed for this entry; other systems, quants and GPUs are not measured. The local feed is outside git
+under `research/train/runs/sft-corpus2-gpu/release/local-feed-test/`.
+
+To run it from this checkout, start it behind `serve/` with the CUDA shape engine:
 
 ```sh
 python -m serve.server --engine nostroma --config research/train/runs/sft-corpus2-gpu/nostroma1-tiny-sft.json --port 8098 --no-api-key

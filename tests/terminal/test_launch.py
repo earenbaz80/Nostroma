@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -97,6 +98,25 @@ class SettingsRules(unittest.TestCase):
         self.assertEqual(again, s)
         self.assertEqual(s.to_dict(with_key=False)["api_key"], None)
         self.assertEqual(S.LaunchSettings(api_key="sk-x").to_dict(with_key=False)["api_key"], "set")
+
+
+class FeedNamedOnTheCommandLine(unittest.TestCase):
+    def test_the_feed_named_on_the_command_line_loads_its_model_list_silently(self):
+        from nostroma_cli.launch import cmd as launch_cmd
+        cat = mock.Mock()
+        fake_setup = cat.nostroma.setup_module.return_value
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            launch_cmd._load_feed_models(cat, "http://127.0.0.1:9/nostroma-feed.json")
+        fake_setup.feed_models_setup.assert_called_once_with("http://127.0.0.1:9/nostroma-feed.json", fetch=True)
+        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+
+    def test_a_feed_read_error_keeps_the_cached_list(self):
+        from nostroma_cli.launch import cmd as launch_cmd
+        cat = mock.Mock()
+        cat.nostroma.setup_module.side_effect = RuntimeError("no table")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            launch_cmd._load_feed_models(cat, "http://127.0.0.1:9/nostroma-feed.json")
 
 
 class CatalogRules(unittest.TestCase):
