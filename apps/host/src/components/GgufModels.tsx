@@ -9,6 +9,7 @@ const LABEL = 'Otros modelos GGUF';
 type Entry = {
     id: string; title: string; model_name?: string; source?: string; quant?: string; context?: number;
     backend?: string; ready?: boolean; status?: string; engine_version?: string | null; total_bytes?: number;
+    origin?: string; disk_bytes?: number; size_bytes?: number;
     repo?: string; reason?: string | null; loadable?: boolean;
 };
 type Library = { models?: Entry[]; entries?: Entry[]; invalid?: { id: string; error: string }[] };
@@ -163,7 +164,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             {installed.map(entry => {
                 const loaded = instances.find(i => i.model === entry.id && (i.status === 'ready' || i.status === 'loading'));
                 return <div key={entry.id} className="row" data-gguf-entry={entry.id}>
-                    <span><strong>{entry.title ?? entry.model_name ?? entry.id}</strong><small className="muted"> · {entry.source === 'local' ? tr('Local file') : tr('Download')} · {entry.quant || '—'} · {mb(entry.total_bytes)} · {tr('Context')} {entry.context ?? '—'} · {entry.ready ? tr('ready') : tr('missing files')}{entry.engine_version ? ` · ${tr('Engine version')} ${entry.engine_version}` : ''}</small></span>
+                    <span><strong>{entry.title ?? entry.model_name ?? entry.id}</strong><small className="muted"> · {(entry.origin ?? entry.source) === 'local' ? tr('Local file') : tr('Download')} · {entry.quant || '—'} · {mb(entry.total_bytes ?? entry.size_bytes ?? entry.disk_bytes)} · {tr('Context')} {entry.context ?? '—'} · {entry.ready ? tr('ready') : tr('missing files')}{entry.engine_version ? ` · ${tr('Engine version')} ${entry.engine_version}` : ''}</small></span>
                     {loaded ? <Btn size="sm" disabled={!!busy} onClick={() => void unload(loaded.id)}>{tr('Unload')}</Btn>
                         : <Btn size="sm" disabled={!available || !!busy || !entry.ready} title={!available ? tr(blockedText) : undefined} onClick={() => void load(entry.id)}>{tr('Load')}</Btn>}
                     <Btn size="sm" variant="ghost" disabled={!!busy} onClick={() => void openSettings(entry.id)}>{tr('Settings')}</Btn>
