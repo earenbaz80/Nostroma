@@ -195,12 +195,12 @@ Deliver the user-facing opt-in mode without changing the default model lifecycle
   - Update `apps/host/src/components/AppGuide.tsx` with screen words and controls, including the labels fixed in the design.
   - Add app/UI tests and non-regression tests for existing screens; run `npm test` in `apps/host` (focused first, full at gate).
 
-- [ ] **4.5 Windows manual acceptance.**
+- [ ] **4.5 Windows manual acceptance (blocked: no Windows CUDA/CPU `nostroma-gguf` package built yet; a test-signed or local build is acceptable for this gate).**
   - With a real Windows CUDA or CPU `nostroma-gguf` package (test-signed/local build is acceptable for this gate; record provenance), download one small public GGUF and one split quant; run text chat, tools and reasoning in app, Terminal and API.
   - Verify `/v1/status` reports only the two dialects and no vision/structured output; Monitor shows state, speeds, context and "—" for missing data; choosing a model does not auto-update an engine; explicit update keeps the previous version selectable; import the owner's local DeepSeek GGUF if available, otherwise the pinned public substitute from section 3.
   - Confirm existing Qwen3.8/DeepSeek-V4.1 model paths still select their old engines and no external `llama-server` is used. Measure speed separately; do not promise numbers.
 
-- [x] **4.6 Phase 4 gate.** Run full `tests/terminal` and `npm test` in `apps/host`; record passed/failed/skipped in the phase note. Commit each task locally.
+- [ ] **4.6 Phase 4 gate.** Pending: 4.5 (Windows manual acceptance) is not done and the full gate needs a clean rerun. Run full `tests/terminal` and `npm test` in `apps/host`; record passed/failed/skipped in the phase note. The `locale-gaps` failure in `npm test` (Qwen4 copy missing from the English catalog) is pre-existing and unrelated; keep it recorded separately. Commit each task locally.
 
 **Phase 4 exit:** all v1 features work end to end on Windows; app, Terminal, API and Monitor match the design; existing behavior is unchanged.
 
@@ -208,14 +208,14 @@ Deliver the user-facing opt-in mode without changing the default model lifecycle
 
 Only start after v1 acceptance. Keep every addition opt-in and covered by non-regression tests.
 
-- [ ] **5.1 Vision and image input.**
-  - Add `mmproj` selection/download/record fields, image content translation, `/v1/status` vision capability, UI notes/controls and tests; keep v1 text behavior unchanged when no projector is loaded.
+- [ ] **5.1 Vision and image input (not started; blocked until v1 manual acceptance, task 4.5).**
+  - Missing (nothing of 5.1 is implemented yet): `mmproj` selection in the catalog and pinned download, projector fields in the library record, image content translation for chat and messages, vision capability in `/v1/status` and the app host, app/CLI notes and controls, and tests. Keep v1 text behavior unchanged when no projector is loaded. Start only after v1 manual acceptance (4.5).
 
 - [x] **5.2 Stateless Responses and token count.**
   - Add stateless `/v1/responses` translation and `/v1/messages/count_tokens` (if supported by the pinned engine); refuse stateful Responses clearly; update `/v1/status` dialects only when implemented and tested.
 
-- [ ] **5.3 More platforms and backends.**
-  - Build/sign/test Linux CUDA/HIP, Windows HIP, macOS Metal and SYCL packages in the `generic_engines` feed format; enable them through `gguf_engine.availability` only when a fitting package exists. No UI rewrite.
+- [ ] **5.3 More platforms and backends (code path ready; packages not built, signed or published).**
+  - Done: `gguf_engine.availability`/`ensure` and the build script accept every `BACKEND_MATRIX` platform/backend, and availability opens a combination only when a fitting installed or feed package exists. Missing: build, sign and test real Linux CUDA/HIP, Windows HIP, macOS Metal and SYCL packages in the `generic_engines` feed format; publish them in the signed feed with source pin, sizes, hashes and licence; verify update/ensure against those signed packages. No real Windows CUDA/CPU package is built yet either (needed for 4.5). No UI rewrite.
 
 - [x] **5.4 Docs and broader catalog polish.**
   - Add `docs/GGUF.md` (or the chosen section in `docs/MODELS.md`) in project style: what the mode is, v1 limits, how to download/import/run/update/rollback, licenses, privacy, platform availability. Update `docs/TERMINAL*.md` for `nostroma gguf`.
@@ -278,8 +278,8 @@ Update this table as work lands. A new agent must be able to resume from here.
 | 1 — Control foundation | done (1.1–1.7; one existing profile test fails only because Node is absent in this shell) | 1fd92220 | New focused tests: 58 passed, 1 skipped. Existing model/downloader/profile regressions: 237 passed, 9 skipped, 1 environment failure. |
 | 2 — Engine component | done (2.1–2.5) | local commits | Focused engine/feed/updater/packaging checks: 211 passed, 10 skipped in the Phase 5-focused rerun; full Phase 2 terminal gate: 3186 passed, 108 skipped, 5 failed (all 5 caused by new GGUF spawn env / eager CLI imports; fixed and re-run green: 4 passed + test_no_debugger_children green). |
 | 3 — Server adapter and API | done (3.1–3.5) | local commits | `test_gguf_server.py` 24 passed; streaming Anthropic generator and early hook in `serve/server.py`; stub-engine tests only (no real local package). |
-| 4 — Terminal, app and acceptance | in progress: 4.1–4.4, 4.6 done; 4.5 blocked on a signed/test-signed package and feed | local commits | `test_gguf_cli.py` 7 passed; `gguf-bridge.test.mjs` 4 passed; `app-guide-translations` 7 passed; `npm run typecheck` passes; `npm test` has one pre-existing unrelated failure (`locale-gaps`: Qwen4 copy missing from en catalog), all GGUF/AppGuide tests pass. |
-| 5 — Deferred features and platforms | in progress: 5.2, 5.4 done; 5.3 availability/build enabled, release package builds/signing pending; 5.1 deferred until v1 manual acceptance | local commits | Stateless Responses + count_tokens tested (stub engine); availability opens all `BACKEND_MATRIX` combinations only with a fitting installed/feed package; `docs/GGUF.md` added and `docs/TERMINAL.md` updated. |
+| 4 — Terminal, app and acceptance | in progress: 4.1–4.4 done; 4.5 (Windows manual acceptance) and 4.6 (full gate) pending | local commits | 4.5 is blocked on a built Windows CUDA/CPU `nostroma-gguf` package (a test-signed or local build is acceptable) and feed. 4.6 needs a clean full rerun after the five fixed failures and 4.5; `npm test` still has the pre-existing unrelated `locale-gaps` failure (Qwen4 copy missing from the English catalog). `test_gguf_cli.py` 7 passed; `gguf-bridge.test.mjs` 4 passed; `app-guide-translations` 7 passed; `npm run typecheck` passes; all GGUF/AppGuide tests pass. |
+| 5 — Deferred features and platforms | in progress: 5.2, 5.4 done (stub-engine tests); 5.1 not started; 5.3 code ready, packages pending | local commits | 5.1 has no implementation yet: no `mmproj` catalog/download/record fields, image translation, vision capability, UI controls or tests; it waits for 4.5 v1 acceptance. 5.3 has availability/ensure and build-script support for every `BACKEND_MATRIX` platform/backend, but no Linux CUDA/HIP, Windows HIP, macOS Metal or SYCL package is built, signed or published in `generic_engines`, and no Windows CUDA/CPU package exists for 4.5. Stateless Responses + count_tokens tested with a stub engine; `docs/GGUF.md` added and `docs/TERMINAL.md` updated. |
 | Release gate | blocked on release keys/feed publication | — | — |
 
 ### Decisions log
@@ -303,3 +303,4 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | 5.2 | Stateless `/v1/responses` is translated to chat completions; stateful fields and structured output are refused; `/v1/messages/count_tokens` uses the child engine `/tokenize`; `/v1/status` and host capabilities now advertise four dialects. | Phase 5 capability update only after implementation and tests (stub engine). |
 | 2026-12-28 | 5.3 | `gguf_engine.availability` and `ensure` accept every `BACKEND_MATRIX` platform/backend only when a fitting package exists; unsupported combinations stay closed with a plain reason. Build script already accepts all five backends; release packaging/signing is still release-pipeline work. | Avoids opening platforms without a package while allowing Phase 5 builds to slot in. |
 | 2026-12-28 | 5.4 | Added `docs/GGUF.md` and a `nostroma gguf` section in `docs/TERMINAL.md`. | Documents the opt-in mode, limits, commands, privacy, licences and platform availability. |
+| 2026-12-29 | Roadmap correction | Unchecked 4.6 (Phase 4 gate) until 4.5 Windows manual acceptance is done and the full gate has a clean rerun. Kept 4.5, 5.1 and 5.3 open with explicit missing work: 4.5 needs a built Windows CUDA/CPU package and the manual pass; 5.1 has no implementation and waits for v1 acceptance; 5.3 needs real packages built, signed, published in `generic_engines` and verified. | The gate depends on manual acceptance and packages that do not exist yet; the roadmap must not mark them complete. |
