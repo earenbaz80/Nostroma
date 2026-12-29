@@ -148,26 +148,31 @@ export function runCli(control, args, { env = process.env, timeoutMs = 60_000, s
       try { child.kill(); } catch { /* already gone */ }
       finish(reject, new ControlError(`Nostroma Control did not answer within ${Math.round(timeoutMs / 1000)} s (${args.slice(0, 2).join(' ')}).`, { code: 'control_timeout' }));
     }, timeoutMs);
+    const collect = line => {
+      if (!line.startsWith('{')) return;
+      out = line;                                         // streamed runs keep only the latest record: progress can exceed the 4 MB cap
+      try { onLine(JSON.parse(line)); } catch { /* not an event */ }
+    };
     child.stdout.on('data', c => {
-      out += c; if (out.length > 4_000_000) child.kill();
       if (onLine) {                                       // streamed JSON lines: each complete line is one event
         pending += c;
         let at;
         while ((at = pending.indexOf('\n')) >= 0) {
           const line = pending.slice(0, at).trim(); pending = pending.slice(at + 1);
-          if (!line.startsWith('{')) continue;
-          try { onLine(JSON.parse(line)); } catch { /* not an event */ }
+          collect(line);
         }
+        return;
       }
+      out += c; if (out.length > 4_000_000) child.kill();
     });
     child.stderr.on('data', c => { err += c; if (err.length > 200_000) err = err.slice(-100_000); });
     child.on('error', e => finish(reject, new ControlError(`Nostroma Control could not start: ${e.message}`, { code: 'control_missing' })));
     child.on('close', code => {
+      if (onLine && pending.trim()) collect(pending.trim());
       let json = null;
       const text = out.trim();
       if (onLine) {                                       // the last line is the result record
-        const last = text.split(/\r?\n/).filter(line => line.startsWith('{')).pop();
-        if (last) { try { json = JSON.parse(last); } catch { /* not JSON */ } }
+        if (text) { try { json = JSON.parse(text); } catch { /* not JSON */ } }
       } else if (text) { try { json = JSON.parse(text.slice(text.indexOf('{'))); } catch { /* not JSON: caller reads text */ } }
       finish(resolveRun, { code, json, text, stderr: err.trim() });
     });

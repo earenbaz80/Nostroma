@@ -83,6 +83,38 @@ test('runCli streams JSON lines as events and returns the last record; `acquire`
   assert.equal(seen[1].options.env.NOSTROMA_NO_ACQUIRE, '1', 'everything else keeps the switch on');
 });
 
+test('runCli keeps a GGUF download with more than 4 MB of progress output alive and returns its final record', async () => {
+  const events = [];
+  let child;
+  let progressBytes = 0;
+  const LINES = 36_000, CHUNK = 600;
+  const spawnProcess = () => {
+    child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+    child.kill = () => { child.killed = true; };
+    queueMicrotask(() => {
+      for (let start = 0; start < LINES; start += CHUNK) {
+        let text = '';
+        for (let n = start + 1; n <= Math.min(start + CHUNK, LINES); n++) {
+          const line = JSON.stringify({ event: 'progress', phase: 'download', file: 'Qwen3-8B-Q4_K_M.gguf', downloaded: n * 100_000, total: 5_000_000_000, percent: n / LINES * 100 }) + '\n';
+          progressBytes += line.length;
+          text += line;
+        }
+        child.stdout.emit('data', text);
+      }
+      child.stdout.emit('data', JSON.stringify({ ok: true, record: { id: 'gguf-qwen3-8b' } }) + '\n');
+      child.emit('close', 0);
+    });
+    return child;
+  };
+  const control = { dir: '/c', python: '/c/python/python3', cli: '/c/nostroma.py' };
+  const result = await runCli(control, ['gguf', 'download', 'unsloth/Qwen3-8B-GGUF', '--output', 'json'], { spawnProcess, env: {}, onLine: e => events.push(e) });
+  assert.ok(progressBytes > 4_000_000, `the test emits ${progressBytes} bytes of progress, more than the old 4 MB cap`);
+  assert.equal(child.killed, undefined, 'streamed progress must not kill the download');
+  assert.equal(events.length, LINES + 1);
+  assert.deepEqual(result.json, { ok: true, record: { id: 'gguf-qwen3-8b' } });
+  assert.equal(result.code, 0);
+});
+
 test('createControl: the update calls ask the explicit commands; a failed step carries its message and exit code', async () => {
   const seen = [];
   const reply = { ok: true, results: [{ component: 'engine', status: 'updated' }] };
