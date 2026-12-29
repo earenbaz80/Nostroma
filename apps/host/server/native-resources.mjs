@@ -28,9 +28,28 @@ export function reserveChoice(config,hardware,values={},baselineReserve=0){
 }
 export const explicitReserve=(config,values={},hardware=null)=>reserveChoice(config,hardware,values).asked;
 
+/** Engine components that are not a model-shape engine (nostroma_control/shape_engine.py RESERVED). */
+const RESERVED_COMPONENTS=new Set(['nostroma-engine','nostroma-control','nostroma-vision','nostroma-device','nostroma-terminal','nostroma-app','nostroma-drafter','nostroma-gguf']);
+/** A model on its own shape engine (run config exe "component:nostroma-<shape>", e.g. Nostra1-Tiny or Q4 Lite). */
+export function isShapeEngineConfig(config){
+ const exe=String(config?.exe??'').trim();
+ if(!exe.startsWith('component:'))return false;
+ const name=exe.slice('component:'.length).split('/')[0].trim();
+ return name.startsWith('nostroma-')&&!RESERVED_COMPONENTS.has(name);
+}
+/** `args` without the Qwen resource options; a shape engine does not take them. */
+export function withoutResourceArgs(args){
+ const list=[...(args??[])];
+ for(const flag of ['--pool-workers','--vram-reserve-mib']){
+  for(let at=list.indexOf(flag);at>=0;at=list.indexOf(flag))list.splice(at,Math.min(2,list.length-at));
+ }
+ return list;
+}
+
 /** Headroom is a worker/memory budget, not a hard utilisation throttle. */
 export function resourceSettings(config,hardware,profile,model={},values={}){
  if(!['work','performance'].includes(profile))throw new Error('Choose a resource preference.');
+ if(isShapeEngineConfig(config))return {args:withoutResourceArgs(config.args)};
  const args=[...(config.args??[])];
  const remove=flag=>{for(let at=args.indexOf(flag);at>=0;at=args.indexOf(flag))args.splice(at,2);};
  const value=flag=>{const at=args.indexOf(flag);return at>=0?Number(args[at+1])||0:0;};
@@ -99,6 +118,7 @@ export const engineVersionOfExe=exe=>{const m=/engine[\\/](\d+(?:\.\d+)+)-/.exec
    failure as it was) or {config, words, detail}: the same run config with ONE safer memory setting, a sentence for the user and the
    technical line for Details. The caller tries once and never again, and does not save this config. */
 export function saferStart(config,hardware,model,failure){
+ if(isShapeEngineConfig(config))return null;
  const text=String(failure??'');
  // The engine refused an oversized prompt chunk at the start (an APU whose pool the expert cache fills; the person or the environment named the chunk): the same chunk would fail again, and a memory setting is not the cause.
  if(/prompt chunk does not fit/i.test(text))return null;

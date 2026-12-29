@@ -8,7 +8,7 @@ import { join, resolve, dirname, basename, sep, relative, isAbsolute } from 'nod
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { draftingHint, NATIVE_FIELDS, APP_OWNED_FIELDS, APP_MARK_FIELDS, withoutDraftLayer, resolveDrafter, validateNativeSettings, validateMcpServers, publicMcpServers, publicNativeEnv, restoreNativeEnv, speedSwitchRows, fieldRefusals, fieldRefusal, fieldApplicabilityMap } from './native-settings.mjs';
-import { resourceSettings, saferStart, reserveChoice, explicitReserve } from './native-resources.mjs';
+import { resourceSettings, saferStart, reserveChoice, explicitReserve, isShapeEngineConfig, withoutResourceArgs } from './native-resources.mjs';
 import { memoryBudget } from '../shared/memory-budget.mjs';
 import { USER_KEY, capture as captureUserArgs, merge as mergeUserArgs, setFlag as setUserFlag, stamped as stampedUserArgs } from './native-user-args.mjs';
 import { resolvePython, venvPython } from './python-resolver.mjs';
@@ -398,6 +398,8 @@ return {summary:result.summary??'Deleted',removed:result.plan?.gb??null};}
   if(asked!==null)mine=setUserFlag(mine,'--vram-reserve-mib',asked);
   const resources=args.resourceProfile?resourceSettings({...base0,[USER_KEY]:mine,vision},snapshot.hardware,args.resourceProfile,modelArena(args.model),values0):null;
   const cfg={...config,...visionPreferences,...(args.contextChosen===true?{ui_context_chosen:true}:{}),...(resources?{...resources,ui_resource_profile:args.resourceProfile}:{}),host:'127.0.0.1',open_browser:false,...validateNativeSettings(args.values??{}),vision};
+  /* A model-shape engine receives none of the Qwen resource options, even from an older config, user_args or the Expert fields. */
+  if(isShapeEngineConfig(config)){cfg.args=withoutResourceArgs(cfg.args??[]);delete cfg.vram_reserve_mib;mine=withoutResourceArgs(mine);}
   /* The app's suggested cards only fill a gap: a model whose settings file already names its GPUs ("gpu": [1, 0], with "gpu_order": "as_given") keeps them (#3256). A card the person picked in the screen always wins. */
   const namedInFile=((Array.isArray(config.gpu)?config.gpu.length>0:config.gpu!==undefined&&config.gpu!==null&&config.gpu!=='')||!!config.gpu_roles);
   /* Roles chosen in the screen (Main / Helper / Off per card, gpu-roles.mjs): the card list is the roles' mirror - Helpers first, the Main card LAST, Off cards left out - with "gpu_roles" beside it. Every card Off is allowed: the server says plainly what the engine can do. */

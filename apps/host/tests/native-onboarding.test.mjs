@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,realpathSync} from 'node:fs';
+import {readFileSync,realpathSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {resourceSettings} from '../server/native-resources.mjs';
 import {markPictures,runtimeVision} from '../server/native-vision.mjs';
@@ -27,6 +27,35 @@ test('work profile reserves GPU memory and CPU workers while preserving model ar
  assert.equal(performance.args[performance.args.indexOf('--pool-workers')+1],'10');
  assert.equal(performance.vram_reserve_mib,2048); // The vision encoder still needs its safety reserve.
  assert.throws(()=>resourceSettings(original,hardware,'invalid'),/preference/);
+});
+
+test('a shape engine receives no --pool-workers or --vram-reserve-mib from resource preferences',()=>{
+ const hardware={cpu:{cores:10},ram_gb:64,gpus:[{index:0,vram_gb:24}]};
+ const shape={exe:'component:nostroma-nostra1-tiny',arch:'nostra1',args:['--max-context','4096','--pool-workers','7','--vram-reserve-mib','512']};
+ for(const profile of ['work','performance']){
+  const r=resourceSettings(shape,hardware,profile,{arenaGb:10});
+  assert.deepEqual(r.args,['--max-context','4096']);
+  assert.equal('vram_reserve_mib' in r,false);
+  assert.equal('env' in r,false);
+ }
+ const qwen=resourceSettings({exe:'component:nostroma-engine',args:['--max-context','131072']},hardware,'work',{arenaGb:10});
+ assert.ok(qwen.args.includes('--pool-workers'));
+ assert.ok(qwen.args.includes('--vram-reserve-mib'));
+});
+
+test('loading a shape model keeps the Qwen resource flags out of its start config',async()=>{
+ const f=nativeFixture();try{
+  f.setHardware({cpu:{cores:10},ram_gb:64,gpus:[{index:0,name:'NVIDIA RTX 4090',vram_gb:24}]});
+  writeFileSync(join(f.repo,'nostroma-iq2_xs.json'),JSON.stringify({model:'iq2_xs',gpu:0,exe:'component:nostroma-nostra1-tiny',arch:'nostra1',args:['--max-context','4096','--pool-workers','7','--vram-reserve-mib','512'],vram_reserve_mib:512},null,2));
+  await f.control.refresh(true);
+  const done=await finishJob(f.control,f.control.operation('load',{model:'iq2_xs',resourceProfile:'work',values:{vram_reserve_mib:2048}}).id);
+  assert.equal(done.state,'done',done.error);
+  const saved=JSON.parse(readFileSync(join(f.repo,'nostroma-iq2_xs.json'),'utf8'));
+  assert.deepEqual(saved.args,['--max-context','4096']);
+  const started=JSON.parse(readFileSync(join(f.directory,'native-instances',`${done.result.instanceId}.json`),'utf8'));
+  assert.deepEqual(started.args,['--max-context','4096']);
+  assert.equal('vram_reserve_mib' in started,false);
+ }finally{await f.cleanup();}
 });
 
 test('guided tuning targets the prepared model, persists headroom and opens one measured instance',async()=>{
