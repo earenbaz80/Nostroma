@@ -58,9 +58,14 @@ used, existing models and paths are unchanged.
   `[Other] Curated GGUF catalog differs from Hugging Face` with the output,
   uploads the output as the `gguf-catalog-verify` artifact, and opens a pull
   request with the catalog refreshed by `refresh` when every changed entry
-  can be updated. An outage of Hugging Face fails the job without touching the
-  issue. The issue closes by itself when a later run finds every entry
-  matching. A non-blocking step adds to the run summary the repositories
+  can be updated. That pull request step needs the repository setting
+  **Allow GitHub Actions to create and approve pull requests**
+  (Settings → Actions → General → Workflow permissions) turned on; with it
+  off, the step fails because the workflow token cannot create pull
+  requests. A real test on 2026-12-29 found the setting off and the step
+  failing until it was turned on. An outage of Hugging Face fails the job
+  without touching the issue. The issue closes by itself when a later run
+  finds every entry matching. A non-blocking step adds to the run summary the repositories
   with a newer commit than the pinned one.
   `nostroma gguf catalog` lists the curated entries in the Terminal, each with
   its title, size, licence, note and whether that verified revision is
