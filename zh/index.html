@@ -2,10 +2,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 23 个本地模型包，在你自己的电脑上</title>
-  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B：23 个有文档的模型包、你自己为这些模型准备的 GGUF 文件，以及按需使用的 API 模型。可以聊天、写代码、读图、运行任务并使用工具。Windows 和 Linux 0.2.17 已公开。">
-  <meta property="og:title" content="Nostroma — 23 个本地包，在你拥有的机器上">
-  <meta property="og:description" content="三个 Qwen 系列、23 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
+  <title>Nostroma — 24 个本地模型包，在你自己的电脑上</title>
+  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B：24 个有文档的模型包、你自己为这些模型准备的 GGUF 文件，以及按需使用的 API 模型。可以聊天、写代码、读图、运行任务并使用工具。Windows 和 Linux 0.2.17 已公开。">
+  <meta property="og:title" content="Nostroma — 24 个本地包，在你拥有的机器上">
+  <meta property="og:description" content="三个 Qwen 系列、24 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="zh_CN">
@@ -110,7 +110,7 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            23 个本地包。<br>
+            24 个本地包。<br>
             <span class="highlight">一台机器。</span>
           </h1>
 
@@ -183,7 +183,7 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>23 个有文档的模型包</span><i></i>
+        <span>24 个有文档的模型包</span><i></i>
         <span>你自己的 GGUF 文件</span><i></i>
         <span>支持 API 模型</span><i></i>
         <span>无需账户</span><i></i>
@@ -284,7 +284,7 @@
         <div class="models-head" data-reveal="">
           <h2 id="models-title">所有本地包。<br><span class="ink-mark">全部列出。</span></h2>
           <p class="lede">
-            三个 Qwen 系列、23 个有文档的模型包，以及这些系列你自己的文件。下面每个包都列出指南给出的内存需求。API 模型是分开的：它们在提供方运行，并向该账户收费。
+            三个 Qwen 系列、24 个有文档的模型包，以及这些系列你自己的文件。下面每个包都列出指南给出的内存需求。API 模型是分开的：它们在提供方运行，并向该账户收费。
           </p>
         </div>
 
@@ -358,7 +358,7 @@
             <span data-advisor-text="download-not-stated">未注明</span>
             <span data-advisor-text="note-lowram">显卡放不下的专家会从 RAM 和 SSD 读取，因此回答会慢很多。</span>
             <span data-advisor-text="note-qwen36">Qwen3.6 在 NVIDIA 和 AMD 上可放入 32 GB 方案。它会把尽可能多的专家保留在显卡上，其余在 CPU 上计算。</span>
-            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B 是这种内存和 16 GB NVIDIA 显卡的另一个选择：它在 RTX 5060 Ti 16 GB 和 64 GB 内存上测得，仅文本，最高 128K 上下文。目录中有其 36.2 GB 的 UD-Q4_K_XL 包。</span>
+            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B 是这种内存和 16 GB NVIDIA 显卡的另一个选择：在 RTX 5060 Ti 16 GB 和 64 GB 内存上，UD-Q4_K_XL 测得最高 128K 上下文，Q8_0 在 65,536 上下文下加载，仅文本。36.2 GB 和 60.0 GB 两个包都在目录中。</span>
             <span data-advisor-text="note-low-memory">有记录的最小方案从 32 GB RAM 开始。Gyro-S 需要 27.6 GB 的 RAM 和 VRAM。</span>
             <span data-advisor-text="note-intel">Intel Arc 在 Linux 上通过终端运行 Qwen3.8-Flash-Next。Qwen3.6 无法在 Intel Arc 上运行。每张显卡的限制请查看 Intel Arc 指南。</span>
             <span data-advisor-text="note-apple">Apple Silicon 使用源码构建，不使用应用安装包。Gyro-S 是节省内存的后备方案，速度更慢。</span>
@@ -517,7 +517,7 @@
               <span class="overline">第三个系列</span>
               <h3 class="family-name">Qwen4-35B-A3B</h3>
               <span class="family-copy">
-                350 亿参数，每个 token 激活 30 亿，40 层，256 个专家，Apache 2.0。Nostroma 在自己的 q4_lite 引擎上运行 Unsloth 的 UD-Q4_K_XL 文件。仅文本，无草稿层，最高 128K 上下文。在 Windows 上用 NVIDIA RTX 5060 Ti 16 GB 和 64 GB 内存测得；其他硬件尚未测试。
+                350 亿参数，每个 token 激活 30 亿，40 层，256 个专家，Apache 2.0。Nostroma 在自己的 q4_lite 引擎上运行 Unsloth 的 UD-Q4_K_XL 和 Q8_0 文件。仅文本，无草稿层，最高 128K 上下文。在 Windows 上用 NVIDIA RTX 5060 Ti 16 GB 和 64 GB 内存测得；其他硬件尚未测试。
               </span>
             </summary>
 
@@ -529,8 +529,9 @@
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen4-35B-A3B 包">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">包</span><span role="columnheader">测量配置</span><span role="columnheader">下载</span><span role="columnheader">通俗说明</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">36.2 GB</span><span role="cell">仅文本，无草稿层。短答生成 56–69 tokens/s，读取 31K–130K 提示词时为 1,668–2,424 tokens/s。</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">60.0 GB</span><span role="cell">8 位，最接近完整模型。已在 65,536 上下文下加载；没有速度或 128K 的测量记录。</span></li>
               </ul>
-              <p class="pack-foot">使用引擎 0.1.62、CUDA、--kv int8 和最高 128K 上下文测量。q4_lite 引擎来自针对 Windows 和 Linux CUDA 13 的更新源；其他后端尚无软件包。</p>
+              <p class="pack-foot">UD-Q4_K_XL 使用引擎 0.1.62、CUDA、--kv int8 和最高 128K 上下文测量；Q8_0 在 65,536 上下文下加载。q4_lite 引擎来自针对 Windows 和 Linux CUDA 13 的更新源；其他后端尚无软件包。</p>
             </details>
           </details>
         </div>
@@ -1324,7 +1325,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <div class="faq-list">
               <details open="">
               <summary><span>它能运行哪些模型？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>本地支持 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，共有 23 个有文档的模型包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
+              <p>本地支持 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，共有 24 个有文档的模型包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
             </details>
             <details>
               <summary><span>我需要 37.6 GB 的 VRAM 吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1360,7 +1361,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>模型下载有多大？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>从 Qwen3.6 UD-Q4_K_XL 的 22.9 GB 到 Qwen3.8 Q8_0 的 188 GB。Qwen4-35B-A3B 下载 36.2 GB。三个较小的原始 ISTA-DASLab 规格合计下载 66–76 GB；Gyro-S 下载 58.5 GB。下载大小、磁盘占用和内存占用是不同的数字。给上下文和临时文件留出空间。</p>
+              <p>从 Qwen3.6 UD-Q4_K_XL 的 22.9 GB 到 Qwen3.8 Q8_0 的 188 GB。Qwen4-35B-A3B 下载 36.2 或 60.0 GB。三个较小的原始 ISTA-DASLab 规格合计下载 66–76 GB；Gyro-S 下载 58.5 GB。下载大小、磁盘占用和内存占用是不同的数字。给上下文和临时文件留出空间。</p>
             </details>
             </div>
           </div>

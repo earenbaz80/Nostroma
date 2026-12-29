@@ -2,10 +2,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 23 packs de modèles locaux, sur votre ordinateur</title>
-  <meta name="description" content="Exécutez Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B en local : 23 packs documentés, vos propres fichiers GGUF pour ces modèles et des modèles API quand vous le souhaitez. Discutez, codez, lisez des images, lancez des tâches et utilisez des outils. Windows et Linux 0.2.17 sont publics.">
-  <meta property="og:title" content="Nostroma — 23 packs locaux, sur la machine qui vous appartient">
-  <meta property="og:description" content="Trois familles Qwen, 23 packs documentés, des modèles API quand vous en avez besoin. Aucun compte et aucune facture par token pour l’inférence locale.">
+  <title>Nostroma — 24 packs de modèles locaux, sur votre ordinateur</title>
+  <meta name="description" content="Exécutez Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B en local : 24 packs documentés, vos propres fichiers GGUF pour ces modèles et des modèles API quand vous le souhaitez. Discutez, codez, lisez des images, lancez des tâches et utilisez des outils. Windows et Linux 0.2.17 sont publics.">
+  <meta property="og:title" content="Nostroma — 24 packs locaux, sur la machine qui vous appartient">
+  <meta property="og:description" content="Trois familles Qwen, 24 packs documentés, des modèles API quand vous en avez besoin. Aucun compte et aucune facture par token pour l’inférence locale.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="fr_FR">
@@ -110,7 +110,7 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            23 packs locaux.<br>
+            24 packs locaux.<br>
             <span class="highlight">Une seule machine.</span>
           </h1>
 
@@ -183,7 +183,7 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>23 packs documentés</span><i></i>
+        <span>24 packs documentés</span><i></i>
         <span>Vos propres fichiers GGUF</span><i></i>
         <span>Les modèles API sont les bienvenus</span><i></i>
         <span>Aucun compte</span><i></i>
@@ -284,7 +284,7 @@
         <div class="models-head" data-reveal="">
           <h2 id="models-title">Tous les packs locaux.<br><span class="ink-mark">Tous listés.</span></h2>
           <p class="lede">
-            Trois familles Qwen, 23 packs documentés et vos propres fichiers pour ces familles. Chaque pack ci-dessous indique la mémoire donnée par les guides. Les modèles API sont séparés : ils s’exécutent chez le fournisseur et sont facturés à ce compte.
+            Trois familles Qwen, 24 packs documentés et vos propres fichiers pour ces familles. Chaque pack ci-dessous indique la mémoire donnée par les guides. Les modèles API sont séparés : ils s’exécutent chez le fournisseur et sont facturés à ce compte.
           </p>
         </div>
 
@@ -358,7 +358,7 @@
             <span data-advisor-text="download-not-stated">Non indiqué</span>
             <span data-advisor-text="note-lowram">Les experts qui ne tiennent pas sur la carte sont lus depuis la RAM et le SSD, donc les réponses sont beaucoup plus lentes.</span>
             <span data-advisor-text="note-qwen36">Qwen3.6 tient dans le plan de 32 GB sur NVIDIA et AMD. Il garde sur la carte tous les experts qu’il peut et calcule le reste sur le CPU.</span>
-            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B est une autre option pour cette mémoire et une carte NVIDIA de 16 GB : il a été mesuré sur une RTX 5060 Ti 16 GB avec 64 GB de RAM, texte uniquement, jusqu’à 128K de contexte. Son pack UD-Q4_K_XL de 36.2 GB est dans le catalogue.</span>
+            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B est une autre option pour cette mémoire et une carte NVIDIA de 16 GB : sur une RTX 5060 Ti 16 GB avec 64 GB de RAM, il a été mesuré avec UD-Q4_K_XL jusqu’à 128K de contexte et Q8_0 a été chargé à 65,536 de contexte, texte uniquement. Les deux packs, 36.2 GB et 60.0 GB, sont dans le catalogue.</span>
             <span data-advisor-text="note-low-memory">Le plus petit plan documenté commence à 32 GB de RAM. Gyro-S a besoin de 27.6 GB entre RAM et VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc exécute Qwen3.8-Flash-Next sous Linux via le Terminal. Qwen3.6 ne fonctionne pas sur Intel Arc. Consultez le guide Intel Arc pour les limites de chaque carte.</span>
             <span data-advisor-text="note-apple">Apple Silicon utilise une compilation depuis les sources, pas l’installateur de l’application. Gyro-S est le repli qui économise la mémoire et il est plus lent.</span>
@@ -517,7 +517,7 @@
               <span class="overline">Troisième famille</span>
               <h3 class="family-name">Qwen4-35B-A3B</h3>
               <span class="family-copy">
-                35 milliards de paramètres, 3 milliards actifs par token, 40 couches, 256 experts, Apache 2.0. Nostroma exécute les fichiers UD-Q4_K_XL d’Unsloth sur son propre moteur q4_lite. Texte uniquement, sans couche de brouillon, jusqu’à 128K de contexte. Mesuré sous Windows avec une NVIDIA RTX 5060 Ti 16 GB et 64 GB de RAM ; autre matériel non testé.
+                35 milliards de paramètres, 3 milliards actifs par token, 40 couches, 256 experts, Apache 2.0. Nostroma exécute les fichiers UD-Q4_K_XL et Q8_0 d’Unsloth sur son propre moteur q4_lite. Texte uniquement, sans couche de brouillon, jusqu’à 128K de contexte. Mesuré sous Windows avec une NVIDIA RTX 5060 Ti 16 GB et 64 GB de RAM ; autre matériel non testé.
               </span>
             </summary>
 
@@ -529,8 +529,9 @@
               <ul class="pack-list" role="table" aria-label="Packs Unsloth pour Qwen4-35B-A3B">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">Configuration mesurée</span><span role="columnheader">Télécharger</span><span role="columnheader">En clair</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">36.2 GB</span><span role="cell">Texte uniquement, sans couche de brouillon. A répondu à 56–69 tokens/s et lu des prompts de 31K–130K à 1,668–2,424 tokens/s.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">60.0 GB</span><span role="cell">8 bits, le plus proche du modèle complet. Chargé à 65,536 de contexte ; aucune mesure de vitesse ni à 128K n’est enregistrée.</span></li>
               </ul>
-              <p class="pack-foot">Mesuré avec le moteur 0.1.62, CUDA, --kv int8 et jusqu’à 128K de contexte. Le moteur q4_lite vient du flux de mise à jour pour Windows et Linux CUDA 13 ; les autres backends n’ont pas encore de paquet.</p>
+              <p class="pack-foot">UD-Q4_K_XL a été mesuré avec le moteur 0.1.62, CUDA, --kv int8 et jusqu’à 128K de contexte ; Q8_0 a été chargé à 65,536 de contexte. Le moteur q4_lite vient du flux de mise à jour pour Windows et Linux CUDA 13 ; les autres backends n’ont pas encore de paquet.</p>
             </details>
           </details>
         </div>
@@ -1324,7 +1325,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <div class="faq-list">
               <details open="">
               <summary><span>Quels modèles peut-il exécuter ?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>En local : Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B, avec 23 packs documentés. Vous pouvez aussi pointer l’app vers des fichiers GGUF que vous avez déjà pour ces familles. Séparément, vous pouvez ajouter des modèles API compatibles OpenAI Chat Completions, OpenAI Responses ou Anthropic Messages.</p>
+              <p>En local : Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B, avec 24 packs documentés. Vous pouvez aussi pointer l’app vers des fichiers GGUF que vous avez déjà pour ces familles. Séparément, vous pouvez ajouter des modèles API compatibles OpenAI Chat Completions, OpenAI Responses ou Anthropic Messages.</p>
             </details>
             <details>
               <summary><span>Ai-je besoin de 37.6 GB de VRAM ?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1360,7 +1361,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>Quelle est la taille du téléchargement du modèle ?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>De 22.9 GB pour Qwen3.6 UD-Q4_K_XL à 188 GB pour Qwen3.8 Q8_0. Qwen4-35B-A3B télécharge 36.2 GB. Les trois plus petites tailles ISTA-DASLab d’origine se téléchargent en 66–76 GB ; Gyro-S télécharge 58.5 GB. La taille du téléchargement, l’espace disque et la mémoire utilisée sont des nombres différents. Prévoyez de la place pour le contexte et les fichiers temporaires.</p>
+              <p>De 22.9 GB pour Qwen3.6 UD-Q4_K_XL à 188 GB pour Qwen3.8 Q8_0. Qwen4-35B-A3B télécharge 36.2 ou 60.0 GB. Les trois plus petites tailles ISTA-DASLab d’origine se téléchargent en 66–76 GB ; Gyro-S télécharge 58.5 GB. La taille du téléchargement, l’espace disque et la mémoire utilisée sont des nombres différents. Prévoyez de la place pour le contexte et les fichiers temporaires.</p>
             </details>
             </div>
           </div>
