@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -45,13 +47,42 @@ def load_pin(path: Path = PIN_FILE) -> dict:
     return data
 
 
-def _run(command: list[str], *, cwd: Path | None = None) -> None:
-    done = subprocess.run(command, cwd=str(cwd) if cwd else None)
+def _run(command: list[str], *, cwd: Path | None = None, env: dict | None = None) -> None:
+    done = subprocess.run(command, cwd=str(cwd) if cwd else None, env=env)
     if done.returncode != 0:
         raise SystemExit(f"command failed ({done.returncode}): {' '.join(command)}")
 
 
-def _checkout(pin: dict, work: Path, source_dir: Path | None) -> Path:
+def _prepare_env(target: str, backend: str, cuda_version: str | None) -> tuple[dict | None, Path | None, list[Path]]:
+    """Windows builds need the x64 MSVC environment, CMake/Ninja and, for CUDA, the chosen toolkit."""
+    if not target.startswith("windows"):
+        return None, None, []
+    import build_cuda_windows as windows_build
+    import toolchain_windows
+
+    env = windows_build.with_portable_tools(windows_build.msvc_env())
+    cuda: Path | None = None
+    if backend == "cuda":
+        if cuda_version:
+            cuda = toolchain_windows.cuda_root(cuda_version)
+            if cuda is None or not (cuda / "bin" / "nvcc.exe").is_file():
+                raise SystemExit(f"CUDA toolkit {cuda_version} not found; install it or name another with --cuda-version")
+        else:
+            raw = env.get("CUDA_PATH") or os.environ.get("CUDA_PATH") or ""
+            if raw and (Path(raw) / "bin" / "nvcc.exe").is_file():
+                cuda = Path(raw)
+            if cuda is None:
+                raise SystemExit("CUDA toolkit not found; set CUDA_PATH or name it with --cuda-version (for example 13.0)")
+        env = dict(env)
+        env["CUDA_PATH"] = str(cuda)                   # package_engine.py copies imported runtime DLLs from here
+        env["CUDAToolkit_ROOT"] = str(cuda)
+        env["PATH"] = str(cuda / "bin") + os.pathsep + env.get("PATH", "")
+    search = ([cuda / "bin" / "x64", cuda / "bin"] if cuda is not None else []) + [
+        Path(item) for item in env.get("PATH", "").split(os.pathsep) if item]
+    return env, cuda, search
+
+
+def _checkout(pin: dict, work: Path, source_dir: Path | None, env: dict | None = None) -> Path:
     if source_dir is not None:
         checkout = Path(source_dir).resolve()
         if "third_party" in checkout.parts and checkout.name == "nostroma-llama":
@@ -60,32 +91,39 @@ def _checkout(pin: dict, work: Path, source_dir: Path | None) -> Path:
         checkout = work / "llama.cpp"
         if not checkout.is_dir():
             checkout.parent.mkdir(parents=True, exist_ok=True)
-            _run(["git", "clone", "--filter=blob:none", "--no-checkout", pin["repo"], str(checkout)])
+            _run(["git", "clone", "--filter=blob:none", "--no-checkout", pin["repo"], str(checkout)], env=env)
         else:
-            _run(["git", "-C", str(checkout), "fetch", "--tags", "origin", pin["commit"]], cwd=checkout)
-        _run(["git", "-C", str(checkout), "checkout", "--detach", pin["commit"]], cwd=checkout)
-    head = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True)
+            _run(["git", "-C", str(checkout), "fetch", "--tags", "origin", pin["commit"]], cwd=checkout, env=env)
+        _run(["git", "-C", str(checkout), "checkout", "--detach", pin["commit"]], cwd=checkout, env=env)
+    head = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True, env=env)
     if head.returncode != 0 or head.stdout.strip() != pin["commit"]:
         raise SystemExit(f"{checkout}: HEAD is {head.stdout.strip() or 'unreadable'}, the pin is {pin['commit']}")
     return checkout
 
 
 def build_llama_server(pin: dict, *, backend: str, target: str, work: Path, source_dir: Path | None,
-                       archs: list[str], jobs: int | None = None) -> Path:
-    checkout = _checkout(pin, work, source_dir)
-    build = work / "build"
+                       archs: list[str], jobs: int | None = None, env: dict | None = None,
+                       cuda: Path | None = None) -> Path:
+    checkout = _checkout(pin, work, source_dir, env)
+    build = work / f"build-{backend}"             # one cache per backend: GGML_CUDA=ON must not leak into the CPU build
     options = ["-DCMAKE_BUILD_TYPE=Release", "-DLLAMA_CURL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF"]
     flags = {"cuda": "GGML_CUDA", "hip": "GGML_HIP", "metal": "GGML_METAL", "sycl": "GGML_SYCL", "cpu": "GGML_CPU"}
     if backend not in flags:
         raise SystemExit(f"unknown generic engine backend {backend!r}")
+    if target.startswith("windows"):
+        options = ["-G", "Ninja", *options]
     options.append(f"-D{flags[backend]}=ON")
     if backend == "cuda" and archs:
         options.append("-DCMAKE_CUDA_ARCHITECTURES=" + ";".join(a.removeprefix("sm_") for a in archs))
-    _run(["cmake", "-S", str(checkout), "-B", str(build), *options])
-    command = ["cmake", "--build", str(build), "--config", "Release", "--target", "llama-server"]
+    if backend == "cuda" and cuda is not None:
+        options += ["-DCMAKE_CUDA_COMPILER=" + (cuda / "bin" / "nvcc.exe").as_posix(),
+                    "-DCUDAToolkit_ROOT=" + cuda.as_posix()]
+    cmake = (shutil.which("cmake", path=env.get("PATH")) or "cmake") if env is not None else "cmake"
+    _run([cmake, "-S", str(checkout), "-B", str(build), *options], env=env)
+    command = [cmake, "--build", str(build), "--config", "Release", "--target", "llama-server"]
     if jobs:
         command += ["--parallel", str(jobs)]
-    _run(command)
+    _run(command, env=env)
     for candidate in (build / "bin" / ("llama-server.exe" if target.startswith("windows") else "llama-server"),
                       build / "bin" / "Release" / "llama-server.exe",
                       build / ("llama-server.exe" if target.startswith("windows") else "llama-server")):
@@ -109,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--build-id", default=None)
     ap.add_argument("--notes", default="")
     ap.add_argument("--jobs", type=int, default=None)
+    ap.add_argument("--cuda-version", default=None, help="CUDA toolkit version on Windows for --backend cuda (for example 13.0)")
     a = ap.parse_args(argv)
     pin = load_pin(a.pin)
     if a.plan:
@@ -126,12 +165,14 @@ def main(argv: list[str] | None = None) -> int:
         if not vendor or not version:
             ap.error(f"--min-driver {item!r} is not VENDOR=VERSION")
         drivers[vendor] = version
+    env, cuda, search = _prepare_env(target, a.backend, a.cuda_version)
     exe = build_llama_server(pin, backend=a.backend, target=target, work=a.work.resolve(), source_dir=a.source_dir,
-                             archs=list(a.arch), jobs=a.jobs)
+                             archs=list(a.arch), jobs=a.jobs, env=env, cuda=cuda)
     notes = a.notes or f"llama.cpp {pin['commit']} ({pin['licence']})"
     folder = package_engine.build(exe.parent, a.backend, a.version, target, a.out, entry=exe.name,
                                   archs=tuple(a.arch), min_driver=drivers, build_id=a.build_id, notes=notes,
-                                  generic=True, licence=pin["licence"], source_pin=pin["commit"])
+                                  generic=True, licence=pin["licence"], source_pin=pin["commit"],
+                                  search=search if env is not None else None)
     print(folder)
     return 0
 

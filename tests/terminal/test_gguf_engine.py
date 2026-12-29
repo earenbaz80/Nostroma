@@ -227,6 +227,53 @@ class PackagingAndFeedTests(Base):
         self.assertEqual(planned["component"], "nostroma-gguf")
         self.assertIn("third_party/nostroma-llama", (ROOT / "packaging" / "build_gguf_engine.py").read_text(encoding="utf-8"))
 
+    def test_build_script_uses_one_build_folder_per_backend(self):
+        work = self.root / "work"
+        src = work / "llama.cpp"
+        src.mkdir(parents=True)
+        calls = []
+
+        def fake_run(command, *, cwd=None, env=None):
+            calls.append(command)
+            if "--build" in command:
+                build = Path(command[command.index("--build") + 1])
+                out = build / "bin"
+                out.mkdir(parents=True, exist_ok=True)
+                (out / ("llama-server.exe" if os.name == "nt" else "llama-server")).write_bytes(b"stub")
+
+        pin = build_gguf_engine.load_pin()
+        with mock.patch.object(build_gguf_engine, "_checkout", return_value=src), \
+                mock.patch.object(build_gguf_engine, "_run", side_effect=fake_run):
+            cpu = build_gguf_engine.build_llama_server(pin, backend="cpu", target=host_platform(), work=work,
+                                                       source_dir=src, archs=[])
+            cuda = build_gguf_engine.build_llama_server(pin, backend="cuda", target=host_platform(), work=work,
+                                                        source_dir=src, archs=["sm_120"])
+        self.assertEqual(cpu.parent.parent.name, "build-cpu")
+        self.assertEqual(cuda.parent.parent.name, "build-cuda")
+        configure_cuda = next(c for c in calls if "-S" in c and "-DGGML_CUDA=ON" in c)
+        self.assertIn("-DCMAKE_CUDA_ARCHITECTURES=120", configure_cuda)
+        configure_cpu = next(c for c in calls if "-S" in c and "-DGGML_CPU=ON" in c)
+        self.assertNotIn("-DGGML_CUDA=ON", configure_cpu)
+
+    def test_windows_build_env_uses_the_chosen_cuda_toolkit(self):
+        import build_cuda_windows
+        import toolchain_windows
+
+        fake_cuda = self.root / "cuda"
+        (fake_cuda / "bin").mkdir(parents=True)
+        (fake_cuda / "bin" / "nvcc.exe").write_bytes(b"")
+        env = {"PATH": r"C:\Windows\System32", "CUDA_PATH": r"C:\old-cuda"}
+        with mock.patch.object(build_cuda_windows, "msvc_env", return_value=dict(env)), \
+                mock.patch.object(build_cuda_windows, "with_portable_tools", side_effect=lambda e: e), \
+                mock.patch.object(toolchain_windows, "cuda_root", return_value=fake_cuda) as cuda_root:
+            got_env, got_cuda, search = build_gguf_engine._prepare_env("windows-x86_64", "cuda", "13.0")
+        cuda_root.assert_called_once_with("13.0")
+        self.assertEqual(got_env["CUDA_PATH"], str(fake_cuda))
+        self.assertEqual(got_cuda, fake_cuda)
+        self.assertEqual(got_env["CUDAToolkit_ROOT"], str(fake_cuda))
+        self.assertEqual(search[0], fake_cuda / "bin" / "x64")
+        self.assertTrue(got_env["PATH"].startswith(str(fake_cuda / "bin")))
+
 
 class ResolutionTests(Base):
     def test_reference_resolves_generic_engine_and_keeps_nostroma_engine(self):
