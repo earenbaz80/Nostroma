@@ -29,7 +29,10 @@ used, existing models and paths are unchanged.
   in `nostroma_control/gguf_curated.json`. Each entry pins one repository, one
   commit and one complete model group (files, exact sizes and SHA-256), plus
   the licence, an optional vision projector and a short note. The app shows it
-  as **Recommended** above the Hugging Face search. Downloading an entry uses
+  as **Recommended** above the Hugging Face search; the note is shown in the
+  interface language when one of the nine interface catalogs translates it (a
+  new note that arrives through the feed stays in English until translated).
+  Downloading an entry uses
   that commit, so the bytes are the ones the list checked. Maintain the list
   with `python packaging/gguf_catalog_tool.py add REPO --group Q4_K_M` (adds or
   refreshes one entry from Hugging Face) and check it with
@@ -109,8 +112,16 @@ silently switched.
 
 The app shows **Otros modelos GGUF** in Modelos. At the top, **Recommended**
 lists the curated catalog: each row shows the title, quant, size, licence and
-note, with **Download** (or **Installed** when that revision is already in the
-library); the Hugging Face search and the repository box stay below it. Search
+note (in the interface language), with **Download** (or **Installed** when that
+revision is already in the library); the Hugging Face search and the repository
+box stay below it. Above the list, a **Tag** selector filters by one model tag
+(chat, code, small, vision, reasoning; **All tags** by default) and an **Order**
+selector sorts by **Recommended**, **Fits this PC first** or **Smallest first**.
+When the hardware report gives a RAM figure, each row also says **Fits in
+memory** or **Needs more memory**: the fit compares the model files' total size
+with the RAM minus the 10 GB the system keeps plus the graphics memory of the
+largest usable card (a UMA chip counts only its own carve-out); the projector,
+the context and the runtime buffers are not estimated. Search
 or paste a repository, see licence and files, choose **Vision projector
 (optional)** or **Text only** before download, download, import a local file,
 and for each installed model Load/Unload, Settings and Remove. If no compatible engine is available, the

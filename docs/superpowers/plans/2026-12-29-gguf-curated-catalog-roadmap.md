@@ -18,7 +18,7 @@ This file is the continuation point for the work done on 2026-12-29.
   (port 8892): POST 200, job `done`, file size exact, library entry `ready`, no new lines in
   `host.log`. The test files were later removed (see section 4).
 
-### 1.2 Curated GGUF catalog (not committed yet)
+### 1.2 Curated GGUF catalog (committed as bba9a221, 7d873ff5 and 6fda6c7d)
 - **Data:** `nostroma_control/gguf_curated.json` (schema 1, 9 entries; LF newlines).
   Each entry pins repo, 40-char commit, group_key, quant, title, licence, note, vision +
   optional projector, tags, total_bytes and files with size and SHA-256.
@@ -52,35 +52,43 @@ This file is the continuation point for the work done on 2026-12-29.
   Playwright on the built UI: 9 rows, 3 Installed, 6 Download buttons enabled, no console
   errors; screenshot reviewed.
 
+### 1.3 Feed member, CLI, CI, real downloads and optional work (same day, later)
+
+- `nostroma gguf catalog [--feed]`: the Terminal command. The signed feed's `gguf_models`
+  member replaces the embedded list (`feed.py`, `feed_models.py`, `gguf_curated.py`,
+  `gguf_control.py`, `control-runtime.mjs`, `feed_tool.py --gguf-models`); the last verified
+  feed is cached. Tests: `FeedCatalogTests` in `tests/terminal/test_gguf_curated.py`.
+  Committed as `4807d587`.
+- Daily CI `.github/workflows/gguf-catalog.yml`: `verify` against Hugging Face; a mismatch
+  fails the run and opens or updates an `[Other]` issue, and a later matching run comments
+  and closes it. Committed as `f5d918bc`; pushed to `github/main` with the next commit.
+- Docs `docs/GGUF.md`, `docs/TERMINAL.md` and this roadmap. Committed as `5f3042ec`; pushed
+  to `github/main` (`6fda6c7d..5f3042ec`).
+- Real downloads from Recommended in the isolated host (port 8892):
+  - Llama-3.2-3B-Instruct Q4_K_M: POST 200, job `done`, 2,019,377,600 bytes, row changed to
+    **Installed**.
+  - SmolVLM-256M-Instruct Q8_0 with `mmproj-SmolVLM-256M-Instruct-Q8_0.gguf` (removed first,
+    downloaded again): POST 200, job `done`, 278,824,384 bytes in total (model 175,054,528 +
+    projector 103,769,856), SHA-256 equal to Hugging Face at the pinned commit and to the
+    library record, row changed to **Installed**. Evidence:
+    `build/gguf-vision/ui-gguf-smolvlm-download.json`, `smolvlm-download-ui.log`,
+    `smolvlm-expected.json`, `shots/13-smolvlm-recommended-download.png` and
+    `shots/14-smolvlm-recommended-installed.png`.
+- Optional work:
+  - The catalog notes are translated in the nine interface catalogs; the app reads them with
+    `tr(entry.note)`, and a note with no translation stays in English.
+  - Recommended has a **Tag** filter (All tags, chat, code, small, vision, reasoning) and an
+    **Order** selector (Recommended, Fits this PC first, Smallest first); with a RAM figure
+    from the hardware report each row says **Fits in memory** or **Needs more memory**
+    (`src/lib/gguf-catalog.ts`, test `gguf-catalog-order.test.mjs`, App guide row in nine
+    languages). Committed as `5cfe8ceb`; two unused variables in
+    `apps/host/tests/gguf-bridge.test.mjs` that eslint reported were removed in `1ff0c148`.
+
 ## 2. Next steps (in order)
 
-1. **Commit the curated catalog** (local, no push unless asked). Suggested split:
-   - `[Other] Add curated GGUF catalog, its verification tool and the catalog endpoint`
-     (module, JSON, script, `gguf_control.py`, server files, server-side test).
-   - `[GUI] Show Recommended curated models in the Other GGUF panel` (component, CSS,
-     locales, App guide, bridge tests).
-   - `[Docs] Document the curated GGUF catalog and its maintenance tool` (`docs/GGUF.md`).
-2. **Try one real download from Recommended** in the isolated host: pick a small entry not
-   installed (Llama-3.2-3B-Instruct, 1.9 GB, or SmolVLM-256M with its projector after
-   removing it), click **Download**, and check POST 200, job `done`, exact file size and the
-   row changing to **Installed**. This was not tested yet.
-3. **Push / PR** only if the owner asks. `main` is already up to date with `github/main` up to
-   `ccd54763`.
-4. **Done after the roadmap was written:**
-   - `nostroma gguf catalog` in the Terminal CLI (with `--feed`).
-   - The catalog moved to the signed feed's optional `gguf_models` member: `feed.py` parses
-     and validates it (`gguf_models`, `gguf_models_dropped`), `feed_models.load_gguf_catalog`
-     reads the feed or its signed cache, `gguf_curated.catalog_entries(feed=...)` uses the
-     feed list when present and the embedded `gguf_curated.json` otherwise, the host passes
-     `NOSTROMA_UPDATE_FEED` to `catalog`, and `feed_tool build-feed --gguf-models FOLDER` /
-     `verify-feed` publish and check it. Tests in `tests/terminal/test_gguf_curated.py`
-     (`FeedCatalogTests`).
-   - Daily CI check (`.github/workflows/gguf-catalog.yml`): runs `verify` against Hugging Face,
-     fails the run and opens or updates an `[Other]` issue when an entry stops matching;
-     closes that issue when all match again.
-5. **Optional later work:**
-   - Translate the catalog `note` text (today it is English only, shown as-is in all languages).
-   - Filter or sort Recommended by fit (VRAM/RAM) or tags.
+Nothing from this plan is pending: steps 1 to 4 and both optional items are done and pushed.
+Possible later work, not requested: add more curated entries to the catalog file, and translate
+a feed-only note in the nine interface catalogs when it is added.
 
 ## 3. Decisions
 
@@ -99,27 +107,34 @@ This file is the continuation point for the work done on 2026-12-29.
 
 ## 4. Cleaned up and open state of the test folder
 
-- Removed from `build/gguf-vision`: the Q5_K_M model folder and its job, run, library,
-  profile and lock files; the Q5_K_M entry in `library-after-q5.json` (the real library now
-  has 3 entries; Coder, Qwen3-8B Q4_K_M and SmolVLM are still installed).
-- Still in `build/gguf-vision` (all git-ignored): Qwen2.5-Coder-7B Q4_K_M (4.4 GB),
-  Qwen3-8B Q4_K_M (4.7 GB), SmolVLM-256M (266 MB), old 0.2.17 engines, `control/` copy,
-  logs, JSON snapshots and `shots/`. About 10 GB can be deleted if the isolated tests are no
-  longer needed; evidence worth keeping is in `shots/`, the Qwen3/Coder JSON and logs, and
-  the small workspaces.
-- The isolated `control/` copy got `gguf_curated.py`, `gguf_curated.json` and the updated
-  `gguf_control.py` for the endpoint check. `build/gguf-vision/ui-gguf-catalog.mjs` is the
-  Playwright script used to check the Recommended section.
+- Removed from `build/gguf-vision` after the tests: the Q5_K_M model folder (earlier), then
+  the four model folders (Llama-3.2-3B, Qwen2.5-Coder-7B, Qwen3-8B, SmolVLM-256M) with their
+  library records, jobs and locks, the 0.2.17 engines (CUDA and CPU) and the `control/` copy.
+  The folder went from 12,886 MB to 598 MB.
+- Kept as evidence (all git-ignored): `shots/` (35 pictures, 19 MB), the logs, JSON and
+  scripts in the root (`ui-gguf-smolvlm-download.json`, `smolvlm-expected.json`,
+  `ui-gguf-*.mjs`, `run-host.sh`, the Qwen3/Coder JSON and logs), `home/`, the small
+  workspaces, `profiles/`, `runtime/` and `runtime-0218/`.
+- Also left (not evidence): the 0.2.18 CUDA engine (576 MB, only for more isolated model
+  loads), `components/.updates` (1 MB, feed cache), `data/gguf/runs/` (4 run configs, 3 KB)
+  and `data/gguf/library/.lock` (1 byte). `build/gguf-test/test-trust.json` stays for
+  `run-host.sh`.
 
-## 5. Files touched on 2026-12-29 (uncommitted)
+## 5. Files touched on 2026-12-29 (all committed and pushed)
 
-- `nostroma_control/gguf_curated.py` (new), `nostroma_control/gguf_curated.json` (new)
-- `nostroma_control/gguf_control.py`
-- `packaging/gguf_catalog_tool.py` (new)
-- `tests/terminal/test_gguf_curated.py` (new)
-- `apps/host/server/control-runtime.mjs`, `native-control.mjs`, `index.mjs`
-- `apps/host/src/components/GgufModels.tsx`, `AppGuide.tsx`, `AppGuide.{zh,ja,de,fr,es,ru,pt,ko}.ts`
-- `apps/host/src/locales/{en,zh,ja,de,fr,es,ru,pt,ko}.json`
-- `apps/host/src/styles/app.css`
-- `apps/host/tests/gguf-bridge.test.mjs`
-- `docs/GGUF.md`
+- Curated catalog: `nostroma_control/gguf_curated.py` (new), `nostroma_control/gguf_curated.json`
+  (new), `nostroma_control/gguf_control.py`, `packaging/gguf_catalog_tool.py` (new),
+  `tests/terminal/test_gguf_curated.py` (new), `apps/host/server/control-runtime.mjs`,
+  `native-control.mjs`, `index.mjs`, `apps/host/src/components/GgufModels.tsx`, `AppGuide.tsx`
+  and `AppGuide.{zh,ja,de,fr,es,ru,pt,ko}.ts`, `apps/host/src/locales/{en,zh,ja,de,fr,es,ru,pt,ko}.json`,
+  `apps/host/src/styles/app.css`, `apps/host/tests/gguf-bridge.test.mjs`, `docs/GGUF.md`.
+- Feed and CI: `nostroma_control/feed.py`, `feed_models.py`, `gguf_curated.py`, `gguf_control.py`,
+  `nostroma_cli/gguf_cmd.py`, `apps/host/server/control-runtime.mjs`, `packaging/feed_tool.py`,
+  `tests/terminal/test_gguf_curated.py`, `tests/terminal/test_gguf_cli.py`,
+  `.github/workflows/gguf-catalog.yml` (new), `docs/GGUF.md`, `docs/TERMINAL.md`.
+- Optional work: `apps/host/src/lib/gguf-catalog.ts` (new),
+  `apps/host/tests/gguf-catalog-order.test.mjs` (new), `apps/host/src/components/GgufModels.tsx`,
+  the nine `AppGuide` files, the nine `src/locales/*.json` files and `docs/GGUF.md`.
+- Commits: `bba9a221`, `7d873ff5`, `6fda6c7d` (catalog, UI, docs); `4807d587`, `f5d918bc`,
+  `5f3042ec` (feed/CLI, CI, docs); `5cfe8ceb` (notes, tag filter, order and fit); `1ff0c148`
+  (two unused variables in the GGUF bridge test); and this docs commit.
