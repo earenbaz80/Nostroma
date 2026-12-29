@@ -552,7 +552,7 @@
         barCta.href = "#check";
         barCta.innerHTML = `${barTexts.get("check") || "Check your hardware first"} <span aria-hidden="true">↑</span>`;
       } else {
-        barCta.href = "#install";
+        barCta.href = barCta.dataset[`${system}Href`] || "#install";
         const label = barTexts.get(system) || barTexts.get("other") || "Download";
         barCta.innerHTML = `${label} <span aria-hidden="true">↓</span>`;
       }

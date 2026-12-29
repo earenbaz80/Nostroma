@@ -3649,7 +3649,7 @@ body.menu-open {
 
 /* Fit advisor */
 
-.fit-band--advisor .fit-band__head h3 {
+.fit-band--advisor .fit-band__head h2 {
   max-width: 26ch;
 }
 
