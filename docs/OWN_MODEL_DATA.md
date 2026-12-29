@@ -77,6 +77,15 @@ Notes on these rows:
   506,915 held-out tokens (4.7 %) with the 32,768 tokenizer. P4.2 rebuilt the corpus from all recorded snapshots;
   the project snapshot contributed 3,296 files, 35,130,323 train characters and 1,568,431 held-out characters to
   the combined corpus below.
+- **P5 instruction data (29 December 2026):** `NOSTROMA-SFT-SYNTH-2026-12-28` is generated, not downloaded: 3,500
+examples total, 3,325 train and 175 held-out (5 %). `research/sft/token_report.json` measures 289,787 train tokens and
+15,221 held-out tokens with `nostra1-32768`. `research/sft/build_sft.py` checks that no generated prompt equals a
+  fixed evaluation prompt normalized (12 prompts checked, 0 collisions). Output files under `research/sft/out/` are
+  not committed and rebuild with `python research/sft/build_sft.py`. Tool-use examples store the XML call as
+  assistant content (not a structured `tool_calls` field): the first re-train put a leading newline before
+  `<tool_call>`, which changed the last prompt token between training and generation and gave 0 of 25 parseable
+  calls; after the fix, `research/sft/toolcall_report.json` measures 25 of 25 parseable XML calls and 25 of 25 with
+  the expected tool name on the held-out prompts.
 - **P4.2 combined corpus (25 December 2026):** 13 snapshots (project + 12 external). Selection and cleaning kept
   45,596 files; exact dedup dropped 278 (45,318 left) and near dedup dropped 157 (5-line shingles, Jaccard >= 0.8,
   MinHash 16 minima and 4 bands of 4 as candidate stage), leaving 45,161 files. Split: 42,863 train files
@@ -96,7 +105,8 @@ projects (express, axios, lodash, preact, vite, TypeScript).
 
 | ID | Source | What it is | License | Size (bytes) | SHA-256 | Use | State |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `NOSTROMA-TOOL-EXAMPLES` | Tool-call examples written for Nostra1 (Phase 5, P5.3) | Prompts and answers in the own agent's tool format | project-owned (Apache-2.0 weights; examples under the repository license) | to record | to record | Tool-use training (P5.3) | proposed |
+| `NOSTROMA-SFT-SYNTH-2026-12-28` | `research/sft/build_sft.py` (seed 0; project-owned, generated) | 3,500 synthetic instruction and tool-use examples in six categories (arithmetic 800, following 800, code-reading 600, tool-format 500, general 300, tool-use 500), rendered with the Phase 2 chat template; tool calls are written as assistant content so the tokenized prefix matches at generation; train 3,325 examples, held-out 175 | MIT (project-owned; no external text) | generator 35,016; outputs 2,450,888 total (train 2,328,540, held-out 122,348) | generator `4b7c70743be96614699a01aeabac3ca9d43b5df6d3226dab0c4c5e9549c5c411`; train `f8afb195aa445cd3acf655e0ffb79dedd06180476683534ab5b21952a2a7f9e5`; held-out `77b83bc6ed342076aa12aa2126a03d6d22c1d34b46f58cb147ba658b96b035e5` | Phase 5 instruction and tool-use training (P5.1, P5.2, P5.3); report `research/sft/report.json`, tokens `research/sft/token_report.json`, tool-call report `research/sft/toolcall_report.json` | recorded 2026-12-29 |
+| `NOSTROMA-TOOL-EXAMPLES` | Tool-call examples written for Nostra1 (Phase 5, P5.3) | Prompts and answers in the own agent's tool format | project-owned (Apache-2.0 weights; examples under the repository license) | to record | to record | Tool-use training (P5.3) | covered by `NOSTROMA-SFT-SYNTH-2026-12-28` |
 
 ### P1.3. Mixed per-file license dumps (allowed only after filtering)
 

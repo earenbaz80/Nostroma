@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "task": "P5.3",
+  "date": "2026-12-29T00:36:04Z",
+  "model": "nostra1-tiny-sft",
+  "source": "held-out tool-use examples, user request and tool schema only",
+  "cases": 25,
+  "completed": 25,
+  "parseable": 25,
+  "tool_matches": 25,
+  "max_output_tokens": 192,
+  "results": [
+    {
+      "prompt": "Create server/notes.md with a small example.",
+      "expected_tool": "write",
+      "parseable": true,
+      "tool": "write",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.63
+    },
+    {
+      "prompt": "Find where def main appears in config/util.ts.",
+      "expected_tool": "grep",
+      "parseable": true,
+      "tool": "grep",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.6
+    },
+    {
+      "prompt": "Find where TODO appears in Makefile.",
+      "expected_tool": "grep",
+      "parseable": true,
+      "tool": "grep",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.58
+    },
+    {
+      "prompt": "Read tools/notes.md.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.5
+    },
+    {
+      "prompt": "Write lib/util.ts with this content.",
+      "expected_tool": "write",
+      "parseable": true,
+      "tool": "write",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.57
+    },
+    {
+      "prompt": "Use the shell to run: python -c \"print(len('beach'))\"",
+      "expected_tool": "bash",
+      "parseable": true,
+      "tool": "bash",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.5
+    },
+    {
+      "prompt": "Open apps/host/src/index.tsx and tell me what it has.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.52
+    },
+    {
+      "prompt": "Run `python -c \"print(len('salad'))\"` in the project.",
+      "expected_tool": "bash",
+      "parseable": true,
+      "tool": "bash",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.5
+    },
+    {
+      "prompt": "Show me the contents of client/worker.js.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.51
+    },
+    {
+      "prompt": "Make a new file at server/types.ts.",
+      "expected_tool": "write",
+      "parseable": true,
+      "tool": "write",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.57
+    },
+    {
+      "prompt": "Open docs/notes.md and tell me what it has.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.51
+    },
+    {
+      "prompt": "Open tools/build.sh and tell me what it has.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.53
+    },
+    {
+      "prompt": "Grep for console.log inside scripts/index.ts.",
+      "expected_tool": "grep",
+      "parseable": true,
+      "tool": "grep",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.55
+    },
+    {
+      "prompt": "Which files in data/ match *.md?",
+      "expected_tool": "glob",
+      "parseable": true,
+      "tool": "glob",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.47
+    },
+    {
+      "prompt": "Make a new file at tools/index.ts.",
+      "expected_tool": "write",
+      "parseable": true,
+      "tool": "write",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.56
+    },
+    {
+      "prompt": "Read src/test_model.py.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.51
+    },
+    {
+      "prompt": "In data/sample.json, replace TODO with DONE.",
+      "expected_tool": "edit",
+      "parseable": true,
+      "tool": "edit",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.64
+    },
+    {
+      "prompt": "Execute python -c \"print(len('fable'))\".",
+      "expected_tool": "bash",
+      "parseable": true,
+      "tool": "bash",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.48
+    },
+    {
+      "prompt": "Search client/notes.md for TODO.",
+      "expected_tool": "grep",
+      "parseable": true,
+      "tool": "grep",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.61
+    },
+    {
+      "prompt": "Write data/test_model.py with this content.",
+      "expected_tool": "write",
+      "parseable": true,
+      "tool": "write",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.59
+    },
+    {
+      "prompt": "In src/sample.json, replace return 0 with return 1.",
+      "expected_tool": "edit",
+      "parseable": true,
+      "tool": "edit",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.7
+    },
+    {
+      "prompt": "List files matching **/*.py inside server/.",
+      "expected_tool": "glob",
+      "parseable": true,
+      "tool": "glob",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.49
+    },
+    {
+      "prompt": "Use the shell to run: python -c \"print(8 + 4)\"",
+      "expected_tool": "bash",
+      "parseable": true,
+      "tool": "bash",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.5
+    },
+    {
+      "prompt": "Open client/util.ts and tell me what it has.",
+      "expected_tool": "read",
+      "parseable": true,
+      "tool": "read",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.51
+    },
+    {
+      "prompt": "Make a new file at tools/settings.json.",
+      "expected_tool": "write",
+      "parseable": true,
+      "tool": "write",
+      "tool_matches": true,
+      "answer": "",
+      "seconds": 0.54
+    }
+  ]
+}

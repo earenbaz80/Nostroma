@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "task": "P5.1 tokens",
+  "date": "2026-12-29T00:33:17Z",
+  "source_id": "NOSTROMA-SFT-SYNTH-2026-12-28",
+  "tokenizer": {
+    "name": "nostra1-32768",
+    "vocab_size": 32768
+  },
+  "count_rule": "tokenizer.encode(rendered text, add_special_tokens=False) + 1 for the EOS id 2",
+  "train": {
+    "examples": 3325,
+    "tokens": 289787,
+    "by_category": {
+      "arithmetic": {
+        "examples": 760,
+        "tokens": 23707
+      },
+      "code-reading": {
+        "examples": 570,
+        "tokens": 41038
+      },
+      "following": {
+        "examples": 760,
+        "tokens": 38240
+      },
+      "general": {
+        "examples": 285,
+        "tokens": 8288
+      },
+      "tool-format": {
+        "examples": 475,
+        "tokens": 34318
+      },
+      "tool-use": {
+        "examples": 475,
+        "tokens": 144196
+      }
+    }
+  },
+  "heldout": {
+    "examples": 175,
+    "tokens": 15221,
+    "by_category": {
+      "arithmetic": {
+        "examples": 40,
+        "tokens": 1276
+      },
+      "code-reading": {
+        "examples": 30,
+        "tokens": 2235
+      },
+      "following": {
+        "examples": 40,
+        "tokens": 1988
+      },
+      "general": {
+        "examples": 15,
+        "tokens": 435
+      },
+      "tool-format": {
+        "examples": 25,
+        "tokens": 1760
+      },
+      "tool-use": {
+        "examples": 25,
+        "tokens": 7527
+      }
+    }
+  },
+  "heldout_share": {
+    "tokens_percent": 4.99
+  }
+}

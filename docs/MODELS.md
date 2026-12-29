@@ -265,6 +265,69 @@ page fetches the engine when Qwen4 is chosen. In the app, open Models → Qwen4 
 
 For more detail on pack preparation, testing and limits, see [QWEN4.md](QWEN4.md).
 
+## Nostra1-Tiny (own model, preview)
+
+[Nostra1-Tiny](../docs/OWN_MODEL.md) is Nostroma's own small model, built from scratch for the own-model plan. It has
+56,108,544 parameters in a dense 8-layer shape 512 wide, with 8 query heads, 2 key/value heads, a 1,408-wide
+SwiGLU, rotary position over 64 dims, a 4,096-token context and a 32,768-token `nostra1-32768` byte-level BPE
+tokenizer. It is a preview, not a replacement for Qwen3.8-Flash-Next: it is small and most answers are wrong. Code
+is MIT; the weights are Apache-2.0. The data sources and licenses are in [OWN_MODEL_DATA.md](OWN_MODEL_DATA.md).
+
+Measured on Windows 11 x64, NVIDIA GeForce RTX 5060 Ti 16,311 MiB (driver 621.47), Intel i7-11700F, 63.9 GiB RAM,
+engine 0.1.62 (`build-nostra1`, CUDA 13.5, sm_120), 28–29 December 2026. Other GPUs, operating systems and CPUs are
+untested. The Nostra1 shape runs on the CUDA engine only: **HIP, SYCL and Metal have no Nostra1 shape or kernels yet**
+(P4.4), and the default `nostroma` build (Flash-Next) does not load it. It needs the shape engine built with
+`-DNOSTROMA_GEOMETRY=nostra1_tiny`.
+
+Twelve snapshots of permissive code made the training corpus (165,777,681 train tokens and 9,313,003 held-out tokens,
+`research/data/token_report.json`). One 10,120-step pretraining run on the RTX 5060 Ti (bf16 autocast, batch 32,
+sequence 512, 165,806,080 tokens, 4,373.7 s, 37,910 tokens/s, 14,482.4 MiB peak GPU memory) moved held-out loss from
+10.5074 to 3.0816. A 600-step instruction fine-tune on the project-owned synthetic set (2,450,888 bytes, train
+289,787 tokens, held-out 15,221 tokens) took 46.5 s and moved held-out assistant loss from 5.6847 to 0.5222.
+
+Measured files of the instruction-tuned model (GGUF, 91 tensors; each passes `research/train/check_gguf.py`):
+
+| File | Size | SHA-256 (start) |
+| --- | ---: | --- |
+| `nostra1-tiny-sft-f16.gguf` | 113,540,864 bytes (108.3 MiB) | `222dbd171ba38d53…` |
+| `nostra1-tiny-sft-q8_0.gguf` | 60,948,224 bytes (58.1 MiB) | `9be8166a50415622…` |
+| `nostra1-tiny-sft-q4_0.gguf` | 32,898,816 bytes (31.4 MiB) | `63f28d0b93dcbf58…` |
+
+Speed and memory were measured on the pretraining-only `tiny-gpu` checkpoint with the same shape and engine, 128
+tokens generated from a 5-token prompt, 3 runs, peak of `/health`/serve sampling (`research/train/runs/tiny-gpu/quant-report.json`):
+
+| Pack | Decode | Load | GPU memory used during serve |
+| --- | --- | --- | ---: |
+| F16 | 535.4–547.2 tok/s | 0.33 s | 655 MiB (391 MiB above the 264 MiB before start) |
+| Q8_0 | 528.1–544.8 tok/s | 0.23 s | 655 MiB (391 MiB above start) |
+| Q4_0 | 527.0–541.1 tok/s | 0.21 s | 655 MiB (391 MiB above start) |
+
+The engine dequantizes every matrix to float32 when it loads it, so memory in VRAM is about the same for F16, Q8_0
+and Q4_0 (about 214 MiB of float32 weights plus the 4096-token KV cache); the quantized types save file size and
+download size only. Greedy output of Q8_0 and Q4_0 matches the Python reference with the same dequantized weights
+(8 of 8 ids); Q4_0 changes the 8 greedy ids of the F16 pack, as expected from 4-bit rounding.
+
+Scores with the repository evaluations, same machine, F16 pack, engine 0.1.62, temperature 0, max 192 tokens (general)
+and the own agent runtime (`research/runs/general-eval-nostra1-tiny-sft-20261229.json`,
+`docs/coding-eval-own-nostra1-tiny-sft-20261229.json`):
+
+- General set: **2 of 12** (17 %): arithmetic 0/3, following 0/4, code-reading 0/2, tool-format 2/2, general 0/1. The
+  earlier `tiny-gpu` model scored 0 of 12 and the Qwen3.8-Flash-Next reference 12 of 12 on the same set.
+- Coding set: **0 of 5**. All five tasks stopped with the 4096-token context full before a tool call (peak 3,969 of
+  4,096); the Qwen3.8 reference scored 5 of 5 on the same tasks with its 65,536 context.
+- Tool calls: asked only the user request and the first tool schema of each held-out tool-use example, followed by the
+  model reply, **25 of 25 replies parse as XML `<tool_call>` with the expected tool name** (`research/sft/toolcall_report.json`, max 192 tokens).
+
+Limits: 4,096-token context (the own agent's full system prompt plus tools nearly fills it, so the coding tasks run
+out of window before a call); 56 M parameters cannot code or reason reliably; no picture input; no Mixture of
+Experts, MTP drafting or other-context sizes. The model is not yet in the public update feed or app catalog (P6.1,
+P6.3: the weights are not published). To run it from this checkout, start it behind `serve/` with the CUDA shape
+engine:
+
+```sh
+python -m serve.server --engine nostroma --config research/train/runs/sft-corpus2-gpu/nostroma1-tiny-sft.json --port 8098 --no-api-key
+```
+
 ## Adding or switching models
 
 - **In the app:** the Models page lists every model with its size and whether it fits your computer. Pick one and press the install button.
