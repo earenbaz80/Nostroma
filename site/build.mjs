@@ -307,7 +307,7 @@ function releaseStateLabel(release) {
 function downloadBarMetaText(release) {
   return release.prerelease
     ? "Windows x64 pre-release · {{windowsSizeMb}} MB"
-    : "Windows x64 · {{windowsSizeMb}} MB";
+    : "Windows and Linux installers";
 }
 
 function windowsDownloadCopyText(release) {
@@ -360,7 +360,7 @@ function installTerminalNoteText(release) {
 
 function metaDescriptionText(release) {
   const platform = release.prerelease ? "Windows pre-release {{version}}" : "Windows and Linux {{version}} are public";
-  return `Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 24 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. ${platform}.`;
+  return `Free and open source: desktop app, terminal and engine for large Qwen models on hardware you own, using GPU, RAM and SSD together. No account and no per-token bill for local inference. ${platform}.`;
 }
 
 function metaDescriptionHtml(release, dictionary, missing) {
@@ -370,6 +370,9 @@ function metaDescriptionHtml(release, dictionary, missing) {
 
 function releaseHeadlineText(release) {
   const pending = pendingPackageCount(release);
+  if (release.nextPublished && release.version === release.nextVersion) {
+    return "The current public download is {{version}}. Platform details and known limits are below.";
+  }
   if (release.nextPublished) {
     return "The public download is {{version}}. {{nextVersion}} is published and listed below.";
   }
@@ -381,6 +384,9 @@ function releaseHeadlineText(release) {
 }
 
 function nextCardCopyText(release) {
+  if (release.nextPublished && release.version === release.nextVersion) {
+    return "This is the current public release. Download it from the install section above.";
+  }
   const pending = pendingPackageCount(release);
   const built = release.platforms.next
     .filter((item) => item.status === "built")
@@ -390,6 +396,9 @@ function nextCardCopyText(release) {
 }
 
 function systemsIntroText(release) {
+  if (release.nextPublished && release.version === release.nextVersion) {
+    return "Built files are part of the current public release, {{version}}.";
+  }
   if (release.nextPublished) {
     return "Built files are part of {{nextVersion}}. The current download is {{version}}.";
   }
@@ -397,6 +406,9 @@ function systemsIntroText(release) {
 }
 
 function limitPublishedText(release) {
+  if (release.nextPublished && release.version === release.nextVersion) {
+    return "The current public release is {{version}}. Open the releases page for every file.";
+  }
   if (release.nextPublished) {
     return "{{nextVersion}} is published. Open the releases page to download it.";
   }
