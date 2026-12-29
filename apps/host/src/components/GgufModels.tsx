@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/client';
 import { engineVersionOptions } from '../lib/engine-version';
+import { catalogTags, ggufFits, ggufMemoryGb, orderCatalog, type CatalogOrder } from '../lib/gguf-catalog';
 import { tr } from '../lib/i18n';
 import { nativeAction, nativeState, useNative, type NativeJob } from '../lib/native';
 import { Btn, ErrorNotice } from './ui';
@@ -18,7 +19,7 @@ type Library = { models?: Entry[]; entries?: Entry[]; invalid?: { id: string; er
 type CatalogEntry = {
     id: string; repo: string; commit: string; group_key: string; quant?: string; title: string;
     license?: string | null; note?: string | null; vision?: boolean; projector?: string | null;
-    total_bytes?: number; installed?: { id: string; ready: boolean } | null;
+    tags?: string[]; total_bytes?: number; installed?: { id: string; ready: boolean } | null;
 };
 type CatalogResponse = { entries?: CatalogEntry[] };
 type Availability = { available: boolean; downloadable?: boolean; message?: string | null; reason?: string | null; code?: string };
@@ -43,10 +44,14 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
     const [projector, setProjector] = useState('');
     const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState('');
     const [importPath, setImportPath] = useState('');
+    const [catalogTag, setCatalogTag] = useState(''), [catalogOrder, setCatalogOrder] = useState<CatalogOrder>('catalog');
     const [settings, setSettings] = useState<SettingsResponse | null>(null);
     const instances = native?.instances ?? [];
     const installed = (library.entries ?? []).filter(e => e.ready);
     const unsupported = (library.models ?? []).filter(m => m.loadable === false);
+    const memoryGb = ggufMemoryGb(native?.hardware);
+    const tags = catalogTags(catalog);
+    const shownCatalog = orderCatalog(catalog, catalogOrder, memoryGb, catalogTag);
 
     const refresh = useCallback(async () => {
         try {
@@ -170,11 +175,30 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             {catalog.length ? <div className="stack" data-gguf-catalog-list>
                 <h3 className="h4">{tr('Recommended')}</h3>
                 <p className="small muted">{tr('Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.')}</p>
-                {catalog.map(entry => <div key={entry.id} className="row" data-gguf-catalog={entry.id}>
-                    <span><strong>{entry.title}</strong><small className="muted"> · {mb(entry.total_bytes)}{entry.license ? ` · ${entry.license}` : ''}{entry.note ? ` · ${entry.note}` : ''}</small></span>
-                    {entry.installed ? <span className="small muted" data-gguf-catalog-installed>{tr('Installed')}</span>
-                        : <Btn size="sm" disabled={!available || !!busy} title={!available ? tr(blockedText) : undefined} onClick={() => void downloadCatalog(entry)}>{tr('Download')}</Btn>}
-                </div>)}
+                <div className="row" data-gguf-catalog-controls>
+                    <label className="small muted" htmlFor="gguf-catalog-tag">{tr('Tag')}
+                        <select id="gguf-catalog-tag" className="field" value={catalogTag} onChange={e => setCatalogTag(e.target.value)}>
+                            <option value="">{tr('All tags')}</option>
+                            {tags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+                        </select>
+                    </label>
+                    <label className="small muted" htmlFor="gguf-catalog-order">{tr('Order')}
+                        <select id="gguf-catalog-order" className="field" value={catalogOrder} onChange={e => setCatalogOrder(e.target.value as CatalogOrder)}>
+                            <option value="catalog">{tr('Recommended')}</option>
+                            <option value="fit">{tr('Fits this PC first')}</option>
+                            <option value="size">{tr('Smallest first')}</option>
+                        </select>
+                    </label>
+                </div>
+                {shownCatalog.map(entry => {
+                    const fit = ggufFits(entry.total_bytes, memoryGb);
+                    return <div key={entry.id} className="row" data-gguf-catalog={entry.id}>
+                        <span><strong>{entry.title}</strong><small className="muted"> · {mb(entry.total_bytes)}{entry.license ? ` · ${entry.license}` : ''}{entry.note ? ` · ${tr(entry.note)}` : ''}{fit !== null ? <> · <span data-gguf-catalog-fit={fit ? 'yes' : 'no'}>{fit ? tr('Fits in memory') : tr('Needs more memory')}</span></> : null}</small></span>
+                        {entry.installed ? <span className="small muted" data-gguf-catalog-installed>{tr('Installed')}</span>
+                            : <Btn size="sm" disabled={!available || !!busy} title={!available ? tr(blockedText) : undefined} onClick={() => void downloadCatalog(entry)}>{tr('Download')}</Btn>}
+                    </div>;
+                })}
+                {!shownCatalog.length ? <p className="small muted" data-gguf-catalog-empty>{tr('No recommended models match this tag.')}</p> : null}
             </div> : null}
             <label className="small muted" htmlFor="gguf-search">{tr('Search Hugging Face for GGUF repositories')}</label>
             <div className="row">

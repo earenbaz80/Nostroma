@@ -4030,5 +4030,21 @@
   "s9720": "약 73GB RAM이 있는 큰 PC에서 매우 높은 Qwen4 품질을 얻기에 적합합니다. 이 6비트 크기는 전체 모델에 더 가깝습니다.",
   "s9721": "매우 큰 PC에서 기준 Qwen4 품질을 얻기에 적합합니다. 이 8비트 크기는 모든 전문가를 Q8_0으로 유지하며, 이 기기에서는 64K 컨텍스트로 측정되었습니다.",
   "s9722": "Unsloth의 가장 큰 Qwen4 크기에 적합하며, 일부 더 큰 전문가와 함께 Q8_0 품질에 가장 가깝습니다. 매우 큰 PC가 필요합니다.",
-  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Nostroma가 고르고 검증한 GGUF 모델입니다. 각 다운로드는 확인된 리비전을 사용합니다."
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Nostroma가 고르고 검증한 GGUF 모델입니다. 각 다운로드는 확인된 리비전을 사용합니다.",
+  "Qwen3 8B: an all-round chat and coding model.": "Qwen3 8B: 채팅과 코딩을 모두 잘하는 범용 모델.",
+  "Qwen3 4B: a light chat model for small cards and laptops.": "Qwen3 4B: 작은 그래픽 카드와 노트북을 위한 가벼운 채팅 모델.",
+  "Qwen3 14B: stronger answers; it needs more memory.": "Qwen3 14B: 더 강한 답변, 더 많은 메모리가 필요합니다.",
+  "Qwen2.5 Coder 7B: writes and fixes code.": "Qwen2.5 Coder 7B: 코드를 작성하고 고칩니다.",
+  "Mistral 7B Instruct: fast general chat.": "Mistral 7B Instruct: 빠른 범용 채팅.",
+  "DeepSeek R1 reasoning distilled into Qwen 7B.": "DeepSeek R1 추론을 Qwen 7B에 증류.",
+  "Llama 3.2 3B Instruct: a small everyday chat model.": "Llama 3.2 3B Instruct: 일상용 소형 채팅 모델.",
+  "Gemma 2 9B Instruct: a general chat model.": "Gemma 2 9B Instruct: 범용 채팅 모델.",
+  "SmolVLM 256M with its vision projector: a small model that reads pictures.": "SmolVLM 256M과 시각 프로젝터: 이미지를 읽는 작은 모델.",
+  "Tag": "태그",
+  "All tags": "모든 태그",
+  "Order": "순서",
+  "Fits this PC first": "이 PC에 맞는 것 먼저",
+  "Smallest first": "작은 것 먼저",
+  "Needs more memory": "더 많은 메모리 필요",
+  "No recommended models match this tag.": "이 태그와 일치하는 추천 모델이 없습니다."
 }

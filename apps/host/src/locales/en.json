@@ -4030,5 +4030,21 @@
   "s9720": "Good for very high Qwen4 quality on a large PC with about 73 GB of RAM. This 6-bit size is closer to the full model.",
   "s9721": "Good for reference Qwen4 quality on a very large PC. This 8-bit size keeps every expert at Q8_0; on this machine it was measured at 64K context.",
   "s9722": "Good for the largest Unsloth Qwen4 size, closest to Q8_0 quality with some larger experts. It needs a very large PC.",
-  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision."
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.",
+  "Qwen3 8B: an all-round chat and coding model.": "Qwen3 8B: an all-round chat and coding model.",
+  "Qwen3 4B: a light chat model for small cards and laptops.": "Qwen3 4B: a light chat model for small cards and laptops.",
+  "Qwen3 14B: stronger answers; it needs more memory.": "Qwen3 14B: stronger answers; it needs more memory.",
+  "Qwen2.5 Coder 7B: writes and fixes code.": "Qwen2.5 Coder 7B: writes and fixes code.",
+  "Mistral 7B Instruct: fast general chat.": "Mistral 7B Instruct: fast general chat.",
+  "DeepSeek R1 reasoning distilled into Qwen 7B.": "DeepSeek R1 reasoning distilled into Qwen 7B.",
+  "Llama 3.2 3B Instruct: a small everyday chat model.": "Llama 3.2 3B Instruct: a small everyday chat model.",
+  "Gemma 2 9B Instruct: a general chat model.": "Gemma 2 9B Instruct: a general chat model.",
+  "SmolVLM 256M with its vision projector: a small model that reads pictures.": "SmolVLM 256M with its vision projector: a small model that reads pictures.",
+  "Tag": "Tag",
+  "All tags": "All tags",
+  "Order": "Order",
+  "Fits this PC first": "Fits this PC first",
+  "Smallest first": "Smallest first",
+  "Needs more memory": "Needs more memory",
+  "No recommended models match this tag.": "No recommended models match this tag."
 }

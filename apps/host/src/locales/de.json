@@ -4030,5 +4030,21 @@
   "s9720": "Gut für sehr hohe Qwen4-Qualität auf einem großen PC mit etwa 73 GB RAM. Diese 6-Bit-Größe ist näher am vollständigen Modell.",
   "s9721": "Gut für Referenzqualität von Qwen4 auf einem sehr großen PC. Diese 8-Bit-Größe hält jeden Experten auf Q8_0; auf dieser Maschine wurde sie mit 64K Kontext gemessen.",
   "s9722": "Gut für die größte Qwen4-Größe von Unsloth, am nächsten an Q8_0-Qualität mit einigen größeren Experten. Sie braucht einen sehr großen PC.",
-  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Von Nostroma ausgewählte und geprüfte GGUF-Modelle. Jeder Download nutzt die geprüfte Revision."
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Von Nostroma ausgewählte und geprüfte GGUF-Modelle. Jeder Download nutzt die geprüfte Revision.",
+  "Qwen3 8B: an all-round chat and coding model.": "Qwen3 8B: ein Allround-Modell für Chat und Code.",
+  "Qwen3 4B: a light chat model for small cards and laptops.": "Qwen3 4B: ein leichtes Chat-Modell für kleine Karten und Laptops.",
+  "Qwen3 14B: stronger answers; it needs more memory.": "Qwen3 14B: stärkere Antworten; es braucht mehr Speicher.",
+  "Qwen2.5 Coder 7B: writes and fixes code.": "Qwen2.5 Coder 7B: schreibt und korrigiert Code.",
+  "Mistral 7B Instruct: fast general chat.": "Mistral 7B Instruct: schneller allgemeiner Chat.",
+  "DeepSeek R1 reasoning distilled into Qwen 7B.": "DeepSeek R1 Reasoning, destilliert in Qwen 7B.",
+  "Llama 3.2 3B Instruct: a small everyday chat model.": "Llama 3.2 3B Instruct: ein kleines Chat-Modell für jeden Tag.",
+  "Gemma 2 9B Instruct: a general chat model.": "Gemma 2 9B Instruct: ein allgemeines Chat-Modell.",
+  "SmolVLM 256M with its vision projector: a small model that reads pictures.": "SmolVLM 256M mit seinem Vision-Projektor: ein kleines Modell, das Bilder liest.",
+  "Tag": "Tag",
+  "All tags": "Alle Tags",
+  "Order": "Reihenfolge",
+  "Fits this PC first": "Zuerst die, die auf diesen PC passen",
+  "Smallest first": "Kleinste zuerst",
+  "Needs more memory": "Braucht mehr Speicher",
+  "No recommended models match this tag.": "Kein empfohlenes Modell passt zu diesem Tag."
 }

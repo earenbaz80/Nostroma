@@ -4030,5 +4030,21 @@
   "s9720": "Bonne pour une très haute qualité Qwen4 sur un gros PC d’environ 73 Go de RAM. Cette taille 6 bits est plus proche du modèle complet.",
   "s9721": "Bonne pour une qualité de référence Qwen4 sur un très gros PC. Cette taille 8 bits garde tous les experts en Q8_0\u00a0; sur cette machine, elle a été mesurée avec 64K de contexte.",
   "s9722": "Bonne pour la plus grande taille Qwen4 d’Unsloth, la plus proche de la qualité Q8_0 avec quelques experts plus grands. Elle demande un très gros PC.",
-  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Modèles GGUF choisis et vérifiés par Nostroma. Chaque téléchargement utilise la révision vérifiée."
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Modèles GGUF choisis et vérifiés par Nostroma. Chaque téléchargement utilise la révision vérifiée.",
+  "Qwen3 8B: an all-round chat and coding model.": "Qwen3 8B : un modèle polyvalent de chat et de code.",
+  "Qwen3 4B: a light chat model for small cards and laptops.": "Qwen3 4B : un modèle de chat léger pour les petites cartes et les ordinateurs portables.",
+  "Qwen3 14B: stronger answers; it needs more memory.": "Qwen3 14B : des réponses plus solides ; il demande plus de mémoire.",
+  "Qwen2.5 Coder 7B: writes and fixes code.": "Qwen2.5 Coder 7B : écrit et corrige du code.",
+  "Mistral 7B Instruct: fast general chat.": "Mistral 7B Instruct : chat général rapide.",
+  "DeepSeek R1 reasoning distilled into Qwen 7B.": "Raisonnement de DeepSeek R1 distillé dans Qwen 7B.",
+  "Llama 3.2 3B Instruct: a small everyday chat model.": "Llama 3.2 3B Instruct : un petit modèle de chat pour tous les jours.",
+  "Gemma 2 9B Instruct: a general chat model.": "Gemma 2 9B Instruct : un modèle de chat général.",
+  "SmolVLM 256M with its vision projector: a small model that reads pictures.": "SmolVLM 256M avec son projecteur de vision : un petit modèle qui lit les images.",
+  "Tag": "Étiquette",
+  "All tags": "Toutes les étiquettes",
+  "Order": "Ordre",
+  "Fits this PC first": "D’abord ceux qui tiennent sur ce PC",
+  "Smallest first": "Les plus petits d’abord",
+  "Needs more memory": "Demande plus de mémoire",
+  "No recommended models match this tag.": "Aucun modèle recommandé ne correspond à cette étiquette."
 }

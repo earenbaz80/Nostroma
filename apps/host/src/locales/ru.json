@@ -4030,5 +4030,21 @@
   "s9720": "Подходит для очень высокого качества Qwen4 на мощном ПК с примерно 73 ГБ RAM. Этот 6-битный размер ближе к полной модели.",
   "s9721": "Подходит для эталонного качества Qwen4 на очень мощном ПК. Этот 8-битный размер держит всех экспертов в Q8_0; на этой машине он измерен с контекстом 64K.",
   "s9722": "Подходит для самого большого размера Qwen4 от Unsloth, ближе всего к качеству Q8_0 с некоторыми более крупными экспертами. Нужен очень мощный ПК.",
-  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Отобранные и проверенные Nostroma модели GGUF. Каждая загрузка использует проверенную ревизию."
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "Отобранные и проверенные Nostroma модели GGUF. Каждая загрузка использует проверенную ревизию.",
+  "Qwen3 8B: an all-round chat and coding model.": "Qwen3 8B: универсальная модель для чата и кода.",
+  "Qwen3 4B: a light chat model for small cards and laptops.": "Qwen3 4B: лёгкая модель чата для небольших видеокарт и ноутбуков.",
+  "Qwen3 14B: stronger answers; it needs more memory.": "Qwen3 14B: более сильные ответы; нужно больше памяти.",
+  "Qwen2.5 Coder 7B: writes and fixes code.": "Qwen2.5 Coder 7B: пишет и исправляет код.",
+  "Mistral 7B Instruct: fast general chat.": "Mistral 7B Instruct: быстрый общий чат.",
+  "DeepSeek R1 reasoning distilled into Qwen 7B.": "Рассуждения DeepSeek R1, дистиллированные в Qwen 7B.",
+  "Llama 3.2 3B Instruct: a small everyday chat model.": "Llama 3.2 3B Instruct: небольшая модель чата на каждый день.",
+  "Gemma 2 9B Instruct: a general chat model.": "Gemma 2 9B Instruct: универсальная модель чата.",
+  "SmolVLM 256M with its vision projector: a small model that reads pictures.": "SmolVLM 256M со своим проектором зрения: небольшая модель, которая читает картинки.",
+  "Tag": "Тег",
+  "All tags": "Все теги",
+  "Order": "Порядок",
+  "Fits this PC first": "Сначала подходящие для этого ПК",
+  "Smallest first": "Сначала самые маленькие",
+  "Needs more memory": "Нужно больше памяти",
+  "No recommended models match this tag.": "Ни одна рекомендуемая модель не подходит под этот тег."
 }

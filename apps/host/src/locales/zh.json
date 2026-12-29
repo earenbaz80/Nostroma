@@ -4030,5 +4030,21 @@
   "s9720": "适合在约 73 GB RAM 的大型电脑上获得很高的 Qwen4 质量。这个 6 位尺寸更接近完整模型。",
   "s9721": "适合在超大型电脑上获得参考级 Qwen4 质量。这个 8 位尺寸让所有专家都保持 Q8_0；在这台机器上以 64K 上下文实测。",
   "s9722": "适合 Unsloth 最大的 Qwen4 尺寸，部分专家更大，最接近 Q8_0 质量。它需要一台超大型电脑。",
-  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "由 Nostroma 挑选并验证的精选 GGUF 模型。每次下载都使用已核对的修订版本。"
+  "Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.": "由 Nostroma 挑选并验证的精选 GGUF 模型。每次下载都使用已核对的修订版本。",
+  "Qwen3 8B: an all-round chat and coding model.": "Qwen3 8B：聊天和编程的全能模型。",
+  "Qwen3 4B: a light chat model for small cards and laptops.": "Qwen3 4B：适合小显卡和笔记本电脑的轻量聊天模型。",
+  "Qwen3 14B: stronger answers; it needs more memory.": "Qwen3 14B：回答更扎实；需要更多内存。",
+  "Qwen2.5 Coder 7B: writes and fixes code.": "Qwen2.5 Coder 7B：编写和修复代码。",
+  "Mistral 7B Instruct: fast general chat.": "Mistral 7B Instruct：快速通用聊天。",
+  "DeepSeek R1 reasoning distilled into Qwen 7B.": "DeepSeek R1 的推理蒸馏到 Qwen 7B。",
+  "Llama 3.2 3B Instruct: a small everyday chat model.": "Llama 3.2 3B Instruct：适合日常的小型聊天模型。",
+  "Gemma 2 9B Instruct: a general chat model.": "Gemma 2 9B Instruct：通用聊天模型。",
+  "SmolVLM 256M with its vision projector: a small model that reads pictures.": "SmolVLM 256M 及其视觉投影器：能读图片的小模型。",
+  "Tag": "标签",
+  "All tags": "所有标签",
+  "Order": "排序",
+  "Fits this PC first": "此电脑放得下的优先",
+  "Smallest first": "最小的优先",
+  "Needs more memory": "需要更多内存",
+  "No recommended models match this tag.": "没有符合此标签的推荐模型。"
 }
