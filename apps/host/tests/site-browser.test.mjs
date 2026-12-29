@@ -356,9 +356,32 @@ test('navigation: section links, active state, back-to-top and the fixed downloa
       await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom)),
       await bar.evaluate((el) => el.getBoundingClientRect().height),
     );
-    assert.match(
-      await bar.locator('.download-bar__cta').getAttribute('href'),
-      new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-windows-x64-setup\\.exe$`),
+    // The bar matches the visitor's system: a direct installer link whose
+    // label names the same system, never the other system's file.
+    const barCta = bar.locator('.download-bar__cta');
+    const barHref = await barCta.getAttribute('href');
+    const barLabel = await barCta.textContent();
+    if (barHref.endsWith('-windows-x64-setup.exe')) {
+      assert.match(barHref, new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-windows-x64-setup\\.exe$`));
+      assert.match(barLabel, /Download for Windows/);
+    } else {
+      assert.match(barHref, new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-linux-x86_64\\.AppImage$`));
+      assert.match(barLabel, /Download for Linux/);
+    }
+
+    // When the hardware check finds no pack, the bar stops pushing a
+    // download and sends the visitor back to the check instead.
+    await page.locator('[data-advisor-ram]').selectOption('16');
+    await page.locator('[data-advisor-gpu]').selectOption('none');
+    await page.waitForFunction(
+      () => document.querySelector('.download-bar__cta')?.getAttribute('href') === '#check',
+    );
+    assert.match(await barCta.textContent(), /Check your hardware first/);
+    await page.locator('[data-advisor-ram]').selectOption('48');
+    await page.locator('[data-advisor-gpu]').selectOption('nvidia:24');
+    await page.waitForFunction(
+      (href) => document.querySelector('.download-bar__cta')?.getAttribute('href') === href,
+      barHref,
     );
     assert.equal(await page.locator('.desktop-nav').isVisible(), true);
     assert.equal(await page.locator('[data-menu-toggle]').isVisible(), false);
@@ -536,7 +559,7 @@ test('mobile menu: focus management, Escape, link navigation and desktop resize'
     assert.equal(await page.evaluate(() => document.body.classList.contains('menu-open')), true);
     assert.equal(await page.evaluate(() => document.querySelector('main').hasAttribute('inert')), true);
     assert.equal(await page.evaluate(() => document.querySelector('.site-footer').hasAttribute('inert')), true);
-    await page.waitForFunction(() => document.activeElement?.getAttribute('href') === '#why');
+    await page.waitForFunction(() => document.activeElement?.getAttribute('href') === '#check');
 
     await button.focus();
     await page.keyboard.press('Shift+Tab');
