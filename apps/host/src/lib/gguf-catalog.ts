@@ -5,11 +5,14 @@
  * The fit figure is the memory this PC can give a generic model: the RAM without the room the system
  * keeps (SYSTEM_ROOM_GB of shared/memory-budget.mjs) plus the graphics memory of the largest usable
  * card (the cardRoomGb rule: a UMA chip counts only its own carve-out). The model files' total size
- * is compared with that memory; the vision projector, the context and the runtime buffers are not
- * estimated, and without a RAM figure no fit is claimed.
+ * plus a fixed CONTEXT_ROOM_GB (1 GiB) for the context and the runtime buffers is compared with that
+ * memory; the vision projector is not estimated, and without a RAM figure no fit is claimed.
  */
 import { cardRoomGb } from './native-fit';
 import { SYSTEM_ROOM_GB } from '../../shared/memory-budget.mjs';
+
+/** Room kept for the context and the runtime buffers, in GiB, when judging whether a model fits. */
+export const CONTEXT_ROOM_GB = 1;
 
 export type CatalogOrder = 'catalog' | 'fit' | 'size';
 
@@ -27,10 +30,10 @@ export function ggufMemoryGb(hardware: CatalogHardware | null | undefined): numb
   return Math.max(0, ram - SYSTEM_ROOM_GB) + cardRoomGb(cards);
 }
 
-/** Whether the model files fit that memory; null when it is not known (no claim is shown). */
+/** Whether the model files and the context room fit that memory; null when it is not known (no claim is shown). */
 export function ggufFits(totalBytes: number | null | undefined, memoryGb: number | null): boolean | null {
   if (memoryGb === null) return null;
-  return (Number(totalBytes) || 0) / 2 ** 30 <= memoryGb;
+  return (Number(totalBytes) || 0) / 2 ** 30 + CONTEXT_ROOM_GB <= memoryGb;
 }
 
 /** Every tag of the catalog once, sorted, for the tag selector. */

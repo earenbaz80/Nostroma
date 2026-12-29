@@ -1,11 +1,16 @@
 name: GGUF catalog
 
-# The curated Other GGUF catalog (nostroma_control/gguf_curated.json) checked against Hugging Face once a day.
-# `packaging/gguf_catalog_tool.py verify` reads every entry's repository at its pinned commit and compares the
-# commit, model group, files, sizes, SHA-256, licence and vision projector. It needs the network and only reads;
-# nothing is changed. When an entry no longer matches, the job fails (GitHub notifies the owner) and opens or
-# updates one issue titled "[Other] Curated GGUF catalog differs from Hugging Face" with the output. That issue
-# closes by itself when a later run finds every entry matching again. Run it by hand with workflow_dispatch.
+# The curated Other GGUF catalog (nostroma_control/gguf_curated.json), and the gguf_models member of the published
+# signed update feed when it carries one, checked against Hugging Face once a day.
+# `packaging/gguf_catalog_tool.py verify` reads every entry's repository at its pinned commit and compares the commit,
+# model group, files, sizes, SHA-256, licence and vision projector. It needs the network and only reads; nothing is
+# changed. Requests that fail because Hugging Face does not answer are retried, and those entries are reported apart
+# from a real difference: a real difference (exit 1) fails the job (GitHub notifies the owner), opens or updates one
+# issue titled "[Other] Curated GGUF catalog differs from Hugging Face" with the output, uploads the output as an
+# artifact and opens a pull request with the catalog refreshed from each repository's main when every changed entry
+# can be updated; an outage of Hugging Face (exit 2) fails the job without touching the issue. The issue closes by
+# itself when a later run finds every entry matching. A non-blocking step lists repositories with a newer commit than
+# the pinned one. Run it by hand with workflow_dispatch.
 
 on:
   schedule:
@@ -13,8 +18,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
+  pull-requests: write
 
 concurrency:
   group: gguf-catalog
@@ -37,48 +43,19 @@ jobs:
         id: verify
         shell: bash
         run: |
-          set -o pipefail
-          python packaging/gguf_catalog_tool.py verify 2>&1 | tee "$RUNNER_TEMP/gguf-catalog-verify.txt"
+          set +e
+          python packaging/gguf_catalog_tool.py verify --feed "https://github.com/${{ github.repository }}/releases/latest/download/nostroma-feed.json" 2>&1 | tee "$RUNNER_TEMP/gguf-catalog-verify.txt"
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
       - name: Report
         if: always() && steps.verify.outcome != 'skipped'
         uses: actions/github-script@v7
         env:
-          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          VERIFY_EXIT: ${{ steps.verify.outputs.exit }}
         with:
-          script: |
-            const fs = require('fs');
-            const title = '[Other] Curated GGUF catalog differs from Hugging Face';
-            const report = `${process.env.RUNNER_TEMP}/gguf-catalog-verify.txt`;
-            const output = fs.existsSync(report) ? fs.readFileSync(report, 'utf8').trim() : '';
-            const open = (await github.rest.issues.listForRepo({ ...context.repo, state: 'open', per_page: 100 }))
-              .data.filter(issue => !issue.pull_request && issue.title === title);
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            if (process.env.VERIFY_OUTCOME === 'success') {
-              for (const issue of open) {
-                await github.rest.issues.createComment({
-                  ...context.repo, issue_number: issue.number,
-                  body: `Every curated entry matches Hugging Face again (${run}). Closing this issue.`,
-                });
-                await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed' });
-              }
-              return;
-            }
-            const body = [
-              `\`python packaging/gguf_catalog_tool.py verify\` found a difference with Hugging Face (${run}).`,
-              '',
-              '```',
-              output.slice(-60000) || 'The verify step printed nothing.',
-              '```',
-              '',
-              'Nothing was changed. Refresh an entry with `python packaging/gguf_catalog_tool.py add REPO --group GROUP`, then run `verify` again.',
-              '',
-              'This issue closes by itself when a later scheduled run finds every entry matching.',
-            ].join('\n');
-            if (open.length) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });
-            } else {
-              await github.rest.issues.create({ ...context.repo, title, body });
-            }
+          script: await require('./.github/scripts/gguf-catalog-report.cjs')({ github, context, core })
       - name: Log
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
@@ -86,3 +63,53 @@ jobs:
           name: gguf-catalog-verify
           path: ${{ runner.temp }}/gguf-catalog-verify.txt
           retention-days: 14
+      - name: Newer revisions in Hugging Face
+        if: always() && steps.verify.outcome != 'skipped'
+        continue-on-error: true
+        shell: bash
+        run: |
+          {
+            echo '### Revisions in Hugging Face newer than the pinned commits'
+            echo ''
+            echo '```'
+            python packaging/gguf_catalog_tool.py updates --attempts 2 --retry-wait 1 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Propose an updated catalog
+        if: ${{ steps.verify.outputs.exit == '1' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python packaging/gguf_catalog_tool.py refresh 2>&1 | tee "$RUNNER_TEMP/gguf-catalog-refresh.txt"
+          if git diff --quiet -- nostroma_control/gguf_curated.json; then
+            echo 'The catalog could not be refreshed from main; see the issue.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="gguf-catalog/refresh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add nostroma_control/gguf_curated.json
+          git commit -m "[Other] Refresh the curated GGUF catalog"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
+          body="$RUNNER_TEMP/gguf-catalog-pr.md"
+          {
+            echo "The GGUF catalog verification found differences with Hugging Face (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
+            echo
+            echo 'This pull request was written by `python packaging/gguf_catalog_tool.py refresh`: every entry that no longer matched its pinned commit was read again from the main branch of its repository, keeping its title, note, tags and projector; an entry whose new commit keeps the same files only moves the pinned commit. Entries whose main has different files are left for review.'
+            echo
+            echo 'Review the new commits, sizes and licences before merging. Nothing was merged. The pull request is created with the workflow token, so it does not trigger other workflows by itself.'
+            echo
+            echo '### Verification output'
+            echo '```'
+            tail -c 30000 "$RUNNER_TEMP/gguf-catalog-verify.txt"
+            echo '```'
+            echo
+            echo '### Refresh output'
+            echo '```'
+            tail -c 10000 "$RUNNER_TEMP/gguf-catalog-refresh.txt"
+            echo '```'
+          } > "$body"
+          gh pr create --title "[Other] Refresh the curated GGUF catalog" --body-file "$body" --base main --head "$branch"

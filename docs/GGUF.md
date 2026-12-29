@@ -33,17 +33,35 @@ used, existing models and paths are unchanged.
   interface language when one of the nine interface catalogs translates it (a
   new note that arrives through the feed stays in English until translated).
   Downloading an entry uses
-  that commit, so the bytes are the ones the list checked. Maintain the list
+  that commit, so the bytes are the ones the list checked.   Maintain the list
   with `python packaging/gguf_catalog_tool.py add REPO --group Q4_K_M` (adds or
   refreshes one entry from Hugging Face) and check it with
   `python packaging/gguf_catalog_tool.py verify` (asks Hugging Face and reports
-  a changed commit, file, size, SHA-256, licence or projector).
-  `verify --offline` checks the file's format without the network. A daily
-  GitHub Actions workflow (`.github/workflows/gguf-catalog.yml`) runs
-  `verify` against Hugging Face; when an entry stops matching, the run fails
-  and opens (or updates) an issue titled
-  `[Other] Curated GGUF catalog differs from Hugging Face` with the output.
-  The issue closes by itself when a later run finds every entry matching.
+  a changed commit, file, size, SHA-256, licence or projector). `verify`
+  retries a request that fails because Hugging Face does not answer, and
+  reports those entries apart from a real difference: it exits 0 when
+  everything matches, 1 when an entry differs and 2 when Hugging Face did not
+  answer for some entry. `verify --feed URL|DIR` also checks the `gguf_models`
+  member of a signed update feed when the feed carries one; a feed that
+  cannot be read or has no such member is a warning, never a catalog failure.
+  `verify --offline` checks the file's format without the network. `updates`
+  lists the entries whose repository has a newer commit than the pinned one
+  and says whether `main` keeps the same files or changed them. `refresh`
+  brings the catalog back in line: an entry that no longer matches is read
+  again from its repository's `main` (title, note, tags and projector are
+  kept; commit, files, sizes and licence come from Hugging Face), and an
+  entry whose `main` only moved the commit with the same files gets the new
+  commit; an entry whose `main` has different files is left for review. A
+  daily GitHub Actions workflow (`.github/workflows/gguf-catalog.yml`) runs
+  `verify` against Hugging Face with the published feed; a real difference
+  fails the job and opens (or updates) an issue titled
+  `[Other] Curated GGUF catalog differs from Hugging Face` with the output,
+  uploads the output as the `gguf-catalog-verify` artifact, and opens a pull
+  request with the catalog refreshed by `refresh` when every changed entry
+  can be updated. An outage of Hugging Face fails the job without touching the
+  issue. The issue closes by itself when a later run finds every entry
+  matching. A non-blocking step adds to the run summary the repositories
+  with a newer commit than the pinned one.
   `nostroma gguf catalog` lists the curated entries in the Terminal, each with
   its title, size, licence, note and whether that verified revision is
   **Installed** or available to **Download**; `--output json` gives the same
@@ -120,8 +138,8 @@ selector sorts by **Recommended**, **Fits this PC first** or **Smallest first**.
 When the hardware report gives a RAM figure, each row also says **Fits in
 memory** or **Needs more memory**: the fit compares the model files' total size
 with the RAM minus the 10 GB the system keeps plus the graphics memory of the
-largest usable card (a UMA chip counts only its own carve-out); the projector,
-the context and the runtime buffers are not estimated. Search
+largest usable card (a UMA chip counts only its own carve-out), minus 1 GB
+kept for the context and the runtime buffers; the projector is not estimated. Search
 or paste a repository, see licence and files, choose **Vision projector
 (optional)** or **Text only** before download, download, import a local file,
 and for each installed model Load/Unload, Settings and Remove. If no compatible engine is available, the

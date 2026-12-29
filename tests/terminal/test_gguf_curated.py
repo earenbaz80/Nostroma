@@ -8,6 +8,8 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -20,6 +22,7 @@ from nostroma_control import gguf_control, gguf_curated
 from nostroma_control.gguf_catalog import GGUFError
 
 ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "packaging" / "gguf_catalog_tool.py"
 COMMIT = "a" * 40
 SHA = "b" * 64
 
@@ -61,7 +64,7 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual(loaded["schema_version"], 1)
         self.assertRegex(loaded["updated"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertGreaterEqual(len(loaded["entries"]), 5)
-        self.assertLessEqual(len(loaded["entries"]), 10)
+        self.assertLessEqual(len(loaded["entries"]), 14)
         seen = set()
         for item in loaded["entries"]:
             self.assertNotIn((item["repo"].lower(), item["group_key"]), seen)
@@ -179,6 +182,10 @@ class FakeHF:
         self.sha = hashlib.sha256(b"model-bytes").hexdigest()
         self.size = len(b"model-bytes")
         self.license = "apache-2.0"
+        self.head = COMMIT            # the commit of main
+        self.old_sha = None           # the SHA-256 of the pinned commit when it differs from main's
+        self.fail_status = None       # when set, every request answers with this HTTP status
+        self.mmproj = True
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -197,15 +204,26 @@ class FakeHF:
             def do_GET(self):
                 owner = self.server.owner
                 path = urllib.parse.urlparse(self.path).path
+                if owner.fail_status:
+                    return self._json(owner.fail_status, {})
                 if path.startswith("/api/models/owner/repo/revision/"):
+                    rev = urllib.parse.unquote(path[len("/api/models/owner/repo/revision/"):])
+                    if rev == "main":
+                        sha = owner.head
+                    elif len(rev) == 40 and all(c in "0123456789abcdef" for c in rev):
+                        sha = rev
+                    else:
+                        return self._json(404, {})
                     card = {"license": owner.license} if owner.license else {}
-                    return self._json(200, {"id": "owner/repo", "sha": COMMIT, "cardData": card, "tags": ["gguf"]})
-                if path == f"/api/models/owner/repo/tree/{COMMIT}":
-                    return self._json(200, [
-                        {"type": "file", "path": "Model-Q4_K_M.gguf", "size": owner.size,
-                         "lfs": {"oid": owner.sha, "size": owner.size}},
-                        {"type": "file", "path": "mmproj-f16.gguf", "size": 4, "lfs": {"oid": "e" * 64, "size": 4}},
-                    ])
+                    return self._json(200, {"id": "owner/repo", "sha": sha, "cardData": card, "tags": ["gguf"]})
+                if path.startswith("/api/models/owner/repo/tree/"):
+                    commit = path.rsplit("/", 1)[1]
+                    sha = owner.sha if commit == owner.head else (owner.old_sha or owner.sha)
+                    files = [{"type": "file", "path": "Model-Q4_K_M.gguf", "size": owner.size,
+                              "lfs": {"oid": sha, "size": owner.size}}]
+                    if owner.mmproj:
+                        files.append({"type": "file", "path": "mmproj-f16.gguf", "size": 4, "lfs": {"oid": "e" * 64, "size": 4}})
+                    return self._json(200, files)
                 return self._json(404, {})
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -233,10 +251,29 @@ class ToolTests(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.tool = _load_tool()
 
-    def run_tool(self, *argv: str) -> int:
+    def run_tool_text(self, *argv: str) -> tuple[int, str]:
         buffer = io.StringIO()
-        with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(io.StringIO()):
-            return self.tool.main(list(argv))
+        with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(buffer):
+            code = self.tool.main(list(argv))
+        return code, buffer.getvalue()
+
+    def run_tool(self, *argv: str) -> int:
+        return self.run_tool_text(*argv)[0]
+
+    def _signed_feed(self, name: str, models: list[dict] | None, sequence: int = 1) -> Path:
+        """A signed update feed in its own folder, trusted through NOSTROMA_UPDATE_TRUSTED_KEYS (path in self._trusted)."""
+        from nostroma_control import feed as feedmod, signing
+        key = signing.generate_key()
+        self._trusted = Path(self.temp.name) / "trusted.json"
+        self._trusted.write_text(json.dumps({"keys": [{"alg": "ed25519", "key_id": key["key_id"], "public": key["public"]}]}),
+                                 encoding="utf-8")
+        out = Path(self.temp.name) / name
+        out.mkdir()
+        members = {} if models is None else {"gguf_models": {"models": models}}
+        payload = (json.dumps(_feed_doc(sequence=sequence, **members), indent=1, sort_keys=True) + "\n").encode()
+        (out / feedmod.FEED_NAME).write_bytes(payload)
+        (out / (feedmod.FEED_NAME + ".sig")).write_text(json.dumps(signing.sign_bytes(key, payload)), encoding="utf-8")
+        return out
 
     def test_add_verify_list_and_offline_verify(self):
         self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--catalog", str(self.catalog),
@@ -280,6 +317,112 @@ class ToolTests(unittest.TestCase):
         saved = json.loads(self.catalog.read_text(encoding="utf-8"))["models"][0]
         self.assertEqual(saved["license"], "mit")
         self.assertEqual(self.run_tool("verify", "--catalog", str(self.catalog)), 1, "the card names no licence, so it changed")
+
+    def test_verify_prints_the_entries_before_the_summary_on_one_stream(self):
+        self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--catalog", str(self.catalog)), 0)
+        self.hf.sha = "f" * 64
+        done = subprocess.run([sys.executable, str(TOOL), "verify", "--catalog", str(self.catalog),
+                               "--attempts", "1", "--retry-wait", "0"],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                              env=os.environ, timeout=120, cwd=str(ROOT))
+        self.assertEqual(done.returncode, 1, done.stdout)
+        lines = [line.rstrip() for line in done.stdout.splitlines() if line.strip()]
+        self.assertEqual(lines[0], "FAIL owner/repo:Model-Q4_K_M")
+        self.assertTrue(lines[1].startswith("  - owner/repo:"), lines[:3])
+        self.assertEqual(lines[-1], "1 problem(s) found; nothing was changed.")
+
+    def test_verify_separates_an_unavailable_hugging_face_from_a_difference(self):
+        self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--catalog", str(self.catalog)), 0)
+        self.hf.fail_status = 503
+        code, out = self.run_tool_text("verify", "--catalog", str(self.catalog), "--attempts", "2", "--retry-wait", "0")
+        self.assertEqual(code, 2, out)
+        self.assertIn("ERROR owner/repo:Model-Q4_K_M", out)
+        self.assertNotIn("FAIL", out)
+        self.assertIn("Hugging Face did not answer for 1 entry; nothing was changed.", out)
+        self.assertEqual(self.run_tool("verify", "--offline", "--catalog", str(self.catalog)), 0, "the file is still valid")
+
+    def test_verify_keeps_a_real_difference_and_an_unanswered_entry_apart(self):
+        self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--catalog", str(self.catalog)), 0)
+        saved = json.loads(self.catalog.read_text(encoding="utf-8"))
+        saved["models"].append(dict(saved["models"][0], repo="other/repo"))
+        self.catalog.write_text(json.dumps(saved), encoding="utf-8")
+        self.hf.sha = "f" * 64  # owner/repo now differs; other/repo is not in the fake Hugging Face (404)
+        code, out = self.run_tool_text("verify", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL owner/repo:Model-Q4_K_M", out)
+        self.assertIn("ERROR other/repo:Model-Q4_K_M", out)
+        self.assertIn("1 problem(s) found; nothing was changed.", out)
+        self.assertIn("1 entry could not be checked because Hugging Face did not answer.", out)
+
+    def test_verify_checks_the_gguf_models_member_of_a_signed_feed(self):
+        self.catalog.write_text(json.dumps({"schema_version": 1, "updated": "2026-12-29", "models": []}), encoding="utf-8")
+        good = entry(total_bytes=self.hf.size, files=[{"path": "Model-Q4_K_M.gguf", "size": self.hf.size, "sha256": self.hf.sha}])
+        feed = self._signed_feed("feed", [good])
+        with mock.patch.dict(os.environ, {"NOSTROMA_UPDATE_TRUSTED_KEYS": str(self._trusted)}):
+            code, out = self.run_tool_text("verify", "--catalog", str(self.catalog), "--feed", str(feed), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK   feed owner/repo:Model-Q4_K_M", out)
+        self.assertIn("1 entry matches Hugging Face.", out)
+        bad = dict(good, files=[{"path": "Model-Q4_K_M.gguf", "size": self.hf.size, "sha256": "f" * 64}])
+        feed_bad = self._signed_feed("feed-bad", [bad])
+        with mock.patch.dict(os.environ, {"NOSTROMA_UPDATE_TRUSTED_KEYS": str(self._trusted)}):
+            code, out = self.run_tool_text("verify", "--catalog", str(self.catalog), "--feed", str(feed_bad), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL feed owner/repo:Model-Q4_K_M", out)
+        plain = self._signed_feed("feed-plain", None)
+        with mock.patch.dict(os.environ, {"NOSTROMA_UPDATE_TRUSTED_KEYS": str(self._trusted)}):
+            code, out = self.run_tool_text("verify", "--catalog", str(self.catalog), "--feed", str(plain), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("no gguf_models member; nothing to check.", out)
+
+    def test_updates_reports_newer_commits_and_whether_main_changed_the_files(self):
+        self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--catalog", str(self.catalog)), 0)
+        code, out = self.run_tool_text("updates", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("UP TO DATE    owner/repo:Model-Q4_K_M", out)
+        self.hf.head = "c" * 40
+        code, out = self.run_tool_text("updates", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("SAME FILES    owner/repo:Model-Q4_K_M  (commit aaaaaaaaaaaa -> cccccccccccc", out)
+        self.hf.sha = "f" * 64
+        code, out = self.run_tool_text("updates", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("FILES CHANGED owner/repo:Model-Q4_K_M", out)
+
+    def test_refresh_moves_a_pin_with_the_same_files_and_repairs_a_changed_entry(self):
+        self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--note", "A test model.", "--tag", "chat",
+                                       "--catalog", str(self.catalog)), 0)
+        original = json.loads(self.catalog.read_text(encoding="utf-8"))["models"][0]
+        self.hf.head = "c" * 40
+        code, out = self.run_tool_text("refresh", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("PINNED owner/repo:Model-Q4_K_M  (commit aaaaaaaaaaaa -> cccccccccccc)", out)
+        pinned = json.loads(self.catalog.read_text(encoding="utf-8"))["models"][0]
+        self.assertEqual(pinned["commit"], "c" * 40)
+        self.assertEqual(pinned["files"], original["files"])
+        self.hf.head = "d" * 40
+        self.hf.sha = "e" * 64
+        self.assertEqual(self.run_tool("verify", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0"), 1)
+        code, out = self.run_tool_text("refresh", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("REFRESHED owner/repo:Model-Q4_K_M  (commit cccccccccccc -> dddddddddddd)", out)
+        refreshed = json.loads(self.catalog.read_text(encoding="utf-8"))["models"][0]
+        self.assertEqual(refreshed["commit"], "d" * 40)
+        self.assertEqual(refreshed["files"][0]["sha256"], "e" * 64)
+        self.assertEqual((refreshed["title"], refreshed["note"], refreshed["tags"]), (original["title"], "A test model.", ["chat"]))
+        self.assertEqual(self.run_tool("verify", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0"), 0)
+
+    def test_refresh_leaves_for_review_an_entry_whose_main_changed_but_pin_still_matches(self):
+        self.assertEqual(self.run_tool("add", "owner/repo", "--group", "Q4_K_M", "--catalog", str(self.catalog)), 0)
+        before = self.catalog.read_text(encoding="utf-8")
+        self.hf.old_sha = self.hf.sha
+        self.hf.head = "d" * 40
+        self.hf.sha = "e" * 64
+        self.assertEqual(self.run_tool("verify", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0"), 0)
+        code, out = self.run_tool_text("refresh", "--catalog", str(self.catalog), "--attempts", "1", "--retry-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("REVIEW owner/repo:Model-Q4_K_M: main has different files (commit aaaaaaaaaaaa -> dddddddddddd); left for review.", out)
+        self.assertEqual(self.catalog.read_text(encoding="utf-8"), before, "an entry left for review does not change the catalog")
 
 
 def _feed_doc(**members) -> dict:
