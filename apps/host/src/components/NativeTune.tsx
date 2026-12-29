@@ -14,7 +14,7 @@ type Phase = 'idle' | 'running' | 'result';
  * with the same saved tunings); this dialog only starts it, shows its progress and result in plain words, and lists, switches,
  * renames, deletes and undoes the saved tunings. It reuses the Auto-tune dialog's look.
  */
-export function NativeTune({ open, onClose, model, resourceProfile, vision, visionUnavailable = false }: {
+export function NativeTune({ open, onClose, model, resourceProfile, vision, visionUnavailable = false, shape }: {
     open: boolean;
     onClose: () => void;
     model: string;
@@ -22,6 +22,8 @@ export function NativeTune({ open, onClose, model, resourceProfile, vision, visi
     vision: string;
     /** The engine has no picture reader: the run goes without pictures and the model's own setting is left as it is. */
     visionUnavailable?: boolean;
+    /** A model-shape engine (Nostra1-Tiny: nostra1_tiny) has no settings to tune: the dialog says so and measures nothing. */
+    shape?: string;
 }) {
     const native = useNative();
     const [status, setStatus] = useState<TuneStatus | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -36,7 +38,7 @@ export function NativeTune({ open, onClose, model, resourceProfile, vision, visi
         try { setStatus(await tuneStatus(model, resourceProfile, vision)); setError(''); }
         catch (e) { setStatus(null); setError(e instanceof Error ? e.message : String(e)); }
     }, [model, resourceProfile, vision]);
-    useEffect(() => { if (open && phase !== 'running') void reload(); }, [open, phase, reload, job?.state]);
+    useEffect(() => { if (open && phase !== 'running' && !shape) void reload(); }, [open, phase, reload, job?.state, shape]);
     useEffect(() => { if (open && running && !jobId) setJobId(running.id); }, [open, running?.id]);
 
     async function start(kind: 'autotune' | 'recheck') {
@@ -74,12 +76,18 @@ export function NativeTune({ open, onClose, model, resourceProfile, vision, visi
         const ok = outcome.tone === 'ok';
         body = <div className="stack"><TuneOutcomeCard outcome={outcome} details={job?.state === 'error' ? (job.details || job.error) : outcome.code === 'failed' || outcome.code === 'busy_pc' ? failureDetails(job?.result as TuneResult | null, native?.hardware) : null}/>{outcome.code === 'faster' ? notice(result?.answers?.class, result?.answers?.default_repeatable) : null}</div>;
         const again = <Btn variant={ok ? undefined : 'primary'} disabled={busy || !!other} onClick={() => void start('autotune')}>{tr(outcome.code === 'faster' || outcome.code === 'already_fastest' || outcome.code === 'still_fast' ? 'Tune again' : 'Try again')}</Btn>;
-        actions = <>
+        actions = outcome.code === 'not_tunable' ? <Btn variant="primary" onClick={close}>{tr("Close")}</Btn> : <>
             {status?.can_undo && outcome.code === 'faster' ? <Btn disabled={busy} onClick={() => void act(async () => { await tuneUndo(model, resourceProfile, vision); setJobId(''); })}>{tr("Undo")}</Btn> : null}
             {why}
             <span className="tune-actions-gap"/>
             {ok ? <>{again}<Btn variant="primary" onClick={() => { close(); go('chat'); }}>{tr(outcome.code === 'faster' ? 'Start chatting' : 'Close')}</Btn></> : <><Btn onClick={close}>{tr("Close")}</Btn>{again}</>}
         </>;
+    } else if (shape) {
+        body = <div className="stack">
+            <p className="strong">{tr('Nothing to tune for this model')}</p>
+            <p className="small muted">{tr('This model runs on its own engine for its model shape. That engine has no settings to tune, so nothing was measured and nothing was changed.')}</p>
+        </div>;
+        actions = <Btn variant="primary" onClick={close}>{tr("Close")}</Btn>;
     } else {
         const stale = active && status?.state && status.state !== 'fresh';
         body = <div className="stack">

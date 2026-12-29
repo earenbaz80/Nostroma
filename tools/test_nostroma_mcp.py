@@ -722,6 +722,19 @@ class Helpers(unittest.TestCase):
         self.assertEqual(by["UD-Q4_K_XL"]["on_this_pc"], "fits")
         self.assertEqual(by["Q8_0"]["on_this_pc"], "may run slower")            # 133.8 GB (188.2 minus its 54.4 GB table) against 127.8 GB
 
+    def test_a_feed_family_carries_its_shape_to_the_app(self):
+        """The app's Tune model dialog needs the shape to say that a model-shape engine has no tunable settings."""
+        s = M.Nostroma(HERE.parent)
+        fams = {"nostra1-tiny": {"title": "Nostra1-Tiny", "tag": "", "about": "x", "shape": "nostra1_tiny", "context": 4096, "feed": True}}
+        models = {"Q8_0-nostra1-tiny": {"about": "x", "download_gb": 1.0, "ram_gb": 1.0, "arena_gb": 1.0,
+                                        "families": ("nostra1-tiny",), "shards": 1, "vision": False}}
+        with mock.patch.object(s, "tables", return_value=(models, fams, [4096], "test")), \
+                mock.patch.object(s, "configs", return_value=[]), \
+                mock.patch.object(s, "gpu_options", return_value=None), \
+                mock.patch("nostroma_control.fit_label.files_gb", return_value=1.0):
+            fam = next(f for f in s.model_table({"ram_gb": 16, "gpus": []}) if f["family"] == "nostra1-tiny")
+        self.assertEqual((fam["shape"], fam["context"]), ("nostra1_tiny", 4096))
+
     def test_qwen36_is_listed_with_its_three_sizes(self):
         """QA 2026-10-18: the Qwen3.6-35B-A3B page of the first-run setup showed no versions, because setup.py keeps the family
         in OWN_PATH_FAMILIES (not FAMILIES) and the model list only walked FAMILIES."""

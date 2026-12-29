@@ -72,9 +72,11 @@ test('a model of the update feed is its own group after the built-in ones; one t
  const groups=nativeCatalogModels([family('qwen','Qwen3.8-Flash-Next',true,[size('q2_0','Q2_0')]),fed,gone]);
  assert.deepEqual(groups.map(item=>item.family),['qwen3.8','qwen3.6','qwen4-test','later-one']);
  assert.deepEqual(groups[2].sizes.map(item=>[item.sourceFamily,item.id,item.images]),[['qwen4-test','qwen4-test-q4_k_m',true]]);
- const fed8={...family('nostra1-tiny','Nostra1-Tiny',false,[{...size('nostra1-tiny-q8_0-nostra1-tiny','Q8_0-nostra1-tiny'),label:'Q8_0'}]),feed:true,context:4096};
+ const fed8={...family('nostra1-tiny','Nostra1-Tiny',false,[{...size('nostra1-tiny-q8_0-nostra1-tiny','Q8_0-nostra1-tiny'),label:'Q8_0'}]),feed:true,context:4096,shape:'nostra1_tiny'};
  const shown8=nativeCatalogModels([fed8]);assert.equal(shown8[2].sizes[0].model,'Q8_0-nostra1-tiny');assert.equal(catalogVersionLabel(shown8[2].sizes[0]),'Q8_0');
  assert.equal(shown8[2].context,4096,"the feed family's own context limit survives grouping");
+ assert.equal(shown8[2].shape,'nostra1_tiny',"the feed family's model shape survives grouping, so its engine has nothing to tune");
+ assert.equal('shape' in groups[0],false,'built-in families carry no model shape');
  assert.equal('context' in groups[0],false,'built-in families carry no own context limit');
  assert.equal('context' in groups[2],false,'other feed families carry no own context limit');
  assert.equal(groups[3].sizes.length,0);assert.equal(groups[3].available,false);assert.equal(groups[3].unavailable_reason,'not available on this engine');

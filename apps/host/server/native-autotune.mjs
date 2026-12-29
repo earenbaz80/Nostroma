@@ -16,6 +16,7 @@ export function resultSentence(result) {
   if (!result) return 'The tune did not finish.';
   const name = result.preset?.name;
   if (result.code === 'busy_pc') return 'Your PC was busy, so the measurements were not reliable. Nothing was changed. Try again when it is quiet.';
+  if (result.code === 'not_tunable' || result.outcome === 'not_tunable') return result.message || 'This model runs on its own engine for its model shape. That engine has no settings to tune, so nothing was measured and nothing was changed.';
   if (result.outcome === 'improved') {
     const gain = Math.max(0, Math.round(result.gain_pct ?? 0));
     return `+${gain}% faster answers${name ? `, saved as '${name}'` : ''}`;

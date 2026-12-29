@@ -1454,6 +1454,7 @@ class Nostroma:
                         "experimental": bool(fd.get("experimental")),
                         "images": any(x["images"] for x in sizes) if sizes else fd.get("vision", True) is not False,
                         **({"feed": True} if fd.get("feed") else {}),
+                        **({"shape": fd["shape"]} if fd.get("shape") else {}),
                         **_family_context(fd),
                         "sizes": sizes})
         return self._feed_rows(out, S)

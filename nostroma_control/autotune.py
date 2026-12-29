@@ -98,8 +98,8 @@ class ArmReport:
 
 @dataclass
 class TuneResult:
-    outcome: str = "default_confirmed"   # improved | default_confirmed | inconclusive | base_failed | cancelled
-    #: what a screen shows, one of: faster | already_fastest | busy_pc | failed | stopped  (see `finalize`)
+    outcome: str = "default_confirmed"   # improved | default_confirmed | inconclusive | base_failed | cancelled | not_tunable
+    #: what a screen shows, one of: faster | already_fastest | busy_pc | failed | stopped | not_tunable  (see `finalize`)
     code: str = "already_fastest"
     #: why, for busy_pc: noisy | drift | not_tried (no memory or time to compare anything); for failed: start_failed | no_engine
     reason_code: str = ""
@@ -364,7 +364,7 @@ class Tuner:
         screen has to read a sentence. faster / already_fastest / busy_pc (noisy, drifting, or nothing could be compared) /
         failed / stopped. `busy_pc` is a result, not an error: nothing was changed and trying again later is the answer."""
         r.code = {"improved": "faster", "default_confirmed": "already_fastest", "inconclusive": "busy_pc",
-                  "base_failed": "failed", "cancelled": "stopped"}.get(r.outcome, "failed")
+                  "base_failed": "failed", "cancelled": "stopped", "not_tunable": "not_tunable"}.get(r.outcome, "failed")
         if r.outcome == "default_confirmed" and r.noise.get("noisy"):
             r.reason_code = r.reason_code or "noisy_but_nothing_better"
         base = (r.base or {}).get("decode_tok_s")

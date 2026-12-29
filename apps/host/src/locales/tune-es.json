@@ -41,5 +41,7 @@
  "tune40": "Desactivar",
  "tune41": "Activar",
  "tune42": "Tu ajuste está desactivado. Se usan los ajustes estándar.",
- "tune43": "Tu PC estaba ocupado, así que las mediciones no fueron fiables. No se cambió nada. Inténtalo de nuevo cuando esté tranquilo."
+ "tune43": "Tu PC estaba ocupado, así que las mediciones no fueron fiables. No se cambió nada. Inténtalo de nuevo cuando esté tranquilo.",
+ "tune44": "No hay nada que ajustar para este modelo",
+ "tune45": "Este modelo usa su propio motor para su forma de modelo. Ese motor no tiene ajustes que optimizar, así que no se midió nada y no se cambió nada."
 }

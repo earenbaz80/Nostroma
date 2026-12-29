@@ -48,6 +48,8 @@ KEYS = [
     'Switch on',
     'Your tuning is off. The standard settings are used.',
     'Your PC was busy, so the measurements were not reliable. Nothing was changed. Try again when it is quiet.',
+    "Nothing to tune for this model",
+    "This model runs on its own engine for its model shape. That engine has no settings to tune, so nothing was measured and nothing was changed.",
 ]
 
 T = {
@@ -72,6 +74,8 @@ T = {
         '开启',
         '你的调优已关闭，使用标准设置。',
         '你的电脑当时很忙，测量结果不可靠。没有做任何改动。请在电脑空闲时再试。',
+        '此模型没有可调优的设置',
+        '此模型使用专为其模型形状构建的引擎。该引擎没有可调优的设置，因此没有进行任何测量，也没有做任何改动。',
     ],
     "ja": [
         "このモデルをチューニング", "あなたの PC で最も速い設定を探しています…", "残り約 {0} 分",
@@ -94,6 +98,8 @@ T = {
         'オンにする',
         'チューニングはオフです。標準設定を使用します。',
         'PCが忙しく、測定結果が信頼できませんでした。何も変更していません。PCが空いているときにもう一度お試しください。',
+        'このモデルにチューニングできる設定はありません',
+        'このモデルはモデルの形状専用のエンジンで動作します。そのエンジンにはチューニングできる設定がないため、何も測定されず、何も変更されませんでした。',
     ],
     "de": [
         "Dieses Modell abstimmen", "Die schnellsten Einstellungen für deinen PC werden gesucht…", "noch etwa {0} Min.",
@@ -116,6 +122,8 @@ T = {
         'Einschalten',
         'Deine Abstimmung ist aus. Es gelten die Standardeinstellungen.',
         'Dein PC war ausgelastet, daher waren die Messungen nicht zuverlässig. Es wurde nichts geändert. Versuche es erneut, wenn er ruhig ist.',
+        'Für dieses Modell gibt es nichts abzustimmen',
+        'Dieses Modell läuft mit einer eigenen Engine für seine Modellform. Diese Engine hat keine Einstellungen zum Abstimmen, daher wurde nichts gemessen und nichts geändert.',
     ],
     "es": [
         "Ajustar este modelo", "Buscando los ajustes más rápidos para tu PC…", "faltan unos {0} min",
@@ -138,6 +146,8 @@ T = {
         'Activar',
         'Tu ajuste está desactivado. Se usan los ajustes estándar.',
         'Tu PC estaba ocupado, así que las mediciones no fueron fiables. No se cambió nada. Inténtalo de nuevo cuando esté tranquilo.',
+        'No hay nada que ajustar para este modelo',
+        'Este modelo usa su propio motor para su forma de modelo. Ese motor no tiene ajustes que optimizar, así que no se midió nada y no se cambió nada.',
     ],
     "ru": [
         "Настроить эту модель", "Ищем самые быстрые настройки для вашего ПК…", "осталось примерно {0} мин.",
@@ -160,6 +170,8 @@ T = {
         'Включить',
         'Ваша настройка выключена. Используются стандартные параметры.',
         'Ваш ПК был занят, поэтому измерения были ненадёжными. Ничего не изменено. Повторите, когда он освободится.',
+        'Для этой модели нечего настраивать',
+        'Эта модель работает на собственном движке для своей формы модели. У этого движка нет настроек для подбора, поэтому ничего не измерялось и ничего не менялось.',
     ],
     "pt": [
         "Ajustar este modelo", "Procurando as configurações mais rápidas para o seu PC…", "faltam cerca de {0} min",
@@ -182,6 +194,8 @@ T = {
         'Ligar',
         'O seu ajuste está desligado. As configurações padrão são usadas.',
         'O seu PC estava ocupado, então as medições não foram confiáveis. Nada foi alterado. Tente de novo quando ele estiver tranquilo.',
+        'Nada para ajustar neste modelo',
+        'Este modelo usa o seu próprio motor para a sua forma de modelo. Esse motor não tem ajustes para otimizar, por isso nada foi medido e nada foi alterado.',
     ],
     "ko": [
         "이 모델 최적화", "내 PC에서 가장 빠른 설정을 찾는 중…", "약 {0}분 남음",
@@ -204,6 +218,8 @@ T = {
         '켜기',
         '최적화가 꺼져 있습니다. 표준 설정을 사용합니다.',
         'PC가 바빠서 측정 결과를 믿을 수 없었습니다. 아무것도 변경하지 않았습니다. PC가 한가할 때 다시 시도하세요.',
+        '이 모델에는 최적화할 설정이 없습니다',
+        '이 모델은 모델 형태 전용 엔진에서 실행됩니다. 그 엔진에는 최적화할 설정이 없으므로 아무것도 측정되지 않았고 아무것도 변경되지 않았습니다.',
     ],
 }
 

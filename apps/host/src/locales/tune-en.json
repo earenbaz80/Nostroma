@@ -41,5 +41,7 @@
  "tune40": "Switch off",
  "tune41": "Switch on",
  "tune42": "Your tuning is off. The standard settings are used.",
- "tune43": "Your PC was busy, so the measurements were not reliable. Nothing was changed. Try again when it is quiet."
+ "tune43": "Your PC was busy, so the measurements were not reliable. Nothing was changed. Try again when it is quiet.",
+ "tune44": "Nothing to tune for this model",
+ "tune45": "This model runs on its own engine for its model shape. That engine has no settings to tune, so nothing was measured and nothing was changed."
 }

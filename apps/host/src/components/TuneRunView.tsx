@@ -68,6 +68,7 @@ export function TuneOutcomeCard({ outcome, details }: { outcome: Outcome; detail
     faster: o.gainPct != null ? tr('{0}% faster', [Math.round(o.gainPct)]) : tr('Faster answers'),
     already_fastest: tr('Already the fastest'), still_fast: tr('Still as fast as before'), slower: tr('Slower than before'),
     busy_pc: tr("Couldn't measure reliably"), unsure: tr("Couldn't tell right now"), failed: tr("Tuning didn't finish"), stopped: tr('Stopped'),
+    not_tunable: tr('Nothing to tune for this model'),
   } as Record<string, string>)[o.code];
   const lead = ({
     faster: tr('Your answers now arrive sooner. Quality is the same.'),
@@ -78,6 +79,7 @@ export function TuneOutcomeCard({ outcome, details }: { outcome: Outcome; detail
     busy_pc: o.reason === 'not_tried' ? tr('Your PC was too busy to try other settings, so nothing was changed. Try again when other programs are closed.') : tr("Your PC was busy during the test, so we couldn't measure reliably. Nothing was changed. Try again when other programs are closed."),
     failed: o.reason === 'no_memory' ? tr("There wasn't enough free memory to test. Nothing was changed. Close other programs and try again.") : o.reason === 'start_failed' ? tr('The engine could not start with these settings. Nothing was changed.') : tr('The engine stopped while we were measuring. Nothing was changed.'),
     stopped: tr('Nothing was changed.'),
+    not_tunable: tr('This model runs on its own engine for its model shape. That engine has no settings to tune, so nothing was measured and nothing was changed.'),
   } as Record<string, string>)[o.code];
   const facts: [string, string][] = [];
   if (o.code === 'faster') { facts.push([tr('Before'), `${tokS(o.baseTokS)} ${tr('tok/s')}`], [tr('After'), `${tokS(o.tunedTokS)} ${tr('tok/s')}`]); if (o.presetName) facts.push([tr('Saved as'), o.presetName]); }

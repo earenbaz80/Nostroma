@@ -5,13 +5,13 @@ import type { TuneResult } from './native-tune';
  * the buttons that make sense. The host says which outcome it was (`code`, `reason_code`, `values`, see nostroma_control/autotune.py); older
  * answers without a code are read from `outcome` and `verdict`. All words go through the catalog in the component, not here.
  */
-export type OutcomeCode = 'faster' | 'already_fastest' | 'busy_pc' | 'failed' | 'stopped' | 'still_fast' | 'slower' | 'unsure';
+export type OutcomeCode = 'faster' | 'already_fastest' | 'busy_pc' | 'failed' | 'stopped' | 'still_fast' | 'slower' | 'unsure' | 'not_tunable';
 export type Tone = 'ok' | 'warn' | 'bad' | 'neutral';
 
 export interface Outcome {
   code: OutcomeCode;
   tone: Tone;
-  icon: 'check' | 'clock' | 'x' | 'stop';
+  icon: 'check' | 'clock' | 'x' | 'stop' | 'sliders';
   /** the reason within the outcome (busy_pc: noisy | drift | not_tried; failed: start_failed | no_memory | other) */
   reason: string;
   gainPct: number | null;
@@ -44,6 +44,7 @@ export function readOutcome(result: TuneResult | null | undefined, jobState: 'do
   if (code === 'busy_pc') return make('busy_pc', 'warn', 'clock', result?.reason_code ?? 'noisy');
   if (code === 'failed') return make('failed', 'bad', 'x', result?.reason_code ?? 'other');
   if (code === 'stopped') return make('stopped', 'neutral', 'stop');
+  if (code === 'not_tunable') return make('not_tunable', 'neutral', 'sliders', result?.reason_code ?? 'shape_engine', false);
   // answers from a check of a saved tuning
   if (result?.verdict === 'keep') return make('still_fast', 'ok', 'check');
   if (result?.verdict === 'retune') return make('slower', 'warn', 'clock');
@@ -55,6 +56,7 @@ export function readOutcome(result: TuneResult | null | undefined, jobState: 'do
     case 'inconclusive': return make('busy_pc', 'warn', 'clock', 'noisy');
     case 'cancelled': return make('stopped', 'neutral', 'stop');
     case 'base_failed': return make('failed', 'bad', 'x', 'other');
+    case 'not_tunable': return make('not_tunable', 'neutral', 'sliders', 'shape_engine', false);
     default: return make(jobState === 'error' ? 'failed' : 'unsure', jobState === 'error' ? 'bad' : 'warn', jobState === 'error' ? 'x' : 'clock', jobState === 'error' ? 'other' : '');
   }
 }

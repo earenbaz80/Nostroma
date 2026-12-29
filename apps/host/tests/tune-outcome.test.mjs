@@ -26,6 +26,9 @@ test('every outcome the host reports lands on one card with a tone, an icon and 
   const failed = o({ code: 'failed', reason_code: 'no_memory' });
   assert.deepEqual([failed.code, failed.tone, failed.icon, failed.reason], ['failed', 'bad', 'x', 'no_memory']);
   assert.equal(o({ code: 'stopped' }).tone, 'neutral');
+  const shape = o({ code: 'not_tunable', reason_code: 'shape_engine' });
+  assert.deepEqual([shape.code, shape.tone, shape.icon, shape.reason, shape.retry], ['not_tunable', 'neutral', 'sliders', 'shape_engine', false]);
+  assert.equal(o({ outcome: 'not_tunable' }).code, 'not_tunable');
   assert.equal(o(null, 'cancelled').code, 'stopped');
   assert.equal(o(null, 'error').code, 'failed', 'a job that ended in an error is a failed tune');
 });
@@ -36,6 +39,16 @@ test('answers from a check of a saved tuning and from an older Control still get
   assert.equal(o({ outcome: 'improved', gain_pct: 12, base: { decode_tok_s: 40 }, chosen: { decode_tok_s: 45 } }).tunedTokS, 45);
   assert.equal(o({ outcome: 'default_confirmed' }).code, 'already_fastest'); assert.equal(o({ outcome: 'inconclusive' }).code, 'busy_pc'); assert.equal(o({ outcome: 'base_failed' }).code, 'failed');
   assert.equal(tokS(41.234), '41.2'); assert.equal(tokS(null), '—');
+});
+
+test('a model-shape engine says it has nothing to tune and shows no Try again button', async () => {
+  const card = await readFile(src('components/TuneRunView.tsx'), 'utf8');
+  assert.match(card, /not_tunable: tr\('Nothing to tune for this model'\)/);
+  assert.match(card, /That engine has no settings to tune, so nothing was measured and nothing was changed\./);
+  const dialog = await readFile(src('components/NativeTune.tsx'), 'utf8');
+  assert.match(dialog, /shape\?: string;/);
+  assert.match(dialog, /outcome\.code === 'not_tunable'/);
+  assert.match(dialog, /else if \(shape\)/);
 });
 
 test('the busy-PC card says it in plain words, in the same card as every other result, with Try again', async () => {

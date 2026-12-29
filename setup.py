@@ -7423,14 +7423,25 @@ def choices_from_config(cfg_path: Path) -> dict:
                 vis is None or int(val("--vram-reserve-mib")) != VISION["gpu"]["reserve_mib"]) else None}
 
 
+def shape_engine_config(path: Path) -> bool:
+    """A model of its own shape runs on its own engine, which has none of the settings the tuner measures."""
+    try:
+        cfg = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, TypeError):
+        return False
+    from nostroma_control import shape_engine
+    return shape_engine.config_shape(cfg) is not None
+
+
 def calibration_targets(have: list, model: str | None, family: str | None) -> list:
     """#2036: the installed configs `--calibrate --model X` (and/or --family) means; every config with neither."""
     if not (model or family):
-        return [c for c in have if choices_from_config(c)["family"] not in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES}]
+        return [c for c in have if choices_from_config(c)["family"] not in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES}
+                and not shape_engine_config(c)]
     out = []
     for c in have:
         ch = choices_from_config(c)
-        if ch["family"] in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES}:            # the tuning measures Flash-Next's engine settings
+        if ch["family"] in {**OWN_PATH_FAMILIES, **DSV41_FAMILIES} or shape_engine_config(c):   # the tuning measures Flash-Next's engine settings
             continue
         if (not model or ch["model"] == model) and (not family or ch["family"] == family):
             out.append(c)
@@ -7734,6 +7745,9 @@ def calibrate_config(cfg_path: Path) -> bool:
     sys.path.insert(0, str(ROOT / "tools"))
     import calibrate as CAL
     cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+    if shape_engine_config(cfg_path):
+        ok("no tuning for this model: it runs on its own engine, which has no settings to tune")
+        return True
     say()
     say("  Tuning Nostroma for this PC: the output speed is measured with a few engine settings (the PCIe share, the")
     say("  draft depth, the CPU threads, the expert cache; on two or more cards also the prompt chunks). It takes")

@@ -38,7 +38,7 @@ export interface TuneProgress { stage: string; text: string | null; minutesLeft:
 
 export interface TuneResult {
   summary: string;
-  outcome?: 'improved' | 'default_confirmed' | 'inconclusive' | 'base_failed' | 'cancelled';
+  outcome?: 'improved' | 'default_confirmed' | 'inconclusive' | 'base_failed' | 'cancelled' | 'not_tunable';
   message?: string;
   gain_pct?: number;
   seconds?: number;
@@ -49,9 +49,9 @@ export interface TuneResult {
   answers?: { class: 'exact' | 'placement' | 'nonrepeatable' | 'quality'; fields: string[]; default_repeatable?: boolean };
   preset?: { id: string; name: string } | null;
   notes?: string[];
-  /** what the screen shows: faster | already_fastest | busy_pc | failed | stopped */
-  code?: 'faster' | 'already_fastest' | 'busy_pc' | 'failed' | 'stopped';
-  /** busy_pc: noisy | drift | not_tried; failed: start_failed | no_memory */
+  /** what the screen shows: faster | already_fastest | busy_pc | failed | stopped | not_tunable */
+  code?: 'faster' | 'already_fastest' | 'busy_pc' | 'failed' | 'stopped' | 'not_tunable';
+  /** busy_pc: noisy | drift | not_tried; failed: start_failed | no_memory; not_tunable: shape_engine */
   reason_code?: string;
   values?: { gain_pct?: number; gain_decode_pct?: number; base_tok_s?: number | null; tuned_tok_s?: number | null; noise_pct?: number | null; drift_pct?: number | null; minutes?: number; pairs?: number; faster_pairs?: number; preset_name?: string | null };
   verdict?: 'keep' | 'retune' | 'inconclusive';

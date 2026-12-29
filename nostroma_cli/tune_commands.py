@@ -173,7 +173,7 @@ def _hw_hash(identity: dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- tune auto
 
 def auto(a: argparse.Namespace) -> int:
-    from nostroma_control import autotune, engine_component, presets, tuning
+    from nostroma_control import autotune, engine_component, presets, shape_engine, tuning
     from nostroma_control.tune_session import WorkerSession
 
     machine = a.output == "json"
@@ -186,6 +186,20 @@ def auto(a: argparse.Namespace) -> int:
         return _fail("--leave-ram is a percentage from 0 to 50", 2, machine)
     if a.leave_ram and goal == "speed":
         goal = "room"
+    if shape_engine.config_shape(cfg):
+        result = autotune.TuneResult(outcome="not_tunable", reason_code="shape_engine", mode=a.mode,
+            message="This model runs on its own engine for its model shape. That engine has no settings to tune, so nothing was measured and nothing was changed.")
+        autotune.Tuner.finalize(result)
+        out = result.to_dict()
+        out["preset"] = None
+        out.update({"code": result.code, "reason_code": result.reason_code, "values": result.values})
+        out["values"]["preset_name"] = None
+        _write_status(a.status_file, {"state": "done", "result": out, "stage": "done"})
+        if machine:
+            print(json.dumps({"schema_version": 1, "ok": True, "result": out}, ensure_ascii=False, default=str))
+        else:
+            print(_human_result(out, None))
+        return 0
     exe = _engine_exe(cfg)
     if not Path(exe).exists():
         return _fail(f"no engine was found at {exe}", 5, machine)

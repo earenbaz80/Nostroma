@@ -468,6 +468,20 @@ class SetupIntegration(unittest.TestCase):
         self.assertTrue(self.S.calibrate_config(cfg_path))
         self.assertEqual(json.loads(cfg_path.read_text())["env"], {"NOSTROMA_ROCBLAS_TUNING": "t"})
 
+    def test_shape_engine_config_is_not_calibrated(self):
+        import contextlib
+        import io
+        cfg_path = Path(self.tmp.name) / "nostroma-nostra1-tiny-q8_0.json"
+        cfg_path.write_text(json.dumps({"exe": "component:nostroma-nostra1-tiny", "arch": "nostra1",
+                                        "args": ["--native", "nostra1-tiny.gguf", "--max-context", "4096"],
+                                        "model_name": "nostra1-tiny-q8_0"}), encoding="utf-8")
+        CAL.run = lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not measure"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(self.S.calibrate_config(cfg_path))
+        self.assertIn("no tuning for this model", out.getvalue())
+        self.assertEqual(self.S.calibration_targets([cfg_path], None, None), [])
+
     def test_failed_calibration_keeps_defaults(self):
         cfg_path = Path(self.tmp.name) / "nostroma-q2_0.json"
         cfg_path.write_text(json.dumps({"exe": "x", "args": list(BASE), "model_name": "m"}))

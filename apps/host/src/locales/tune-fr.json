@@ -41,5 +41,7 @@
  "tune40": "Désactiver",
  "tune41": "Activer",
  "tune42": "Votre optimisation est désactivée. Les réglages standard sont utilisés.",
- "tune43": "Votre PC était occupé, les mesures n’étaient donc pas fiables. Rien n’a été modifié. Réessayez quand il est au calme."
+ "tune43": "Votre PC était occupé, les mesures n’étaient donc pas fiables. Rien n’a été modifié. Réessayez quand il est au calme.",
+ "tune44": "Rien à optimiser pour ce modèle",
+ "tune45": "Ce modèle utilise son propre moteur pour sa forme de modèle. Ce moteur n’a aucun réglage à optimiser : rien n’a été mesuré et rien n’a été modifié."
 }

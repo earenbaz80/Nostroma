@@ -111,6 +111,22 @@ def shape_of_component(component: str) -> str | None:
     return shape if valid(shape) and component_id(shape) == component else None
 
 
+def config_shape(cfg) -> str | None:
+    """The model shape whose engine this run config targets, or None when it targets the Nostroma engine or another engine."""
+    if not isinstance(cfg, dict):
+        return None
+    exe = str(cfg.get("exe") or "").strip()
+    if ec.is_reference(exe):
+        name = exe[len(ec.REFERENCE_PREFIX):].strip().strip("/").split("/", 1)[0]
+        return shape_of_component(name)
+    parts = exe.replace("\\", "/").split("/")
+    for i in range(len(parts) - 3):
+        shape = parts[i + 1]
+        if parts[i] == DIR and parts[i + 2] == "engine" and valid(shape) and shape_of_component(component_id(shape)):
+            return shape
+    return None
+
+
 def family_of(shape: str) -> str:
     """The feed model family of a shape: ``q4_lite`` -> ``qwen4exp_q4_lite``, ``nostra1_tiny`` -> ``nostra1_nostra1_tiny``
     (a family older Controls do not know, so they never offer the model)."""
