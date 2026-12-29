@@ -359,6 +359,11 @@ export function createControl({ control = findControl(), env = process.env, run 
       if (result.json?.ok) return result.json;
       throw failure(result, 'The Other GGUF library could not be read.');
     },
+    async ggufCatalog() {
+      const result = await call(['catalog'], { timeoutMs: 30_000, boot: 'gguf' });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The curated GGUF catalog could not be read.');
+    },
     async ggufAvailability({ feed = (env.NOSTROMA_UPDATE_FEED) ?? null } = {}) {
       const result = await call(['availability', ...feedArgs(feed)], { timeoutMs: 60_000, boot: 'gguf', acquire: true });
       if (result.json?.ok) return result.json;

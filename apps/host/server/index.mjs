@@ -1963,6 +1963,7 @@ async function api(req, res, path, method, url) {
         return json(res, 200, await native.ggufAvailability(feed ? { feed } : {}));
       }
       if (sub === 'library' && method === 'GET') return json(res, 200, await native.ggufLibrary());
+      if (sub === 'catalog' && method === 'GET') return json(res, 200, await native.ggufCatalog());
       if (sub === 'search' && method === 'GET') return json(res, 200, await native.ggufSearch(url.searchParams.get('q') ?? url.searchParams.get('query') ?? ''));
       if (sub === 'files' && method === 'GET') return json(res, 200, await native.ggufFiles(url.searchParams.get('repo') ?? '', { revision: url.searchParams.get('revision') || 'main' }));
       if (sub === 'download' && method === 'POST') {

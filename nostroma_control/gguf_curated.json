@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "updated": "2026-12-29",
+  "models": [
+    {
+      "repo": "unsloth/Qwen3-8B-GGUF",
+      "commit": "a6adef130ffb23ddaf1a62fec9dced968c9bc482",
+      "group_key": "Qwen3-8B-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Qwen3-8B · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Qwen3 8B: an all-round chat and coding model.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat",
+        "code"
+      ],
+      "total_bytes": 5027784512,
+      "files": [
+        {
+          "path": "Qwen3-8B-Q4_K_M.gguf",
+          "size": 5027784512,
+          "sha256": "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4"
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/Qwen3-4B-GGUF",
+      "commit": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+      "group_key": "Qwen3-4B-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Qwen3-4B · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Qwen3 4B: a light chat model for small cards and laptops.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat",
+        "small"
+      ],
+      "total_bytes": 2497281312,
+      "files": [
+        {
+          "path": "Qwen3-4B-Q4_K_M.gguf",
+          "size": 2497281312,
+          "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/Qwen3-14B-GGUF",
+      "commit": "a04a82c4739b3ef5fa6da7d10261db2c67dd1985",
+      "group_key": "Qwen3-14B-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Qwen3-14B · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Qwen3 14B: stronger answers; it needs more memory.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat"
+      ],
+      "total_bytes": 9001753984,
+      "files": [
+        {
+          "path": "Qwen3-14B-Q4_K_M.gguf",
+          "size": 9001753984,
+          "sha256": "5eaa0870bd81ed3b58a630a271234cfa604e43ffb3a19cd68e54a80dd9d52a66"
+        }
+      ]
+    },
+    {
+      "repo": "bartowski/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "commit": "1f629da0c8bed16b9e50cee91c70693650e66c35",
+      "group_key": "Qwen2.5-Coder-7B-Instruct-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Qwen2.5-Coder-7B-Instruct · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Qwen2.5 Coder 7B: writes and fixes code.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "code"
+      ],
+      "total_bytes": 4683074336,
+      "files": [
+        {
+          "path": "Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+          "size": 4683074336,
+          "sha256": "1664fccab734674a50763490a8c6931b70e3f2f8ec10031b54806d30e5f956b6"
+        }
+      ]
+    },
+    {
+      "repo": "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
+      "commit": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+      "group_key": "Mistral-7B-Instruct-v0.3-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Mistral-7B-Instruct-v0.3 · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Mistral 7B Instruct: fast general chat.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat"
+      ],
+      "total_bytes": 4372812000,
+      "files": [
+        {
+          "path": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+          "size": 4372812000,
+          "sha256": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6"
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF",
+      "commit": "097680e4eed7a83b3df6b0bb5e5134099cadf1b0",
+      "group_key": "DeepSeek-R1-Distill-Qwen-7B-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "DeepSeek-R1-Distill-Qwen-7B · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "DeepSeek R1 reasoning distilled into Qwen 7B.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "reasoning"
+      ],
+      "total_bytes": 4683073248,
+      "files": [
+        {
+          "path": "DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf",
+          "size": 4683073248,
+          "sha256": "78272d8d32084548bd450394a560eb2d70de8232ab96a725769b1f9171235c1c"
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/Llama-3.2-3B-Instruct-GGUF",
+      "commit": "e7d0997e49c9cb00d88b4c1a6a16aa894b0bbc31",
+      "group_key": "Llama-3.2-3B-Instruct-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Llama-3.2-3B-Instruct · Q4_K_M",
+      "license": "llama3.2",
+      "note": "Llama 3.2 3B Instruct: a small everyday chat model.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat",
+        "small"
+      ],
+      "total_bytes": 2019377600,
+      "files": [
+        {
+          "path": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+          "size": 2019377600,
+          "sha256": "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d"
+        }
+      ]
+    },
+    {
+      "repo": "bartowski/gemma-2-9b-it-GGUF",
+      "commit": "d731033f3dc4018261fd39896e50984d398b4ac5",
+      "group_key": "gemma-2-9b-it-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Gemma-2-9B-It · Q4_K_M",
+      "license": "gemma",
+      "note": "Gemma 2 9B Instruct: a general chat model.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat"
+      ],
+      "total_bytes": 5761057728,
+      "files": [
+        {
+          "path": "gemma-2-9b-it-Q4_K_M.gguf",
+          "size": 5761057728,
+          "sha256": "13b2a7b4115bbd0900162edcebe476da1ba1fc24e718e8b40d32f6e300f56dfe"
+        }
+      ]
+    },
+    {
+      "repo": "ggml-org/SmolVLM-256M-Instruct-GGUF",
+      "commit": "b9e4379657e1450d04d02eec8e345667265b0a00",
+      "group_key": "SmolVLM-256M-Instruct-Q8_0",
+      "quant": "Q8_0",
+      "title": "SmolVLM-256M-Instruct · Q8_0",
+      "license": "apache-2.0",
+      "note": "SmolVLM 256M with its vision projector: a small model that reads pictures.",
+      "vision": true,
+      "projector": "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+      "tags": [
+        "small",
+        "vision"
+      ],
+      "total_bytes": 175054528,
+      "files": [
+        {
+          "path": "SmolVLM-256M-Instruct-Q8_0.gguf",
+          "size": 175054528,
+          "sha256": "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65"
+        }
+      ]
+    }
+  ]
+}

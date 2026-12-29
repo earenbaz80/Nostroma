@@ -40,6 +40,7 @@ function bridgeFixture({ badLibrary = false, vision = false, startLibrary = true
     async installedModels() { return { install_dir: install, models: [{ id: 'iq2_xs', name: 'Qwen', source_config: qwenPath, component_status: 'present', context_tokens: 32768, backend: 'cpu' }] }; },
     async engine() { return { usable: true, backend: 'cpu', components_dir: join(root, 'components'), engine: { version: '0.1.45', platform: 'windows-x86_64', backend: 'cpu', exe: 'x', root: 'x' } }; },
     async ggufLibrary() { calls.push(['ggufLibrary']); if (badLibrary) throw new Error('Library record is invalid'); return { ok: true, entries: [...genericEntries], models: [], invalid: [] }; },
+    async ggufCatalog() { calls.push(['ggufCatalog']); return { ok: true, schema_version: 1, updated: '2026-12-29', count: 1, entries: [{ id: 'owner/repo:Q4_K_M', repo: 'owner/repo', commit: 'a'.repeat(40), group_key: 'Q4_K_M', quant: 'Q4_K_M', title: 'Test · Q4_K_M', license: 'apache-2.0', note: null, vision: false, projector: null, tags: [], total_bytes: 10, files: [{ path: 'Model-Q4_K_M.gguf', size: 10, sha256: 'b'.repeat(64) }], installed: null }] }; },
     async ggufDownload(repo, options) { calls.push(['ggufDownload', repo, options]); genericEntries = [genericEntry]; return { ok: true, record: genericEntry }; },
     async ggufAvailability() { calls.push(['ggufAvailability']); return { ok: true, available: true, downloadable: true, code: 'ready', message: 'Other GGUF models are ready on this computer.', backends: ['cpu'] }; },
     async ggufSettings(id) { calls.push(['ggufSettings', id]); return { ok: true, settings: { id, backend: 'cpu', context_length: 8192, engine_version: null, vision, projector: vision ? 'mmproj-f16.gguf' : null }, engine_choices: { choices: [], clear_pin_label: 'Use newest (clear pin)' } }; },
@@ -179,6 +180,32 @@ test('gguf bridge: a downloaded model is refreshed into native state before Load
     assert.equal(f.native.state().installed.models.some(m => m.source === 'gguf' && m.id === f.genericId), true);
     assert.ok(f.calls.some(c => c[0] === 'ggufDownload' && c[1] === 'owner/repo' && c[2].projector === 'mmproj-f16.gguf'));
   } finally { await f.cleanup(); }
+});
+
+test('gguf bridge: the curated catalog is read through Control and keeps its entries', async () => {
+  const f = bridgeFixture();
+  try {
+    await f.native.refresh(true);
+    const catalog = await f.native.ggufCatalog();
+    assert.equal(catalog.ok, true);
+    assert.equal(catalog.count, 1);
+    assert.equal(catalog.entries[0].id, 'owner/repo:Q4_K_M');
+    assert.equal(catalog.entries[0].commit, 'a'.repeat(40));
+    assert.ok(f.calls.some(c => c[0] === 'ggufCatalog'));
+  } finally { await f.cleanup(); }
+});
+
+test('gguf control: the curated catalog is read with the catalog command', async () => {
+  const calls = [];
+  const run = async (args) => {
+    calls.push(args);
+    if (args[0] === 'catalog') return { code: 0, json: { ok: true, entries: [], count: 0 }, stderr: '' };
+    return { code: 2, json: null, stderr: '' };
+  };
+  const control = createControl({ control: { dir: '.', python: 'python', cli: 'nostroma.py' }, env: {}, run });
+  const result = await control.ggufCatalog();
+  assert.deepEqual(result, { ok: true, entries: [], count: 0 });
+  assert.deepEqual(calls, [['catalog']]);
 });
 
 test('gguf control: download and import create the default run config for the new model', async () => {

@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Keep the curated Other GGUF catalog (nostroma_control/gguf_curated.json).
+
+Commands
+--------
+add REPO --group GROUP
+    Read one repository from Hugging Face, pin its current commit and add (or
+    update) the chosen model group in the catalog.
+verify [--offline]
+    Check every catalog entry against Hugging Face: the commit, the model
+    group, every file's size and SHA-256, the licence and the vision projector.
+    --offline only validates the file's shape and needs no network.
+list
+    Show the entries in the catalog.
+
+The script uses the same catalog code as the app (nostroma_control), so a
+catalog entry is exactly what the app's download path accepts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from nostroma_control import gguf_catalog, gguf_curated  # noqa: E402
+from nostroma_control.gguf_catalog import GGUFError  # noqa: E402
+
+CATALOG = ROOT / "nostroma_control" / "gguf_curated.json"
+
+
+def _mib(n: int | None) -> str:
+    if not n:
+        return "0 MB"
+    return f"{n / (1024 * 1024):,.0f} MB" if n >= 10 * 1024 * 1024 else f"{n / (1024 * 1024):,.1f} MB"
+
+
+def _load_entries(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return gguf_curated.load_catalog(path)["entries"]
+
+
+def _write(path: Path, entries: list[dict]) -> None:
+    document = gguf_curated.dump_catalog(entries)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(document, indent=2, ensure_ascii=False) + "\n")
+
+
+def _find_group(opened: dict, wanted: str) -> dict:
+    groups = opened.get("groups") or []
+    low = wanted.strip().lower()
+    for group in groups:
+        if str(group.get("group_key") or "").lower() == low:
+            return group
+    matches = [g for g in groups if str(g.get("quant") or "").lower() == low]
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        names = ", ".join(str(g.get("group_key")) for g in matches[:12])
+        raise GGUFError(f"More than one group has the quantization '{wanted}'. Pass --group with one of: {names}.", "choose_group")
+    names = ", ".join(str(g.get("quant") or g.get("group_key")) for g in groups[:12])
+    raise GGUFError(f"No model group called '{wanted}' is in this repository. It offers: {names}.", "no_group")
+
+
+def _find_projector(opened: dict, wanted: str) -> dict:
+    low = wanted.strip().lower()
+    for projector in opened.get("projectors") or []:
+        if str(projector.get("name") or "").lower() == low or str(projector.get("path") or "").lower() == low:
+            return projector
+    names = ", ".join(str(p.get("name")) for p in (opened.get("projectors") or [])[:12])
+    raise GGUFError(f"No projector called '{wanted}' is in this repository."
+                    + (f" It offers: {names}." if names else " It has no projector files."), "no_projector")
+
+
+def cmd_add(args) -> int:
+    path = Path(args.catalog) if args.catalog else CATALOG
+    opened = gguf_catalog.open_repository(args.repo, revision=args.revision)
+    group = _find_group(opened, args.group)
+    if not group.get("downloadable"):
+        raise GGUFError(f"The group '{group.get('group_key')}' is not downloadable: {group.get('reason') or 'incomplete'}.", "not_downloadable")
+    if group.get("not_verified_for_text_chat"):
+        raise GGUFError(f"The group '{group.get('group_key')}' is not verified for text chat.", "not_verified")
+    license_name = (args.license or opened.get("license") or "").strip() or None
+    if args.require_license and not license_name:
+        raise GGUFError(f"Hugging Face names no licence for {opened['repo']}. Pass --license explicitly if it is known.", "license")
+    projector = None
+    if args.projector:
+        chosen = _find_projector(opened, args.projector)
+        if not chosen.get("downloadable"):
+            raise GGUFError(f"The projector '{chosen.get('name')}' is not downloadable: {chosen.get('reason') or 'no pinned SHA-256'}.", "not_downloadable")
+        projector = str(chosen.get("name"))
+    quant = group.get("quant") or str(group.get("base") or group["group_key"])
+    entry = {
+        "repo": opened["repo"],
+        "commit": opened["commit"],
+        "group_key": group["group_key"],
+        "quant": quant,
+        "title": args.title.strip() if args.title else f"{group.get('base') or group['group_key']} · {quant}",
+        "license": license_name,
+        "note": args.note.strip() if args.note else None,
+        "vision": projector is not None,
+        "projector": projector,
+        "tags": list(args.tag or []),
+        "total_bytes": group["total_bytes"],
+        "files": [{"path": f["path"], "size": f["size"], "sha256": f["sha256"]} for f in group["files"]],
+    }
+    entry = gguf_curated.validate_entry(entry)
+    entries = [item for item in _load_entries(path)
+               if (item["repo"].lower(), item["group_key"]) != (entry["repo"].lower(), entry["group_key"])]
+    entries.append(entry)
+    _write(path, entries)
+    print(f"Added {gguf_curated.entry_id(entry)}: {entry['title']} ({_mib(entry['total_bytes'])}, "
+          f"{len(entry['files'])} file(s), commit {entry['commit'][:12]}).")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    path = Path(args.catalog) if args.catalog else CATALOG
+    loaded = gguf_curated.load_catalog(path)
+    if args.offline:
+        print(json.dumps({"ok": True, "offline": True, "count": len(loaded["entries"]),
+                          "entries": [gguf_curated.entry_id(e) for e in loaded["entries"]]}, ensure_ascii=False))
+        return 0
+    problems: list[str] = []
+    for entry in loaded["entries"]:
+        name = gguf_curated.entry_id(entry)
+        try:
+            opened = gguf_catalog.open_repository(entry["repo"], revision=entry["commit"])
+            found = gguf_curated.verify_entry(entry, opened)
+        except GGUFError as exc:
+            found = [f"{entry['repo']}: {exc}"]
+        if found:
+            problems.extend(found)
+            print(f"FAIL {name}")
+            for line in found:
+                print(f"  - {line}")
+        else:
+            print(f"OK   {name}  ({_mib(entry['total_bytes'])}, commit {entry['commit'][:12]})")
+    if problems:
+        print(f"{len(problems)} problem(s) found; nothing was changed.", file=sys.stderr)
+        return 1
+    print(f"All {len(loaded['entries'])} entries match Hugging Face.")
+    return 0
+
+
+def cmd_list(args) -> int:
+    path = Path(args.catalog) if args.catalog else CATALOG
+    loaded = gguf_curated.load_catalog(path)
+    for entry in loaded["entries"]:
+        vision = f"  vision: {entry['projector']}" if entry["vision"] else ""
+        print(f"{gguf_curated.entry_id(entry)}  {entry['title']}  {_mib(entry['total_bytes'])}  "
+              f"{entry['license'] or 'license not named'}  commit {entry['commit'][:12]}{vision}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="gguf_catalog_tool", description="Maintain the curated Other GGUF catalog.")
+    sub = ap.add_subparsers(dest="command", required=True)
+    add = sub.add_parser("add", help="pin and add (or update) one model group from Hugging Face")
+    add.add_argument("repo", help="Hugging Face repository, owner/repo")
+    add.add_argument("--group", required=True, help="model group: a quant such as Q4_K_M, or the exact group_key")
+    add.add_argument("--revision", default="main")
+    add.add_argument("--title", help="short name shown in the app")
+    add.add_argument("--note", help="one short sentence about the model")
+    add.add_argument("--projector", help="mmproj file name to recommend for pictures")
+    add.add_argument("--license", help="licence when Hugging Face does not name one")
+    add.add_argument("--require-license", action="store_true", help="refuse an entry without a licence")
+    add.add_argument("--tag", action="append", help="short tag; may be repeated")
+    add.add_argument("--catalog", help="catalog file (default: nostroma_control/gguf_curated.json)")
+    verify = sub.add_parser("verify", help="check every entry against Hugging Face")
+    verify.add_argument("--offline", action="store_true", help="only validate the catalog file, with no network")
+    verify.add_argument("--catalog")
+    listing = sub.add_parser("list", help="show the catalog entries")
+    listing.add_argument("--catalog")
+    args = ap.parse_args(argv)
+    try:
+        if args.command == "add":
+            return cmd_add(args)
+        if args.command == "verify":
+            return cmd_verify(args)
+        return cmd_list(args)
+    except GGUFError as exc:
+        print(f"gguf_catalog_tool: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
