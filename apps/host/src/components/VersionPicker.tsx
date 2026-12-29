@@ -9,12 +9,13 @@ import { fitOn, recommendedVersions, versionPlacement, versionGroups, type Cache
 
 /** The name a version goes by in the list: the quantization, with the maker only where the quantization alone would be ambiguous. */
 export function versionName(v: CatalogVersion): string {
+  const model = v.label ?? v.model;
   switch (v.sourceFamily) {
-    case 'swift': return `Swift ${v.model}`;
-    case 'unsloth': return `Unsloth ${v.model}`;
-    case 'nvfp4': return tr(nvfp4Version(v.model)?.name ?? v.model);
-    case 'coder': return `Coder ${v.model}`;
-    default: return quantName(v.model);
+    case 'swift': return `Swift ${model}`;
+    case 'unsloth': return `Unsloth ${model}`;
+    case 'nvfp4': return tr(nvfp4Version(model)?.name ?? model);
+    case 'coder': return `Coder ${model}`;
+    default: return quantName(model);
   }
 }
 

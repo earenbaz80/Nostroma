@@ -133,6 +133,17 @@ class Nostra1(base.Base):
         self.assertEqual(self.sizes["F16"]["download_gb"], 0.1)
         self.assertTrue(all("engine" not in m for m in self.sizes.values()))
 
+    def test_the_visible_size_name_is_q8_0_while_the_key_stays(self):
+        """Q8_0 clashes with a built-in size: the catalog key is Q8_0-nostra1-tiny (files, folders, run config) and the name a person reads is Q8_0."""
+        self.assertIn("Q8_0-nostra1-tiny", self.setup.MODELS)
+        self.assertEqual(self.sizes["Q8_0"]["label"], "Q8_0")
+        self.assertEqual(self.sizes["Q8_0"]["file"], "nostra1-tiny-sft-q8_0.gguf")
+        self.assertEqual(self.setup.model_show("Q8_0-nostra1-tiny"), "Q8_0")
+        self.assertEqual(self.setup.model_show("F16"), "F16")
+        self.assertNotIn("label", self.sizes["F16"])
+        self.assertNotIn("label", self.sizes["Q4_0"])
+        self.assertEqual(self.setup.model_file(self.fam, "Q8_0-nostra1-tiny", 1), "nostra1-tiny-sft-q8_0.gguf")
+
     def test_other_feed_models_keep_their_expert_budget_and_have_no_context_limit(self):
         other = base.fresh_setup("setup_plain_shape")
         feed_models.apply(other, base.parsed(base.flash_next()), None)

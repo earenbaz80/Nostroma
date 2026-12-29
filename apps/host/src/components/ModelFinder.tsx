@@ -58,7 +58,7 @@ export function ModelFinder({ families, selectedId, hardware, cache, downloaded,
         if (!tokens.length)
             return true;
         const hay = normalise([
-            tr(family.title), family.family, tr(version.edition ?? ''), version.model, version.id, versionName(version),
+            tr(family.title), family.family, tr(version.edition ?? ''), version.model, version.label ?? '', version.id, versionName(version),
             tr(version.about ?? ''), versionGoodFor(version), versionNote(version.model),
         ].filter(Boolean).join(' '));
         return tokens.every(token => hay.includes(token));

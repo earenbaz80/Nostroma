@@ -440,6 +440,17 @@ class TerminalAndApp(Base):
         self.assertEqual(args[args.index("--family") + 1:args.index("--family") + 4:2], ["qwen4-test", "Q4_K_M"])        # the install runs setup with the feed model's names
         self.assertEqual(plan["download_gb"], 0.0)
 
+    def test_a_size_renamed_to_avoid_a_clash_keeps_its_hub_name_as_the_label(self):
+        """The app shows the label (Q8_0) and keeps the key (Q8_0-qwen4-test) for the install."""
+        clashing = flash_next(quants=[{"name": "Q8_0", "about": "8-bit", "ram_gb": 48, "files": [file_entry("Q4-model.gguf")]}])
+        feed_models.load(self.signed_feed("f", 7, [clashing]), trusted={
+            self.key["key_id"]: base64.b64decode(self.key["public"])})
+        s, rows = self.table()
+        size = {r["family"]: r for r in rows}["qwen4-test"]["sizes"][0]
+        self.assertEqual((size["id"], size["model"], size["label"]), ("qwen4-test-q8_0-qwen4-test", "Q8_0-qwen4-test", "Q8_0"))
+        built_in = {r["family"]: r for r in rows}["qwen"]["sizes"][0]
+        self.assertNotIn("label", built_in)
+
 
 class OwnerRule(Base):
     """feed_models.UNAVAILABLE_POLICY: one line decides whether a model the engine does not run is only said ("not_offered") or warned about and allowed ("warn_allow")."""

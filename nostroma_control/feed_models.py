@@ -321,6 +321,8 @@ def _flash_next(setup, model) -> None:
         entry = {"about": q.about or f"{q.name} quantization", "download_gb": gb, "ram_gb": q.ram_gb,
                  "arena_gb": q.arena_gb or round(gb * 0.93, 1), "families": (model.id,), "shards": len(q.files),
                  "file": files[q.name], "quant": q.name, "vision": bool(model.pictures)}
+        if keys[q.name] != q.name:
+            entry["label"] = q.name                       # the name a person reads where the key had to differ (Q8_0-nostra1-tiny -> Q8_0); the key stays in files, folders and the run config
         if not nostra1:
             entry["budget"] = True                       # the Unsloth-set install: the GGUF read in place with a RAM budget of its experts (what the built-in UD sizes do). Without it
                                                          # setup picks the low-RAM mode on a PC with little RAM, which copies all the experts into a second file (77 GB for UD-Q4_K_XL)

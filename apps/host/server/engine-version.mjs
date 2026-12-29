@@ -34,5 +34,5 @@ export function engineRefusal(catalog, modelId, engine, family = null) {
   const families = (catalog?.families ?? []).filter(f => !family || f.family === family);
   const size = (families.length ? families : catalog?.families ?? []).flatMap(f => f.sizes ?? []).find(s => s.id === modelId || s.model === modelId);
   if (!size?.needsNewerEngine) return null;
-  return `This model needs a newer engine: ${size.model} needs engine ${size.engine_min} or newer, and this one is ${engine?.version}. Update the engine in Settings, then try again.`;
+  return `This model needs a newer engine: ${size.label ?? size.model} needs engine ${size.engine_min} or newer, and this one is ${engine?.version}. Update the engine in Settings, then try again.`;
 }

@@ -2,7 +2,7 @@
 export function friendlyModelName(catalog, id) {
   for (const family of catalog?.families ?? []) {
     const size = (family.sizes ?? []).find(s => s.id === id);
-    if (size?.model && family.title) return `${String(family.title).replace(/\s*\(Gyro\)\s*$/, '')} ${size.model}`.trim();
+    if (size?.model && family.title) return `${String(family.title).replace(/\s*\(Gyro\)\s*$/, '')} ${size.label ?? size.model}`.trim();
   }
   return null;
 }

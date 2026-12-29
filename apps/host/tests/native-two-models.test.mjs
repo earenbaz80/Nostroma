@@ -40,9 +40,10 @@ test('a model that failed to start is not offered in the chat model picker', asy
 
 import { friendlyModelName } from '../server/model-names.mjs';
 test('a loaded model is named from the catalog (family and version), the file id only as a fallback', async () => {
-  const catalog = { families: [{ title: 'Qwen3.8-Flash-Next', sizes: [{ id: 'q2_0', model: 'Q2_0' }] }, { title: 'Qwen3.8-Flash-Next (Gyro)', sizes: [{ id: 'gyro-gyro-s', model: 'Gyro-S' }] }] };
+  const catalog = { families: [{ title: 'Qwen3.8-Flash-Next', sizes: [{ id: 'q2_0', model: 'Q2_0' }] }, { title: 'Qwen3.8-Flash-Next (Gyro)', sizes: [{ id: 'gyro-gyro-s', model: 'Gyro-S' }] }, { title: 'Nostra1-Tiny', sizes: [{ id: 'nostra1-tiny-q8_0-nostra1-tiny', model: 'Q8_0-nostra1-tiny', label: 'Q8_0' }] }] };
   assert.equal(friendlyModelName(catalog, 'q2_0'), 'Qwen3.8-Flash-Next Q2_0');
   assert.equal(friendlyModelName(catalog, 'gyro-gyro-s'), 'Qwen3.8-Flash-Next Gyro-S');
+  assert.equal(friendlyModelName(catalog, 'nostra1-tiny-q8_0-nostra1-tiny'), 'Nostra1-Tiny Q8_0');
   assert.equal(friendlyModelName(catalog, 'nope'), null);
   assert.equal(friendlyModelName(null, 'q2_0'), null);
   const f = nativeFixture();

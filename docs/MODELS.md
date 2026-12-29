@@ -329,7 +329,8 @@ Local signed feed test (throw-away Ed25519 key, not the public feed): Windows 11
 downloaded and SHA-256 checked the F16 GGUF, extracted the tokenizer from it (32,768 tokens) and wrote the run
 config with `--native` and `--max-context 4096`. `nostroma launch --feed <local feed>` offered Nostra1-Tiny F16,
 Q8_0 and Q4_0 at context 4,096 (the Q8_0 size's catalog key is `Q8_0-nostra1-tiny` because `Q8_0` is a built-in
-size; the screens show it as `Nostra1-Tiny Q8_0`). On empty profiles, `nostroma launch --feed` installed the shape
+size; the launch screens show it as `Nostra1-Tiny Q8_0`, and so do `setup.py` and the app's model list, while the
+key stays for its files, folder and run config). On empty profiles, `nostroma launch --feed` installed the shape
 engine and the model from the feed for Q8_0 (60,948,224 bytes, 16 s) and Q4_0 (32,898,816 bytes, 30 s), started the
 server with `--native <file> --max-context 4096`, loaded it at `n_ctx` 4096, and `/v1/chat/completions` returned
 `finish_reason` `stop` (7 and 4 completion tokens with `max_tokens` 8; the model used its thinking budget, so the

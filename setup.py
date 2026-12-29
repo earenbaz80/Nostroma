@@ -2285,6 +2285,12 @@ def model_quant(model: str) -> str:
     return MODELS.get(model, {}).get("quant", model)
 
 
+def model_show(model: str) -> str:
+    """The size name a person reads: the catalog key, except where a feed size's key had to differ (Q8_0-nostra1-tiny -> Q8_0).
+    The key itself stays in the file names, folders and the run config."""
+    return MODELS.get(model, {}).get("label", model)
+
+
 def model_hf(fam: dict, model: str) -> str:
     """The Hugging Face folder the model's shards are fetched from: the family's, at the commit the model names ("revision") when it is not
     the repository's pinned one (HF_REVISIONS)."""
@@ -6821,16 +6827,17 @@ def confirm_paging(model, ram, choice, yes, explicit_model=False):
     the low-RAM mode was turned off explicitly (--low-ram off, #250) or the size was (--model): that is the choice
     already made."""
     need_gb, arena = MODELS[model]["ram_gb"], MODELS[model]["arena_gb"]
+    shown = model_show(model)
     off = choice == "off"
-    confirm_risk(f"{model} needs about {need_gb} GB of RAM and this PC has {ram:.0f} GB: its experts alone are "
+    confirm_risk(f"{shown} needs about {need_gb} GB of RAM and this PC has {ram:.0f} GB: its experts alone are "
                  f"{arena:.0f} GB and must stay in RAM, so Windows/Linux will page part of them from disk. Expect it "
                  "to be much slower, and it may not start at all.\n       A smaller size (Q2_0 or IQ2_XS) fits; more "
                  "RAM fixes it.", off or explicit_model, yes,
-                 f"{model} needs about {need_gb} GB of RAM; this PC has {ram:.0f} GB",
-                 "choose Q2_0 or IQ2_XS, or add RAM" + ("" if off else f"; or --model {model} --yes (or --low-ram off "
+                 f"{shown} needs about {need_gb} GB of RAM; this PC has {ram:.0f} GB",
+                 "choose Q2_0 or IQ2_XS, or add RAM" + ("" if off else f"; or --model {shown} --yes (or --low-ram off "
                                                                         "--yes) to install it anyway"),
                  "  Install it anyway?", "y" if off else "n")
-    warn(f"installing {model} with {ram:.0f} GB of RAM, as you chose" + (" (--low-ram off)" if off else
+    warn(f"installing {shown} with {ram:.0f} GB of RAM, as you chose" + (" (--low-ram off)" if off else
                                                                           " (--model)" if explicit_model else ""))
 
 
@@ -10194,7 +10201,7 @@ def main() -> int:
                 verdict = "NVIDIA only (the AMD engine has no NVFP4 kernels)"
             else:
                 any_fits = any_fits or (model_fit_label(m, ram, gpu) == "fits" and not d.get("mem_total"))
-            say(f"  {m:8s} needs ~{model_files_gb(m):.0f} GB of RAM + VRAM: {verdict}")
+            say(f"  {model_show(m):8s} needs ~{model_files_gb(m):.0f} GB of RAM + VRAM: {verdict}")
         if not any_fits:
             # #977: every size says "does not fit", so the verdict says so too (and the exit code, for scripts). It only
             # reports: --model NAME --yes still installs one anyway.
@@ -10264,9 +10271,13 @@ def main() -> int:
     names = [m for m in MODELS if family in MODELS[m].get("families", ("qwen", "swift"))]
     names.sort(key=lambda m: bool(MODELS[m].get("experimental")))   # an experimental size last, never the default
     if a.model and a.model not in names:
+        alias = next((m for m in names if model_show(m) == a.model), None)   # a feed size's Hub name (Q8_0 -> Q8_0-nostra1-tiny)
+        if alias:
+            a.model = alias
+    if a.model and a.model not in names:
         # #444: say which family has that size, and (with --gguf-dir) which files Nostroma can run at all
-        elsewhere_fams = [f for f in FAMILIES if f in MODELS[a.model].get("families", ("qwen", "swift"))]
-        fail(f"{fam['title']} has no {a.model} model file", "choose one of: " + ", ".join(names)
+        elsewhere_fams = [f for f in FAMILIES if f in MODELS.get(a.model, {}).get("families", ("qwen", "swift"))]
+        fail(f"{fam['title']} has no {a.model} model file", "choose one of: " + ", ".join(model_show(m) for m in names)
              + (f" (or {a.model}: " + ", ".join(f"--family {f} --model {a.model}" for f in elsewhere_fams) + ")"
                 if elsewhere_fams else "")
              + (f".\n       {SUPPORTED_GGUFS}" if a.gguf_dir else ""))
@@ -10275,18 +10286,19 @@ def main() -> int:
         d = MODELS[m]
         fit = f"   <- {model_fit_label(m, ram, gpu)}"          # "fits" or "may run slower": the weight files against the RAM and the card's memory together
         if d.get("mem_total"):             # Gyro: the download includes the n-gram table, the memory figure does not
-            say(f"  {i}) {m}{size_tag(family, m, installed)} {d['about']}; download {d['download_gb']:.1f} GB "
+            say(f"  {i}) {model_show(m)}{size_tag(family, m, installed)} {d['about']}; download {d['download_gb']:.1f} GB "
                 f"(the n-gram table is in the file), memory {d['ram_gb']} GB{fit}")
             continue
         if d.get("budget"):
             keeps = (f"~{resident_budget_gib(m, ram)} GB" if unsloth_budget(m, ram, gpu, a.resident_budget_gib)
                      else "all")
-            say(f"  {i}) {m}{size_tag(family, m, installed)} {d['about']}; download {d['download_gb']:.0f} GB, keeps {keeps} of its "
+            say(f"  {i}) {model_show(m)}{size_tag(family, m, installed)} {d['about']}; download {d['download_gb']:.0f} GB, keeps {keeps} of its "
                 f"{d['arena_gb']:.0f} GB of experts in RAM{fit}")
             continue
-        say(f"  {i}) {m:8s}{size_tag(family, m, installed)} {d['about']}; download {d['download_gb']:.0f} GB, uses ~{d['arena_gb']:.0f} GB of RAM{fit}")
+        say(f"  {i}) {model_show(m):8s}{size_tag(family, m, installed)} {d['about']}; download {d['download_gb']:.0f} GB, uses ~{d['arena_gb']:.0f} GB of RAM{fit}")
     rec = str(names.index(installed or recommended_size(family, names, ram, low_ram_vram(gpu))) + 1)
     model = a.model or names[int(ask("Which size?", [str(i) for i in range(1, len(names) + 1)], rec, a.yes)) - 1]
+    shown = model_show(model)                        # what a person reads; model (the key) stays in tags, files and the run config
     budget, q4_split = None, False
     in_budget = bool(MODELS[model].get("budget")) and unsloth_budget(model, ram, gpu, a.resident_budget_gib)
     if MODELS[model].get("budget"):
@@ -10296,17 +10308,17 @@ def main() -> int:
         # unless the RAM holds the GGUFs and 24 GB more: then several, without the budget, if asked for (#498).  #642:
         # from RESIDENT_SPLIT_ENGINE several GPUs, when asked for, keep the budget (unsloth_together)
         if MODELS[model].get("experimental"):
-            warn(f"{model} is EXPERIMENTAL (docs/UNSLOTH_Q4.md)" + (
+            warn(f"{shown} is EXPERIMENTAL (docs/UNSLOTH_Q4.md)" + (
                  ": most of its experts are read from the SSD while it answers, so it is several times slower than the "
                  "2-3-bit models" if in_budget else "") + "; quality checked against llama.cpp")
         if hip and MODELS[model].get("nvidia_only"):
             # #429 (jkuepker): checked before the 111 GB download.  The HIP engine has no prompt kernels for its
             # Q4_K / Q5_K experts (NOSTROMA_MMQ_KQUANTS is CUDA-only) and it has not been run on AMD: asked, not refused
-            confirm_risk(f"{model} has not been run on AMD cards yet: its prompt kernels are NVIDIA-only, so on "
+            confirm_risk(f"{shown} has not been run on AMD cards yet: its prompt kernels are NVIDIA-only, so on "
                          f"{gpu_name(gpu)} long prompts read much more slowly, and it may not work at all",
-                         bool(a.model), a.yes, f"{model} is NVIDIA-only so far", "choose one of the 2-3-bit models, "
-                         f"or --model {model} --yes to try it on AMD anyway", "  Try it anyway?")
-            warn(f"installing {model} on an AMD card, as you chose (please report how it runs)")
+                         bool(a.model), a.yes, f"{shown} is NVIDIA-only so far", "choose one of the 2-3-bit models, "
+                         f"or --model {shown} --yes to try it on AMD anyway", "  Try it anyway?")
+            warn(f"installing {shown} on an AMD card, as you chose (please report how it runs)")
         # This question asks whether the files fit this PC's memory at all, not what the model list says: the list's word follows the app's plan (0.5 GB
         # from the SSD, the dense part and the system's room taken off), so it now says "may run slower" on PCs where the RAM and the card still hold every
         # weight together (Q8_0 on 127.8 GB of RAM and a 12 GB card: 133.8 GB of files, 139.7 GB of memory).  Asked only below the all-in-RAM need AND when
@@ -10314,13 +10326,13 @@ def main() -> int:
         if ram < MODELS[model]["ram_gb"] and ram + (low_ram_vram(gpu) if gpu else 0.0) < model_files_gb(model):
             have = resident_budget_gib(model, ram)
             total = int(MODELS[model]["arena_gb"] / 1.073741824)
-            confirm_risk(f"{model} needs {MODELS[model]['ram_gb']} GB of RAM or more; this PC has {ram:.0f} GB: "
+            confirm_risk(f"{shown} needs {MODELS[model]['ram_gb']} GB of RAM or more; this PC has {ram:.0f} GB: "
                          f"it would keep {have} GiB of its {total} GiB of experts in RAM and read the other "
                          f"{total - have} GiB from the SSD while it answers (single-digit tokens/s on most SSDs), and "
                          "it may run out of RAM", bool(a.model), a.yes,
-                         f"{model} needs {MODELS[model]['ram_gb']} GB of RAM or more; this PC has {ram:.0f} GB",
-                         f"choose a smaller size, or --model {model} --yes to install it anyway", "  Install it anyway?")
-            warn(f"installing {model} with {ram:.0f} GB of RAM, as you chose")
+                         f"{shown} needs {MODELS[model]['ram_gb']} GB of RAM or more; this PC has {ram:.0f} GB",
+                         f"choose a smaller size, or --model {shown} --yes to install it anyway", "  Install it anyway?")
+            warn(f"installing {shown} with {ram:.0f} GB of RAM, as you chose")
         if in_budget:
             budget = budget_choice(model, ram, a.resident_budget_gib)
             if multi and not unsloth_together(a, model, ram, fallback_card(a, gpu, chosen), chosen):
@@ -10328,15 +10340,15 @@ def main() -> int:
                 multi, sel, chosen = [], [gpu["index"]], [gpu]
             q4_split = bool(multi) and not resident_split()   # #498: on several GPUs without the RAM budget (#642: kept)
             if not q4_split:
-                ok(f"RAM budget: {budget:g} GiB of {model}'s experts in RAM, the rest read from the model files on the SSD")
+                ok(f"RAM budget: {budget:g} GiB of {shown}'s experts in RAM, the rest read from the model files on the SSD")
         else:
-            ok(f"all {MODELS[model]['arena_gb']:.0f} GB of {model}'s experts in RAM (they and "
+            ok(f"all {MODELS[model]['arena_gb']:.0f} GB of {shown}'s experts in RAM (they and "
                f"{UNSLOTH_RESIDENT_BESIDE_GB} GiB more fit this PC's {ram:.0f} GB; --resident-budget-gib N keeps only "
                "N GiB of them)")
         if a.low_ram not in ("auto", "off"):
-            warn(f"--low-ram {a.low_ram} does not apply to {model}: it always reads part of its experts from the files")
+            warn(f"--low-ram {a.low_ram} does not apply to {shown}: it always reads part of its experts from the files")
     elif a.resident_budget_gib is not None:
-        warn(f"--resident-budget-gib is for UD-Q4_K_XL and UD-IQ4_XS: {model} keeps all of its experts in RAM or in "
+        warn(f"--resident-budget-gib is for UD-Q4_K_XL and UD-IQ4_XS: {shown} keeps all of its experts in RAM or in "
              "the low-RAM mode")
     low_ram = low_ram_wanted(model, ram, a.low_ram) and not nostra1     # Nostra1 reads its GGUF directly: no experts copy, no low-RAM mode
     # #642: the engines from RESIDENT_SPLIT_ENGINE run the low-RAM mode on the chosen cards as on one (decided below)
@@ -10347,12 +10359,12 @@ def main() -> int:
     # before RESIDENT_SPLIT_ENGINE, #642)
     if MODELS[model].get("mem_total"):
         if mem_have(model, ram, gpu["vram_gb"]) < MODELS[model]["ram_gb"]:   # recommend, never force: a warning
-            warn(f"{model} needs {MODELS[model]['ram_gb']} GB of VRAM and RAM together; this PC has "
+            warn(f"{shown} needs {MODELS[model]['ram_gb']} GB of VRAM and RAM together; this PC has "
                  f"{mem_have(model, ram, gpu['vram_gb']):.0f} GB ({ram:.0f} GB RAM + {gpu['vram_gb']:.0f} GB VRAM): it "
                  "may be slow, run out of memory or not start")
     elif not low_ram and budget is None and ram < MODELS[model]["ram_gb"] - 4:
         confirm_paging(model, ram, a.low_ram, a.yes, bool(a.model))
-    ok(f"size: {model}")
+    ok(f"size: {shown}")
     from nostroma_control import gpu_fit
     _q4 = gpu_fit.strix_q4_stall_note(model, [gpu] if isinstance(gpu, dict) else (gpu or []))   # REMOVE with the Strix stall fix (see gpu_fit.STRIX_Q4_NOTE)
     if _q4:
@@ -10389,7 +10401,7 @@ def main() -> int:
     # kept, with what it risks.  It used to become 128K: users ran 256K fine where setup's estimate said no.
     need_gb = ctx_ram_need(model, ctx, low_ram)
     if need_gb is not None and ram < need_gb and ctx > 131072:
-        warn(f"{ctx // 1024}K with {model} needs ~{need_gb:.0f} GB of RAM by setup's estimate "
+        warn(f"{ctx // 1024}K with {shown} needs ~{need_gb:.0f} GB of RAM by setup's estimate "
              f"({MODELS[model]['arena_gb']:.0f} GB of experts + the context + room for the rest); this PC has "
              f"{ram:.0f}. Kept as you chose: it may be slower or run out of RAM under load. {rec_ctx // 1024}K is the "
              "recommended size.")
@@ -10426,7 +10438,7 @@ def main() -> int:
     if MODELS[model].get("vision", fam.get("vision")) is False:     # UD-IQ4_XS: images, unlike UD-Q4_K_XL
         vision = "none"
         if a.vision not in (None, "no", "none"):
-            warn(f"images are not available with {model} yet: off")
+            warn(f"images are not available with {shown} yet: off")
     elif hip:
         # Unsloth's files on AMD: pictures on by default, the reader by the 24 GB rule (hip_vision; docs/QUANTS.md)
         vision = hip_vision(a.vision if a.vision is not None or not images_default(model, family, ram, gpu)
@@ -10450,7 +10462,7 @@ def main() -> int:
         vision = flash_vision_encoder("yes", gpu) if ask("Do you want images?", ["y", "n"], default, a.yes) == "y" else "none"
     ok("images: " + {"none": "off", "gpu": "on", "cpu": "on (encoder on the CPU)"}[vision])
     if vision != "none" and MODELS[model].get("vision_untested"):
-        warn(f"images with {model} are untested: users report them working, but we have not run this file with "
+        warn(f"images with {shown} are untested: users report them working, but we have not run this file with "
              "images (#967); tell us if the answers look wrong")
     # The low-RAM mode's two variants.  resident: the experts the GPU's cache does not hold (and, as far as RAM allows,
     # the ones the prompt path borrows cache room from) are copied from the pack's experts.bin into RAM once, so
@@ -10473,21 +10485,21 @@ def main() -> int:
             resident = resident_split() and (a.low_ram == "resident" or
                                              (a.low_ram != "mmap" and ram >= rest + LOW_RAM_HEADROOM_GB))
             if resident:
-                ok(f"low-RAM mode on {len(chosen)} GPUs: they hold ~{100 * share:.0f}% of {model}'s experts "
+                ok(f"low-RAM mode on {len(chosen)} GPUs: they hold ~{100 * share:.0f}% of {shown}'s experts "
                    f"({arena:.0f} GB) and the other ~{rest:.0f} GB stay in RAM ({ram:.0f} GB), read once from a copy "
                    "in the model folder")
             else:
-                ok(f"low-RAM mode on {len(chosen)} GPUs: {model}'s experts ({arena:.0f} GB) are read from the model "
+                ok(f"low-RAM mode on {len(chosen)} GPUs: {shown}'s experts ({arena:.0f} GB) are read from the model "
                    f"folder through the OS file cache instead of a copy in RAM ({ram:.0f} GB); the GPUs hold "
                    f"~{100 * share:.0f}% of them")
                 if share < 0.6:
                     warn("most of the experts are read from the SSD while it answers: expect it to be much slower "
                          "than with enough RAM (a faster SSD and a smaller size help)")
         elif resident:
-            ok(f"low-RAM mode: the GPU holds ~{100 * share:.0f}% of {model}'s experts ({arena:.0f} GB) and the other "
+            ok(f"low-RAM mode: the GPU holds ~{100 * share:.0f}% of {shown}'s experts ({arena:.0f} GB) and the other "
                f"~{rest:.0f} GB stay in RAM ({ram:.0f} GB), read once from a copy in the model folder")
         else:
-            ok(f"low-RAM mode: {model}'s experts ({arena:.0f} GB) are read from the model folder through the OS file "
+            ok(f"low-RAM mode: {shown}'s experts ({arena:.0f} GB) are read from the model folder through the OS file "
                f"cache instead of a copy in RAM ({ram:.0f} GB); the GPU holds ~{100 * share:.0f}% of them")
             if share < 0.6:
                 warn("most of the experts are read from the SSD while it answers: expect it to be much slower than "
@@ -10511,7 +10523,7 @@ def main() -> int:
         ok("experimental speed projection: " + ("ON (experimental)" if esp else "off"))
     elif esp_choice.lower() not in ("", "off", "no", "n", "0"):
         warn("the experimental speed projection is made for the original Qwen3.8-Flash-Next, not Swift 1.5: left off"
-             if family == "swift" else f"the experimental speed projection is not tested with {model}: left off")
+             if family == "swift" else f"the experimental speed projection is not tested with {shown}: left off")
     ready = bool(fam.get("ready"))                     # NVFP4: ready-made packs (NVFP4_REPOS), no GGUF shards
     if ready:
         models_dir = Path(a.models_dir)
@@ -10591,12 +10603,12 @@ def main() -> int:
     need_engine = MODELS[model].get("engine", UNSLOTH_ENGINE)
     # checked before the 94-188 GB download
     if (MODELS[model].get("budget") or family == "gyro") and engine_ver < need_engine:
-        fail(f"{model} needs engine {'.'.join(map(str, need_engine))} or newer; this one is {meta.get('version')}",
+        fail(f"{shown} needs engine {'.'.join(map(str, need_engine))} or newer; this one is {meta.get('version')}",
              "update Nostroma (or compile the engine with --build) and run `nostroma install` again")
     ok("engine: the engine component (looked up when the model loads)" if CONTROL else f"engine: {eng / EXE}")
 
     # ---- 5. the model files
-    step(5, f"downloading {fam['title']} {model}")
+    step(5, f"downloading {fam['title']} {shown}")
     if ready:                                          # pinned files of the pack's repository, each SHA-256-checked
         say(f"  The model files go in {models_dir / MODELS[model]['repo'].replace('/', '--')}")
         if model_source() == "modelscope":

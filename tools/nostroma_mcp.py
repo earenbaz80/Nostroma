@@ -1286,7 +1286,7 @@ class Nostroma:
             for m in self._mac_sizes(models, family):
                 d = models[m]
                 tag = (fd.get("tag", "") + m).lower()
-                sizes.append({"model": m, "about": d["about"], "download_gb": d["download_gb"], "experimental": False,
+                sizes.append({"model": m, **({"label": d["label"]} if d.get("label") else {}), "about": d["about"], "download_gb": d["download_gb"], "experimental": False,
                               "images": d.get("vision", fd.get("vision", True)) is not False,   # the Mac engine carries the picture reader (Metal)
                               "ram_needed_gb": d["ram_gb"], "experts_gb": d.get("arena_gb"), "mem_total": False,
                               "memory_gb": round(float(d.get("arena_gb") or d["ram_gb"]) + 1.0, 1),
@@ -1419,7 +1419,7 @@ class Nostroma:
                         verdict = "may run slower" if ds41["mode"] == "ssd_spill" or not ds41["feasible"] else "fits"
                 elif ram is not None:
                     verdict = fit_label.label(fit_gb, ram, card_room)
-                sizes.append({"model": m, "about": d["about"], "download_gb": d["download_gb"],
+                sizes.append({"model": m, **({"label": d["label"]} if d.get("label") else {}), "about": d["about"], "download_gb": d["download_gb"],
                               **({"dsv41": ds41, "offered": bool(ds41.get("shipped", True))} if ds41 is not None else {}),
                               **(({"offered": False, "offered_note": ds41["backend_words"]}) if ds41 is not None and not ds41.get("shipped", True) else {}),
                               "experimental": bool(d.get("experimental")),
