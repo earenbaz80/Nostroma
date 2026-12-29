@@ -1023,8 +1023,7 @@ def installed_entries(*, data_dir=None, models_dir=None, environ=None) -> list[d
             "ready": ready, "missing": missing, "state": "ready" if ready else "missing",
             "component_status": "present" if ready else "missing_or_invalid",
             "status": record["status"], "engine_version": config.get("engine_version") or None,
-            "quant": record.get("quant") or "", "total_bytes": record["total_bytes"],
-            "disk_bytes": record["total_bytes"], "size_bytes": record["total_bytes"], "text_only": True,
+            "quant": record.get("quant") or "", "total_bytes": record["total_bytes"], "text_only": True,
         })
     entries.sort(key=lambda item: item["id"])
     return entries

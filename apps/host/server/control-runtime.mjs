@@ -186,6 +186,10 @@ export function createControl({ control = findControl(), env = process.env, run 
   if (!control) return null;
   const call = run ?? ((args, options) => runCli(control, args, { env, ...options }));
   const feedArgs = feed => (feed ? ['--feed', feed] : []);
+  /* Installed entries need a run config: create the default one after a new model is added. */
+  const ensureGgufRunConfig = id => typeof id === 'string' && id
+    ? call(['settings-save', id, '{}'], { timeoutMs: 30_000, boot: 'gguf' }).catch(() => null)
+    : null;
   return {
     control,
     version: control.bundle?.version ?? null,
@@ -370,8 +374,7 @@ export function createControl({ control = findControl(), env = process.env, run 
       const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), '--output', 'jsonl'];
       const result = await call(args, { timeoutMs: 6 * 3600_000, acquire: true, onLine: onEvent ?? (() => {}), signal });
       if (result.code === 0 && result.json?.ok) {
-        const id = result.json?.record?.id;
-        if (typeof id === 'string' && id) await call(['settings-save', id, '{}'], { timeoutMs: 30_000, boot: 'gguf' }).catch(() => null);
+        await ensureGgufRunConfig(result.json?.record?.id);
         return result.json;
       }
       throw failure(result, 'The model could not be downloaded.');
@@ -379,8 +382,7 @@ export function createControl({ control = findControl(), env = process.env, run 
     async ggufImport(path) {
       const result = await call(['gguf', 'import', String(path ?? ''), '--output', 'json'], { timeoutMs: 120_000 });
       if (result.json?.ok) {
-        const id = result.json?.record?.id;
-        if (typeof id === 'string' && id) await call(['settings-save', id, '{}'], { timeoutMs: 30_000, boot: 'gguf' }).catch(() => null);
+        await ensureGgufRunConfig(result.json?.record?.id);
         return result.json;
       }
       throw failure(result, 'The local model could not be added.');

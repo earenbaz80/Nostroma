@@ -195,7 +195,7 @@ Deliver the user-facing opt-in mode without changing the default model lifecycle
   - Update `apps/host/src/components/AppGuide.tsx` with screen words and controls, including the labels fixed in the design.
   - Add app/UI tests and non-regression tests for existing screens; run `npm test` in `apps/host` (focused first, full at gate).
 
-- [x] **4.5 Windows manual acceptance (passed 2026-12-29 with test-signed local Windows CUDA packages in isolated `build/gguf-accept`).**
+- [x] **4.5 Windows manual acceptance (passed 2026-12-29 with test-signed local Windows CUDA/CPU packages in isolated `build/gguf-accept`).**
   - With a real Windows CUDA or CPU `nostroma-gguf` package (test-signed/local build is acceptable for this gate; record provenance), download one small public GGUF and one split quant; run text chat, tools and reasoning in app, Terminal and API.
   - Verify `/v1/status` reports only the implemented dialects (four after 5.2: `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1/messages/count_tokens`) and no vision/structured output; Monitor shows state, speeds, context and "—" for missing data; choosing a model does not auto-update an engine; explicit update keeps the previous version selectable; import the owner's local DeepSeek GGUF if available, otherwise the pinned public substitute from section 3.
   - Confirm existing Qwen3.8/DeepSeek-V4.1 model paths still select their old engines and no external `llama-server` is used. Measure speed separately; do not promise numbers.
@@ -209,8 +209,8 @@ Deliver the user-facing opt-in mode without changing the default model lifecycle
 
 Only start after v1 acceptance. Keep every addition opt-in and covered by non-regression tests.
 
-- [ ] **5.1 Vision and image input (not started; 4.5 v1 manual acceptance passed, task not started).**
-  - Missing (nothing of 5.1 is implemented yet): `mmproj` selection in the catalog and pinned download, projector fields in the library record, image content translation for chat and messages, vision capability in `/v1/status` and the app host, app/CLI notes and controls, and tests. Keep v1 text behavior unchanged when no projector is loaded. v1 manual acceptance (4.5) is done; this task has not started.
+- [ ] **5.1 Vision and image input (not started).**
+  - Missing: `mmproj` selection in the catalog and pinned download, projector fields in the library record, image content translation for chat and messages, vision capability in `/v1/status` and the app host, app/CLI notes and controls, and tests. Keep v1 text behavior unchanged when no projector is loaded.
 
 - [x] **5.2 Stateless Responses and token count.**
   - Add stateless `/v1/responses` translation and `/v1/messages/count_tokens` (if supported by the pinned engine); refuse stateful Responses clearly; update `/v1/status` dialects only when implemented and tested.
@@ -279,7 +279,7 @@ Update this table as work lands. A new agent must be able to resume from here.
 | 1 — Control foundation | done (1.1–1.7; one existing profile test fails only because Node is absent in this shell) | 1fd92220 | New focused tests: 58 passed, 1 skipped. Existing model/downloader/profile regressions: 237 passed, 9 skipped, 1 environment failure. |
 | 2 — Engine component | done (2.1–2.5) | local commits | Focused engine/feed/updater/packaging checks: 211 passed, 10 skipped in the Phase 5-focused rerun; full Phase 2 terminal gate: 3186 passed, 108 skipped, 5 failed (all 5 caused by new GGUF spawn env / eager CLI imports; fixed and re-run green: 4 passed + test_no_debugger_children green). |
 | 3 — Server adapter and API | done (3.1–3.5) | local commits | `test_gguf_server.py` 24 passed; streaming Anthropic generator and early hook in `serve/server.py`; stub-engine tests only (no real local package). |
-| 4 — Terminal, app and acceptance | in progress: 4.1–4.5 done; 4.6 (full gate) pending | local commits | 4.5 passed 2026-12-29 with test-signed local Windows CUDA packages in an isolated folder; model pins, hashes, checks and deviations are in the 4.5 acceptance notes. 4.6 still needs a clean full rerun; `npm test` still has the pre-existing unrelated `locale-gaps` failure (Qwen4 copy missing from the English catalog). Focused rerun: GGUF/shape/retired 169 passed, 8 skipped, 2 subtests; `gguf-bridge.test.mjs` + `no-llama-server.test.mjs` 6 passed; `npm run typecheck` passes. |
+| 4 — Terminal, app and acceptance | in progress: 4.1–4.5 done; 4.6 (full gate) pending | local commits | 4.5 passed 2026-12-29 with test-signed local Windows CUDA/CPU packages in an isolated folder; model pins, hashes, checks and deviations are in the 4.5 acceptance notes. 4.6 still needs a clean full rerun; `npm test` still has the pre-existing unrelated `locale-gaps` failure (Qwen4 copy missing from the English catalog). |
 | 5 — Deferred features and platforms | in progress: 5.2, 5.4 done (stub-engine tests); 5.1 not started; 5.3 code ready, packages pending | local commits | 5.1 has no implementation yet: no `mmproj` catalog/download/record fields, image translation, vision capability, UI controls or tests. 5.3 has availability/ensure and build-script support for every `BACKEND_MATRIX` platform/backend, but no Linux CUDA/HIP, Windows HIP, macOS Metal or SYCL package is built, signed or published in `generic_engines`; only test-signed local Windows CUDA/CPU packages exist for the 4.5 acceptance. Stateless Responses + count_tokens tested with a stub engine; `docs/GGUF.md` added and `docs/TERMINAL.md` updated. |
 | Release gate | blocked on release keys/feed publication | — | — |
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import io
 import json
 import os
 import stat
@@ -104,6 +106,8 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(entry["config"], f"{record['id']}.json")
         self.assertEqual(entry["source_config"], entry["configPath"])
         self.assertEqual(entry["source"], "gguf")
+        self.assertEqual(entry["origin"], "local")
+        self.assertEqual(entry["total_bytes"], record["total_bytes"])
         self.assertEqual(entry["title"], record["title"])
         self.assertEqual(entry["name"], record["title"])
         self.assertEqual(entry["model_name"], record["title"])
@@ -113,6 +117,19 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(entry["missing"], [])
         self.assertEqual(entry["state"], "ready")
         self.assertEqual(entry["component_status"], "present")
+
+    def test_prepare_without_options_writes_run_config(self):
+        from nostroma_control import gguf_control
+        record = self.local_model()
+        args = argparse.Namespace(model_id=record["id"], options_json="{}", feed=None)
+        with mock.patch("nostroma_control.gguf_engine.ensure",
+                        return_value={"backend": "cpu", "version": "1.0.0", "exe": "x"}) as ensure:
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+                code = gguf_control.cmd_prepare(args)
+        self.assertEqual(code, 0, output.getvalue())
+        self.assertTrue(json.loads(output.getvalue())["ok"])
+        self.assertTrue(gguf_library.run_config_path(record["id"], data_dir=self.data).is_file())
+        ensure.assert_called_once()
 
     def test_engine_version_pin_and_clearing_and_settings_updates(self):
         record = self.local_model(context_length=16384)

@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createNativeControl } from '../server/native-control.mjs';
+import { createControl } from '../server/control-runtime.mjs';
 
 function bridgeFixture({ badLibrary = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nostroma-gguf-bridge-'));
@@ -27,7 +28,7 @@ function bridgeFixture({ badLibrary = false } = {}) {
   const genericEntry = { id: genericId, model: genericId, config: `${genericId}.json`, configPath, source_config: configPath,
     title: 'Test · Q4_K_M', name: 'Test · Q4_K_M', model_name: 'Test · Q4_K_M', context: 8192, context_tokens: 8192,
     backend: 'cpu', source: 'gguf', ready: true, missing: [], state: 'ready', component_status: 'present',
-    status: 'usable', engine_version: null, quant: 'Q4_K_M', disk_bytes: 10, size_bytes: 10, text_only: true };
+    status: 'usable', engine_version: null, quant: 'Q4_K_M', origin: 'local', total_bytes: 10, text_only: true };
   const catalog = { families: [{ family: 'qwen', title: 'Qwen', about: 'x', images: false, sizes: [{ id: 'iq2_xs', model: 'IQ2_XS', download_gb: 1, ram_needed_gb: 1, about: 'x', on_this_pc: 'fits', installed: true }] }], contexts: [8192], recommendation: { family: 'qwen', model: 'IQ2_XS', context: 8192 }, context_note: '' };
   const hardware = { ram_gb: 32, cpu: { name: 'cpu', cores: 8 }, gpus: [] };
   const calls = [], requests = [];
@@ -144,4 +145,22 @@ test('gguf bridge: generic settings and routes call Control, never native settin
     assert.equal(f.calls.filter(c => c[0] === 'ggufSaveSettings').length, 1);
     assert.equal(readFileSync(f.configPath, 'utf8').includes('"arch":"gguf"'), true);
   } finally { await f.cleanup(); }
+});
+
+test('gguf control: download and import create the default run config for the new model', async () => {
+  const calls = [];
+  const run = async (args, options = {}) => {
+    calls.push({ args, boot: options.boot });
+    if (args[0] === 'gguf' && args[1] === 'download') return { code: 0, json: { ok: true, record: { id: 'gguf-download-abcd1234' } }, stderr: '' };
+    if (args[0] === 'gguf' && args[1] === 'import') return { code: 0, json: { ok: true, record: { id: 'gguf-local-abcd1234' } }, stderr: '' };
+    if (args[0] === 'settings-save') throw new Error('settings cannot be written yet');
+    return { code: 2, json: null, stderr: '' };
+  };
+  const control = createControl({ control: { dir: '.', python: 'python', cli: 'nostroma.py' }, env: {}, run });
+  await control.ggufDownload('owner/repo', { revision: 'main', group: 'Q4_K_M' });
+  await control.ggufImport('/models/Model-Q4_K_M.gguf');
+  assert.deepEqual(calls.filter(c => c.args[0] === 'settings-save').map(c => [c.args[1], c.args[2], c.boot]), [
+    ['gguf-download-abcd1234', '{}', 'gguf'],
+    ['gguf-local-abcd1234', '{}', 'gguf'],
+  ]);
 });
