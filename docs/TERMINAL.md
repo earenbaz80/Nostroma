@@ -277,6 +277,8 @@ For a four-card run, record the exact GPU model/VRAM, driver, selected device ID
 Other GGUF models are an optional mode with their own signed `nostroma-gguf` engine; they do not change existing models, engines or settings. See [GGUF.md](GGUF.md) for limits, privacy, licences and platform availability.
 
 ```sh
+nostroma gguf catalog
+nostroma gguf catalog --feed /path/to/feed
 nostroma gguf search "qwen gguf" --output json
 nostroma gguf files REPO --revision main --output json
 nostroma gguf download REPO --group Q4_K_M --feed /path/to/feed
@@ -288,7 +290,7 @@ nostroma gguf run MODEL_ID --backend cpu --context 8192
 nostroma gguf remove MODEL_ID
 ```
 
-`nostroma launch --family gguf --model MODEL_ID` runs a generic model through the same path. A model starts only on an installed, verified package; the first run or `download` checks the signed feed for a fitting engine, and an installed engine is never auto-replaced. Generic models are text-only unless a vision projector is downloaded with `--projector` or found once beside a local model. With a projector, `/v1/chat/completions`, `/v1/messages` and stateless `/v1/responses` accept images as base64 data URLs; `count_tokens` with images, remote image URLs, embeddings, rerank, audio, structured output and stateful Responses are refused with a plain 4xx error. Without a projector, image content keeps the text-only refusal.
+`nostroma gguf catalog` lists the curated recommended models (see [GGUF.md](GGUF.md)); with `--feed` (or `NOSTROMA_UPDATE_FEED`) it reads the `gguf_models` member of the signed update feed instead of the embedded list, and falls back to the embedded list when the feed has no such member or cannot be read. `nostroma launch --family gguf --model MODEL_ID` runs a generic model through the same path. A model starts only on an installed, verified package; the first run or `download` checks the signed feed for a fitting engine, and an installed engine is never auto-replaced. Generic models are text-only unless a vision projector is downloaded with `--projector` or found once beside a local model. With a projector, `/v1/chat/completions`, `/v1/messages` and stateless `/v1/responses` accept images as base64 data URLs; `count_tokens` with images, remote image URLs, embeddings, rerank, audio, structured output and stateful Responses are refused with a plain 4xx error. Without a projector, image content keeps the text-only refusal.
 
 ## Current limits
 

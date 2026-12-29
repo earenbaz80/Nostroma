@@ -66,11 +66,19 @@ This file is the continuation point for the work done on 2026-12-29.
    row changing to **Installed**. This was not tested yet.
 3. **Push / PR** only if the owner asks. `main` is already up to date with `github/main` up to
    `ccd54763`.
-4. **Optional later work:**
-   - Move the catalog to the signed feed (`gguf_models` section) so models can be added
-     without a new app version.
-   - Add `nostroma gguf catalog` to the Terminal CLI (the API and the app already have it).
-   - Periodic CI check with network that runs `verify` and warns when an entry stops matching.
+4. **Done after the roadmap was written:**
+   - `nostroma gguf catalog` in the Terminal CLI (with `--feed`).
+   - The catalog moved to the signed feed's optional `gguf_models` member: `feed.py` parses
+     and validates it (`gguf_models`, `gguf_models_dropped`), `feed_models.load_gguf_catalog`
+     reads the feed or its signed cache, `gguf_curated.catalog_entries(feed=...)` uses the
+     feed list when present and the embedded `gguf_curated.json` otherwise, the host passes
+     `NOSTROMA_UPDATE_FEED` to `catalog`, and `feed_tool build-feed --gguf-models FOLDER` /
+     `verify-feed` publish and check it. Tests in `tests/terminal/test_gguf_curated.py`
+     (`FeedCatalogTests`).
+   - Daily CI check (`.github/workflows/gguf-catalog.yml`): runs `verify` against Hugging Face,
+     fails the run and opens or updates an `[Other]` issue when an entry stops matching;
+     closes that issue when all match again.
+5. **Optional later work:**
    - Translate the catalog `note` text (today it is English only, shown as-is in all languages).
    - Filter or sort Recommended by fit (VRAM/RAM) or tags.
 

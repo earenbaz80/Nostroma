@@ -35,7 +35,34 @@ used, existing models and paths are unchanged.
   refreshes one entry from Hugging Face) and check it with
   `python packaging/gguf_catalog_tool.py verify` (asks Hugging Face and reports
   a changed commit, file, size, SHA-256, licence or projector).
-  `verify --offline` checks the file's format without the network.
+  `verify --offline` checks the file's format without the network. A daily
+  GitHub Actions workflow (`.github/workflows/gguf-catalog.yml`) runs
+  `verify` against Hugging Face; when an entry stops matching, the run fails
+  and opens (or updates) an issue titled
+  `[Other] Curated GGUF catalog differs from Hugging Face` with the output.
+  The issue closes by itself when a later run finds every entry matching.
+  `nostroma gguf catalog` lists the curated entries in the Terminal, each with
+  its title, size, licence, note and whether that verified revision is
+  **Installed** or available to **Download**; `--output json` gives the same
+  data the app uses, including `installed: {id, ready}` when it is in the
+  library.
+  The signed update feed can carry a `gguf_models` member with the same
+  entries (`{"models": [...]}`), so models are added or withdrawn without a
+  new app version. When the feed has that member, its list replaces the
+  embedded catalog; a feed without it (or one that cannot be read) keeps the
+  embedded catalog. An empty list withdraws the catalog. Each feed entry is
+  validated like the embedded ones; a malformed entry is left out with one
+  log line and the rest work. The last verified feed is kept in
+  `<components>/.updates/feed-models.json` (signature checked again when
+  read), so an offline PC still sees the feed's list. Pass the feed with
+  `nostroma gguf catalog --feed /path/to/feed` or set
+  `NOSTROMA_UPDATE_FEED`; the app host passes `NOSTROMA_UPDATE_FEED` and reads
+  the feed or its cache (`NOSTROMA_NO_ACQUIRE`, set by the app host, never
+  downloads). The release tool publishes it with
+  `python packaging/feed_tool.py build-feed ... --gguf-models FOLDER` (the
+  folder holds one `<name>.entry.json` per entry; an invalid one stops the
+  build) and `verify-feed` lists the count and exits 3 if Control would drop
+  an entry.
 - **Download:** a Hugging Face repository is resolved to a commit SHA once;
   the complete split set of one model group is downloaded into the configured
   models folder. Files are verified (size and SHA-256), and the library record
@@ -51,6 +78,8 @@ used, existing models and paths are unchanged.
 ## Terminal
 
 ```sh
+nostroma gguf catalog
+nostroma gguf catalog --output json
 nostroma gguf search "qwen gguf" --output json
 nostroma gguf files REPO --revision main --output json
 nostroma gguf download REPO --group Q4_K_M --feed /path/to/feed
