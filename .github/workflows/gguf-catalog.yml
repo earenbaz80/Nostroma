@@ -75,8 +75,9 @@ jobs:
             python packaging/gguf_catalog_tool.py updates --attempts 2 --retry-wait 1 || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      # always(): a plain `if:` carries an implicit success(), and verify fails on a real difference (exit 1), exactly the case this step is for.
       - name: Propose an updated catalog
-        if: ${{ steps.verify.outputs.exit == '1' }}
+        if: ${{ always() && steps.verify.outputs.exit == '1' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
