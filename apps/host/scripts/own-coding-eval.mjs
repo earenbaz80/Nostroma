@@ -61,7 +61,7 @@ Options:
   --runtime NAME          Agent runtime to evaluate: own (default) or harness
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
-  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks) or extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (5 tasks for the roadmap improvements; one turn each, no automatic follow-up)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -349,6 +349,7 @@ function failedTaskResult(task, reason, maxTurns) {
     wrongReads: 0,
     ignoredReads: 0,
     repeatedReads: 0,
+    malformedToolCalls: 0,
     projectChecks: 0,
     projectChecksPassed: 0,
     projectChecksFailed: 0,
@@ -538,11 +539,11 @@ async function main() {
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
       const usage = result.usage ?? {};
-      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak} cachedTokens=${usage.cache?.cachedTokens ?? 'n/a'} cacheHitRate=${usage.cache?.cacheHitRate ?? 'n/a'} costUsd=${usage.costUsd ?? 'n/a'}${result.pass ? '' : ` (${result.reason})`}`);
+      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} malformedToolCalls=${result.malformedToolCalls} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak} cachedTokens=${usage.cache?.cachedTokens ?? 'n/a'} cacheHitRate=${usage.cache?.cacheHitRate ?? 'n/a'} costUsd=${usage.costUsd ?? 'n/a'}${result.pass ? '' : ` (${result.reason})`}`);
     }
     const summary = summarizeModelResults({ ...modelMeta, runtime: options.runtime }, taskResults);
     modelResults.push(summary);
-    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}, cached ${summary.usage?.cache?.cachedTokens ?? 'n/a'} (hit ${summary.usage?.cache?.cacheHitRate ?? 'n/a'}), costUsd ${summary.usage?.costUsd ?? 'n/a'}`);
+    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, malformed tool calls ${summary.malformedToolCalls} (${summary.malformedToolCallsPerRun}/run), reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}, cached ${summary.usage?.cache?.cachedTokens ?? 'n/a'} (hit ${summary.usage?.cache?.cacheHitRate ?? 'n/a'}), costUsd ${summary.usage?.costUsd ?? 'n/a'}`);
   }
 
   const failures = modelResults.flatMap(model => model.tasks
@@ -554,14 +555,16 @@ async function main() {
     : join(REPO_ROOT, 'docs', `coding-eval-${stampOf(startedAt)}.json`);
   const report = {
     schema: 1,
-    task: options.suite === 'hard' ? 'P5.2-hard' : options.suite === 'extended' ? 'P5.2-extended' : 'P5.2',
+    task: options.suite === 'hard' ? 'P5.2-hard' : options.suite === 'extended' ? 'P5.2-extended' : options.suite === 'roadmap' ? 'P5.2-roadmap' : 'P5.2',
     result: allTasksPassed ? 'pass' : 'fail',
     allTasksPassed,
     note: options.suite === 'hard'
       ? 'Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
       : options.suite === 'extended'
         ? 'Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
-        : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
+        : options.suite === 'roadmap'
+          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement (type error fixed in one turn, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+          : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,
     command,
@@ -576,8 +579,8 @@ async function main() {
       maxOutputTokens: options.maxOutputTokens,
       checksAfterEdit: options.checksAfterEdit === true,
       runtime: options.runtime,
-      followUp: options.suite === 'extended' ? 'none' : 'check-output',
-      promptHints: options.suite === 'extended' ? 'none' : 'suite-defined',
+      followUp: ['extended', 'roadmap'].includes(options.suite) ? 'none' : 'check-output',
+      promptHints: options.suite === 'extended' ? 'none' : options.suite === 'roadmap' ? 'task-defined' : 'suite-defined',
       turnTimeoutSec: options.turnTimeoutSec,
       ...(options.runtime === 'harness' ? { runtimeNote: HARNESS_NOTE } : {}),
       mode: 'bypass',
@@ -585,7 +588,9 @@ async function main() {
       temperature: 0,
       thinking: 'Off',
       checkTimeoutMs: CHECK_TIMEOUT_MS,
-      scoring: 'fixed check command exits 0 and protected test files match the fixture',
+      scoring: options.suite === 'roadmap'
+        ? 'fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object) are counted per run'
+        : 'fixed check command exits 0 and protected test files match the fixture',
     },
     models: modelResults,
     failures,

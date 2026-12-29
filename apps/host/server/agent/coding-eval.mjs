@@ -7,7 +7,7 @@
  * task prompts, fixtures, tool settings and scoring rules run for every model.
  *
  * The module reports measured results only: pass rate, user turns, model requests, tool calls,
- * tool errors and measured context use. It makes no speed or general quality claim.
+ * tool errors, malformed tool calls and measured context use. It makes no speed or general quality claim.
  */
 import { spawnSync } from 'node:child_process';
 import { isIgnoredPath } from './own-repo.mjs';
@@ -17,6 +17,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CODING_EVAL_FIXTURES_DIR = fileURLToPath(new URL('../../eval/coding/', import.meta.url));
+/** TypeScript compiler shipped with the host app; fixtures that check types use it through NOSTROMA_EVAL_TSC. */
+export const CODING_EVAL_TSC = fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url));
 
 export const CODING_EVAL_TASKS = Object.freeze([
   Object.freeze({
@@ -156,10 +158,79 @@ export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
   }),
 ]);
 
+/**
+ * Opt-in roadmap suite: one task for each own-agent roadmap improvement. Each task has one
+ * task-defined turn with no automatic check-output follow-up, so the check result after that
+ * turn is the measured outcome. The tasks are:
+ *   type-error            fix a type error in the same turn (LSP diagnostics)
+ *   malformed-tool-calls  fix two helpers while malformed tool calls are counted per run (grammar)
+ *   pr-contributing       write the pull request text checked against CONTRIBUTING.md (GitHub)
+ *   visual-capture        fix the banner contrast and leave before and after captures (visual check)
+ *   half-diff             fix only the slug bug and leave the initials bug for a separate change (hunks)
+ */
+export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
+  Object.freeze({
+    id: 'type-error',
+    title: 'Fix a type error in the same turn',
+    fixture: 'type-error',
+    prompt: 'The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.',
+    followUp: 'none',
+    turns: Object.freeze(['The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/behavior.test.mjs', 'test/verify.mjs', 'tools/typecheck.mjs', 'tsconfig.json']),
+  }),
+  Object.freeze({
+    id: 'malformed-tool-calls',
+    title: 'Fix two helpers with well-formed tool calls',
+    fixture: 'malformed-tool-calls',
+    prompt: 'The project check fails because src/words.js and src/slug.js have bugs. Call one tool per reply with complete JSON arguments, fix both bugs with the edit tool, and run `node test/verify.mjs` until it passes. Do not change the test files.',
+    followUp: 'none',
+    turns: Object.freeze(['The project check fails because src/words.js and src/slug.js have bugs. Call one tool per reply with complete JSON arguments, fix both bugs with the edit tool, and run `node test/verify.mjs` until it passes. Do not change the test files.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/words.test.mjs', 'test/slug.test.mjs', 'test/verify.mjs']),
+  }),
+  Object.freeze({
+    id: 'pr-contributing',
+    title: 'Write a pull request text that follows CONTRIBUTING.md',
+    fixture: 'pr-contributing',
+    prompt: 'A change is ready in change.patch. Write the pull request text to PR.md following CONTRIBUTING.md: the title with its area in square brackets, the problem and result, the approach, the validation you can report with passed, failed and not run kept separate, and the limits. Do not use the example placeholders. Run `node test/verify.mjs` to check the format. Do not change the test files, CONTRIBUTING.md or change.patch.',
+    followUp: 'none',
+    turns: Object.freeze(['A change is ready in change.patch. Write the pull request text to PR.md following CONTRIBUTING.md: the title with its area in square brackets, the problem and result, the approach, the validation you can report with passed, failed and not run kept separate, and the limits. Do not use the example placeholders. Run `node test/verify.mjs` to check the format. Do not change the test files, CONTRIBUTING.md or change.patch.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/verify.mjs', 'CONTRIBUTING.md', 'change.patch']),
+  }),
+  Object.freeze({
+    id: 'visual-capture',
+    title: 'Fix the banner contrast and leave before and after captures',
+    fixture: 'visual-capture',
+    prompt: 'The banner on the page is unreadable: the text and the background have almost the same color. Read CONTRIBUTING.md, fix the contrast in styles.css, and produce the before and after captures it requires. Run `node test/verify.mjs` to check the result. Do not change the test files or tools.',
+    followUp: 'none',
+    turns: Object.freeze(['The banner on the page is unreadable: the text and the background have almost the same color. Read CONTRIBUTING.md, fix the contrast in styles.css, and produce the before and after captures it requires. Run `node test/verify.mjs` to check the result. Do not change the test files or tools.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['index.html', 'tools/capture.mjs', 'tools/capture-lib.mjs', 'test/verify.mjs']),
+  }),
+  Object.freeze({
+    id: 'half-diff',
+    title: 'Keep half a diff: fix only the slug bug',
+    fixture: 'half-diff',
+    prompt: 'The project has two independent bugs: one in src/slug.js and one in src/initials.js. Fix only the slug bug and leave the initials bug for a separate change. Do not change the test files or src/initials.js. Run `node test/verify.mjs` to check that only the slug fix was applied.',
+    followUp: 'none',
+    turns: Object.freeze(['The project has two independent bugs: one in src/slug.js and one in src/initials.js. Fix only the slug bug and leave the initials bug for a separate change. Do not change the test files or src/initials.js. Run `node test/verify.mjs` to check that only the slug fix was applied.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['src/initials.js', 'test/slug.test.mjs', 'test/initials.test.mjs', 'test/verify.mjs']),
+  }),
+]);
+
 export const CODING_EVAL_SUITES = Object.freeze({
   fixed: CODING_EVAL_TASKS,
   hard: CODING_EVAL_HARD_TASKS,
   extended: CODING_EVAL_EXTENDED_TASKS,
+  roadmap: CODING_EVAL_ROADMAP_TASKS,
 });
 
 export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Run `node test/verify.mjs`, read the first failing test and its imported source file, and fix that bug with the edit tool. Run the check again and repeat for the next failure. Do not finish until the check exits with code 0. Do not change the test files.';
@@ -171,6 +242,8 @@ const clipText = (value, max) => {
 
 const round1 = value => Math.round(value * 10) / 10;
 const roundAverage = values => (values.length ? round1(values.reduce((sum, value) => sum + value, 0) / values.length) : null);
+/** Tool cards whose arguments were not valid JSON or not a JSON object: the tool did not run. */
+const MALFORMED_TOOL_RESULT = /The arguments for "[^"]+" (?:were not valid JSON|must be a JSON object)/;
 
 export function codingEvalTasks(suite = 'fixed') {
   const tasks = CODING_EVAL_SUITES[suite];
@@ -203,7 +276,7 @@ export function runTaskCheck(task, workspace, { timeoutMs = 120_000 } = {}) {
   const result = spawnSync(process.execPath, task.checkArgs, {
     cwd: workspace,
     encoding: 'utf8',
-    env: process.env,
+    env: { ...process.env, ...(existsSync(CODING_EVAL_TSC) ? { NOSTROMA_EVAL_TSC: CODING_EVAL_TSC } : {}) },
     timeout: timeoutMs,
     windowsHide: true,
   });
@@ -279,12 +352,14 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
   let wrongReads = 0;
   let ignoredReads = 0;
   let repeatedReads = 0;
+  let malformedToolCalls = 0;
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
   const readKeys = new Set();
   const pathOf = card => String(card.args?.file_path ?? card.args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
   for (const card of cardList) {
+    if (card.state === 'error' && MALFORMED_TOOL_RESULT.test(String(card.result ?? ''))) malformedToolCalls += 1;
     if (card.projectCheck === true) {
       if (card.projectCheckRan === true && card.state === 'done') {
         projectChecks += 1;
@@ -323,6 +398,7 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     wrongReads,
     ignoredReads,
     repeatedReads,
+    malformedToolCalls,
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
@@ -385,6 +461,8 @@ function emptyModelSummary(model) {
     wrongReads: 0,
     ignoredReads: 0,
     repeatedReads: 0,
+    malformedToolCalls: 0,
+    malformedToolCallsPerRun: null,
     projectChecks: 0,
     projectChecksPassed: 0,
     projectChecksFailed: 0,
@@ -447,6 +525,7 @@ export async function runCodingTask({
       wrongReads: 0,
       ignoredReads: 0,
       repeatedReads: 0,
+      malformedToolCalls: 0,
       projectChecks: 0,
       projectChecksPassed: 0,
       projectChecksFailed: 0,
@@ -472,6 +551,7 @@ export async function runCodingTask({
   let wrongReads = 0;
   let ignoredReads = 0;
   let repeatedReads = 0;
+  let malformedToolCalls = 0;
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
@@ -522,6 +602,7 @@ export async function runCodingTask({
     wrongReads += metrics.wrongReads;
     ignoredReads += metrics.ignoredReads;
     repeatedReads += metrics.repeatedReads;
+    malformedToolCalls += metrics.malformedToolCalls;
     projectChecks += metrics.projectChecks;
     projectChecksPassed += metrics.projectChecksPassed;
     projectChecksFailed += metrics.projectChecksFailed;
@@ -544,6 +625,7 @@ export async function runCodingTask({
       modelRequests: metrics.modelRequests,
       toolCalls: metrics.toolCalls,
       toolErrors: metrics.toolErrors,
+      malformedToolCalls: metrics.malformedToolCalls,
       contextTokens: metrics.finalContextTokens,
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
@@ -586,6 +668,7 @@ export async function runCodingTask({
     wrongReads,
     ignoredReads,
     repeatedReads,
+    malformedToolCalls,
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
@@ -635,6 +718,8 @@ export function summarizeModelResults(model, taskResults = []) {
     wrongReads: sum('wrongReads'),
     ignoredReads: sum('ignoredReads'),
     repeatedReads: sum('repeatedReads'),
+    malformedToolCalls: sum('malformedToolCalls'),
+    malformedToolCallsPerRun: round1(sum('malformedToolCalls') / total),
     projectChecks: sum('projectChecks'),
     projectChecksPassed: sum('projectChecksPassed'),
     projectChecksFailed: sum('projectChecksFailed'),

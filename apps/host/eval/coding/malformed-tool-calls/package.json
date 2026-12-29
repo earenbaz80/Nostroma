@@ -1,0 +1,8 @@
+{
+  "name": "coding-eval-malformed-tool-calls",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/verify.mjs"
+  }
+}

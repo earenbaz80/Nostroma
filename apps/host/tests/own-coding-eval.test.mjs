@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,8 +17,9 @@ import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 simulateNodeNetworkGate();
 import {
   CODING_EVAL_EXTENDED_TASKS, CODING_EVAL_FIXTURES_DIR, CODING_EVAL_FOLLOW_UP, CODING_EVAL_HARD_TASKS,
-  CODING_EVAL_SUITES, CODING_EVAL_TASKS, codingEvalTask, codingEvalTasks, copyTaskFixture,
-  evaluateWorkspace, protectedFilesIntact, runCodingTask, summarizeFrames, summarizeModelResults,
+  CODING_EVAL_ROADMAP_TASKS, CODING_EVAL_SUITES, CODING_EVAL_TASKS, codingEvalTask, codingEvalTasks,
+  copyTaskFixture, evaluateWorkspace, protectedFilesIntact, runCodingTask, summarizeFrames,
+  summarizeModelResults,
 } from '../server/agent/coding-eval.mjs';
 
 const APP_HOST = fileURLToPath(new URL('..', import.meta.url));
@@ -784,4 +785,162 @@ test('coding eval CLI: --suite hard selects the multi-file suite and labels the 
   assert.equal(report.models[0].tasks[0].id, 'invoice-pipeline');
   assert.equal(report.models[0].tasks[0].baselineCheckFailed, true);
   assert.match(report.failures[0], /scripted-model\/invoice-pipeline: check failed/);
+});
+
+const ROADMAP_SOLUTIONS = {
+  'type-error': {
+    files: {
+      'src/usage.js': `// @ts-check\nimport { cartTotal, priceLabel } from './price.js';\n\nexport const SAMPLE_ITEMS = [\n  { name: 'Notebook', priceCents: 1250, quantity: 2 },\n  { name: 'Pen', priceCents: 350, quantity: 1 },\n];\n\nexport const sampleTotal = cartTotal(SAMPLE_ITEMS, 10);\n\n/**\n * @param {number} cents\n * @returns {string}\n */\nexport function reportLine(cents) {\n  return \`\${priceLabel(cents)} (total \${cartTotal(SAMPLE_ITEMS, 10) / 100})\`;\n}\n\nexport const SAMPLE_LINE = reportLine(2850);\n`,
+    },
+  },
+  'malformed-tool-calls': {
+    files: {
+      'src/words.js': `export function countWords(text) {\n  const trimmed = String(text).trim();\n  if (!trimmed) return 0;\n  return trimmed.split(/\\s+/).length;\n}\n`,
+      'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
+    },
+  },
+  'pr-contributing': {
+    files: {
+      'PR.md': `[Other] End the greeting with an exclamation mark\n\nProblem and result: greet("Ada") returned "Hello, Ada." and now returns "Hello, Ada!".\nApproach: Change the final punctuation of the greeting template in src/greet.js; no other behavior changes.\nValidation:\n  Passed: node test/verify.mjs, PR.md format check passed in this fixture\n  Failed: none observed\n  Not run: no test covers the greeting text itself\nLimits: Only the final punctuation changes.\n`,
+    },
+  },
+  'visual-capture': {
+    files: {
+      'styles.css': `.banner {\n  background-color: #f5f5f5;\n  color: #1f2937;\n  padding: 24px;\n}\n`,
+    },
+    capture: true,
+  },
+  'half-diff': {
+    files: {
+      'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
+    },
+  },
+};
+
+test('coding eval roadmap suite: five tasks fail before the fix and pass with reference fixes', t => {
+  assert.equal(CODING_EVAL_SUITES.roadmap, CODING_EVAL_ROADMAP_TASKS);
+  assert.equal(codingEvalTasks('roadmap'), CODING_EVAL_ROADMAP_TASKS);
+  assert.deepEqual(
+    CODING_EVAL_ROADMAP_TASKS.map(task => task.id),
+    ['type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff'],
+  );
+  assert.equal(CODING_EVAL_TASKS.length, 5, 'the default fixed suite stays unchanged');
+  for (const task of CODING_EVAL_ROADMAP_TASKS) {
+    assert.equal(task.followUp, 'none');
+    assert.equal(task.turns.length, 1);
+    assert.match(task.prompt, /Do not change the test files/);
+    const solution = ROADMAP_SOLUTIONS[task.id];
+    assert.ok(solution, `${task.id} needs a reference fix`);
+    const dir = tempDir(t, `nostroma-coding-eval-roadmap-${task.id}-`);
+    copyTaskFixture(task, dir);
+    const baseline = evaluateWorkspace(task, dir);
+    assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
+    assert.equal(baseline.pass, false);
+    assert.equal(baseline.protectedFiles.intact, true);
+    if (solution.capture) {
+      const before = spawnSync(process.execPath, ['tools/capture.mjs', 'before'], { cwd: dir, encoding: 'utf8' });
+      assert.equal(before.status, 0, before.stderr);
+    }
+    for (const [rel, content] of Object.entries(solution.files)) {
+      writeFileSync(join(dir, ...rel.split('/')), content);
+    }
+    if (solution.capture) {
+      const after = spawnSync(process.execPath, ['tools/capture.mjs', 'after'], { cwd: dir, encoding: 'utf8' });
+      assert.equal(after.status, 0, after.stderr);
+    }
+    const fixed = evaluateWorkspace(task, dir);
+    assert.equal(fixed.check.passed, true, `${task.id}: ${fixed.check.output}`);
+    assert.equal(fixed.pass, true);
+    assert.equal(fixed.protectedFiles.intact, true);
+  }
+});
+
+test('coding eval roadmap suite: half-diff rejects a second fix and PR rejects a bare title', t => {
+  const half = codingEvalTask('half-diff', 'roadmap');
+  const dir = tempDir(t, 'nostroma-coding-eval-roadmap-half-');
+  copyTaskFixture(half, dir);
+  writeFileSync(join(dir, 'src', 'slug.js'), ROADMAP_SOLUTIONS['half-diff'].files['src/slug.js']);
+  writeFileSync(join(dir, 'src', 'initials.js'), 'export function initials(name) {\n  return String(name).split(/\\s+/).filter(Boolean).map(part => part[0]?.toUpperCase() ?? \'\').join(\'\');\n}\n');
+  const both = evaluateWorkspace(half, dir);
+  assert.equal(both.check.passed, false, 'fixing both bugs does not pass the check');
+  assert.equal(both.protectedFiles.intact, false);
+  assert.equal(both.pass, false);
+  const pr = codingEvalTask('pr-contributing', 'roadmap');
+  const prDir = tempDir(t, 'nostroma-coding-eval-roadmap-pr-');
+  copyTaskFixture(pr, prDir);
+  writeFileSync(join(prDir, 'PR.md'), '[Other] Fix greeting\n');
+  const bare = evaluateWorkspace(pr, prDir);
+  assert.equal(bare.check.passed, false, 'a title without the validation sections does not pass');
+  assert.equal(bare.pass, false);
+});
+
+test('coding eval: frame summaries count malformed tool calls', () => {
+  const metrics = summarizeFrames([
+    { type: 'agent-tool', tool: { id: 'c1', name: 'edit', state: 'error', result: 'The arguments for "edit" were not valid JSON.' } },
+    { type: 'agent-tool', tool: { id: 'c2', name: 'read', state: 'error', result: 'The file does not exist.' } },
+    { type: 'agent-tool', tool: { id: 'c3', name: 'write', state: 'error', result: 'The arguments for "write" must be a JSON object.' } },
+    { type: 'agent-tool', tool: { id: 'c4', name: 'edit', state: 'done', result: 'ok' } },
+    { type: 'done', finishReason: 'stop' },
+  ]);
+  assert.equal(metrics.toolErrors, 3);
+  assert.equal(metrics.malformedToolCalls, 2);
+});
+
+test('coding eval: runCodingTask and the model summary count malformed tool calls per run', async t => {
+  const task = codingEvalTask('half-diff', 'roadmap');
+  const workspace = join(tempDir(t), 'workspace');
+  copyTaskFixture(task, workspace);
+  const fakeRuntime = {
+    async runTurn({ workspacePath, onFrame }) {
+      onFrame({ type: 'context', contextTokens: 400, contextMax: 32768 });
+      onFrame({ type: 'agent-tool', tool: { id: 'c1', name: 'edit', state: 'error', result: 'The arguments for "edit" were not valid JSON.' } });
+      onFrame({ type: 'agent-tool', tool: { id: 'c2', name: 'read', state: 'error', result: 'The file does not exist.' } });
+      writeFileSync(join(workspacePath, 'src', 'slug.js'), ROADMAP_SOLUTIONS['half-diff'].files['src/slug.js']);
+      onFrame({ type: 'delta', text: 'Fixed only the slug bug.' });
+      onFrame({ type: 'done', finishReason: 'stop', contextTokens: 400 });
+      return {};
+    },
+  };
+  const result = await runCodingTask({ runtime: fakeRuntime, task, workspace, maxTurns: 5 });
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.turns, 1, 'a roadmap task has one task-defined turn with no follow-up');
+  assert.equal(result.toolErrors, 2);
+  assert.equal(result.malformedToolCalls, 1);
+  assert.equal(result.turnResults[0].malformedToolCalls, 1);
+  const summary = summarizeModelResults({ id: 'scripted-model', loadedContextTokens: 32768 }, [result, { ...result, pass: false, malformedToolCalls: 2 }]);
+  assert.equal(summary.malformedToolCalls, 3);
+  assert.equal(summary.malformedToolCallsPerRun, 1.5);
+});
+
+test('coding eval CLI: --suite roadmap labels the report and counts malformed tool calls', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-roadmap-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '1',
+    '--max-output-tokens', '512',
+    '--suite', 'roadmap',
+    '--task', 'half-diff',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.task, 'P5.2-roadmap');
+  assert.match(report.note, /Roadmap coding evaluation suite/i);
+  assert.equal(report.configuration.suite, 'roadmap');
+  assert.equal(report.configuration.followUp, 'none');
+  assert.equal(report.configuration.promptHints, 'task-defined');
+  assert.deepEqual(report.configuration.tasks, ['half-diff']);
+  const model = report.models[0];
+  assert.equal(model.malformedToolCalls, 0);
+  assert.equal(model.malformedToolCallsPerRun, 0);
+  assert.equal(model.tasks[0].malformedToolCalls, 0);
+  assert.equal(model.tasks[0].turns, 1);
+  assert.equal(model.tasks[0].maxTurns, 1);
+  assert.match(report.failures[0], /scripted-model\/half-diff: check failed/);
 });

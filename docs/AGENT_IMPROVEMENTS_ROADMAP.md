@@ -20,7 +20,7 @@ Read from the code on 29 December 2026. These are facts of the repository, not a
 | Accept or reject a hunk | None (`apps/host/src` has no hunk). Restore points (`server/checkpoints.mjs`) and Restore files undo a turn, or some chosen files of it. |
 | Visual check | The Playwright browser is a tool (screenshot, snapshot, console; looking does not ask, acting asks in Manual), in Settings -> Tools. `deliverables.mjs` lists the turn's files, PNG included. No automatic capture after a UI change. |
 | VS Code | No extension. The host is local and Nostroma has an MCP server (`docs/MCP_SERVER.md`) any editor can call. |
-| Coding eval | `own-coding-eval.mjs` has three suites: `fixed` (5 single-file tasks), `hard` (5 multi-file tasks), `extended` (2 larger tasks). No task for any of the seven improvements. |
+| Coding eval | `own-coding-eval.mjs` has four suites: `fixed` (5 single-file tasks), `hard` (5 multi-file tasks), `extended` (2 larger tasks) and `roadmap` (5 tasks, one per improvement: `type-error`, `malformed-tool-calls`, `pr-contributing`, `visual-capture`, `half-diff`; one turn each, no automatic follow-up). The report counts malformed tool calls (arguments not valid JSON or not a JSON object) per task and per run. |
 
 ## Rules for every step
 
@@ -36,7 +36,7 @@ Read from the code on 29 December 2026. These are facts of the repository, not a
 
 | Step | Improvement | Cost | Gap it closes | Done when |
 | --- | --- | --- | --- | --- |
-| 0 | Eval baseline | Low | No number yet | Every step 1-6 has a task in `own-coding-eval` and a "before" run |
+| 0 | Eval baseline | Low | No "before" number | Every step 1-6 has a task in `own-coding-eval` and a "before" run: 5 of 6 tasks exist (step 5 is missing); `roadmap` before run 3/5 (29 Dec 2026) |
 | 1 | Editor diagnostics (LSP) in the own loop | Medium | Reliability of the local model | A type error the model introduced is fixed inside the same turn, shown in the eval |
 | 2 | Finish the GitHub cycle | Low-medium | Integration with the environment | Nostroma opens a pull request of itself that passes the CONTRIBUTING checklist |
 | 3 | Automatic visual check | Low-medium | Integration with the environment | A CSS change arrives with its before/after picture without asking |
@@ -54,6 +54,8 @@ Read from the code on 29 December 2026. These are facts of the repository, not a
 **What changes:** add one task per step below (start with: a type error fixed in the same turn; malformed tool calls per run; a pull request body checked against CONTRIBUTING; a CSS change with a capture; half a diff kept) and record the "before" numbers of the three current suites with the model and engine already used in `AGENT_AUDIT.md`.
 
 **Done when:** the extended suite runs in one command and every step 1-6 has its task and its "before" number.
+
+**Progress (29 December 2026):** the `roadmap` suite has 5 one-turn tasks (`type-error`, `malformed-tool-calls`, `pr-contributing`, `visual-capture`, `half-diff`) and counts malformed tool calls per task and per run. The "before" run with `qwen3.8-flash-next-iq3_s` (IQ3_S, context 65536, engine 0.1.62, app 0.2.17; `--max-turns 1 --max-output-tokens 2048 --turn-timeout 300 --checks-after-edit`) is `docs/coding-eval-own-roadmap-qwen38-20261229-baseline.json`: 3/5 pass, 5 turns, 121 tool calls, 15 tool errors, 0 malformed tool calls (0 per run), context peak 16,459/65,536, no cost. `type-error` failed because the turn hit the 300 s timeout with the type error still present (check exit 2); `visual-capture` failed because `captures/before.png` was missing; `malformed-tool-calls`, `pr-contributing` and `half-diff` passed. Still missing: a task for step 5 (worktrees); step 7 stays out of 1-6. The step 6 condition is not shown in this run: 0 malformed tool calls after the current repair.
 
 ### Step 1: Editor diagnostics (LSP) in the own loop
 

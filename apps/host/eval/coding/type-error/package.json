@@ -1,0 +1,9 @@
+{
+  "name": "coding-eval-type-error",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "node tools/typecheck.mjs",
+    "test": "node test/verify.mjs"
+  }
+}
