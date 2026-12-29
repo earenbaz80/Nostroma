@@ -6,3 +6,11 @@ export function shownEngineVersion(native: { available?: boolean; installed?: { 
   return storeVersion && !PLACEHOLDER_ENGINE.test(storeVersion) ? storeVersion : undefined;
 }
 
+/** Engine version choices for a GGUF model's settings. The same version is listed only once when it is both the retained previous version and the model's pin; the surviving option keeps the pin's value. */
+export function engineVersionOptions(choices: { newest?: string | null; previous?: string | null; pinned?: string | null } | null | undefined): { value: string; label: string }[] {
+  const options = [{ value: '', label: `Newest (automatic)${choices?.newest ? ` — ${choices.newest}` : ''}` }];
+  if (choices?.previous) options.push({ value: choices.previous, label: `${choices.previous} (previous version)` });
+  if (choices?.pinned && choices.pinned !== choices.previous) options.push({ value: choices.pinned, label: `${choices.pinned} (pinned)` });
+  return options;
+}
+

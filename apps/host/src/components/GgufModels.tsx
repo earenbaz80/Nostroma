@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/client';
+import { engineVersionOptions } from '../lib/engine-version';
 import { tr } from '../lib/i18n';
 import { nativeAction, nativeState, useNative, type NativeJob } from '../lib/native';
 import { Btn, ErrorNotice } from './ui';
@@ -194,9 +195,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             </div> : null}
             <label className="small muted">{tr('Engine version')}
                 <select className="field" id="gguf-setting-engine" defaultValue={settings.settings.engine_version ?? ''}>
-                    <option value="">Newest (automatic){choices?.newest ? ` — ${choices.newest}` : ''}</option>
-                    {choices?.previous ? <option value={choices.previous}>{choices.previous} (previous version)</option> : null}
-                    {choices?.pinned ? <option value={choices.pinned}>{choices.pinned} (pinned)</option> : null}
+                    {engineVersionOptions(choices).map(option => <option key={option.value || 'automatic'} value={option.value}>{option.label}</option>)}
                 </select>
             </label>
             <p className="small muted">{tr('Choosing or loading a model never updates the engine. Only an explicit update installs a newer one.')}</p>

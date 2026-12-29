@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shownEngineVersion } from '../src/lib/engine-version.ts';
+import { engineVersionOptions, shownEngineVersion } from '../src/lib/engine-version.ts';
 import { engineRefusal, markEngine } from '../server/engine-version.mjs';
 import { nativeFixture, finishJob } from './helpers/native-fixture.mjs';
 
@@ -10,6 +10,18 @@ test('The Engine version row never shows the host placeholder engine version whi
   assert.equal(shownEngineVersion({ available: true, installed: { engine: { version: '0.1.48' } } }, 'nostroma-engine 0.1.0'), '0.1.48');
   assert.equal(shownEngineVersion({ available: true, installed: { engine: null } }, 'nostroma-engine 0.1.0'), undefined);
   assert.equal(shownEngineVersion({ available: false }, 'nostroma-engine 0.1.51'), 'nostroma-engine 0.1.51');
+});
+
+test('Engine version lists a version once when the model pin is the previous version and keeps its value', () => {
+  const options = engineVersionOptions({ newest: '0.2.18', previous: '0.2.17', pinned: '0.2.17' });
+  assert.deepEqual(options.map(option => option.value), ['', '0.2.17']);
+  assert.equal(options[1].label, '0.2.17 (previous version)');
+  assert.equal(options.some(option => option.label.includes('(pinned)')), false);
+});
+
+test('Engine version keeps a distinct pinned version and can still select the saved pin', () => {
+  assert.deepEqual(engineVersionOptions({ newest: '0.2.18', previous: '0.2.17', pinned: '0.2.16' }).map(option => option.value), ['', '0.2.17', '0.2.16']);
+  assert.deepEqual(engineVersionOptions({ newest: '0.2.17', previous: null, pinned: '0.2.17' }).map(option => option.value), ['', '0.2.17']);
 });
 
 /* The catalog names the first engine that reads a model's files (engine_min). An older engine would start the download and
