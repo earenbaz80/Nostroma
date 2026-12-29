@@ -34,6 +34,17 @@ import package_engine  # noqa: E402
 from nostroma_control import gguf_engine  # noqa: E402
 
 PIN_FILE = PACKAGING / "gguf_llama_pin.json"
+#: A CPU package must run on other x86-64 PCs, not only on the build host. Without this, llama.cpp
+#: detects the build PC's CPU (AVX-512 here) and compiles every kernel for it. GGML_NATIVE=OFF
+#: keeps the portable x86-64 baseline and no AVX-512 flags are enabled.
+PORTABLE_CPU_OPTIONS = (
+    "-DGGML_NATIVE=OFF",
+    "-DGGML_AVX512=OFF",
+    "-DGGML_AVX512_VBMI=OFF",
+    "-DGGML_AVX512_VNNI=OFF",
+    "-DGGML_AVX512_BF16=OFF",
+    "-DGGML_AVX_VNNI=OFF",
+)
 
 
 def load_pin(path: Path = PIN_FILE) -> dict:
@@ -113,6 +124,8 @@ def build_llama_server(pin: dict, *, backend: str, target: str, work: Path, sour
     if target.startswith("windows"):
         options = ["-G", "Ninja", *options]
     options.append(f"-D{flags[backend]}=ON")
+    if backend == "cpu":
+        options += list(PORTABLE_CPU_OPTIONS)
     if backend == "cuda" and archs:
         options.append("-DCMAKE_CUDA_ARCHITECTURES=" + ";".join(a.removeprefix("sm_") for a in archs))
     if backend == "cuda" and cuda is not None:

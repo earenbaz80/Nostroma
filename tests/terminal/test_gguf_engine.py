@@ -254,6 +254,34 @@ class PackagingAndFeedTests(Base):
         self.assertIn("-DCMAKE_CUDA_ARCHITECTURES=120", configure_cuda)
         configure_cpu = next(c for c in calls if "-S" in c and "-DGGML_CPU=ON" in c)
         self.assertNotIn("-DGGML_CUDA=ON", configure_cpu)
+        self.assertIn("-DGGML_NATIVE=OFF", configure_cpu)
+        for option in build_gguf_engine.PORTABLE_CPU_OPTIONS:
+            self.assertIn(option, configure_cpu)
+        self.assertIn("-DGGML_AVX512=OFF", configure_cpu)
+
+    def test_cpu_build_is_not_tuned_to_the_build_host_or_avx512(self):
+        work = self.root / "work-portable"
+        src = work / "llama.cpp"
+        src.mkdir(parents=True)
+        calls = []
+
+        def fake_run(command, *, cwd=None, env=None):
+            calls.append(command)
+            if "--build" in command:
+                build = Path(command[command.index("--build") + 1])
+                out = build / "bin"
+                out.mkdir(parents=True, exist_ok=True)
+                (out / ("llama-server.exe" if os.name == "nt" else "llama-server")).write_bytes(b"stub")
+
+        pin = build_gguf_engine.load_pin()
+        with mock.patch.object(build_gguf_engine, "_checkout", return_value=src), \
+                mock.patch.object(build_gguf_engine, "_run", side_effect=fake_run):
+            build_gguf_engine.build_llama_server(pin, backend="cpu", target=host_platform(), work=work,
+                                                 source_dir=src, archs=[])
+        configure = next(c for c in calls if "-S" in c and "-DGGML_CPU=ON" in c)
+        self.assertIn("-DGGML_NATIVE=OFF", configure)
+        self.assertTrue({"-DGGML_AVX512=OFF", "-DGGML_AVX512_VBMI=OFF", "-DGGML_AVX512_VNNI=OFF",
+                         "-DGGML_AVX512_BF16=OFF"}.issubset(set(configure)), configure)
 
     def test_windows_build_env_uses_the_chosen_cuda_toolkit(self):
         import build_cuda_windows
