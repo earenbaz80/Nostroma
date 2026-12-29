@@ -40,12 +40,16 @@ class GgufCliTests(unittest.TestCase):
     def test_import_list_run_plan_and_remove(self):
         imported = self.run_cli("gguf", "import", str(self.model), "--output", "json")
         self.assertEqual(imported.returncode, 0, imported.stderr)
-        record = json.loads(imported.stdout)["record"]
+        imported_body = json.loads(imported.stdout)
+        self.assertTrue(imported_body["ok"])
+        record = imported_body["record"]
         self.assertTrue(record["id"].startswith("gguf-local-"))
         self.assertTrue(record["loadable"])
         listed = self.run_cli("gguf", "list", "--output", "json")
         self.assertEqual(listed.returncode, 0, listed.stderr)
-        rows = json.loads(listed.stdout)["models"]
+        listed_body = json.loads(listed.stdout)
+        self.assertTrue(listed_body["ok"])
+        rows = listed_body["models"]
         self.assertEqual([r["id"] for r in rows], [record["id"]])
         self.assertTrue(rows[0]["loadable"])
         self.assertIn("usable", self.run_cli("gguf", "list").stdout)
@@ -59,7 +63,9 @@ class GgufCliTests(unittest.TestCase):
 
         removed = self.run_cli("gguf", "remove", record["id"], "--output", "json")
         self.assertEqual(removed.returncode, 0, removed.stderr)
-        self.assertTrue(json.loads(removed.stdout)["removed"])
+        removed_body = json.loads(removed.stdout)
+        self.assertTrue(removed_body["ok"])
+        self.assertTrue(removed_body["removed"])
         self.assertTrue(self.model.exists(), "a local import must keep its original files")
         listed = json.loads(self.run_cli("gguf", "list", "--output", "json").stdout)
         self.assertEqual(listed["models"], [])

@@ -150,7 +150,7 @@ export function runCli(control, args, { env = process.env, timeoutMs = 60_000, s
     }, timeoutMs);
     child.stdout.on('data', c => {
       out += c; if (out.length > 4_000_000) child.kill();
-      if (onLine) {                                       // JSON lines (--output jsonl): each complete line is one event
+      if (onLine) {                                       // streamed JSON lines: each complete line is one event
         pending += c;
         let at;
         while ((at = pending.indexOf('\n')) >= 0) {
@@ -371,7 +371,7 @@ export function createControl({ control = findControl(), env = process.env, run 
       throw failure(result, 'The repository could not be read.');
     },
     async ggufDownload(repo, { revision = 'main', group = null, projector = null, onEvent = null, signal = null } = {}) {
-      const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), ...(projector ? ['--projector', String(projector)] : []), '--output', 'jsonl'];
+      const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), ...(projector ? ['--projector', String(projector)] : []), '--output', 'json'];
       const result = await call(args, { timeoutMs: 6 * 3600_000, acquire: true, onLine: onEvent ?? (() => {}), signal });
       if (result.code === 0 && result.json?.ok) {
         await ensureGgufRunConfig(result.json?.record?.id);

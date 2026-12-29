@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { createNativeControl } from '../server/native-control.mjs';
 import { createControl } from '../server/control-runtime.mjs';
 
-function bridgeFixture({ badLibrary = false, vision = false } = {}) {
+function bridgeFixture({ badLibrary = false, vision = false, startLibrary = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nostroma-gguf-bridge-'));
   const install = join(root, 'install'), data = join(root, 'data'), controlDir = join(root, 'control');
   mkdirSync(join(controlDir, 'python'), { recursive: true });
@@ -30,6 +30,7 @@ function bridgeFixture({ badLibrary = false, vision = false } = {}) {
     backend: 'cpu', source: 'gguf', ready: true, missing: [], state: 'ready', component_status: 'present',
     status: 'usable', engine_version: null, quant: 'Q4_K_M', origin: 'local', total_bytes: 10,
     text_only: !vision, vision, projector: vision ? 'mmproj-f16.gguf' : null };
+  let genericEntries = startLibrary ? [genericEntry] : [];
   const catalog = { families: [{ family: 'qwen', title: 'Qwen', about: 'x', images: false, sizes: [{ id: 'iq2_xs', model: 'IQ2_XS', download_gb: 1, ram_needed_gb: 1, about: 'x', on_this_pc: 'fits', installed: true }] }], contexts: [8192], recommendation: { family: 'qwen', model: 'IQ2_XS', context: 8192 }, context_note: '' };
   const hardware = { ram_gb: 32, cpu: { name: 'cpu', cores: 8 }, gpus: [] };
   const calls = [], requests = [];
@@ -38,7 +39,8 @@ function bridgeFixture({ badLibrary = false, vision = false } = {}) {
     control: { dir: controlDir, python: join(controlDir, 'python', 'python.exe') }, version: '0.2.17',
     async installedModels() { return { install_dir: install, models: [{ id: 'iq2_xs', name: 'Qwen', source_config: qwenPath, component_status: 'present', context_tokens: 32768, backend: 'cpu' }] }; },
     async engine() { return { usable: true, backend: 'cpu', components_dir: join(root, 'components'), engine: { version: '0.1.45', platform: 'windows-x86_64', backend: 'cpu', exe: 'x', root: 'x' } }; },
-    async ggufLibrary() { calls.push(['ggufLibrary']); if (badLibrary) throw new Error('Library record is invalid'); return { ok: true, entries: [genericEntry], models: [], invalid: [] }; },
+    async ggufLibrary() { calls.push(['ggufLibrary']); if (badLibrary) throw new Error('Library record is invalid'); return { ok: true, entries: [...genericEntries], models: [], invalid: [] }; },
+    async ggufDownload(repo, options) { calls.push(['ggufDownload', repo, options]); genericEntries = [genericEntry]; return { ok: true, record: genericEntry }; },
     async ggufAvailability() { calls.push(['ggufAvailability']); return { ok: true, available: true, downloadable: true, code: 'ready', message: 'Other GGUF models are ready on this computer.', backends: ['cpu'] }; },
     async ggufSettings(id) { calls.push(['ggufSettings', id]); return { ok: true, settings: { id, backend: 'cpu', context_length: 8192, engine_version: null, vision, projector: vision ? 'mmproj-f16.gguf' : null }, engine_choices: { choices: [], clear_pin_label: 'Use newest (clear pin)' } }; },
     async ggufSaveSettings(id, changes) { calls.push(['ggufSaveSettings', id, changes]); return { ok: true, settings: { id, ...changes } }; },
@@ -166,6 +168,19 @@ test('gguf bridge: a vision projector entry offers images and a loaded model ena
   } finally { await f.cleanup(); }
 });
 
+test('gguf bridge: a downloaded model is refreshed into native state before Load', async () => {
+  const f = bridgeFixture({ startLibrary: false });
+  try {
+    await f.native.refresh(true);
+    assert.equal(f.native.state().installed.models.some(m => m.source === 'gguf'), false);
+    assert.equal(f.native.ggufIsModel(f.genericId), false);
+    await f.native.ggufDownload('owner/repo', { revision: 'main', group: 'Q4_K_M', projector: 'mmproj-f16.gguf' });
+    assert.equal(f.native.ggufIsModel(f.genericId), true);
+    assert.equal(f.native.state().installed.models.some(m => m.source === 'gguf' && m.id === f.genericId), true);
+    assert.ok(f.calls.some(c => c[0] === 'ggufDownload' && c[1] === 'owner/repo' && c[2].projector === 'mmproj-f16.gguf'));
+  } finally { await f.cleanup(); }
+});
+
 test('gguf control: download and import create the default run config for the new model', async () => {
   const calls = [];
   const run = async (args, options = {}) => {
@@ -200,4 +215,6 @@ test('gguf control: download passes --projector only when one is chosen', async 
   assert.deepEqual(downloads[0].slice(downloads[0].indexOf('--projector'), downloads[0].indexOf('--projector') + 2),
     ['--projector', 'mmproj-f16.gguf']);
   assert.equal(downloads[1].includes('--projector'), false);
+  assert.equal(downloads[0][downloads[0].indexOf('--output') + 1], 'json');
+  assert.equal(downloads[0].includes('jsonl'), false);
 });

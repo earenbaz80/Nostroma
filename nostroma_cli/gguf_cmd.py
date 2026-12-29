@@ -17,7 +17,7 @@ LABEL = "Otros modelos GGUF"
 
 def _out(machine: bool, payload: dict, human: str) -> int:
     if machine:
-        print(json.dumps({"schema_version": 1, **payload}, ensure_ascii=False))
+        print(json.dumps({"schema_version": 1, "ok": True, **payload}, ensure_ascii=False))
     else:
         print(human)
     return 0

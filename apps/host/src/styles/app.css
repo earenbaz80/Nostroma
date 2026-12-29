@@ -6764,3 +6764,8 @@ html[data-motion='reduced'] .native-progress__bar[data-indeterminate] > i { anim
 
 /* Settings: a labelled block inside a section (plan 08, item 4). */
 .settings-subgroup { padding: 16px 18px 0; color: var(--ns-ink-muted); }
+
+/* Other GGUF model rows: the model details wrap and the action labels stay whole. */
+[data-gguf-entry] { align-items: flex-start; flex-wrap: wrap; }
+[data-gguf-entry] > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+[data-gguf-entry] > .ns-btn { flex: none; }
