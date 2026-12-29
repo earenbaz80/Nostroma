@@ -45,6 +45,11 @@ PORTABLE_CPU_OPTIONS = (
     "-DGGML_AVX512_BF16=OFF",
     "-DGGML_AVX_VNNI=OFF",
 )
+#: MSVC's auto-vectorizer can still emit AVX-512VL instructions (for example EVEX vpmullq)
+#: under /arch:AVX2, with a runtime ISA check. Disable auto-vectorization for the portable CPU
+#: build so no AVX-512 instructions are emitted at all; llama.cpp's CPU kernels use explicit
+#: SIMD intrinsics, which are not affected.
+PORTABLE_CPU_MSVC_OPTIONS = ("/d2Qvec-",)
 
 
 def load_pin(path: Path = PIN_FILE) -> dict:
@@ -72,6 +77,10 @@ def _prepare_env(target: str, backend: str, cuda_version: str | None) -> tuple[d
     import toolchain_windows
 
     env = windows_build.with_portable_tools(windows_build.msvc_env())
+    if backend == "cpu":
+        env = dict(env)
+        existing = env.get("CL", "").strip()
+        env["CL"] = (existing + " " if existing else "") + " ".join(PORTABLE_CPU_MSVC_OPTIONS)
     cuda: Path | None = None
     if backend == "cuda":
         if cuda_version:
