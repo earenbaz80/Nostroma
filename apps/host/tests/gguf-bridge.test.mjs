@@ -34,7 +34,6 @@ function bridgeFixture({ badLibrary = false, vision = false, startLibrary = true
   const catalog = { families: [{ family: 'qwen', title: 'Qwen', about: 'x', images: false, sizes: [{ id: 'iq2_xs', model: 'IQ2_XS', download_gb: 1, ram_needed_gb: 1, about: 'x', on_this_pc: 'fits', installed: true }] }], contexts: [8192], recommendation: { family: 'qwen', model: 'IQ2_XS', context: 8192 }, context_note: '' };
   const hardware = { ram_gb: 32, cpu: { name: 'cpu', cores: 8 }, gpus: [] };
   const calls = [], requests = [];
-  let startedProfile = null;
   const control = {
     control: { dir: controlDir, python: join(controlDir, 'python', 'python.exe') }, version: '0.2.17',
     async installedModels() { return { install_dir: install, models: [{ id: 'iq2_xs', name: 'Qwen', source_config: qwenPath, component_status: 'present', context_tokens: 32768, backend: 'cpu' }] }; },
@@ -48,7 +47,7 @@ function bridgeFixture({ badLibrary = false, vision = false, startLibrary = true
     async ggufPrepare(id, options) { calls.push(['ggufPrepare', id, options]); return { ok: true, profile: id, backend: 'cpu', version: '1.0.0', vision, projector: vision ? 'mmproj-f16.gguf' : null }; },
     async ggufRemove(id) { calls.push(['ggufRemove', id]); return { removed: true }; },
     async stop(name) { calls.push(['stop', name]); return { ok: true }; },
-    async start(name, options) { startedProfile = name; calls.push(['start', name]); return { ok: true, state: 'ready', api_url: 'http://127.0.0.1:18999' }; },
+    async start(name) { calls.push(['start', name]); return { ok: true, state: 'ready', api_url: 'http://127.0.0.1:18999' }; },
     async status() { return { state: 'ready', api_url: 'http://127.0.0.1:18999' }; },
   };
   const spawnProcess = (command, args) => {
