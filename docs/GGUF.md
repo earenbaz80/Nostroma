@@ -25,6 +25,17 @@ used, existing models and paths are unchanged.
 
 ## Where models come from
 
+- **Curated catalog:** Nostroma keeps a short list of recommended GGUF models
+  in `nostroma_control/gguf_curated.json`. Each entry pins one repository, one
+  commit and one complete model group (files, exact sizes and SHA-256), plus
+  the licence, an optional vision projector and a short note. The app shows it
+  as **Recommended** above the Hugging Face search. Downloading an entry uses
+  that commit, so the bytes are the ones the list checked. Maintain the list
+  with `python packaging/gguf_catalog_tool.py add REPO --group Q4_K_M` (adds or
+  refreshes one entry from Hugging Face) and check it with
+  `python packaging/gguf_catalog_tool.py verify` (asks Hugging Face and reports
+  a changed commit, file, size, SHA-256, licence or projector).
+  `verify --offline` checks the file's format without the network.
 - **Download:** a Hugging Face repository is resolved to a commit SHA once;
   the complete split set of one model group is downloaded into the configured
   models folder. Files are verified (size and SHA-256), and the library record
@@ -67,10 +78,13 @@ silently switched.
 
 ## App and API
 
-The app shows **Otros modelos GGUF** in Modelos: search or paste a repository,
-see licence and files, choose **Vision projector (optional)** or **Text only**
-before download, download, import a local file, and for each installed model
-Load/Unload, Settings and Remove. If no compatible engine is available, the
+The app shows **Otros modelos GGUF** in Modelos. At the top, **Recommended**
+lists the curated catalog: each row shows the title, quant, size, licence and
+note, with **Download** (or **Installed** when that revision is already in the
+library); the Hugging Face search and the repository box stay below it. Search
+or paste a repository, see licence and files, choose **Vision projector
+(optional)** or **Text only** before download, download, import a local file,
+and for each installed model Load/Unload, Settings and Remove. If no compatible engine is available, the
 area says **Not available on this computer yet** and offers no download or
 load. A loaded model appears in Monitor with only its real engine readings;
 missing values show as `—`. `/health`, `/v1/status`, `/v1/models`, `/metrics`
@@ -78,7 +92,7 @@ and `/props` report the vision capability and the loaded projector; chat
 pictures stay subject to the app's own model vision check.
 
 The Python host exposes `/api/gguf/availability`, `/api/gguf/library`,
-`/api/gguf/search`, `/api/gguf/files`, `/api/gguf/download` (optional `projector`),
+`/api/gguf/catalog`, `/api/gguf/search`, `/api/gguf/files`, `/api/gguf/download` (optional `projector`),
 `/api/gguf/import`, `/api/gguf/remove` and `/api/gguf/settings/:id`; `/api/models`
 adds a `gguf` key only when generic entries exist.
 
