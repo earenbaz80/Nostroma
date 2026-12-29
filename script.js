@@ -517,6 +517,7 @@
         resultNote.textContent = result.note || "";
         resultNote.hidden = !result.note;
       }
+      document.dispatchEvent(new CustomEvent("nostroma:advisor", { detail: { fits: Boolean(result.family && result.packName) } }));
       if (resultLink) {
         const hasPack = Boolean(result.family && result.packName);
         resultLink.hidden = !hasPack;
@@ -531,6 +532,37 @@
     ramSelect?.addEventListener("change", renderAdvisor);
     gpuSelect?.addEventListener("change", renderAdvisor);
     renderAdvisor();
+  }
+
+
+  /* Download bar: match the visitor's system and the hardware check */
+  const downloadBar = $("[data-download-bar]");
+  if (downloadBar) {
+    const barCta = $("[data-download-bar-cta]", downloadBar);
+    const barMeta = $("[data-download-bar-meta]", downloadBar);
+    const barTexts = new Map(
+      $$("[data-download-bar-text]").map((node) => [node.dataset.downloadBarText, node.textContent.trim()]),
+    );
+    const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "";
+    const system = /win/i.test(platform) ? "windows" : /linux/i.test(platform) && !/android/i.test(navigator.userAgent) ? "linux" : "other";
+    let advisorFits = null;
+    function renderDownloadBar() {
+      if (!barCta) return;
+      if (advisorFits === false) {
+        barCta.href = "#check";
+        barCta.innerHTML = `${barTexts.get("check") || "Check your hardware first"} <span aria-hidden="true">↑</span>`;
+      } else {
+        barCta.href = barCta.dataset[`${system}Href`] || "#install";
+        const label = barTexts.get(system) || barTexts.get("other") || "Download";
+        barCta.innerHTML = `${label} <span aria-hidden="true">↓</span>`;
+      }
+      if (barMeta) barMeta.textContent = barTexts.get(`meta-${system}`) || barTexts.get("meta-other") || barMeta.textContent;
+    }
+    document.addEventListener("nostroma:advisor", (event) => {
+      advisorFits = Boolean(event.detail?.fits);
+      renderDownloadBar();
+    });
+    renderDownloadBar();
   }
 
   function revealHashTarget() {

@@ -3649,7 +3649,7 @@ body.menu-open {
 
 /* Fit advisor */
 
-.fit-band--advisor .fit-band__head h3 {
+.fit-band--advisor .fit-band__head h2 {
   max-width: 26ch;
 }
 
@@ -4727,4 +4727,29 @@ html {
   .release-system__state {
     margin-top: 4px;
   }
+}
+
+/* Homepage reform: check first, five features, honest first-start size */
+.hero-github { align-self: center; }
+.check-section .fit-band { margin-top: 28px; }
+.features-more, .release-more { margin-top: 28px; border-top: 1px solid var(--rule-dark, #d8c9a8); }
+.features-more > summary, .release-more > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px 2px; cursor: pointer; font-family: var(--mono); font-size: 12px;
+  font-weight: 600; letter-spacing: .08em; text-transform: uppercase; list-style: none;
+}
+.features-more > summary::-webkit-details-marker, .release-more > summary::-webkit-details-marker { display: none; }
+.feature-grid--more { margin-top: 8px; }
+.first-start {
+  margin: 28px 0; padding: clamp(20px, 3vw, 34px);
+  border: 1px solid rgba(242, 233, 215, .35); background: rgba(242, 233, 215, .06);
+}
+.first-start h3 { margin: 8px 0 12px; }
+.first-start p:last-child { max-width: 78ch; line-height: 1.65; }
+.arch-layer__label { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .arch-layer { grid-template-columns: minmax(64px, 84px) minmax(0, 1fr); }
+  .arch-layer__label { font-size: 9px; letter-spacing: .04em; }
+  .to-top { right: 12px; box-shadow: 0 6px 20px rgba(43, 30, 10, .28); }
+  .hero-github { padding: 10px 2px; }
 }
