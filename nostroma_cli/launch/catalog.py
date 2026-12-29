@@ -412,6 +412,8 @@ class Catalog:
         if family == "deepseek41":
             from nostroma_control import dsv41_family
             return list(dsv41_family.CONTEXTS)
+        if family == "gguf":
+            return [8192, 16384, 32768, 65536, 131072]
         return self.contexts()
 
     def recommendation(self, hw: dict | None = None) -> dict:
@@ -439,6 +441,7 @@ class Catalog:
                     installed=bool(size.get("installed")) or self.installed_config(str(size["id"])) is not None, mem_total=bool(size.get("mem_total")),
                     memory_gb=float(size.get("memory_gb") or 0), fit_gb=float(size.get("fit_gb") or size.get("memory_gb") or 0),
                     recommended=(rec.get("family") == fam["family"] and rec.get("model") == size["model"])))
+        out.extend(self.gguf_rows())
         return out
 
     def unavailable(self, hw: dict | None = None) -> list[tuple[str, str]]:
@@ -449,8 +452,38 @@ class Catalog:
         except Exception:                                  # noqa: BLE001 - a line for information
             return []
 
+    def gguf_rows(self) -> list[ModelRow]:
+        """Usable installed Other GGUF models as rows of the synthetic family `gguf` (empty when none)."""
+        try:
+            from nostroma_control import gguf_library
+            entries = gguf_library.installed_entries()
+        except Exception:                                    # noqa: BLE001 - no library means no extra family
+            return []
+        out: list[ModelRow] = []
+        for entry in entries:
+            try:
+                record = gguf_library.read_record(entry["id"])
+            except Exception:                                # noqa: BLE001
+                continue
+            gb = round(float(record.get("total_bytes") or 0) / 1e9, 1)
+            out.append(ModelRow(
+                family="gguf", family_title="Otros modelos GGUF", model=entry["id"], id=entry["id"],
+                about="Other GGUF model · text only in this version", download_gb=gb,
+                need_vram_gb=0.0, need_ram_gb=gb, spill_gb=0.0, verdict=FITS, words="fits",
+                experimental=False, images=False, installed=True, memory_gb=gb, fit_gb=gb))
+        return out
+
     def resolve(self, model: str, family: str | None = None) -> tuple[str, str]:
         """`iq3_xxs` or `IQ3_XXS` (and an optional family) -> (family, model); raises ValueError with the closest match."""
+        if family == "gguf":
+            known = [row.model for row in self.gguf_rows()]
+            match = next((name for name in known if name.lower() == str(model).lower()), None)
+            if match is None:
+                near = S.closest(str(model), known)
+                raise ValueError("There is no Other GGUF model called '" + str(model) + "'."
+                                 + (f" Did you mean '{near}'?" if near else "")
+                                 + (" Installed: " + ", ".join(known) + "." if known else " Import or download one first: nostroma gguf import PATH."))
+            return "gguf", match
         models, families, _ctx, _src = self.tables()
         names = list(dict.fromkeys([*models, *self.nostroma.own_size_names()]))
         match = next((n for n in names if n.lower() == model.lower()), None)

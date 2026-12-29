@@ -1954,7 +1954,39 @@ async function api(req, res, path, method, url) {
     try{return json(res,200,action==='unload'?runtimeModels.unload(id):runtimeModels.setDefault(id));}
     catch(err){return error(res,409,err.message);}
   }
-  if (path === '/api/models' && method === 'GET') return json(res, 200, runtimeModels.libraryState(models.library()));
+  // Other GGUF models: allowlisted Control bridge only; no inference process runs in this host.
+  if (path.startsWith('/api/gguf/') && native) {
+    const sub = path.slice('/api/gguf/'.length);
+    try {
+      if (sub === 'availability' && method === 'GET') {
+        const feed = url.searchParams.get('feed');
+        return json(res, 200, await native.ggufAvailability(feed ? { feed } : {}));
+      }
+      if (sub === 'library' && method === 'GET') return json(res, 200, await native.ggufLibrary());
+      if (sub === 'search' && method === 'GET') return json(res, 200, await native.ggufSearch(url.searchParams.get('q') ?? url.searchParams.get('query') ?? ''));
+      if (sub === 'files' && method === 'GET') return json(res, 200, await native.ggufFiles(url.searchParams.get('repo') ?? '', { revision: url.searchParams.get('revision') || 'main' }));
+      if (sub === 'download' && method === 'POST') {
+        const body = await readBody(req);
+        return json(res, 200, await native.ggufDownload(body.repo, { revision: body.revision || 'main', group: body.group || null, ...(body.onEvent ? { onEvent: body.onEvent } : {}) }));
+      }
+      if (sub === 'import' && method === 'POST') return json(res, 200, await native.ggufImport((await readBody(req)).path));
+      if (sub === 'remove' && method === 'POST') return json(res, 200, await native.ggufRemove((await readBody(req)).model));
+      const settingsMatch = /^settings\/([^/]+)$/.exec(sub);
+      if (settingsMatch) {
+        if (method === 'GET') return json(res, 200, await native.ggufSettings(decodeURIComponent(settingsMatch[1])));
+        if (method === 'POST') return json(res, 200, await native.ggufSaveSettings(decodeURIComponent(settingsMatch[1]), await readBody(req)));
+      }
+      return error(res, 404, 'Unknown Other GGUF route.');
+    } catch (err) {
+      const status = err?.status ?? (/not available/i.test(String(err?.message ?? '')) ? 503 : 400);
+      return error(res, status, err?.message ?? 'The Other GGUF operation failed.');
+    }
+  }
+  if (path === '/api/models' && method === 'GET') {
+    const base = runtimeModels.libraryState(models.library());
+    const gguf = (native.state?.().installed?.models ?? []).filter(m => m.source === 'gguf');
+    return json(res, 200, gguf.length ? { ...base, gguf } : base);
+  }
 
   const modelMatch = /^\/api\/models\/([^/]+)(?:\/(install|cancel|load))?$/.exec(path);
   if (modelMatch) {

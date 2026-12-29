@@ -81,7 +81,9 @@ def add_parsers(sp: argparse._SubParsersAction) -> list[argparse.ArgumentParser]
     g = p.add_argument_group("what to run")
     g.add_argument("--preset", metavar="NAME", help="start a saved preset (other flags change it for this start)")
     g.add_argument("--model", metavar="NAME", help="the model size, e.g. iq3_xxs, q2_0, ud-q4_k_xl (any case)")
-    g.add_argument("--family", metavar="NAME", help="the model family when a size is offered by several (qwen, swift, coder, ...)")
+    g.add_argument("--family", metavar="NAME", help="the model family when a size is offered by several (qwen, swift, coder, ..., or gguf for Otros modelos GGUF)")
+    g.add_argument("--engine-version", metavar="VERSION",
+                   help="with --family gguf: pin one Other GGUF engine version; omit for Newest (automatic)")
     g.add_argument("--dsv41-package", metavar="FILE", help=argparse.SUPPRESS)        # DeepSeek (no longer run): accepted, answered in plain words
     g.add_argument("--model-path", metavar="PATH", help="use model files you already have: a folder of shards or one .gguf file")
     g.add_argument("--data-dir", metavar="DIR", help="where downloaded model files are stored (default: Nostroma's data folder)")
@@ -855,7 +857,23 @@ def run_launch(a: argparse.Namespace) -> int:
             catalog = None
             if a.model or a.model_path:
                 return fail(str(e), 5)
+        if getattr(a, "model", None) and str(a.model).startswith("gguf-") and not getattr(a, "family", None):
+            a.family = "gguf"
         s, notices = settings_from_args(a, catalog)
+        if s.family == "gguf":
+            if not s.model:
+                from nostroma_cli import gguf_cmd
+                rows = catalog.gguf_rows() if catalog is not None else []
+                if len(rows) == 1:
+                    s.model = rows[0].model
+                else:
+                    return fail("Choose one Other GGUF model with --model ID. Installed: "
+                                + (", ".join(r.model for r in rows) if rows else "none; import or download one first") + ".", 2)
+            from nostroma_cli import gguf_cmd
+            return gguf_cmd.run_model(s.model, context=getattr(a, "context", None),
+                                      engine_version=getattr(a, "engine_version", None), feed=getattr(a, "feed", None),
+                                      wait=float(getattr(a, "wait", 300.0) or 300.0), plan=bool(getattr(a, "plan", False)),
+                                      output=getattr(a, "output", "human"))
         if backend_note:
             notices.append(S.Notice("warn", backend_note, ""))
         if not machine:

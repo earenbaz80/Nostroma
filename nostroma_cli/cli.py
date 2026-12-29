@@ -174,6 +174,8 @@ def parser() -> argparse.ArgumentParser:
     models_move.add_argument("--plan", action="store_true", help="say what would happen and change nothing")
     models_move.add_argument("--cancel-file", metavar="PATH", help="stop (safely) when this file appears")
     models_move.add_argument("--output", choices=("human", "json", "jsonl"), default="human")
+    from nostroma_cli import gguf_cmd
+    gguf_cmd.add_parser(sp)
     from nostroma_cli import drafting_cmd
     drafting_cmd.add_parser(sp)
     from nostroma_cli import split_cmd
@@ -2054,6 +2056,18 @@ def _components_engine(a: argparse.Namespace) -> int:
         print(report["notice"], file=sys.stderr)
     for row in report.get("shapes") or []:             # the engines of model shapes, only on a PC that has one (nostroma_control/shape_engine.py)
         print(f"engine for {row['shape']}  " + (f"{row['engine']['exe']}  (version {row['engine']['version']})" if row["usable"] else str(row.get("notice"))))
+    gguf = report.get("gguf")
+    if gguf:                                            # the optional Other GGUF engine, only on a PC that installed one
+        from nostroma_control import gguf_engine
+        label = gguf_engine.WORDS["update_label"]
+        if gguf["usable"]:
+            print(f"{label}  {gguf['default']}  ({gguf['engine']['exe']})")
+        else:
+            print(f"{label}  {gguf.get('notice')}")
+        if gguf.get("previous"):
+            print(f"  previous          {gguf['previous']}")
+        for pin in gguf.get("pinned_models") or []:
+            print(f"  pinned            {pin['id']} -> {pin['version']}")
     notice = engine_component.cached_notice(root)
     if notice:
         print(notice)
@@ -2138,6 +2152,9 @@ def _repair_access(a: argparse.Namespace) -> int:
 
 def _run(a: argparse.Namespace) -> int:
     try:
+        if a.command == "gguf":
+            from nostroma_cli import gguf_cmd
+            return gguf_cmd.run(a)
         if a.command == "serve":
             return _serve(a)
         if a.command == "install":

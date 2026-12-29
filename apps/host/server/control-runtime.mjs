@@ -128,6 +128,7 @@ export class ControlError extends Error {
  */
 const BOOT = {
   pictures: 'import os,sys;sys.path.insert(0,os.getcwd());from nostroma_control import pictures;sys.exit(pictures.main(sys.argv[1:]))',
+  gguf: 'import os,sys;sys.path.insert(0,os.getcwd());from nostroma_control import gguf_control;sys.exit(gguf_control.main(sys.argv[1:]))',
 };
 
 /** Run one CLI command of Control (or, with `boot`, one of its modules). Resolves { code, json, text, stderr }; rejects only if it cannot start or times out. */
@@ -342,6 +343,61 @@ export function createControl({ control = findControl(), env = process.env, run 
       const result = await call(args, { timeoutMs: 3 * 3600_000, acquire: true, boot: 'pictures', onLine: onEvent ?? (() => {}), signal });
       if (result.json?.ok) return result.json;
       throw Object.assign(new ControlError(result.json?.error?.message ?? (result.stderr.split(/\r?\n/).filter(Boolean).pop() || 'The picture files could not be downloaded.'), { exitCode: result.code, output: result.json }), { code: result.json?.error?.code ?? 'failed' });
+    },
+    /** Other GGUF models: allowlisted Control entry points (`gguf_control`); never the native model paths. */
+    async ggufLibrary() {
+      const result = await call(['library'], { timeoutMs: 30_000, boot: 'gguf' });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The Other GGUF library could not be read.');
+    },
+    async ggufAvailability({ feed = (env.NOSTROMA_UPDATE_FEED) ?? null } = {}) {
+      const result = await call(['availability', ...feedArgs(feed)], { timeoutMs: 60_000, boot: 'gguf', acquire: true });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The Other GGUF availability could not be checked.');
+    },
+    /** Search needs the network: the explicit acquire switch is on for this one process. */
+    async ggufSearch(query) {
+      const result = await call(['gguf', 'search', String(query ?? ''), '--limit', '20', '--output', 'json'], { timeoutMs: 60_000, acquire: true });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The model search failed.');
+    },
+    async ggufFiles(repo, { revision = 'main' } = {}) {
+      const result = await call(['gguf', 'files', String(repo ?? ''), '--revision', String(revision || 'main'), '--output', 'json'], { timeoutMs: 60_000, acquire: true });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The repository could not be read.');
+    },
+    async ggufDownload(repo, { revision = 'main', group = null, onEvent = null, signal = null } = {}) {
+      const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), '--output', 'jsonl'];
+      const result = await call(args, { timeoutMs: 6 * 3600_000, acquire: true, onLine: onEvent ?? (() => {}), signal });
+      if (result.code === 0 && result.json?.ok) return result.json;
+      throw failure(result, 'The model could not be downloaded.');
+    },
+    async ggufImport(path) {
+      const result = await call(['gguf', 'import', String(path ?? ''), '--output', 'json'], { timeoutMs: 120_000 });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The local model could not be added.');
+    },
+    async ggufRemove(model) {
+      const result = await call(['gguf', 'remove', String(model ?? ''), '--output', 'json'], { timeoutMs: 120_000 });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The model could not be removed.');
+    },
+    async ggufSettings(model) {
+      const result = await call(['settings-get', String(model ?? '')], { timeoutMs: 30_000, boot: 'gguf' });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The model settings could not be read.');
+    },
+    async ggufSaveSettings(model, changes) {
+      const result = await call(['settings-save', String(model ?? ''), JSON.stringify(changes ?? {})], { timeoutMs: 30_000, boot: 'gguf' });
+      if (result.json?.ok) return result.json;
+      throw Object.assign(failure(result, 'The model settings could not be saved.'), result.json?.clear_pin ? { clearPin: true } : {});
+    },
+    async ggufPrepare(model, options = {}) {
+      const { feed = (env.NOSTROMA_UPDATE_FEED) ?? null, ...rest } = options ?? {};
+      const opts = { ...rest, ...(feed ? { feed } : {}) };
+      const result = await call(['prepare', String(model ?? ''), JSON.stringify(opts)], { timeoutMs: 30 * 60_000, boot: 'gguf', acquire: true });
+      if (result.json?.ok) return result.json;
+      throw failure(result, 'The Other GGUF engine or model could not be prepared.');
     },
     async saveProfile(name, configPath) {
       const listed = await call(['profile', 'list', '--output', 'json'], { timeoutMs: 20_000 });

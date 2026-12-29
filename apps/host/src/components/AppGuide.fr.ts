@@ -223,6 +223,10 @@ export const GUIDE_FR: GuideTranslation = {
     title: "Modèles",
     intro: "Ce qui peut répondre, et comment il arrive ici.",
     items: {
+      'Otros modelos GGUF': {
+        name: "Autres modèles GGUF",
+        text: "Le bouton Otros modelos GGUF dans Modèles ouvre d’autres modèles GGUF qui fonctionnent avec leur propre moteur facultatif ; dans cette version, ils sont uniquement textuels. Sans moteur compatible, la zone affiche « Not available on this computer yet » et ne propose ni Télécharger ni Charger. Recherchez ou collez un dépôt pour voir sa licence et ses fichiers, ou choisissez « Use a local GGUF file… » pour ajouter des fichiers déjà présents. Les fichiers marqués « not verified for text chat » ne sont pas recommandés et les fichiers de projecteur ne sont pas utilisables. Chaque modèle installé propose Charger ou Décharger, Réglages et Supprimer ; les réglages comprennent Contexte, CPU ou GPU et « Engine version » avec « Newest (automatic) », la version précédente conservée et toute version épinglée par le modèle. Choisir ou charger un modèle ne met jamais le moteur à jour. Les réglages passent par la validation générique GGUF, jamais par la validation native. Un modèle chargé apparaît dans Monitor avec seulement ses chiffres réels et « — » pour les valeurs manquantes ; les images et la sortie structurée ne sont pas proposées.",
+      },
       'Model family': {
         name: 'Famille de modèles',
         text: 'Le titre en haut de Modèles ouvre la liste des familles de modèles. En choisir une affiche ses versions dans le tableau. Un modèle du flux de mises à jour apparaît après les familles intégrées ; quand le moteur installé ne peut pas l’exécuter, le menu le liste avec la raison simple et ne le propose pas.',

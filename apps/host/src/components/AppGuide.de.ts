@@ -223,6 +223,10 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Modelle',
     intro: 'Was antworten kann und wie es hierher kommt.',
     items: {
+      'Otros modelos GGUF': {
+        name: "Andere GGUF-Modelle",
+        text: "Die Schaltfläche Otros modelos GGUF in Modelle öffnet weitere GGUF-Modelle, die mit ihrer eigenen optionalen Engine laufen; in dieser Version sind sie reine Textmodelle. Fehlt eine passende Engine, zeigt der Bereich „Not available on this computer yet“ und bietet weder Herunterladen noch Laden an. Suche oder füge ein Repository ein, um Lizenz und Dateien zu sehen, oder wähle „Use a local GGUF file…“, um vorhandene Dateien hinzuzufügen. Mit „not verified for text chat“ markierte Dateien werden nicht empfohlen, Projektordateien sind nicht nutzbar. Jedes installierte Modell hat Laden oder Entladen, Einstellungen und Entfernen; in den Einstellungen stehen Kontext, CPU oder GPU und „Engine version“ mit „Newest (automatic)“, der aufbewahrten vorherigen Version und einer vom Modell festgehaltenen Version. Auswählen oder Laden aktualisiert nie die Engine. Einstellungen werden über die generische GGUF-Prüfung gespeichert, nie über die native Prüfung. Ein geladenes Modell erscheint im Monitor nur mit seinen echten Werten; fehlende Werte zeigen „—“; Bilder und strukturierte Ausgabe werden nicht angeboten.",
+      },
       'Model family': {
         name: 'Modellfamilie',
         text: 'Der Titel oben in Modelle öffnet die Liste der Modellfamilien. Wenn du eine auswählst, zeigt die Tabelle ihre Versionen. Ein Modell aus dem Update-Feed steht nach den eingebauten Familien; kann der installierte Motor es nicht ausführen, listet das Menü es mit dem schlichten Grund auf und bietet es nicht an.',

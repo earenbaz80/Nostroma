@@ -223,6 +223,10 @@ export const GUIDE_KO: GuideTranslation = {
     title: '모델',
     intro: '무엇이 답할 수 있고, 어떻게 이곳에 오는지.',
     items: {
+      'Otros modelos GGUF': {
+        name: "다른 GGUF 모델",
+        text: "모델 화면의 Otros modelos GGUF 버튼은 자체 선택 엔진으로 실행되는 다른 GGUF 모델을 엽니다. 이 버전에서는 텍스트 전용입니다. 호환 엔진이 없으면 “Not available on this computer yet”이라고 표시하고 다운로드나 로드를 제공하지 않습니다. 저장소를 검색하거나 붙여 넣어 라이선스와 파일을 보고, “Use a local GGUF file…”로 이미 가진 파일을 추가할 수 있습니다. “not verified for text chat”으로 표시된 파일은 권장되지 않으며 프로젝터 파일은 사용할 수 없습니다. 설치된 모델에는 로드 또는 언로드, 설정, 제거가 있으며 설정에는 컨텍스트, CPU 또는 GPU, 그리고 “Newest (automatic)”, 보관된 이전 버전, 모델이 고정한 버전이 있는 “Engine version”이 있습니다. 모델을 선택하거나 로드해도 엔진은 업데이트되지 않습니다. 설정은 GGUF 일반 검증으로 저장되며 네이티브 검증은 사용하지 않습니다. 로드된 모델은 Monitor에 실제 수치만 표시하고 없는 값은 “—”로 보입니다. 이미지와 구조화 출력은 제공되지 않습니다.",
+      },
       'Model family': {
         name: '모델 계열',
         text: '모델 페이지 맨 위의 제목을 누르면 모델 계열 목록이 열립니다. 하나를 고르면 표에 그 버전들이 표시됩니다. 업데이트 피드의 모델은 기본 제공 계열 뒤에 나타나며, 설치된 엔진이 실행할 수 없으면 메뉴에 간단한 이유와 함께 표시되지만 선택할 수는 없습니다.',
