@@ -328,10 +328,15 @@ Local signed feed test (throw-away Ed25519 key, not the public feed): Windows 11
 29 December 2026, measured on this machine. `setup.py` fetched and checked the `nostra1_tiny` shape engine,
 downloaded and SHA-256 checked the F16 GGUF, extracted the tokenizer from it (32,768 tokens) and wrote the run
 config with `--native` and `--max-context 4096`. `nostroma launch --feed <local feed>` offered Nostra1-Tiny F16,
-Q8_0-nostra1-tiny and Q4_0 at context 4,096, installed it on a clean profile, started it, and `/v1/chat/completions`
-returned a reply (`finish_reason` `stop`, 3 completion tokens with `max_tokens` 8). The launch screens and the app
-were not viewed for this entry; other systems, quants and GPUs are not measured. The local feed is outside git
-under `research/train/runs/sft-corpus2-gpu/release/local-feed-test/`.
+Q8_0 and Q4_0 at context 4,096 (the Q8_0 size's catalog key is `Q8_0-nostra1-tiny` because `Q8_0` is a built-in
+size; the screens show it as `Nostra1-Tiny Q8_0`). On empty profiles, `nostroma launch --feed` installed the shape
+engine and the model from the feed for Q8_0 (60,948,224 bytes, 16 s) and Q4_0 (32,898,816 bytes, 30 s), started the
+server with `--native <file> --max-context 4096`, loaded it at `n_ctx` 4096, and `/v1/chat/completions` returned
+`finish_reason` `stop` (7 and 4 completion tokens with `max_tokens` 8; the model used its thinking budget, so the
+visible reply was empty). The launch screens were viewed with Textual's pilot at 110x40 and 80x24: the model list
+showed Nostra1-Tiny F16, Q8_0 and Q4_0, and the Context step offered 4K (4,096 tokens) only. The desktop app was not
+viewed; other systems, quants and GPUs are not measured. The local feed is outside git under
+`research/train/runs/sft-corpus2-gpu/release/local-feed-test/`.
 
 To run it from this checkout, start it behind `serve/` with the CUDA shape engine:
 

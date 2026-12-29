@@ -941,7 +941,8 @@ def run_launch(a: argparse.Namespace) -> int:
             from nostroma_cli.launch import access
             s.api_key, s.no_key = access.new_key(), False
         if not s.name:
-            s.name = f"{s.model or 'model'} {S.context_label(s.context)}"
+            row = next((r for r in catalog.rows() if (r.family, r.model) == (s.family, s.model)), None) if catalog is not None else None
+            s.name = f"{(row.label if row else '') or s.model or 'model'} {S.context_label(s.context)}"
         move_data = _move_data_choice(a, s, catalog, machine)
         runner.s, runner.move_data = s, move_data
         if a.plan:

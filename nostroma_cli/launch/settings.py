@@ -72,6 +72,19 @@ def context_label(tokens: int | None) -> str:
     return str(tokens)
 
 
+def gb_text(gb: float | None, *, tiny: str = "0 GB") -> str:
+    """A size in GB for the screens: whole GB from 10 up (84 GB), one decimal under 10 (0.1 GB), and '<0.1 GB' for a small
+    file that would otherwise show 0 GB. `tiny` is the text for a real zero (unknown, none)."""
+    value = float(gb or 0.0)
+    if value >= 10:
+        return f"{value:.0f} GB"
+    if value >= 0.05:
+        return f"{value:.1f} GB"
+    if value > 0:
+        return "<0.1 GB"
+    return tiny
+
+
 def words_for(tokens: int) -> str:
     """About how many English words fit (0.75 words per token, rounded to two figures)."""
     words = tokens * 0.75

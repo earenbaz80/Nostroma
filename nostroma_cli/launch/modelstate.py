@@ -63,7 +63,8 @@ class ModelState:
         if self.on_disk_gb >= 1:
             return (f"{self.on_disk_gb:.0f} GB of the model is already in the folder. About {self.remaining_gb:.0f} GB left to download "
                     f"(the whole model is {self.total_gb:.0f} GB).")
-        return f"Not downloaded yet: about {self.remaining_gb:.0f} GB to download."
+        from nostroma_cli.launch.settings import gb_text
+        return f"Not downloaded yet: about {gb_text(self.remaining_gb, tiny='<0.1 GB')} to download."
 
     def question(self) -> tuple[str, str]:
         """(title, text) for the "Download?" pop-up before a start that needs a download."""
@@ -72,8 +73,9 @@ class ModelState:
             return (f"Download {self._names()}?",
                     "The model itself is already on this computer and is not downloaded again. Nostroma needs this extra file to start "
                     "with the choices you made; an interrupted download continues where it stopped.")
-        return (f"Download about {gb:.0f} GB?",
-                f"This model is not on this computer yet. Nostroma will download about {gb:.0f} GB now; "
+        from nostroma_cli.launch.settings import gb_text
+        return (f"Download about {gb_text(gb, tiny='<0.1 GB')}?",
+                f"This model is not on this computer yet. Nostroma will download about {gb_text(gb, tiny='<0.1 GB')} now; "
                 "an interrupted download continues where it stopped.")
 
 

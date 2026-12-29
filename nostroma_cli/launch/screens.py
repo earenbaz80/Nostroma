@@ -274,10 +274,12 @@ class StartScreen(Base):
         items: list[Item] = []
         for p in self.presets:
             sm = store.summary(p)
+            r = next((x for x in getattr(self.ctx, "rows", []) if (x.family, x.model) == (p.family, p.model)), None)
+            model_text = (r.label if r and r.label else "") or str(sm["model"])
             req = (f"{p.parallel} request" + ("s" if p.parallel != 1 else "")) if p.parallel else "fit to card"
             tuned = f"tuned {p.tuned_at[5:]}" if p.is_tuned and p.tuned_at else "not tuned"
             used = f"last used {p.last_used[5:10]}" if p.last_used else "not used yet"
-            items.append(Item([p.name or "?", str(sm["model"]), S.context_label(p.context), req, Cell(tuned, MUTE if not p.is_tuned else ""),
+            items.append(Item([p.name or "?", model_text, S.context_label(p.context), req, Cell(tuned, MUTE if not p.is_tuned else ""),
                                Cell(used, MUTE)], key=("preset", p.name)))
         items.append(Item([Cell("Set up from the beginning", "")], key=("new", None)))
         items.append(Item([Cell("Use model files I already have", "")], key=("own", None)))
@@ -428,7 +430,7 @@ class ModelScreen(Base):
         w = self.width()
         if w >= 100:
             return [("Model", 42), ("Download", 10), ("Needs (RAM + VRAM)", 20), ("On this computer", 0)]
-        return [("Model", 41), ("Size", 8), ("Needs", 7), ("Fits?", 0)]      # 80 columns: the verdict column keeps room (the long words are below the list)
+        return [("Model", 41), ("Size", 8), ("Needs", 8), ("Fits?", 0)]      # 80 columns: '<0.1 GB' needs 7 cells and a gap; the verdict column keeps room (the long words are below the list)
 
     def build_menu(self, initial: bool = False) -> None:
         s = self.ctx.settings
@@ -441,12 +443,12 @@ class ModelScreen(Base):
         for i, r in enumerate(self.rows):
             col = {"fits": "", "slower": WARN, "tight": WARN, "no": BAD}[r.verdict]
             tag = (" (recommended)" if r.recommended else "") + (" (installed)" if r.installed else "") + (" [experimental]" if r.experimental else "")
-            need = f"{r.fit_gb:.0f} GB" if r.fit_gb else "-"
+            need = S.gb_text(r.fit_gb, tiny="<0.1 GB")
             verdict = r.words + tag
             if self.width() < 100:                           # a short verdict that fits the column; the full sentence is shown under the list
                 extra = " (recommended)" if r.recommended else " (installed)" if r.installed else " [experimental]" if r.experimental else ""
                 verdict = {"fits": "fits", "slower": "may run slower", "tight": "tight", "no": "too big"}[r.verdict] + extra
-            items.append(Item([r.title, f"{r.download_gb:.0f} GB", need, Cell(verdict, col)], key=(r.family, r.model)))
+            items.append(Item([r.title, S.gb_text(r.download_gb, tiny="<0.1 GB"), need, Cell(verdict, col)], key=(r.family, r.model)))
             if (s.family, s.model) == (r.family, r.model):
                 sel = i
         m = self.query_one(Menu)
@@ -479,7 +481,8 @@ class ModelScreen(Base):
         if cur is not None and hasattr(self, "rows"):
             r = next((x for x in self.rows if (x.family, x.model) == cur.key), None)
             if r:
-                out.append(f"{r.title}: {r.about}.\n", style=FG)
+                about = (r.about or "").rstrip()
+                out.append(f"{r.title}: {about}" + ("" if about.endswith((".", "!", "?")) else ".") + "\n", style=FG)
                 if r.verdict != "fits":
                     out.append(f"{r.words}. ", style=BAD if r.verdict == "no" else WARN)
         out.append("The n-gram table stays on your SSD and is not counted above.", style=MUTE)
@@ -1664,7 +1667,7 @@ class SaveScreen(Base):
         elif st.only_helpers:
             fetch = "The model is already downloaded; Nostroma fetches " + st._names() + "."        # noqa: SLF001
         else:
-            fetch = f"Nostroma downloads about {st.remaining_gb:.0f} GB first."
+            fetch = f"Nostroma downloads about {S.gb_text(st.remaining_gb)} first."
         tune = " It tunes first." if self.ctx.settings.tune != "skip" else ""
         return Text(f"Press Enter on the first choice to save and start. {fetch}{tune} The Nostroma monitor opens in this window when it is serving; "
                     "no web page opens by itself.", style=MUTE)

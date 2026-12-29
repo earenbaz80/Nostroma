@@ -99,12 +99,13 @@ class ModelRow:
     installed: bool
     recommended: bool = False
     mem_total: bool = False
+    label: str = ""               # the name a person sees when the catalog key had to differ (feed Q8_0 -> Q8_0-nostra1-tiny)
     memory_gb: float = 0.0        # the placement estimate (experts + dense), for the cards
     fit_gb: float = 0.0           # the files without the lookup table: the "Needs" column and the fit label
 
     @property
     def title(self) -> str:
-        return f"{self.family_title} {self.model}"
+        return f"{self.family_title} {self.label or self.model}"
 
 
 @dataclass
@@ -432,19 +433,31 @@ class Catalog:
         rec = self.recommendation(hw)
         out: list[ModelRow] = []
         own = self.nostroma.own_families()                # Qwen3.6 is listed for the app; DeepSeek-V4.1 is listed here too
+        setup = self.nostroma.setup_module()
+        quant_name = getattr(setup, "model_quant", None)
         for fam in self.nostroma.model_table(hw):
             if fam["family"] in own and fam["family"] != "deepseek41":
                 continue
             for size in fam["sizes"]:
                 f = fit_on(size, hw.get("ram_gb"), vram)
                 cat, words = verdict(size.get("on_this_pc"))
+                label = ""
+                if fam.get("feed") and callable(quant_name):   # a feed size whose catalog key differs from its Hub name (Q8_0-nostra1-tiny -> Q8_0)
+                    try:
+                        label = str(quant_name(size["model"]) or "")
+                    except Exception:                      # noqa: BLE001 - the key stays the name
+                        label = ""
+                    if label == size["model"]:
+                        label = ""
                 out.append(ModelRow(
                     family=fam["family"], family_title=fam["title"], model=size["model"], id=size["id"],
                     about=size["about"], download_gb=float(size["download_gb"]), need_vram_gb=f["vramUseGb"],
                     need_ram_gb=f["ramUseGb"], spill_gb=f["spillGb"], verdict=cat, words=words,
                     experimental=bool(size.get("experimental") or fam.get("experimental")), images=bool(size.get("images")),
                     installed=bool(size.get("installed")) or self.installed_config(str(size["id"])) is not None, mem_total=bool(size.get("mem_total")),
-                    memory_gb=float(size.get("memory_gb") or 0), fit_gb=float(size.get("fit_gb") or size.get("memory_gb") or 0),
+                    label=label,
+                    memory_gb=float(size.get("memory_gb") or 0),
+                    fit_gb=float(size["fit_gb"]) if size.get("fit_gb") is not None else float(size.get("memory_gb") or 0),
                     recommended=(rec.get("family") == fam["family"] and rec.get("model") == size["model"])))
         out.extend(self.gguf_rows())
         return out
@@ -492,6 +505,16 @@ class Catalog:
         models, families, _ctx, _src = self.tables()
         names = list(dict.fromkeys([*models, *self.nostroma.own_size_names()]))
         match = next((n for n in names if n.lower() == model.lower()), None)
+        if family is not None and family in families and families[family].get("feed"):
+            # a feed family accepts its Hub size name too (--family nostra1-tiny --model Q8_0 -> Q8_0-nostra1-tiny)
+            sizes = self.nostroma.sizes_of(models, family)
+            if match is None or match not in sizes:
+                setup = self.nostroma.setup_module()
+                quant_name = getattr(setup, "model_quant", None)
+                if callable(quant_name):
+                    alt = next((n for n in sizes if str(quant_name(n)).lower() == str(model).lower()), None)
+                    if alt is not None:
+                        match = alt
         if match is None:
             near = S.closest(model, names)
             raise ValueError(f"There is no model called '{model}'." + (f" Did you mean '{near}'?" if near else "")
