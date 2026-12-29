@@ -36,9 +36,51 @@ def _content_text(content) -> str:
     return "".join(parts)
 
 
-def responses_to_openai(req: dict) -> dict:
+def _message_content(content, *, vision: bool, role: str):
+    if isinstance(content, str):
+        return content
+    if content is None:
+        return ""
+    if not isinstance(content, list):
+        raise GGUFConfigError("content must be a string or a list of content parts")
+    parts, texts = [], []
+    has_image = False
+    for part in content:
+        if isinstance(part, str):
+            texts.append(part)
+            parts.append({"type": "text", "text": part})
+            continue
+        if not isinstance(part, dict):
+            continue
+        kind = str(part.get("type") or "").lower()
+        if kind in ("input_text", "output_text", "text"):
+            text = str(part.get("text") or "")
+            texts.append(text)
+            parts.append({"type": "text", "text": text})
+        elif kind in ("input_audio", "audio"):
+            raise GGUFConfigError("audio input is not supported for Other GGUF models in this version")
+        elif kind in ("input_image", "image_url", "image"):
+            if not vision:
+                raise GGUFConfigError(gguf_kind._NO_VISION_IMAGES)
+            if role != "user":
+                raise GGUFConfigError("images are only supported in user messages for Other GGUF models")
+            url = gguf_kind.responses_image_url(part)
+            has_image = True
+            parts.append({"type": "image_url", "image_url": {"url": url}})
+        elif kind == "input_file":
+            raise GGUFConfigError("images are not supported for Other GGUF models in this version")
+        elif kind == "refusal":
+            text = str(part.get("refusal") or "")
+            texts.append(text)
+            parts.append({"type": "text", "text": text})
+        else:
+            raise GGUFConfigError(f"unsupported Responses content part {kind!r} for Other GGUF models in this version")
+    return parts if has_image else "".join(texts)
+
+
+def responses_to_openai(req: dict, *, vision: bool = False) -> dict:
     """Translate a stateless OpenAI Responses request to a chat completions body."""
-    gguf_kind.refuse("/v1/responses", req)
+    gguf_kind.refuse("/v1/responses", req, vision=vision)
     messages: list[dict] = []
     instructions = req.get("instructions")
     if instructions:
@@ -60,7 +102,7 @@ def responses_to_openai(req: dict) -> dict:
                     raise GGUFConfigError(f"unsupported Responses message role {role!r}")
                 if role == "developer":
                     role = "system"
-                messages.append({"role": role, "content": _content_text(item.get("content"))})
+                messages.append({"role": role, "content": _message_content(item.get("content"), vision=vision, role=role)})
             elif kind == "function_call_output":
                 output = item.get("output")
                 messages.append({"role": "tool", "tool_call_id": str(item.get("call_id") or ""),

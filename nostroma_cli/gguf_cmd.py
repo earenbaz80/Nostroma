@@ -85,6 +85,22 @@ def _find_group(opened: dict, wanted: str | None) -> dict:
 
 # ----------------------------------------------------------------------------------------------------------- commands
 
+def _find_projector(opened: dict, wanted: str | None) -> dict | None:
+    from nostroma_control.gguf_catalog import GGUFError
+    projectors = opened.get("projectors") or []
+    if not wanted:
+        return None
+    low = wanted.strip().lower()
+    for projector in projectors:
+        for key in ("name", "path"):
+            if str(projector.get(key) or "").lower() == low:
+                return projector
+    names = ", ".join(str(p.get("name") or p.get("path")) for p in projectors[:12])
+    if not projectors:
+        raise GGUFError("This repository has no projector files to download.", "no_projector")
+    raise GGUFError(f"No projector called '{wanted}' is in this repository. It offers: {names}.", "no_projector")
+
+
 def cmd_search(a) -> int:
     from nostroma_control import gguf_catalog
     result = gguf_catalog.search_repositories(a.query, limit=a.limit)
@@ -107,7 +123,12 @@ def cmd_files(a) -> int:
         lines.append(f"  {g.get('quant') or g.get('group_key')}: {_mib(g.get('total_bytes'))}, "
                      f"{len(g.get('files') or [])} file(s){hint}{flag}")
     for p in result.get("projectors") or []:
-        lines.append(f"  {p['name']}: projector file, not usable in this version")
+        if p.get("downloadable"):
+            lines.append(f"  {p['name']}: vision projector (mmproj), {_mib(p.get('size'))}  "
+                         f"use --projector {p['name']}")
+        else:
+            lines.append(f"  {p['name']}: projector file, {_mib(p.get('size'))}  "
+                         f"[{p.get('reason') or 'not downloadable'}]")
     return _out(False, result, "\n".join(lines))
 
 
@@ -119,6 +140,7 @@ def cmd_download(a) -> int:
         return _error(gate.get("message") or "Not available on this computer yet", 2, machine)
     opened = gguf_catalog.open_repository(a.repo, revision=a.revision)
     group = _find_group(opened, a.group)
+    projector = _find_projector(opened, getattr(a, "projector", None))
     last = [0.0]
 
     def progress(event: dict) -> None:
@@ -137,10 +159,14 @@ def cmd_download(a) -> int:
     record = gguf_download.download_group(group, repo=opened["repo"], commit=opened["commit"],
                                           license=opened.get("license"),
                                           title=f"{opened['repo']} · {group.get('quant') or group.get('base')}",
-                                          tags=opened.get("tags") or (), data_dir=a.data_dir, models_dir=a.models_dir,
+                                          tags=opened.get("tags") or (), projector=projector,
+                                          data_dir=a.data_dir, models_dir=a.models_dir,
                                           endpoint=opened.get("endpoint"), progress=progress)
-    human = (f"{record['title']}  {record['id']}  {_mib(record['total_bytes'])}\n"
-             + ("Ready for text chat." if record.get("loadable") else f"Not usable for text chat: {record.get('reason')}"))
+    if record.get("loadable"):
+        ready = "Ready for text and image chat." if record.get("projector") else "Ready for text chat."
+    else:
+        ready = f"Not usable for text chat: {record.get('reason')}"
+    human = f"{record['title']}  {record['id']}  {_mib(record['total_bytes'])}\n{ready}"
     return _out(machine, {"record": record}, human)
 
 
@@ -156,7 +182,8 @@ def cmd_list(a) -> int:
                "reason": record.get("reason"), "total_bytes": record["total_bytes"],
                "context_length": record.get("context_length"), "installed": entry is not None,
                "config_exists": entry is not None, "engine_version": (entry or {}).get("engine_version"),
-               "repo": record.get("repo")}
+               "repo": record.get("repo"), "vision": record.get("projector") is not None,
+               "projector": (record.get("projector") or {}).get("name")}
         rows.append(row)
     machine = a.output == "json"
     lines = []
@@ -164,7 +191,8 @@ def cmd_list(a) -> int:
         state = "usable" if row["loadable"] else f"unsupported: {row['reason']}"
         if row["loadable"] and not row["installed"]:
             state = "usable (no run config yet)"
-        lines.append(f"{row['id']}  {row['title']}  {row['source']}  {_mib(row['total_bytes'])}  {state}")
+        pictures = f"  vision: {row['projector']}" if row.get("vision") else ""
+        lines.append(f"{row['id']}  {row['title']}  {row['source']}  {_mib(row['total_bytes'])}  {state}{pictures}")
     for bad in library.get("invalid") or []:
         lines.append(f"{bad['id']}  invalid record: {bad['error']}")
     return _out(machine, {"models": rows, "invalid": library.get("invalid") or []},
@@ -175,9 +203,12 @@ def cmd_import(a) -> int:
     from nostroma_control import gguf_library
     record = gguf_library.add_local(a.path, data_dir=a.data_dir)
     machine = a.output == "json"
-    human = (f"{record['title']}  {record['id']}\n"
-             + ("Ready for text chat. The original files stay where they are."
-                if record.get("loadable") else f"Stored as unsupported: {record.get('reason')}"))
+    if record.get("loadable"):
+        ready = ("Ready for text and image chat. The original files stay where they are."
+                 if record.get("projector") else "Ready for text chat. The original files stay where they are.")
+    else:
+        ready = f"Stored as unsupported: {record.get('reason')}"
+    human = f"{record['title']}  {record['id']}\n{ready}"
     return _out(machine, {"record": record}, human)
 
 
@@ -225,13 +256,16 @@ def run_model(model_id: str, *, backend: str | None = None, context: int | None 
         pin = engine_version if engine_version is not None else settings.get("engine_version")
         if plan:
             choices = gguf_engine.version_choices(chosen_backend or "cpu", pinned=pin)
+            projector = (record.get("projector") or {}).get("name")
             human = (f"{LABEL}: {record['title']} ({model_id})\n"
                      f"  backend: {chosen_backend or 'automatic'}\n"
                      f"  context: {context if context is not None else settings.get('context_length')}\n"
+                     f"  pictures: {projector if projector else 'text only (no projector)'}\n"
                      f"  engine environment: {gguf_engine.ec.components_dir() / 'gguf' / 'engine'}\n"
                      "  nothing is downloaded or started by --plan")
             return _out(machine, {"ok": True, "label": LABEL, "model": model_id, "backend": chosen_backend,
-                                  "pinned": pin, "engine_choices": choices, "plan": True}, human)
+                                  "pinned": pin, "vision": projector is not None, "projector": projector,
+                                  "engine_choices": choices, "plan": True}, human)
         args = argparse.Namespace(backend=backend, engine_version=engine_version, feed=feed, output=output)
         actual_backend, code = _ensure_backend(args, settings)
         if code:
@@ -307,8 +341,8 @@ def run(a) -> int:
 
 def add_parser(sp: argparse._SubParsersAction):
     p = sp.add_parser("gguf", help=f"{LABEL}: search, download, import, list, remove and run",
-                      description="Other GGUF models run on their own optional Nostroma engine and are text-only in this version. "
-                                  "They never change the default Nostroma engine, models or settings.")
+                      description="Other GGUF models run on their own optional Nostroma engine. They are text-only unless a vision "
+                                  "projector (mmproj) is downloaded or imported with them. They never change the default Nostroma engine, models or settings.")
     g = p.add_subparsers(dest="gguf_command", required=True)
 
     search = g.add_parser("search", help="search Hugging Face for GGUF repositories")
@@ -325,6 +359,7 @@ def add_parser(sp: argparse._SubParsersAction):
     download.add_argument("repo")
     download.add_argument("--revision", default="main")
     download.add_argument("--group", help="quant or group name from `nostroma gguf files`")
+    download.add_argument("--projector", help="mmproj file name or path from `nostroma gguf files` to enable picture input")
     download.add_argument("--data-dir", help="folder for records and run configs")
     download.add_argument("--models-dir", help="folder for downloaded model files")
     download.add_argument("--feed", help="signed update feed for the engine availability check")

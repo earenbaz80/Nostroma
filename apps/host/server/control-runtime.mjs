@@ -370,8 +370,8 @@ export function createControl({ control = findControl(), env = process.env, run 
       if (result.json?.ok) return result.json;
       throw failure(result, 'The repository could not be read.');
     },
-    async ggufDownload(repo, { revision = 'main', group = null, onEvent = null, signal = null } = {}) {
-      const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), '--output', 'jsonl'];
+    async ggufDownload(repo, { revision = 'main', group = null, projector = null, onEvent = null, signal = null } = {}) {
+      const args = ['gguf', 'download', String(repo ?? ''), '--revision', String(revision || 'main'), ...(group ? ['--group', String(group)] : []), ...(projector ? ['--projector', String(projector)] : []), '--output', 'jsonl'];
       const result = await call(args, { timeoutMs: 6 * 3600_000, acquire: true, onLine: onEvent ?? (() => {}), signal });
       if (result.code === 0 && result.json?.ok) {
         await ensureGgufRunConfig(result.json?.record?.id);

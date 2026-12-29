@@ -225,7 +225,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       'Otros modelos GGUF': {
         name: "Andere GGUF-Modelle",
-        text: "Die Schaltfläche Otros modelos GGUF in Modelle öffnet weitere GGUF-Modelle, die mit ihrer eigenen optionalen Engine laufen; in dieser Version sind sie reine Textmodelle. Fehlt eine passende Engine, zeigt der Bereich „Not available on this computer yet“ und bietet weder Herunterladen noch Laden an. Suche oder füge ein Repository ein, um Lizenz und Dateien zu sehen, oder wähle „Use a local GGUF file…“, um vorhandene Dateien hinzuzufügen. Mit „not verified for text chat“ markierte Dateien werden nicht empfohlen, Projektordateien sind nicht nutzbar. Jedes installierte Modell hat Laden oder Entladen, Einstellungen und Entfernen; in den Einstellungen stehen Kontext, CPU oder GPU und „Engine version“ mit „Newest (automatic)“, der aufbewahrten vorherigen Version und einer vom Modell festgehaltenen Version. Auswählen oder Laden aktualisiert nie die Engine. Einstellungen werden über die generische GGUF-Prüfung gespeichert, nie über die native Prüfung. Ein geladenes Modell erscheint im Monitor nur mit seinen echten Werten; fehlende Werte zeigen „—“; Bilder und strukturierte Ausgabe werden nicht angeboten.",
+        text: "Die Schaltfläche Otros modelos GGUF in Modelle öffnet weitere GGUF-Modelle, die mit ihrer eigenen optionalen Engine laufen. Ohne Vision-Projektor nutzen sie nur Text; wähle vor dem Herunterladen „Vision projector (optional)“ oder lege eine mmproj-Datei neben ein lokales Modell, damit das Modell Bilder im Chat und über die API lesen kann. Strukturierte Ausgabe wird nie angeboten. Fehlt eine passende Engine, zeigt der Bereich „Not available on this computer yet“ und bietet weder Herunterladen noch Laden an. Suche oder füge ein Repository ein, um Lizenz und Dateien zu sehen, oder wähle „Use a local GGUF file…“, um vorhandene Dateien hinzuzufügen. Mit „not verified for text chat“ markierte Dateien werden nicht empfohlen. Jedes installierte Modell hat Laden oder Entladen, Einstellungen und Entfernen; in den Einstellungen stehen Kontext, CPU oder GPU und „Engine version“ mit „Newest (automatic)“, der aufbewahrten vorherigen Version und einer vom Modell festgehaltenen Version. Auswählen oder Laden aktualisiert nie die Engine. Scheitert das Laden an einer neueren Engine-Version, wird die Version genannt; um ohne Download zurückzugehen, wähle die vorherige Version oder drücke „Use newest (clear pin)“, wenn die festgehaltene Version für das gewählte Backend fehlt. Ein geladenes generisches Modell erscheint im Monitor nur mit seinen echten Werten; fehlende Werte zeigen „—“; Bilder werden im Chat nur angeboten, wenn sein Vision-Projektor geladen ist.",
       },
       'Model family': {
         name: 'Modellfamilie',
@@ -277,6 +277,10 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Engine und Feinabstimmung',
     intro: 'Das Programm, das das Modell ausführt, und die Einstellungen, mit denen es startet.',
     items: {
+      'Tune model': {
+        name: 'Modell abstimmen',
+        text: 'Misst Engine-Einstellungen auf diesem Computer und behält die schnellsten. Es steht auf der Seite Modelle für ein heruntergeladenes Modell. Ein Modell mit eigener Engine für seine Modellform, wie Nostra1-Tiny, hat keine Einstellungen zum Abstimmen: Modell abstimmen sagt das, misst nichts und ändert nichts.',
+      },
       'Native engine settings': {
         name: 'Native Engine-Einstellungen',
         text: 'Die Parameter, die die Engine dieser Maschine versteht, gruppiert nach ihrer Wirkung (Antworten, GPU und Speicher, Bereitstellung, Bildlesen, Werkzeuge, Wiederherstellung). Leere Werte nutzen die Standardwerte der Engine, und die vom empfohlenen Satz abweichenden werden oben gezählt. Es steht auf der Seite Modelle außerhalb des Expertenmodus: Modell abstimmen liefert einen schnellen Satz, und in diesem Panel änderst du die Parameter selbst.',

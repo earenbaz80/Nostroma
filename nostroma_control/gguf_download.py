@@ -184,8 +184,22 @@ def _validate_group(group: dict, *, repo: str) -> tuple[str, list[tuple[str, int
     return group_key, rows, [item["path"] for item in files]
 
 
+def _validate_projector(projector: dict | None) -> tuple[str, tuple[str, int, str]] | None:
+    if projector is None:
+        return None
+    if not isinstance(projector, dict):
+        raise GGUFError("The selected projector file is invalid.", "invalid")
+    if projector.get("downloadable") is False or projector.get("usable") is False:
+        raise GGUFError(projector.get("reason") or "This projector file cannot be downloaded.", "incomplete")
+    repo_path = validate_relative_path(projector.get("path"))
+    if not validate_relative_path(repo_path).rsplit("/", 1)[-1].lower().startswith("mmproj"):
+        raise GGUFError("The selected projector is not an mmproj file.", "invalid")
+    rows = library.managed_basenames([{**projector, "path": repo_path}], allow_projector=True)
+    return repo_path, rows[0]
+
+
 def download_group(group: dict, *, repo: str, commit: str, license: str | None = None, title: str | None = None,
-                   tags: Iterable[str] = (), data_dir=None, models_dir=None, environ=None,
+                   tags: Iterable[str] = (), projector: dict | None = None, data_dir=None, models_dir=None, environ=None,
                    endpoint: str | None = None, token: str | None = None,
                    cancel: threading.Event | None = None,
                    progress: Callable[[dict], None] | None = None) -> dict:
@@ -201,10 +215,16 @@ def download_group(group: dict, *, repo: str, commit: str, license: str | None =
         raise GGUFError("A download needs a pinned commit SHA from Hugging Face.", "pin")
     commit = commit.lower()
     group_key, rows, repo_paths = _validate_group(group, repo=repo_name)
+    projector_row = _validate_projector(projector)
+    download_rows = list(rows)
+    download_paths = list(repo_paths)
+    if projector_row is not None:
+        download_paths.append(projector_row[0])
+        download_rows.append(projector_row[1])
     model_id = library.download_model_id(repo_name, commit, group_key)
     title = title or f"{repo_name} · {group.get('quant') or group.get('base') or 'GGUF'}"
     quant = group.get("quant") if isinstance(group.get("quant"), str) else ""
-    total_bytes = sum(size for _name, size, _sha in rows)
+    total_bytes = sum(size for _name, size, _sha in download_rows)
     token_value = (token if token is not None else ((os.environ if environ is None else environ).get("HF_TOKEN") or "")).strip() or None
     cancel_marker = library.jobs_dir(data_dir=data_dir, environ=environ) / f"{model_id}.cancel"
     try:
@@ -216,8 +236,14 @@ def download_group(group: dict, *, repo: str, commit: str, license: str | None =
     with library.file_lock(lock_path, blocking=False, busy_message="This model is already downloading."):
         acquisition.require(f"the generic model {model_id}", "`nostroma gguf download`")
         existing = library.read_record(model_id, data_dir=data_dir, environ=environ, missing_ok=True)
+        projector_item = None
+        if projector_row is not None:
+            projector_repo_path, (projector_name, projector_size, projector_sha) = projector_row
+            projector_item = {"path": projector_repo_path, "name": projector_name,
+                              "size": projector_size, "sha256": projector_sha}
         target = library.prepare_managed_target(model_id, [{"path": p, "size": s, "sha256": h}
                                                          for p, (n, s, h) in zip(repo_paths, rows)],
+                                               projector=projector_item,
                                                data_dir=data_dir, models_dir=models_dir, environ=environ)
         try:
             _check_free_space(target, rows)
@@ -232,7 +258,7 @@ def download_group(group: dict, *, repo: str, commit: str, license: str | None =
         done_before = 0
         state_base = {"started": _now()}
         try:
-            for index, (repo_path, (name, size, sha)) in enumerate(zip(repo_paths, rows)):
+            for index, (repo_path, (name, size, sha)) in enumerate(zip(download_paths, download_rows)):
                 if signal.is_set():
                     raise transfer.Cancelled()
                 dest = target / name
@@ -301,6 +327,10 @@ def download_group(group: dict, *, repo: str, commit: str, license: str | None =
                               "file_bytes": size, "file_size": size, "done_bytes": done_before, "total_bytes": total_bytes})
             paths = [target / name for name, _size, _sha in rows]
             fields = _inspect_files(paths, repo=repo_name, tags=tags)
+            projector_record = None
+            if projector_item is not None:
+                projector_record = {"path": f"{model_id}/{projector_item['name']}", "name": projector_item["name"],
+                                    "size": projector_item["size"], "sha256": projector_item["sha256"]}
             record = {
                 "schema_version": 1,
                 "id": model_id,
@@ -316,7 +346,8 @@ def download_group(group: dict, *, repo: str, commit: str, license: str | None =
                           for name, size, sha in rows],
                 "total_bytes": total_bytes,
                 "created": existing["created"] if existing is not None else _now(),
-                "text_only": True,
+                "text_only": projector_record is None,
+                "projector": projector_record,
                 **fields,
             }
             library.save_record(record, data_dir=data_dir, environ=environ)

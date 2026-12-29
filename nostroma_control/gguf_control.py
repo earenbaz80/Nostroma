@@ -92,8 +92,10 @@ def cmd_prepare(args):
                           + ". Check the engine feed and try again; starting a model never downloads an engine.", 6)
         if result.get("backend") != backend:
             settings = gguf_library.save_settings(args.model_id, {"backend": result["backend"]})
+        projector = record.get("projector") or {}
         return _print({"ok": True, "model": args.model_id, "profile": args.model_id,
                        "backend": result.get("backend"), "version": result.get("version"),
+                       "vision": bool(projector), "projector": projector.get("name"),
                        "exe": str(result.get("exe") or ""), "settings": settings})
     except Exception as exc:                                  # noqa: BLE001
         return _error(str(exc), getattr(exc, "exit_code", 2) or 2)

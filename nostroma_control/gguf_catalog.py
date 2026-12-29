@@ -189,8 +189,7 @@ def group_gguf_files(paths: Iterable[str]) -> tuple[list[dict], list[dict]]:
             continue
         directory, _, name = path.rpartition("/")
         if is_projector_name(name):
-            projectors.append({"path": path, "name": name, "usable": False,
-                               "reason": "Projector files are not usable in this version."})
+            projectors.append({"path": path, "name": name})
             continue
         base, index, total = split_model_filename(name)
         if base is None:
@@ -264,7 +263,7 @@ def classify_metadata(*, architecture: str | None, projector_type: str | None = 
     if arch == DEEPSEEK_V41_ARCH or _DEEPSEEK_V41_NAME.search(filename or "") or _DEEPSEEK_V41_NAME.search(repo or ""):
         return {"status": "unsupported", "reason": DEEPSEEK_V41_REASON, "loadable": False}
     if projector_type or arch == "clip" or is_projector_name(filename or ""):
-        return {"status": "unsupported", "reason": "This is a projector (vision) file. Projectors are not usable in this version.",
+        return {"status": "unsupported", "reason": "This is a projector (vision) file. Add it with its text model.",
                 "loadable": False}
     if not arch:
         return {"status": "unverified", "reason": "Nostroma could not read the model architecture; this file is not verified for text chat.",
@@ -559,8 +558,12 @@ def open_repository(ref: str, *, revision: str = "main", endpoint: str | None = 
     projectors = []
     for raw in raw_projectors:
         meta = metadata.get(raw["path"], {})
+        downloadable = bool(meta.get("pin_valid") and meta.get("sha256") and meta.get("size"))
         projectors.append({"path": raw["path"], "name": raw["name"], "size": meta.get("size"),
-                           "usable": False, "reason": raw["reason"]})
+                           "sha256": meta.get("sha256"), "downloadable": downloadable,
+                           "usable": downloadable,
+                           "reason": None if downloadable else (meta.get("pin_reason") or
+                                     "Hugging Face publishes no SHA-256 and exact size for this projector file.")})
     return {
         "repo": _repo_from_meta(info, repo),
         "revision": rev,

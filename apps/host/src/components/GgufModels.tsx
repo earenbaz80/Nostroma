@@ -12,15 +12,17 @@ type Entry = {
     backend?: string; ready?: boolean; status?: string; engine_version?: string | null; total_bytes?: number;
     origin?: string;
     repo?: string; reason?: string | null; loadable?: boolean;
+    vision?: boolean; projector?: string | null;
 };
 type Library = { models?: Entry[]; entries?: Entry[]; invalid?: { id: string; error: string }[] };
 type Availability = { available: boolean; downloadable?: boolean; message?: string | null; reason?: string | null; code?: string };
 type Choices = { newest?: string | null; previous?: string | null; pinned?: string | null; missing_pinned?: boolean; clear_pin_label?: string };
-type SettingsResponse = { settings: { id: string; title?: string; context_length: number; backend: string; engine_version?: string | null }; engine_choices: Choices };
+type SettingsResponse = { settings: { id: string; title?: string; context_length: number; backend: string; engine_version?: string | null; vision?: boolean; projector?: string | null }; engine_choices: Choices };
+type ProjectorRow = { name: string; path?: string; size?: number; downloadable?: boolean; usable?: boolean; reason?: string | null };
 type FilesResponse = {
     repo: string; commit: string; license?: string | null; card_url?: string;
     groups: { group_key: string; quant?: string; total_bytes?: number; files?: unknown[]; downloadable?: boolean; reason?: string | null; not_verified_for_text_chat?: boolean; hint?: string | null }[];
-    projectors?: { name: string; reason?: string }[];
+    projectors?: ProjectorRow[];
 };
 
 function mb(n?: number) { return n ? `${(n / 1e6).toFixed(n >= 1e9 ? 0 : 1)} MB` : '—'; }
@@ -31,6 +33,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
     const [library, setLibrary] = useState<Library>({});
     const [query, setQuery] = useState(''), [repos, setRepos] = useState<{ repo: string; license?: string | null }[]>([]);
     const [repoRef, setRepoRef] = useState(''), [files, setFiles] = useState<FilesResponse | null>(null);
+    const [projector, setProjector] = useState('');
     const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState('');
     const [importPath, setImportPath] = useState('');
     const [settings, setSettings] = useState<SettingsResponse | null>(null);
@@ -67,6 +70,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
     async function openRepo(ref: string) {
         await run('files', async () => {
             setRepoRef(ref);
+            setProjector('');
             setFiles(await api.get<FilesResponse>(`/api/gguf/files?repo=${encodeURIComponent(ref)}&revision=main`));
         });
     }
@@ -74,8 +78,12 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
         if (!available) return;
         await run('download', async () => {
             setNotice('Downloading… completed parts are kept and resume if interrupted.');
-            await api.post('/api/gguf/download', { repo: files?.repo ?? repoRef, revision: files?.commit, group });
-            setNotice('Download finished.');
+            const result = await api.post<{ record?: Entry }>('/api/gguf/download', {
+                repo: files?.repo ?? repoRef, revision: files?.commit, group, ...(projector ? { projector } : {}),
+            });
+            setNotice(result?.record?.projector
+                ? 'Download finished. The model can read pictures from its vision projector when loaded.'
+                : 'Download finished.');
             await refresh();
         });
     }
@@ -83,9 +91,11 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
         await run('import', async () => {
             const path = importPath.trim();
             if (!path) throw new Error('Type the folder or .gguf file to add.');
-            await api.post('/api/gguf/import', { path });
+            const result = await api.post<{ record?: Entry }>('/api/gguf/import', { path });
             setImportPath('');
-            setNotice('Added. The original files stay where they are.');
+            setNotice(result?.record?.projector
+                ? 'Added with its vision projector. The original files stay where they are.'
+                : 'Added. The original files stay where they are.');
             await refresh();
         });
     }
@@ -131,7 +141,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             <Btn size="sm" variant="ghost" onClick={onClose}>{tr('Close')}</Btn>
         </div>
         {!available ? <p className="small muted">{blockedText}</p> : null}
-        <p className="small muted">{tr('These models run on their own optional engine and are text-only in this version.')}</p>
+        <p className="small muted">{tr('These models run on their own optional engine. Choose a vision projector to read pictures; without one they use text only.')}</p>
         {error ? <ErrorNotice message={error} /> : null}
         {notice ? <p className="small muted">{notice}</p> : null}
 
@@ -149,11 +159,19 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             </div>
             {files ? <div className="stack" data-gguf-repo>
                 <p className="small"><strong>{files.repo}</strong> · {files.commit}{files.license ? ` · ${files.license}` : ''}{files.card_url ? <> · <a href={files.card_url} target="_blank" rel="noreferrer">{tr('License and model card')}</a></> : null}</p>
+                {(files.projectors ?? []).length ? <label className="small muted" htmlFor="gguf-projector">{tr('Vision projector (optional)')}
+                    <select className="field" id="gguf-projector" value={projector} onChange={e => setProjector(e.target.value)}>
+                        <option value="">{tr('Text only')}</option>
+                        {(files.projectors ?? []).map(p => <option key={p.name} value={p.name} disabled={p.downloadable === false}>
+                            {p.name} · {mb(p.size)}{p.downloadable === false ? ` · ${p.reason ?? tr('not downloadable')}` : ''}
+                        </option>)}
+                    </select>
+                    <span className="small muted">{tr('Pictures need a projector that matches the model.')}</span>
+                </label> : null}
                 {files.groups.map(g => <div key={g.group_key} className="row">
                     <span>{g.quant || g.group_key} · {mb(g.total_bytes)} · {g.files?.length ?? 0} {tr('file(s)')}{g.not_verified_for_text_chat ? ` · ${tr('not verified for text chat')}` : ''}</span>
                     <Btn size="sm" disabled={!available || !!busy || g.downloadable === false} title={!available ? tr(blockedText) : g.reason ?? undefined} onClick={() => void download(g.group_key)}>{tr('Download')}</Btn>
                 </div>)}
-                {(files.projectors ?? []).map(p => <p key={p.name} className="small muted">{p.name} · {tr('projector file, not usable in this version')}</p>)}
             </div> : null}
             <div className="row">
                 <input className="field" aria-label={tr('Local GGUF file or folder')} value={importPath} onChange={e => setImportPath(e.target.value)} placeholder={tr('Use a local GGUF file…')} />
@@ -165,7 +183,7 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             {installed.map(entry => {
                 const loaded = instances.find(i => i.model === entry.id && (i.status === 'ready' || i.status === 'loading'));
                 return <div key={entry.id} className="row" data-gguf-entry={entry.id}>
-                    <span><strong>{entry.title ?? entry.model_name ?? entry.id}</strong><small className="muted"> · {entry.origin === 'local' ? tr('Local file') : tr('Download')} · {entry.quant || '—'} · {mb(entry.total_bytes)} · {tr('Context')} {entry.context ?? '—'} · {entry.ready ? tr('ready') : tr('missing files')}{entry.engine_version ? ` · ${tr('Engine version')} ${entry.engine_version}` : ''}</small></span>
+                    <span><strong>{entry.title ?? entry.model_name ?? entry.id}</strong><small className="muted"> · {entry.origin === 'local' ? tr('Local file') : tr('Download')} · {entry.quant || '—'} · {mb(entry.total_bytes)} · {tr('Context')} {entry.context ?? '—'} · {entry.ready ? tr('ready') : tr('missing files')}{entry.vision ? ` · ${tr('Vision projector')}: ${entry.projector ?? '—'}` : ` · ${tr('Text only')}`}{entry.engine_version ? ` · ${tr('Engine version')} ${entry.engine_version}` : ''}</small></span>
                     {loaded ? <Btn size="sm" disabled={!!busy} onClick={() => void unload(loaded.id)}>{tr('Unload')}</Btn>
                         : <Btn size="sm" disabled={!available || !!busy || !entry.ready} title={!available ? tr(blockedText) : undefined} onClick={() => void load(entry.id)}>{tr('Load')}</Btn>}
                     <Btn size="sm" variant="ghost" disabled={!!busy} onClick={() => void openSettings(entry.id)}>{tr('Settings')}</Btn>
@@ -174,11 +192,12 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             })}
             {unsupported.map(m => <p key={m.id} className="small muted">{m.title ?? m.id} · {tr('Not usable for text chat')}: {m.reason ?? '—'}</p>)}
             {(library.invalid ?? []).map(bad => <p key={bad.id} className="small inline-error">{bad.id}: {bad.error}</p>)}
-            {instances.filter(i => (i as { source?: string }).source === 'gguf').map(i => <p key={i.id} className="small muted">{tr('Loaded')}: {i.label} · {tr('Other GGUF models are text-only; pictures and structured output are not available.')}</p>)}
+            {instances.filter(i => (i as { source?: string }).source === 'gguf').map(i => <p key={i.id} className="small muted">{tr('Loaded')}: {i.label} · {i.vision ? tr('Pictures are available with its vision projector; structured output is not available.') : tr('Other GGUF models are text-only without a vision projector; structured output is not available.')}</p>)}
         </div>
 
         {settings ? <div className="stack" role="dialog" aria-label={tr('Other GGUF settings')} data-gguf-settings>
             <h3 className="h4">{tr('Settings')} · {settings.settings.title ?? settings.settings.id}</h3>
+            <p className="small muted">{settings.settings.vision ? `${tr('Vision projector')}: ${settings.settings.projector ?? '—'}` : tr('Text only')}</p>
             <label className="small muted">{tr('Context')}<input className="field" type="number" min={1024} defaultValue={settings.settings.context_length} id="gguf-setting-context" /></label>
             <label className="small muted">{tr('Run on')}
                 <select className="field" id="gguf-setting-backend" defaultValue={settings.settings.backend}>

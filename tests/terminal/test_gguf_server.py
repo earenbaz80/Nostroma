@@ -18,7 +18,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from serve import gguf_backend, gguf_kind, gguf_server  # noqa: E402
+from serve import gguf_backend, gguf_kind, gguf_responses, gguf_server  # noqa: E402
 
 
 def make_cfg(folder: Path, *, backend: str = "cpu") -> dict:
@@ -185,6 +185,87 @@ class KindTests(unittest.TestCase):
         self.assertEqual(translated["max_tokens"], 64)
 
 
+    def test_projector_path_and_build_args_keep_one_projector_and_strip_user_attempts(self):
+        self.assertIsNone(gguf_kind.projector_path(self.cfg))
+        folder = Path(self.tmp.name)
+        projector = folder / "mmproj-f16.gguf"
+        projector.write_bytes(b"GGUF projector")
+        cfg = dict(self.cfg, mmproj=str(projector))
+        args = gguf_kind.build_args(cfg, "C:/engine/llama-server.exe", port=18123, api_key="internal")
+        self.assertEqual(args.count("--mmproj"), 1)
+        self.assertEqual(args[args.index("--mmproj") + 1], str(projector))
+        cfg["user_args"] = ["--mmproj", "other.gguf", "-mm", "x.gguf", "--mmproj-url", "http://example/x.gguf",
+                            "--mmproj-auto", "--threads", "6"]
+        args = gguf_kind.build_args(cfg, "C:/engine/llama-server.exe", port=18123, api_key="internal")
+        self.assertEqual(args.count("--mmproj"), 1)
+        self.assertEqual(args[args.index("--mmproj") + 1], str(projector))
+        self.assertNotIn("other.gguf", args)
+        self.assertNotIn("x.gguf", args)
+        self.assertNotIn("http://example/x.gguf", args)
+        self.assertNotIn("--mmproj-url", args)
+        self.assertNotIn("--mmproj-auto", args)
+        self.assertIn("--threads", args)
+        for bad in ({"mmproj": "relative.gguf"}, {"mmproj": str(folder / "missing.gguf")},
+                    {"mmproj": str(folder / "model.bin")}):
+            with self.assertRaises(gguf_kind.GGUFConfigError):
+                gguf_kind.projector_path({**self.cfg, **bad})
+
+    def test_vision_images_are_validated_translated_and_count_tokens_still_refuses(self):
+        data_url = "data:image/png;base64,AAAA"
+        chat = {"messages": [{"role": "user", "content": [
+            {"type": "text", "text": "what is this"},
+            {"type": "image_url", "image_url": {"url": data_url}}]}]}
+        gguf_kind.refuse("/v1/chat/completions", chat, vision=True)
+        for payload, needle in (
+            ({"messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "https://example/image.png"}}]}]}, "base64 data URLs"),
+            ({"messages": [{"role": "assistant", "content": [
+                {"type": "image_url", "image_url": {"url": data_url}}]}]}, "user messages"),
+        ):
+            with self.assertRaises(gguf_kind.GGUFConfigError) as ctx:
+                gguf_kind.refuse("/v1/chat/completions", payload, vision=True)
+            self.assertIn(needle, str(ctx.exception))
+        translated = gguf_kind.anthropic_to_openai({
+            "model": "m", "max_tokens": 32,
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "what is this"},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}]}]}, vision=True)
+        self.assertEqual(translated["messages"][0]["content"], [
+            {"type": "text", "text": "what is this"},
+            {"type": "image_url", "image_url": {"url": data_url}}])
+        with self.assertRaises(gguf_kind.GGUFConfigError) as ctx:
+            gguf_kind.anthropic_to_openai({"model": "m", "max_tokens": 32, "messages": [
+                {"role": "user", "content": [{"type": "image", "source": {
+                    "type": "base64", "media_type": "image/png", "data": "AAAA"}}]}]})
+        self.assertIn("images are not supported", str(ctx.exception))
+        with self.assertRaises(gguf_kind.GGUFConfigError) as ctx:
+            gguf_kind.anthropic_to_openai({"model": "m", "max_tokens": 32, "messages": [
+                {"role": "user", "content": [{"type": "image", "source": {
+                    "type": "url", "url": "https://example/x.png"}}]}]}, vision=True)
+        self.assertIn("base64", str(ctx.exception))
+        with self.assertRaises(gguf_kind.GGUFConfigError) as ctx:
+            gguf_kind.refuse("/v1/messages/count_tokens", {"messages": [
+                {"role": "user", "content": [{"type": "image", "source": {
+                    "type": "base64", "media_type": "image/png", "data": "AAAA"}}]}]}, vision=True)
+        self.assertIn("counting image tokens", str(ctx.exception))
+        responses = gguf_responses.responses_to_openai({"model": "m", "input": [
+            {"type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": "what is this"},
+                {"type": "input_image", "image_url": data_url}]}]}, vision=True)
+        self.assertEqual(responses["messages"][0]["content"], [
+            {"type": "text", "text": "what is this"},
+            {"type": "image_url", "image_url": {"url": data_url}}])
+        text_only = gguf_responses.responses_to_openai({"model": "m", "input": [
+            {"type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": "hola"}]}]})
+        self.assertEqual(text_only["messages"][0]["content"], "hola")
+        with self.assertRaises(gguf_kind.GGUFConfigError) as ctx:
+            gguf_responses.responses_to_openai({"model": "m", "input": [
+                {"type": "message", "role": "user", "content": [
+                    {"type": "input_image", "image_url": data_url}]}]})
+        self.assertIn("images are not supported", str(ctx.exception))
+
+
 class FlowingResponse:
     """A raw HTTP response-like object backed by a socket for the real supervision test."""
 
@@ -331,6 +412,94 @@ class HttpApiTests(unittest.TestCase):
         self.assertEqual(body["context"]["native"], 4096)
         self.assertEqual(body["cache_max_tokens"], 4096)
         self.assertTrue(body["loaded"])
+
+    def test_vision_projector_capabilities_and_image_requests(self):
+        projector = self.root / "mmproj-vision.gguf"
+        projector.write_bytes(b"GGUF")
+        backend = FakeBackend(response={
+            "id": "chatcmpl-v", "object": "chat.completion", "model": "m", "created": 1,
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "Veo"},
+                         "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4}})
+        svc = gguf_server.GgufService(dict(self.cfg, mmproj=str(projector)), backend=backend,
+                                      telemetry=None, launch_attestation="a" * 64)
+        svc.loaded = True
+        server = gguf_server.make_server(svc, "127.0.0.1", 0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def call(method, path, *, body=None, key="secret-key"):
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+            headers = {"Accept": "application/json"}
+            if key is not None:
+                headers["Authorization"] = "Bearer " + key
+            if body is not None:
+                headers["Content-Type"] = "application/json"
+                body = json.dumps(body).encode()
+            try:
+                conn.request(method, path, body=body, headers=headers)
+                response = conn.getresponse()
+                raw = response.read()
+                return response.status, json.loads(raw.decode()) if raw else None
+            finally:
+                conn.close()
+
+        data_url = "data:image/png;base64,AAAA"
+        try:
+            self.assertEqual(svc.vision, True)
+            self.assertEqual(call("GET", "/health", key=None)[1]["images"], True)
+            self.assertEqual(call("GET", "/v1/models")[1]["data"][0]["architecture"]["input_modalities"],
+                             ["text", "image"])
+            status_body = call("GET", "/v1/status")[1]
+            self.assertEqual(status_body["vision"], {"enabled": True, "available": True, "error": None})
+            self.assertFalse(status_body["structured_output"]["formats"])
+            self.assertTrue(call("GET", "/metrics")[1]["engine"]["images"])
+            props = call("GET", "/props")[1]
+            self.assertEqual(props["modalities"], {"vision": True})
+            self.assertEqual(props["mmproj"], str(projector))
+
+            chat = {"model": "repo · Q4_K_M", "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "what is this"},
+                {"type": "image_url", "image_url": {"url": data_url}}]}]}
+            status, body = call("POST", "/v1/chat/completions", body=chat)
+            self.assertEqual(status, 200, body)
+            sent = backend.requests[-1][2]
+            self.assertEqual(sent["messages"][0]["content"][1]["image_url"]["url"], data_url)
+
+            status, body = call("POST", "/v1/messages", body={
+                "model": "repo · Q4_K_M", "max_tokens": 32,
+                "messages": [{"role": "user", "content": [
+                    {"type": "text", "text": "what is this"},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}]}]})
+            self.assertEqual(status, 200, body)
+            sent = backend.requests[-1][2]
+            self.assertEqual(sent["messages"][0]["content"], [
+                {"type": "text", "text": "what is this"},
+                {"type": "image_url", "image_url": {"url": data_url}}])
+
+            status, body = call("POST", "/v1/responses", body={
+                "model": "repo · Q4_K_M", "input": [{"type": "message", "role": "user", "content": [
+                    {"type": "input_text", "text": "what is this"},
+                    {"type": "input_image", "image_url": data_url}]}]})
+            self.assertEqual(status, 200, body)
+            sent = backend.requests[-1][2]
+            self.assertEqual(sent["messages"][0]["content"], [
+                {"type": "text", "text": "what is this"},
+                {"type": "image_url", "image_url": {"url": data_url}}])
+
+            bad, err = call("POST", "/v1/messages/count_tokens", body={
+                "messages": [{"role": "user", "content": [{"type": "image", "source": {
+                    "type": "base64", "media_type": "image/png", "data": "AAAA"}}]}]})
+            self.assertEqual(bad, 400)
+            self.assertIn("counting image tokens", err["error"]["message"])
+            bad, err = call("POST", "/v1/chat/completions", body={"messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "https://example/image.png"}}]}]})
+            self.assertEqual(bad, 400)
+            self.assertIn("base64 data URLs", err["error"]["message"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            svc.close()
 
     def test_responses_stateless_translation_and_stateful_refusals(self):
         self.backend.chunks = [{"choices": [{"delta": {"content": "hola "}}]},

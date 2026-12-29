@@ -199,6 +199,54 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(len(self.hf.requests), 2)
         self.assertEqual(self.hf.requests[0]["path"], path)
 
+    def test_projector_is_optional_and_can_be_added_to_an_existing_text_record(self):
+        data = gguf_bytes(architecture="qwen2")
+        projector_data = gguf_bytes(architecture="clip", projector_type="clip")
+        base = "Vision-Model-Q4_K_M"
+        group = make_group([(f"{base}.gguf", data)], base=base)
+        self.hf.route(f"{base}.gguf", data)
+        self.hf.route("mmproj/Vision/mmproj-Vision-f16.gguf", projector_data)
+        projector = {"path": "mmproj/Vision/mmproj-Vision-f16.gguf", "name": "mmproj-Vision-f16.gguf",
+                     "size": len(projector_data), "sha256": hashlib.sha256(projector_data).hexdigest(),
+                     "downloadable": True, "usable": True}
+        model_id = gguf_library.download_model_id("owner/repo", COMMIT, base)
+        first = gguf_download.download_group(group, repo="owner/repo", commit=COMMIT)
+        self.assertIsNone(first["projector"])
+        self.assertTrue(first["text_only"])
+        self.assertEqual(first["total_bytes"], len(data))
+        self.assertEqual(len(self.hf.requests), 1)
+
+        second = gguf_download.download_group(group, repo="owner/repo", commit=COMMIT, projector=projector)
+        self.assertEqual(second["id"], model_id)
+        self.assertEqual(second["created"], first["created"])
+        self.assertEqual([item["name"] for item in second["files"]], [f"{base}.gguf"])
+        self.assertEqual(second["projector"], {"path": f"{model_id}/mmproj-Vision-f16.gguf",
+                                                "name": "mmproj-Vision-f16.gguf", "size": len(projector_data),
+                                                "sha256": hashlib.sha256(projector_data).hexdigest()})
+        self.assertFalse(second["text_only"])
+        self.assertEqual(second["total_bytes"], len(data) + len(projector_data))
+        self.assertEqual((self.models / "gguf" / model_id / "mmproj-Vision-f16.gguf").read_bytes(), projector_data)
+        self.assertEqual(len(self.hf.requests), 2)
+
+        again = gguf_download.download_group(group, repo="owner/repo", commit=COMMIT, projector=projector)
+        self.assertEqual(again["projector"], second["projector"])
+        self.assertEqual(len(self.hf.requests), 2)
+        with self.assertRaises(GGUFError) as ctx:
+            gguf_download.download_group(group, repo="owner/repo", commit=COMMIT)
+        self.assertEqual(ctx.exception.code, "conflict")
+        other = {**projector, "path": "mmproj/Other/mmproj-Other-f16.gguf", "name": "mmproj-Other-f16.gguf",
+                 "sha256": "e" * 64}
+        with self.assertRaises(GGUFError) as ctx:
+            gguf_download.download_group(group, repo="owner/repo", commit=COMMIT, projector=other)
+        self.assertEqual(ctx.exception.code, "conflict")
+        self.assertEqual(len(self.hf.requests), 2)
+        for bad, code in (({**projector, "downloadable": False, "reason": "no hash"}, "incomplete"),
+                          ({**projector, "path": "model.gguf"}, "invalid"),
+                          ({**projector, "path": "../mmproj.gguf"}, "unsafe_path")):
+            with self.assertRaises(GGUFError) as ctx:
+                gguf_download.download_group(group, repo="owner/repo", commit=COMMIT, projector=bad)
+            self.assertEqual(ctx.exception.code, code)
+
     def test_cancel_keeps_part_and_second_call_resumes_with_range(self):
         data = gguf_bytes(architecture="qwen2")
         group = make_group([("Slow-Model-Q4_K_M.gguf", data)], base="Slow-Model-Q4_K_M")

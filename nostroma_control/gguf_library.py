@@ -30,8 +30,9 @@ _RECORD_KEYS = frozenset({
     "schema_version", "id", "source", "repo", "commit", "revision", "group_key", "quant", "title", "license",
     "files", "total_bytes", "created", "status", "loadable", "reason", "context_length",
     "declared_context_length", "architecture", "block_count", "embedding_length", "head_count",
-    "head_count_kv", "key_length", "value_length", "file_type", "text_only",
+    "head_count_kv", "key_length", "value_length", "file_type", "text_only", "projector",
 })
+_RECORD_OPTIONAL = frozenset({"projector"})
 _MAX_RECORD_BYTES = 1024 * 1024
 DEFAULT_CONTEXT = 8192
 
@@ -289,7 +290,7 @@ def validate_record(record: Any) -> dict:
         extra = sorted(set(record) - _RECORD_KEYS) if isinstance(record, dict) else []
         detail = f" (unsupported: {', '.join(extra[:6])})" if extra else ""
         raise GGUFError(f"The library record has an invalid shape{detail}.", "invalid_record")
-    missing = _RECORD_KEYS - set(record)
+    missing = (_RECORD_KEYS - _RECORD_OPTIONAL) - set(record)
     if missing:
         raise GGUFError(f"The library record is missing {', '.join(sorted(missing)[:6])}.", "invalid_record")
     if type(record["schema_version"]) is not int or record["schema_version"] != 1:
@@ -311,8 +312,8 @@ def validate_record(record: Any) -> dict:
         raise GGUFError("Library record loadable state does not match its status.", "invalid_record")
     if record["reason"] is not None and not isinstance(record["reason"], str):
         raise GGUFError("Library record reason is invalid.", "invalid_record")
-    if record["text_only"] is not True:
-        raise GGUFError("Version 1 generic records are text-only.", "invalid_record")
+    if type(record["text_only"]) is not bool:
+        raise GGUFError("Library record text_only must be true or false.", "invalid_record")
     files = record["files"]
     if not isinstance(files, list) or not files:
         raise GGUFError("Library record needs at least one model file.", "invalid_record")
@@ -342,8 +343,37 @@ def validate_record(record: Any) -> dict:
             raise GGUFError("Library record lists a file twice.", "invalid_record")
         seen.add(path)
         total += size
+    projector = record.get("projector")
+    if projector is not None:
+        if not isinstance(projector, dict) or not {"path", "size", "sha256"} <= set(projector) \
+                or set(projector) - {"path", "size", "sha256", "name"}:
+            raise GGUFError("Library record has an invalid projector entry.", "invalid_record")
+        path = projector["path"]
+        if not isinstance(path, str) or not path or "\0" in path or not path.lower().endswith(".gguf"):
+            raise GGUFError("Library record has an invalid projector path.", "invalid_record")
+        size = _check_int(projector["size"], "projector.size", minimum=1, allow_none=False)
+        sha = projector["sha256"]
+        if sha is not None and (not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha)):
+            raise GGUFError("Library record has an invalid projector SHA-256.", "invalid_record")
+        if record["source"] == "download":
+            catalog.validate_relative_path(path)
+            parts = path.split("/")
+            if len(parts) != 2 or parts[0] != model_id:
+                raise GGUFError("A downloaded record's projector must stay in its own managed folder.", "invalid_record")
+            if not catalog.is_projector_name(parts[1]):
+                raise GGUFError("A downloaded record's projector must be an mmproj file.", "invalid_record")
+            if sha is None:
+                raise GGUFError("A downloaded record needs a SHA-256 for its projector.", "invalid_record")
+        else:
+            if not Path(path).is_absolute():
+                raise GGUFError("A local record must keep an absolute projector path.", "invalid_record")
+        if path in seen:
+            raise GGUFError("Library record lists a projector as a model file too.", "invalid_record")
+        total += size
     if type(record["total_bytes"]) is not int or record["total_bytes"] != total:
         raise GGUFError("Library record total size does not match its files.", "invalid_record")
+    if record["text_only"] != (projector is None):
+        raise GGUFError("Library record text_only does not match its vision projector.", "invalid_record")
     for key in ("context_length", "declared_context_length", "block_count", "embedding_length", "head_count",
                 "head_count_kv", "key_length", "value_length", "file_type"):
         value = record[key]
@@ -448,10 +478,10 @@ def _local_groups(folder: Path) -> tuple[list[dict], list[dict], dict[str, Path]
 
 
 def _projector_error() -> GGUFError:
-    return GGUFError("This is a projector (vision) file. Projectors are not usable in this version.", "projector")
+    return GGUFError("This is a projector (vision) file. Add it with its complete text model folder.", "projector")
 
 
-def _pick_local_group(raw_path: str | os.PathLike) -> tuple[dict, Path, dict[str, Path]]:
+def _pick_local_group(raw_path: str | os.PathLike) -> tuple[dict, Path, dict[str, Path], list[dict]]:
     raw = os.fspath(raw_path).strip() if isinstance(raw_path, (str, os.PathLike)) else ""
     if not raw:
         raise GGUFError("Pick a GGUF file or its folder to add.", "invalid")
@@ -469,14 +499,14 @@ def _pick_local_group(raw_path: str | os.PathLike) -> tuple[dict, Path, dict[str
         groups, projectors, by_name = _local_groups(folder)
         for group in groups:
             if any(item["name"] == path.name for item in group["files"]):
-                return group, folder, by_name
+                return group, folder, by_name, projectors
         raise GGUFError("The selected GGUF file is not part of a complete model file set.", "incomplete")
     if not stat.S_ISDIR(info.st_mode):
         raise GGUFError("Pick a GGUF file or the folder that holds it.", "invalid")
     folder = Path(os.path.realpath(path))
     groups, projectors, by_name = _local_groups(folder)
     if not groups:
-        found: list[tuple[dict, Path, dict[str, Path]]] = []
+        found: list[tuple[dict, Path, dict[str, Path], list[dict]]] = []
         try:
             children = sorted((item for item in folder.iterdir() if item.is_dir()), key=lambda item: item.name.lower())
         except OSError as exc:
@@ -484,12 +514,12 @@ def _pick_local_group(raw_path: str | os.PathLike) -> tuple[dict, Path, dict[str
         if len(children) > _LOCAL_CHILD_LIMIT:
             raise GGUFError("The folder holds too many subfolders to inspect safely. Pick the model's own folder.", "too_many")
         for child in children[: _LOCAL_CHILD_LIMIT]:
-            child_groups, _child_projectors, child_by_name = _local_groups(child)
+            child_groups, child_projectors, child_by_name = _local_groups(child)
             real_child = Path(os.path.realpath(child))
             for group in child_groups:
-                found.append((group, real_child, child_by_name))
+                found.append((group, real_child, child_by_name, child_projectors))
         if len(found) > 1:
-            names = ", ".join(sorted((group["base"] for group, _folder, _by in found), key=str.lower)[:6])
+            names = ", ".join(sorted((group["base"] for group, _folder, _by, _proj in found), key=str.lower)[:6])
             raise GGUFError(f"This folder holds more than one model set ({names}). Pick the file or folder of the one you want.",
                             "multiple_models")
         if found:
@@ -501,12 +531,12 @@ def _pick_local_group(raw_path: str | os.PathLike) -> tuple[dict, Path, dict[str
         names = ", ".join(sorted((group["base"] for group in groups), key=str.lower)[:6])
         raise GGUFError(f"This folder holds more than one model set ({names}). Pick the file or folder of the one you want.",
                         "multiple_models")
-    return groups[0], folder, by_name
+    return groups[0], folder, by_name, projectors
 
 
 def add_local(raw_path: str | os.PathLike, *, data_dir=None, environ=None) -> dict:
     """Add a local GGUF file set by reference; no file is copied or parsed beyond its header."""
-    group, folder, by_name = _pick_local_group(raw_path)
+    group, folder, by_name, projectors = _pick_local_group(raw_path)
     if not group["complete"]:
         missing = ", ".join(group["missing_shards"])
         raise GGUFError("The model's split set is incomplete" + (f": {missing} is missing." if missing else "."), "incomplete")
@@ -544,6 +574,27 @@ def add_local(raw_path: str | os.PathLike, *, data_dir=None, environ=None) -> di
         raise GGUFError(catalog.DEEPSEEK_V41_REASON, "deepseek41")
     if classification["status"] == "unsupported" and (info.get("projector_type") or classification.get("reason", "").startswith("This is a projector")):
         raise _projector_error()
+    if len(projectors) > 1:
+        raise GGUFError("This folder holds more than one projector file. Keep one mmproj file with the model.",
+                        "multiple_projectors")
+    local_projector = None
+    if projectors:
+        row = projectors[0]
+        original = by_name[row["name"]]
+        try:
+            canonical = Path(os.path.realpath(original))
+            details = canonical.stat()
+        except OSError:
+            raise GGUFError(f"The projector file is missing or cannot be read: {original.name}", "not_found") from None
+        if not stat.S_ISREG(details.st_mode) or details.st_size < 1:
+            raise GGUFError(f"{original.name} is not a nonempty regular file.", "invalid")
+        try:
+            pinfo = gguf_preflight.inspect_metadata(canonical)
+        except ProfileError as exc:
+            raise GGUFError(f"{original.name}: {exc}", "unreadable") from None
+        if not (pinfo.get("projector_type") or str(pinfo.get("architecture") or "").lower() == "clip"):
+            raise GGUFError(f"{original.name} is not a readable projector (mmproj) file.", "projector")
+        local_projector = {"path": str(canonical), "name": original.name, "size": int(details.st_size), "sha256": None}
     fields = fields_from_metadata(info, filename=selected[0][0].name, repo="")
     files = []
     for index, ((original, canonical), item) in enumerate(zip(selected, group["files"])):
@@ -556,6 +607,7 @@ def add_local(raw_path: str | os.PathLike, *, data_dir=None, environ=None) -> di
         old_paths = sorted(_canonical_path(item["path"]) for item in existing["files"])
         if old_paths != sorted(_canonical_path(path) for path in canonical_paths):
             raise GGUFError("A different local file set already uses this model id.", "conflict")
+    total_bytes = sum(item["size"] for item in files) + (local_projector["size"] if local_projector else 0)
     record = {
         "schema_version": 1,
         "id": model_id,
@@ -568,9 +620,10 @@ def add_local(raw_path: str | os.PathLike, *, data_dir=None, environ=None) -> di
         "title": selected[0][0].name,
         "license": None,
         "files": files,
-        "total_bytes": sum(item["size"] for item in files),
+        "total_bytes": total_bytes,
         "created": existing["created"] if existing is not None else _utc_now(),
-        "text_only": True,
+        "text_only": local_projector is None,
+        "projector": local_projector,
         **fields,
     }
     return save_record(record, data_dir=data_dir, environ=environ)
@@ -646,19 +699,40 @@ def resolve_record_files(record: dict, *, data_dir=None, models_dir=None, enviro
     return [Path(item["path"]) for item in record["files"]]
 
 
+def resolve_record_projector(record: dict, *, data_dir=None, models_dir=None, environ=None) -> Path | None:
+    """Absolute path of a record's vision projector, or None for a text-only record."""
+    projector = record.get("projector")
+    if projector is None:
+        return None
+    if record["source"] == "download":
+        root = models_root(models_dir, data_dir=data_dir, environ=environ)
+        target = Path(os.path.abspath(root / projector["path"]))
+        try:
+            target.relative_to(root)
+        except ValueError:
+            raise GGUFError("A downloaded record points outside the managed models folder.", "unsafe_path") from None
+        return target
+    return Path(projector["path"])
+
+
 def missing_record_files(record: dict, *, data_dir=None, models_dir=None, environ=None) -> list[str]:
     paths = resolve_record_files(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    projector = resolve_record_projector(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    if projector is not None:
+        paths.append(projector)
     return [path.name for path in paths if not path.is_file()]
 
 
-def managed_basenames(files: Iterable[dict]) -> list[tuple[str, int, str]]:
+def managed_basenames(files: Iterable[dict], *, allow_projector: bool = False) -> list[tuple[str, int, str]]:
     """Validated ``(basename, size, sha256)`` rows for a download's target folder."""
     rows: list[tuple[str, int, str]] = []
     names: set[str] = set()
     for item in files:
         repo_path = catalog.validate_relative_path(item.get("path"))
         name = repo_path.rsplit("/", 1)[-1]
-        if not name or name in (".", "..") or name.lower().startswith("mmproj"):
+        if not name or name in (".", ".."):
+            raise GGUFError("The selected file set contains a file that cannot be stored safely.", "unsafe_path")
+        if catalog.is_projector_name(name) != allow_projector:
             raise GGUFError("The selected file set contains a file that cannot be stored safely.", "unsafe_path")
         size = item.get("size")
         sha = str(item.get("sha256") or "").lower()
@@ -675,8 +749,8 @@ def managed_basenames(files: Iterable[dict]) -> list[tuple[str, int, str]]:
     return rows
 
 
-def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=None, models_dir=None,
-                           environ=None) -> Path:
+def prepare_managed_target(model_id: str, files: Iterable[dict], *, projector: dict | None = None,
+                           data_dir=None, models_dir=None, environ=None) -> Path:
     """Return the managed folder for a download after checking it is not another model's folder.
 
     An existing record for the same id must name the same pinned files. A folder
@@ -684,6 +758,14 @@ def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=Non
     """
     _check_id(model_id)
     wanted = sorted(managed_basenames(files))
+    projector_row = None
+    if projector is not None:
+        projector_rows = managed_basenames([projector], allow_projector=True)
+        if len(projector_rows) != 1:
+            raise GGUFError("The selected projector set has no files.", "invalid")
+        projector_row = projector_rows[0]
+        if any(row[0] == projector_row[0] for row in wanted):
+            raise GGUFError("The projector file name is already used by a model file.", "invalid")
     existing = read_record(model_id, data_dir=data_dir, environ=environ, missing_ok=True)
     if existing is not None:
         if existing["source"] != "download":
@@ -691,17 +773,26 @@ def prepare_managed_target(model_id: str, files: Iterable[dict], *, data_dir=Non
         have = sorted((Path(item["path"]).name, item["size"], item["sha256"] or "") for item in existing["files"])
         if have != wanted:
             raise GGUFError("A different file set already uses this model's folder, so nothing was changed.", "conflict")
+        existing_projector = existing.get("projector")
+        have_projector = None
+        if isinstance(existing_projector, dict):
+            have_projector = (Path(str(existing_projector.get("path") or "")).name,
+                              existing_projector.get("size"), existing_projector.get("sha256") or "")
+        if have_projector is not None and have_projector != projector_row:
+            raise GGUFError("A different vision projector already uses this model's folder, so nothing was changed.",
+                            "conflict")
     target = managed_model_dir(model_id, models_dir=models_dir, data_dir=data_dir, environ=environ)
     if target.is_symlink() or (target.exists() and not target.is_dir()):
         raise GGUFError("The model's managed folder is not a normal folder, so nothing was changed.", "conflict")
     if target.exists():
-        expected = {name for name, _size, _sha in wanted}
+        wanted_all = [*wanted, *([projector_row] if projector_row is not None else [])]
+        expected = {name for name, _size, _sha in wanted_all}
         allowed = expected | {name + suffix for name in expected for suffix in (".part", ".bad")}
         try:
             entries = list(target.iterdir())
         except OSError as exc:
             raise GGUFError(f"The model's managed folder could not be read ({type(exc).__name__}).", "io") from None
-        expected_sizes = {name: size for name, size, _sha in wanted}
+        expected_sizes = {name: size for name, size, _sha in wanted_all}
         for entry in entries:
             if entry.is_symlink() or entry.name not in allowed:
                 raise GGUFError("The model's managed folder already contains other files, so nothing was changed.", "conflict")
@@ -727,7 +818,7 @@ _RUN_REQUIRED = frozenset({
     "arch", "exe", "backend", "model_name", "args", "tokenizer", "context_length",
     "model_path", "gpu_layers", "repo", "revision", "group_key", "quant",
 })
-_RUN_OPTIONAL = frozenset({"engine_version"})
+_RUN_OPTIONAL = frozenset({"engine_version", "mmproj"})
 _RUN_ALL = _RUN_REQUIRED | _RUN_OPTIONAL
 _SETTING_KEYS = frozenset({"backend", "context_length", "gpu_layers", "engine_version"})
 
@@ -795,6 +886,10 @@ def validate_run_config(config: Any, *, record: dict | None = None, data_dir=Non
     _check_generic_text(config["quant"], "quant", required=False, limit=100)
     if "engine_version" in config:
         _check_engine_version(config["engine_version"])
+    if "mmproj" in config:
+        _check_generic_text(config["mmproj"], "mmproj", limit=4096)
+        if not Path(config["mmproj"]).is_absolute() or Path(config["mmproj"]).suffix.lower() != ".gguf":
+            raise _run_error("mmproj must be an absolute path to a GGUF projector file.")
     if record is not None:
         if not record.get("loadable"):
             reason = record.get("reason") or "this model is not usable for text chat"
@@ -816,6 +911,14 @@ def validate_run_config(config: Any, *, record: dict | None = None, data_dir=Non
             raise _run_error("The run config's quant does not match the live library record.")
         if config["model_name"] != record.get("title"):
             raise _run_error("The run config's model_name does not match the live library record.")
+        projector = resolve_record_projector(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+        if projector is None:
+            if "mmproj" in config:
+                raise _run_error("The run config has mmproj, but the live library record has no vision projector.")
+        elif "mmproj" not in config:
+            raise _run_error("The run config is missing the model's vision projector (mmproj).")
+        elif _canonical_path(config["mmproj"]) != _canonical_path(projector):
+            raise _run_error("The run config's mmproj does not match the live library record.")
     return config
 
 
@@ -834,6 +937,7 @@ def build_run_config(record: dict, *, backend: str | None = None, context: int |
         gpu_layers_value = gpu_layers
     files = resolve_record_files(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
     primary = str(files[0])
+    projector = resolve_record_projector(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
     config = {
         "arch": "gguf",
         "exe": GGUF_EXE,
@@ -849,6 +953,8 @@ def build_run_config(record: dict, *, backend: str | None = None, context: int |
         "group_key": record.get("group_key"),
         "quant": record.get("quant") or "",
     }
+    if projector is not None:
+        config["mmproj"] = str(projector)
     version = _check_engine_version(engine_version)
     if version is not None:
         config["engine_version"] = version
@@ -910,6 +1016,9 @@ def _settings_from_config(record: dict, config: dict, *, config_exists: bool) ->
         "max_context": record.get("declared_context_length"),
         "backend": config["backend"], "gpu_layers": config["gpu_layers"],
         "engine_version": config.get("engine_version") or None,
+        "vision": record.get("projector") is not None,
+        "projector": (record.get("projector") or {}).get("name"),
+        "mmproj": config.get("mmproj"),
         "repo": config["repo"], "revision": config["revision"], "group_key": config["group_key"],
         "quant": config["quant"], "config_exists": config_exists,
     }
@@ -930,6 +1039,16 @@ def get_settings(model_id: str, *, data_dir=None, models_dir=None, environ=None)
     return _settings_from_config(record, config, config_exists=True)
 
 
+def _sync_record_projector(config: dict, record: dict, *, data_dir=None, models_dir=None, environ=None) -> dict:
+    """Keep the run config's mmproj in step with the live record before validating it."""
+    projector = resolve_record_projector(record, data_dir=data_dir, models_dir=models_dir, environ=environ)
+    if projector is None:
+        config.pop("mmproj", None)
+    else:
+        config["mmproj"] = str(projector)
+    return config
+
+
 def save_settings(model_id: str, changes: dict, *, data_dir=None, models_dir=None, environ=None) -> dict:
     """Save only generic settings; native fields and validation are never used."""
     if not isinstance(changes, dict):
@@ -944,11 +1063,11 @@ def save_settings(model_id: str, changes: dict, *, data_dir=None, models_dir=Non
     path = run_config_path(model_id, data_dir=data_dir, environ=environ)
     if path.exists():
         config = read_run_config(model_id, data_dir=data_dir, environ=environ)
+        config = _sync_record_projector(dict(config), record, data_dir=data_dir, models_dir=models_dir, environ=environ)
         try:
             validate_run_config(config, record=record, data_dir=data_dir, models_dir=models_dir, environ=environ)
         except GGUFError as exc:
             raise _run_error(f"The run config for {model_id!r} is invalid: {exc}") from None
-        config = dict(config)
     else:
         config = dict(build_run_config(record, data_dir=data_dir, models_dir=models_dir, environ=environ))
     backend = changes.get("backend", config["backend"])
@@ -1023,7 +1142,10 @@ def installed_entries(*, data_dir=None, models_dir=None, environ=None) -> list[d
             "ready": ready, "missing": missing, "state": "ready" if ready else "missing",
             "component_status": "present" if ready else "missing_or_invalid",
             "status": record["status"], "engine_version": config.get("engine_version") or None,
-            "quant": record.get("quant") or "", "total_bytes": record["total_bytes"], "text_only": True,
+            "quant": record.get("quant") or "", "total_bytes": record["total_bytes"],
+            "vision": record.get("projector") is not None,
+            "projector": (record.get("projector") or {}).get("name"),
+            "text_only": record.get("projector") is None,
         })
     entries.sort(key=lambda item: item["id"])
     return entries

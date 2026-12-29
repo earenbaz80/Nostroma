@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from nostroma_control import engine_component as ec
@@ -22,12 +23,18 @@ BACKENDS = ("cuda", "cpu", "hip", "metal", "sycl")
 OWNED_FLAGS = frozenset({
     "--model", "-m", "--host", "--port", "--api-key", "--alias", "--jinja", "--metrics",
     "-np", "--parallel", "--ctx-size", "-c", "--n-gpu-layers", "-ngl",
+    "--mmproj", "-mm", "--mmproj-url", "-mmu", "--mmproj-auto", "--no-mmproj", "--no-mmproj-auto",
+    "--mmproj-offload", "--no-mmproj-offload", "--mmproj-device", "-mmdev",
 })
 _TWO_VALUE_FLAGS = frozenset({
     "--model", "-m", "--host", "--port", "--api-key", "--alias", "-np", "--parallel",
     "--ctx-size", "-c", "--n-gpu-layers", "-ngl", "--cache-type-k", "--cache-type-v",
     "--reasoning-format", "--chat-template", "--chat-template-file",
+    "--mmproj", "-mm", "--mmproj-url", "-mmu", "--mmproj-device", "-mmdev",
 })
+_IMAGE_TYPES = frozenset({"image", "image_url", "input_image", "image_file"})
+_DATA_IMAGE = re.compile(r"^data:image/[A-Za-z0-9.+-]+;base64,([A-Za-z0-9+/=\s]+)\Z")
+_NO_VISION_IMAGES = ("images are not supported for Other GGUF models without a loaded vision projector (mmproj)")
 
 
 class GGUFConfigError(ValueError):
@@ -53,6 +60,22 @@ def model_path(cfg: dict) -> Path:
         raise GGUFConfigError(f"the model file does not exist: {path}")
     if path.suffix.lower() != ".gguf":
         raise GGUFConfigError(f"not a GGUF model file: {path.name}")
+    return path
+
+
+def projector_path(cfg: dict) -> Path | None:
+    value = cfg.get("mmproj")
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or not value.strip() or "\0" in value or len(value) > 4096:
+        raise GGUFConfigError("the Other GGUF projector path (mmproj) is invalid")
+    path = Path(value.strip())
+    if not path.is_absolute():
+        raise GGUFConfigError("the Other GGUF projector path (mmproj) must be absolute")
+    if path.suffix.lower() != ".gguf":
+        raise GGUFConfigError(f"not a GGUF projector file: {path.name}")
+    if not path.is_file():
+        raise GGUFConfigError(f"the vision projector file does not exist: {path}")
     return path
 
 
@@ -134,11 +157,55 @@ def build_args(cfg: dict, exe: str, *, port: int, api_key: str) -> list[str]:
         value = cfg.get(key)
         if isinstance(value, str) and value.strip():
             args += [flag, value.strip()]
+    projector = projector_path(cfg)
+    if projector is not None:
+        args += ["--mmproj", str(projector)]
     args += extra_args(cfg)
     return args
 
 
-def refuse(path: str, req: dict) -> None:
+def _image_data_url(url: str) -> str:
+    if not isinstance(url, str) or not url.strip().startswith("data:image/"):
+        raise GGUFConfigError("images must be sent as base64 data URLs (data:image/...;base64,...) for Other GGUF models")
+    value = url.strip()
+    if not _DATA_IMAGE.fullmatch(value) or not _DATA_IMAGE.fullmatch(value).group(1).strip():
+        raise GGUFConfigError("images must be sent as base64 data URLs (data:image/...;base64,...) for Other GGUF models")
+    return value
+
+
+def openai_image_url(block: dict) -> str:
+    value = block.get("image_url")
+    url = value.get("url") if isinstance(value, dict) else value
+    if not isinstance(url, str) or not url.strip():
+        raise GGUFConfigError("each image_url part needs an image_url.url value")
+    return _image_data_url(url)
+
+
+def responses_image_url(block: dict) -> str:
+    value = block.get("image_url")
+    if isinstance(value, dict):
+        value = value.get("url")
+    if not isinstance(value, str):
+        value = block.get("url")
+    if not isinstance(value, str) or not value.strip():
+        raise GGUFConfigError("each input_image part needs an image_url data URL")
+    return _image_data_url(value)
+
+
+def anthropic_image_url(block: dict) -> str:
+    source = block.get("source")
+    if not isinstance(source, dict) or str(source.get("type") or "").lower() != "base64":
+        raise GGUFConfigError("Anthropic image blocks must use base64 image data for Other GGUF models")
+    media = source.get("media_type")
+    data = source.get("data")
+    if not isinstance(media, str) or not re.fullmatch(r"image/[A-Za-z0-9.+-]+", media.strip(), re.IGNORECASE):
+        raise GGUFConfigError("Anthropic image blocks need an image media_type")
+    if not isinstance(data, str) or not data.strip():
+        raise GGUFConfigError("Anthropic image blocks need base64 image data")
+    return _image_data_url(f"data:{media.strip()};base64,{data.strip()}")
+
+
+def refuse(path: str, req: dict, *, vision: bool = False) -> None:
     """Refuse v1-unsupported request features before anything is sent to llama-server."""
     if not isinstance(req, dict):
         raise GGUFConfigError("the request body must be a JSON object")
@@ -165,14 +232,32 @@ def refuse(path: str, req: dict) -> None:
         for message in messages:
             if not isinstance(message, dict):
                 continue
+            role = str(message.get("role") or "").lower()
             content = message.get("content")
             if isinstance(content, list):
                 for block in content:
                     if not isinstance(block, dict):
                         continue
                     kind = str(block.get("type") or "").lower()
-                    if kind in ("image", "image_url", "input_image", "image_file"):
-                        raise GGUFConfigError("images are not supported for Other GGUF models in this version")
+                    if kind in _IMAGE_TYPES:
+                        if not vision:
+                            raise GGUFConfigError(_NO_VISION_IMAGES)
+                        if role == "assistant":
+                            raise GGUFConfigError("images are only supported in user messages for Other GGUF models")
+                        if path == "/v1/messages/count_tokens":
+                            raise GGUFConfigError("counting image tokens is not supported for Other GGUF models in this version")
+                        if path == "/v1/chat/completions":
+                            if kind != "image_url":
+                                raise GGUFConfigError(f"image content part {kind!r} is not supported in OpenAI chat requests for Other GGUF models")
+                            openai_image_url(block)
+                        elif path == "/v1/messages":
+                            if kind != "image":
+                                raise GGUFConfigError(f"image content part {kind!r} is not supported in Anthropic requests for Other GGUF models")
+                            anthropic_image_url(block)
+                        elif path == "/v1/responses":
+                            if kind not in ("input_image", "image_url"):
+                                raise GGUFConfigError(f"image content part {kind!r} is not supported in Responses requests for Other GGUF models")
+                            responses_image_url(block)
                     if kind in ("audio", "input_audio"):
                         raise GGUFConfigError("audio input is not supported for Other GGUF models in this version")
     if req.get("nostroma_mcp") or req.get("mcp_servers"):
@@ -193,9 +278,9 @@ def _content_text(content) -> str:
     return str(content)
 
 
-def anthropic_to_openai(req: dict) -> dict:
+def anthropic_to_openai(req: dict, *, vision: bool = False) -> dict:
     """Translate an Anthropic Messages request to llama.cpp's OpenAI chat completions body."""
-    refuse("/v1/messages", req)
+    refuse("/v1/messages", req, vision=vision)
     messages: list[dict] = []
     system = req.get("system")
     if system:
@@ -227,6 +312,8 @@ def anthropic_to_openai(req: dict) -> dict:
                 kind = str(block.get("type") or "")
                 if kind == "text":
                     texts.append(str(block.get("text") or ""))
+                elif kind == "image":
+                    raise GGUFConfigError("images are only supported in user messages for Other GGUF models")
                 elif kind == "thinking":
                     thinking.append(str(block.get("thinking") or ""))
                 elif kind == "tool_use":
@@ -242,13 +329,20 @@ def anthropic_to_openai(req: dict) -> dict:
                 item["tool_calls"] = calls
             messages.append(item)
         else:
-            text_parts, tool_messages = [], []
+            text_parts, content_parts, tool_messages = [], [], []
+            has_image = False
             for block in content:
                 if not isinstance(block, dict):
                     continue
                 kind = str(block.get("type") or "")
                 if kind == "text":
-                    text_parts.append(str(block.get("text") or ""))
+                    text = str(block.get("text") or "")
+                    text_parts.append(text)
+                    content_parts.append({"type": "text", "text": text})
+                elif kind == "image":
+                    has_image = True
+                    content_parts.append({"type": "image_url",
+                                          "image_url": {"url": anthropic_image_url(block)}})
                 elif kind == "tool_result":
                     body = block.get("content")
                     if isinstance(body, list):
@@ -256,9 +350,11 @@ def anthropic_to_openai(req: dict) -> dict:
                     tool_messages.append({"role": "tool", "tool_call_id": str(block.get("tool_use_id") or ""),
                                           "content": _content_text(body)})
             messages.extend(tool_messages)
-            if text_parts:
+            if has_image:
+                messages.append({"role": "user", "content": content_parts})
+            elif text_parts:
                 messages.append({"role": "user", "content": "".join(text_parts)})
-            if not tool_messages and not text_parts:
+            elif not tool_messages:
                 messages.append({"role": "user", "content": ""})
     out: dict = {"model": req.get("model") or "", "messages": messages, "stream": bool(req.get("stream"))}
     if isinstance(req.get("max_tokens"), int) and not isinstance(req.get("max_tokens"), bool):

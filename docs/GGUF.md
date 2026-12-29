@@ -7,9 +7,12 @@ used, existing models and paths are unchanged.
 
 ## Limits in this version
 
-- **Text only.** Image input and vision projectors (`mmproj`) are not
-  supported yet; projector files are listed as not usable and are refused as
-  image content.
+- **Vision is opt-in.** Other GGUF models use text only unless a vision
+  projector (`mmproj`) is downloaded with them or found beside a local model.
+  With a projector, images are accepted as base64 data URLs in OpenAI chat,
+  Anthropic Messages and stateless Responses; remote image URLs and
+  `count_tokens` with images are refused, and structured output stays
+  unavailable. Without a projector, image requests keep the text-only refusal.
 - **Dialects.** `/v1/chat/completions`, `/v1/messages` (stream and non-stream),
   stateless `/v1/responses`, and `/v1/messages/count_tokens` (counted by the
   loaded engine's tokenizer). Stateful Responses, disk sessions, `/slots`
@@ -25,10 +28,14 @@ used, existing models and paths are unchanged.
 - **Download:** a Hugging Face repository is resolved to a commit SHA once;
   the complete split set of one model group is downloaded into the configured
   models folder. Files are verified (size and SHA-256), and the library record
-  keeps the repository, commit, group, files, licence and title. A different
-  revision is a separate explicit download.
+  keeps the repository, commit, group, files, projector when chosen, licence
+  and title. A different revision is a separate explicit download. The
+  projector is opt-in: pass `--projector NAME` with a pinned `mmproj*.gguf`
+  file from `nostroma gguf files`. Without it the download stays text only.
 - **Local import:** `nostroma gguf import PATH` adds GGUF files that stay where
-  they are; only the library record is written under the data folder.
+  they are; only the library record is written under the data folder. One
+  `mmproj*.gguf` file in the model folder is attached automatically; more than
+  one is refused, and a projector file alone is refused.
 
 ## Terminal
 
@@ -36,6 +43,7 @@ used, existing models and paths are unchanged.
 nostroma gguf search "qwen gguf" --output json
 nostroma gguf files REPO --revision main --output json
 nostroma gguf download REPO --group Q4_K_M --feed /path/to/feed
+nostroma gguf download REPO --group Q4_K_M --projector mmproj-Model-f16.gguf
 nostroma gguf import /absolute/path/to/Model-Q4_K_M.gguf
 nostroma gguf list --output json
 nostroma gguf run MODEL_ID --plan
@@ -60,14 +68,17 @@ silently switched.
 ## App and API
 
 The app shows **Otros modelos GGUF** in Modelos: search or paste a repository,
-see licence and files, download, import a local file, and for each installed
-model Load/Unload, Settings and Remove. If no compatible engine is available,
-the area says **Not available on this computer yet** and offers no download or
+see licence and files, choose **Vision projector (optional)** or **Text only**
+before download, download, import a local file, and for each installed model
+Load/Unload, Settings and Remove. If no compatible engine is available, the
+area says **Not available on this computer yet** and offers no download or
 load. A loaded model appears in Monitor with only its real engine readings;
-missing values show as `—`.
+missing values show as `—`. `/health`, `/v1/status`, `/v1/models`, `/metrics`
+and `/props` report the vision capability and the loaded projector; chat
+pictures stay subject to the app's own model vision check.
 
 The Python host exposes `/api/gguf/availability`, `/api/gguf/library`,
-`/api/gguf/search`, `/api/gguf/files`, `/api/gguf/download`,
+`/api/gguf/search`, `/api/gguf/files`, `/api/gguf/download` (optional `projector`),
 `/api/gguf/import`, `/api/gguf/remove` and `/api/gguf/settings/:id`; `/api/models`
 adds a `gguf` key only when generic entries exist.
 

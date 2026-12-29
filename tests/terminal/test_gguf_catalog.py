@@ -37,6 +37,7 @@ def fake_tree() -> list[dict]:
     files.append(lfs_row("Qwen2.5-7B-Instruct-IQ4_XS-00001-of-00002.gguf", b"one shard only" * 5))
     files.append(lfs_row("NoPin-Q4_K_M.gguf", b"has no lfs metadata", omit_lfs=True))
     files.append(lfs_row("mmproj-Qwen2.5-7B-f16.gguf", b"projector"))
+    files.append(lfs_row("mmproj-NoPin-f16.gguf", b"unpinned projector", omit_lfs=True))
     files.append(lfs_row("bge-small-embeddings-Q8_0.gguf", b"embedding model"))
     files.append({"type": "file", "path": "README.md", "size": 50})
     files.append({"type": "directory", "path": "quant", "size": 0})
@@ -210,9 +211,16 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(hinted["not_verified_for_text_chat"])
         self.assertIn("text-chat", hinted["hint"])
 
-        self.assertEqual([p["path"] for p in result["projectors"]], ["mmproj-Qwen2.5-7B-f16.gguf"])
-        self.assertFalse(result["projectors"][0]["usable"])
-        self.assertNotIn("mmproj-Qwen2.5-7B-f16.gguf", {f["path"] for g in result["groups"] for f in g["files"]})
+        projectors = {p["path"]: p for p in result["projectors"]}
+        self.assertEqual(set(projectors), {"mmproj-Qwen2.5-7B-f16.gguf", "mmproj-NoPin-f16.gguf"})
+        pinned = projectors["mmproj-Qwen2.5-7B-f16.gguf"]
+        self.assertTrue(pinned["usable"] and pinned["downloadable"])
+        self.assertEqual(pinned["size"], len(b"projector"))
+        self.assertEqual(len(pinned["sha256"]), 64)
+        unpinned = projectors["mmproj-NoPin-f16.gguf"]
+        self.assertFalse(unpinned["usable"] or unpinned["downloadable"])
+        self.assertIn("SHA-256", unpinned["reason"])
+        self.assertFalse({f["path"] for g in result["groups"] for f in g["files"]} & set(projectors))
         self.assertTrue(seven["files"][0]["sha256"])
         self.assertIn(f"/api/models/owner/repo/tree/{COMMIT}", self.hf.seen_paths[1])
         self.assertEqual(self.hf.seen_headers[1].get("authorization"), f"Bearer {TOKEN}")

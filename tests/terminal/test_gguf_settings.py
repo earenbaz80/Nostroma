@@ -94,6 +94,43 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(record["id"].startswith("gguf-gguf-"))
         self.assertEqual(saved["overrides"], {})
 
+    def test_projector_flows_from_record_to_run_config_settings_and_entries(self):
+        folder = self.root / "source" / "vision"
+        write_gguf(folder / "Vision-Q4_K_M.gguf")
+        projector = write_gguf(folder / "mmproj-Vision-f16.gguf", architecture="clip", projector_type="clip")
+        record = gguf_library.add_local(folder)
+        self.assertFalse(record["text_only"])
+        config = self.write(record)
+        self.assertEqual(config["mmproj"], str(projector.resolve()))
+        self.assertEqual(gguf_library.validate_run_config(config, record=record), config)
+        settings = gguf_library.get_settings(record["id"], data_dir=self.data, models_dir=self.models)
+        self.assertTrue(settings["vision"])
+        self.assertEqual(settings["projector"], projector.name)
+        self.assertEqual(settings["mmproj"], str(projector.resolve()))
+        saved = gguf_library.save_settings(record["id"], {"context_length": 4096},
+                                           data_dir=self.data, models_dir=self.models)
+        self.assertTrue(saved["vision"])
+        self.assertEqual(gguf_library.read_run_config(record["id"], data_dir=self.data)["mmproj"],
+                         str(projector.resolve()))
+        entry = gguf_library.installed_entries(data_dir=self.data, models_dir=self.models)[0]
+        self.assertTrue(entry["vision"])
+        self.assertEqual(entry["projector"], projector.name)
+        self.assertFalse(entry["text_only"])
+        wrong = {**config, "mmproj": str(self.root / "other.gguf")}
+        with self.assertRaises(GGUFError):
+            gguf_library.validate_run_config(wrong, record=record)
+        missing = {key: value for key, value in config.items() if key != "mmproj"}
+        with self.assertRaises(GGUFError):
+            gguf_library.validate_run_config(missing, record=record)
+        plain = self.local_model("Plain-Q4_K_M.gguf", folder=self.root / "source" / "plain")
+        plain_config = self.write(plain)
+        self.assertNotIn("mmproj", plain_config)
+        plain_settings = gguf_library.get_settings(plain["id"], data_dir=self.data, models_dir=self.models)
+        self.assertFalse(plain_settings["vision"])
+        self.assertIsNone(plain_settings["projector"])
+        with self.assertRaises(GGUFError):
+            gguf_library.validate_run_config({**plain_config, "mmproj": str(projector.resolve())}, record=plain)
+
     def test_entries_expose_required_native_control_shape(self):
         record = self.local_model()
         self.write(record, backend="cuda", gpu_layers=12, context=2048)

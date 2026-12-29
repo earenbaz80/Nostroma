@@ -140,6 +140,8 @@ class GgufService:
                  lazy: bool = False):
         self.cfg = dict(cfg)
         self.model = str(cfg.get("model_name") or Path(gguf_kind.model_path(cfg)).stem)
+        self.projector = gguf_kind.projector_path(cfg)
+        self.vision = self.projector is not None
         self.backend = backend
         self._owns_backend = backend is None
         resolved = None if backend is not None else gguf_kind.resolve_engine(cfg)
@@ -549,13 +551,13 @@ class GgufService:
         yield ("message_stop", {"type": "message_stop"})
 
     def complete_anthropic(self, payload: dict) -> dict:
-        translated = gguf_kind.anthropic_to_openai(payload)
+        translated = gguf_kind.anthropic_to_openai(payload, vision=self.vision)
         result = self.complete_openai(translated, path="/v1/messages")
         return gguf_kind.openai_to_anthropic(result, self.model)
 
     def count_tokens(self, payload: dict) -> dict:
         """Count input tokens with the child engine's own tokenizer; no state is kept."""
-        gguf_kind.refuse("/v1/messages/count_tokens", payload)
+        gguf_kind.refuse("/v1/messages/count_tokens", payload, vision=self.vision)
         parts = []
         system = payload.get("system")
         if system:
@@ -601,13 +603,13 @@ class GgufService:
             raise GgufRequestError(502, "the Other GGUF engine returned invalid token counts")
 
     def complete_responses(self, payload: dict) -> dict:
-        translated = gguf_responses.responses_to_openai(payload)
+        translated = gguf_responses.responses_to_openai(payload, vision=self.vision)
         result = self.complete_openai(translated, path="/v1/responses")
         return gguf_responses.responses_from_chat(result, self.model)
 
     def responses_events(self, payload: dict):
         """Stateless Responses SSE events translated from the chat chunk stream."""
-        translated = gguf_responses.responses_to_openai(payload)
+        translated = gguf_responses.responses_to_openai(payload, vision=self.vision)
         translated["stream"] = True
         rid = "resp_" + uuid.uuid4().hex[:24]
         mid = "msg_" + rid[-16:]
@@ -748,7 +750,7 @@ class GgufService:
                     "generated": None, "max_tokens": None, "elapsed_s": None,
                     "tok_s": None, "tok_s_mean": None, "prefill_tok_s_mean": None, "tok_s_window_s": None}
         tel = self.telemetry.snapshot() if self.telemetry is not None else {"now": {}, "history": {}, "static": {}}
-        engine = {"model": self.model, "max_context": self.context, "images": False}
+        engine = {"model": self.model, "max_context": self.context, "images": self.vision}
         requests = hist[::-1] if all_requests else hist[::-1][:12]
         return {
             "engine": engine, "live": live, "requests": requests, "requests_kept": len(hist),
@@ -781,7 +783,7 @@ class GgufService:
             "context": {"native": self.context, "max_positions": self.context},
             "concurrency": {"serving": 1, "requested": 1},
             "dialects": ["/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1/messages/count_tokens"],
-            "vision": {"enabled": False, "available": False, "error": None},
+            "vision": {"enabled": self.vision, "available": self.vision, "error": None},
             "image_generation": {"enabled": False},
             "activity": {"requests": totals["requests"] + running,
                          "in_flight": running + self.waiting,
@@ -958,7 +960,7 @@ def _base_handler(svc: GgufService):
                 return
             if path in ("/health", "/api/health"):
                 self._json(200, {"status": "ok", "max_context": svc.context, "model": svc.model,
-                                 "images": False, "api_key": bool(svc.api_key), "image_generation": False,
+                                 "images": svc.vision, "api_key": bool(svc.api_key), "image_generation": False,
                                  "loaded": bool(svc.loaded and svc.backend.alive()), "service": "nostroma"})
                 return
             if path == "/v1/status":
@@ -971,7 +973,8 @@ def _base_handler(svc: GgufService):
                 loaded = bool(svc.loaded and svc.backend.alive())
                 model = {"id": svc.model, "object": "model", "status": {"value": "loaded" if loaded else "unloaded"},
                          "meta": {"n_ctx": svc.context, "drafting": None, "drafting_note": None},
-                         "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}}
+                         "architecture": {"input_modalities": ["text", "image"] if svc.vision else ["text"],
+                                          "output_modalities": ["text"]}}
                 if svc.aliases:
                     model["aliases"] = list(svc.aliases)
                 data = [model, *({**model, "id": x, "alias_of": svc.model} for x in svc.aliases)] if loaded else []
@@ -991,7 +994,9 @@ def _base_handler(svc: GgufService):
             if path == "/props":
                 if self._authorized():
                     self._json(200, {"model_path": str(gguf_kind.model_path(svc.cfg)), "n_ctx": svc.context,
-                                     "default_generation_settings": {"n_ctx": svc.context}, "total_slots": 1})
+                                     "default_generation_settings": {"n_ctx": svc.context}, "total_slots": 1,
+                                     "modalities": {"vision": svc.vision},
+                                     "mmproj": str(svc.projector) if svc.projector is not None else None})
                 return
             if path == "/slots":
                 if self._authorized():
@@ -1067,7 +1072,7 @@ def _base_handler(svc: GgufService):
                 return
             try:
                 req = self._parse_json()
-                gguf_kind.refuse(path, req)
+                gguf_kind.refuse(path, req, vision=svc.vision)
                 if path == "/v1/chat/completions":
                     self._openai(req)
                 elif path == "/v1/messages":
@@ -1131,7 +1136,7 @@ def _base_handler(svc: GgufService):
                 self._json(200, result)
                 return
             try:
-                openai_req = gguf_kind.anthropic_to_openai(req)
+                openai_req = gguf_kind.anthropic_to_openai(req, vision=svc.vision)
                 events = svc.openai_events(openai_req)
                 first = next(events, None)
             except gguf_kind.GGUFConfigError as exc:
@@ -1240,6 +1245,7 @@ def run(cfg: dict, args, *, ready_path: Path | None = None, launch_attestation: 
                 pass
     try:
         gguf_kind.model_path(cfg)
+        gguf_kind.projector_path(cfg)
         gguf_kind.context_length(cfg)
         gguf_kind.backend(cfg)
     except gguf_kind.GGUFConfigError as exc:

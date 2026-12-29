@@ -121,8 +121,8 @@ class GroupingAndIdentityTests(Base):
             "nested/model-Q4_K_M.gguf", "mmproj-model-f16.gguf", "README.md",
         ])
         self.assertEqual([g["group_key"] for g in groups], ["nested/model-Q4_K_M"])
-        self.assertEqual([p["path"] for p in projectors], ["mmproj-model-f16.gguf"])
-        self.assertFalse(projectors[0]["usable"])
+        self.assertEqual(projectors, [{"path": "mmproj-model-f16.gguf", "name": "mmproj-model-f16.gguf"}])
+        self.assertNotIn("mmproj-model-f16.gguf", [f["path"] for g in groups for f in g["files"]])
         for bad in ("../model.gguf", "/abs.gguf", "a/../../b.gguf", "a\\b.gguf", "C:/model.gguf"):
             with self.assertRaises(GGUFError):
                 gguf_catalog.validate_relative_path(bad)
@@ -136,6 +136,7 @@ class GroupingAndIdentityTests(Base):
             self.assertEqual(gguf_catalog.classify_metadata(architecture=arch)["status"], "unsupported")
         projector = gguf_catalog.classify_metadata(architecture="clip", projector_type="clip")
         self.assertEqual(projector["status"], "unsupported")
+        self.assertIn("projector (vision)", projector["reason"])
         deepseek = gguf_catalog.classify_metadata(architecture="deepseek41")
         self.assertEqual(deepseek["status"], "unsupported")
         self.assertIn("nostroma-dsv41", deepseek["reason"])
@@ -186,6 +187,26 @@ class RecordTests(Base):
             gguf_library.validate_record(record)
         with self.assertRaises(GGUFError):
             gguf_library.save_record({"id": "../evil"})
+
+    def test_record_with_valid_projector_totals_text_only_and_consistency(self):
+        model_id = gguf_library.download_model_id("owner/repo", "a" * 40, "Model-Q4_K_M")
+        record = make_record(model_id)
+        record["projector"] = {"path": f"{model_id}/mmproj-f16.gguf", "name": "mmproj-f16.gguf",
+                               "size": 25, "sha256": "d" * 64}
+        record["total_bytes"] += 25
+        record["text_only"] = False
+        self.assertEqual(gguf_library.validate_record(record), record)
+        gguf_library.save_record(record)
+        self.assertEqual(gguf_library.read_record(model_id)["projector"], record["projector"])
+        wrong_total = {**record, "total_bytes": record["total_bytes"] - 1}
+        with self.assertRaises(GGUFError):
+            gguf_library.validate_record(wrong_total)
+        wrong_flag = {**record, "text_only": True}
+        with self.assertRaises(GGUFError):
+            gguf_library.validate_record(wrong_flag)
+        bad_path = {**record, "projector": {**record["projector"], "path": "../mmproj.gguf"}}
+        with self.assertRaises(GGUFError):
+            gguf_library.validate_record(bad_path)
 
     def test_invalid_id_and_missing_record_are_refused(self):
         for bad in ("../evil", "gguf-gguf-abc-12345678", "other-12345678", "gguf-x-1234567"):

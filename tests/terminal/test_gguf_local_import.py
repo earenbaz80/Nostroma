@@ -95,16 +95,21 @@ class LocalImportTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "incomplete")
         self.assertIn(second.name, str(ctx.exception))
 
-    def test_projector_files_are_refused_and_excluded_from_a_model_folder(self):
+    def test_projector_file_in_a_model_folder_is_attached_and_alone_is_refused(self):
         folder = self.source / "with-projector"
         model = self.model(folder=folder)
         projector = self.model("mmproj-model-f16.gguf", folder=folder, architecture="clip", projector_type="clip")
         record = gguf_library.add_local(folder)
         self.assertEqual([Path(item["path"]).name for item in record["files"]], [model.name])
-        for picked in (projector,):
-            with self.assertRaises(GGUFError) as ctx:
-                gguf_library.add_local(picked)
-            self.assertEqual(ctx.exception.code, "projector")
+        self.assertFalse(record["text_only"])
+        self.assertEqual(record["projector"], {"path": str(projector.resolve()), "name": projector.name,
+                                              "size": projector.stat().st_size, "sha256": None})
+        self.assertEqual(record["total_bytes"], model.stat().st_size + projector.stat().st_size)
+        self.assertEqual(gguf_library.resolve_record_projector(record), projector.resolve())
+        self.assertEqual(gguf_library.missing_record_files(record), [])
+        with self.assertRaises(GGUFError) as ctx:
+            gguf_library.add_local(projector)
+        self.assertEqual(ctx.exception.code, "projector")
         only = self.source / "only-projector"
         self.model("mmproj-only.gguf", folder=only, architecture="clip", projector_type="clip")
         with self.assertRaises(GGUFError) as ctx:
@@ -115,7 +120,22 @@ class LocalImportTests(unittest.TestCase):
         with self.assertRaises(GGUFError) as ctx:
             gguf_library.add_local(header_only)
         self.assertEqual(ctx.exception.code, "projector")
+        many = self.source / "two-projectors"
+        self.model("Two-Q4_K_M.gguf", folder=many)
+        self.model("mmproj-a-f16.gguf", folder=many, architecture="clip", projector_type="clip")
+        self.model("mmproj-b-f16.gguf", folder=many, architecture="clip", projector_type="clip")
+        with self.assertRaises(GGUFError) as ctx:
+            gguf_library.add_local(many)
+        self.assertEqual(ctx.exception.code, "multiple_projectors")
         self.assertEqual(gguf_library.list_library()["count"], 1)
+        projector.unlink()
+        self.assertEqual(gguf_library.missing_record_files(record), [projector.name])
+
+    def test_text_only_local_import_keeps_projector_empty(self):
+        record = gguf_library.add_local(self.model(folder=self.source / "plain"))
+        self.assertTrue(record["text_only"])
+        self.assertIsNone(record["projector"])
+        self.assertIsNone(gguf_library.resolve_record_projector(record))
 
     def test_folder_or_parent_with_multiple_model_sets_is_refused_with_names(self):
         folder = self.source / "many"

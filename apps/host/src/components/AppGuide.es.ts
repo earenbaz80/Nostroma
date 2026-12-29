@@ -230,7 +230,7 @@ export const GUIDE_ES: GuideTranslation = {
     items: {
       'Otros modelos GGUF': {
         name: "Otros modelos GGUF",
-        text: "El botón Otros modelos GGUF en Modelos abre otros modelos GGUF que funcionan con su propio motor opcional; en esta versión son solo de texto. Si no hay un motor compatible, el área dice «Not available on this computer yet» y no ofrece Descargar ni Cargar. Busca o pega un repositorio para ver su licencia y archivos, o elige «Use a local GGUF file…» para añadir archivos que ya tengas. Los archivos marcados como «not verified for text chat» no se recomiendan y los archivos de proyector no se pueden usar. Cada modelo instalado tiene Cargar o Descargar, Ajustes y Quitar; Ajustes incluye Contexto, CPU o GPU y «Engine version» con «Newest (automatic)», la versión anterior conservada y cualquier versión fijada por el modelo. Elegir o cargar un modelo nunca actualiza el motor. Ajustes se guarda con la validación genérica de GGUF, nunca con la validación nativa. Un modelo cargado aparece en Monitor solo con sus cifras reales y las que faltan se muestran como «—»; las imágenes y la salida estructurada no se ofrecen.",
+        text: "El botón Otros modelos GGUF en Modelos abre otros modelos GGUF que funcionan con su propio motor opcional. Sin un proyector de visión usan solo texto; elige «Vision projector (optional)» antes de Descargar, o deja un archivo mmproj junto a un modelo local, para que el modelo lea imágenes en el chat y en la API. La salida estructurada nunca se ofrece. Si no hay un motor compatible, el área dice «Not available on this computer yet» y no ofrece Descargar ni Cargar. Busca o pega un repositorio para ver su licencia y archivos, o elige «Use a local GGUF file…» para añadir archivos que ya tengas. Los archivos marcados como «not verified for text chat» no se recomiendan. Cada modelo instalado tiene Cargar o Descargar, Ajustes y Quitar; Ajustes incluye Contexto, CPU o GPU y «Engine version» con «Newest (automatic)», la versión anterior conservada y cualquier versión fijada por el modelo. Elegir o cargar un modelo nunca actualiza el motor. Si al cargar un modelo falla una versión más nueva del motor, se nombra la versión; para volver sin descargar, elige la versión anterior o pulsa «Use newest (clear pin)» cuando la versión fijada no existe para el backend elegido. Un modelo genérico cargado aparece en Monitor solo con sus cifras reales y las que faltan se muestran como «—»; las imágenes solo se ofrecen en el chat cuando su proyector de visión está cargado.",
       },
       'Model family': {
         name: 'Familia de modelos',
@@ -282,6 +282,10 @@ export const GUIDE_ES: GuideTranslation = {
     title: 'Motor y ajuste',
     intro: 'El programa que ejecuta el modelo y los ajustes con los que arranca.',
     items: {
+      'Tune model': {
+        name: 'Ajustar modelo',
+        text: 'Mide ajustes del motor en este equipo y conserva los más rápidos. Está en Modelos para un modelo descargado. Un modelo con su propio motor para su forma de modelo, como Nostra1-Tiny, no tiene ajustes que optimizar: Ajustar modelo lo indica, no mide nada y no cambia nada.',
+      },
       'Native engine settings': {
         name: 'Ajustes del motor nativo',
         text: 'Los parámetros que entiende el motor de este equipo, agrupados por lo que afectan (Respuestas, GPU y memoria, Servicio, Lectura de imágenes, Herramientas, Recuperación). Los valores en blanco usan los predeterminados del motor, y los que difieren del conjunto recomendado se cuentan arriba. Está en Modelos, fuera de Modo experto: Ajustar modelo da un conjunto rápido y este panel te permite cambiar los parámetros a mano.',

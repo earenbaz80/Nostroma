@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { createNativeControl } from '../server/native-control.mjs';
 import { createControl } from '../server/control-runtime.mjs';
 
-function bridgeFixture({ badLibrary = false } = {}) {
+function bridgeFixture({ badLibrary = false, vision = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nostroma-gguf-bridge-'));
   const install = join(root, 'install'), data = join(root, 'data'), controlDir = join(root, 'control');
   mkdirSync(join(controlDir, 'python'), { recursive: true });
@@ -28,7 +28,8 @@ function bridgeFixture({ badLibrary = false } = {}) {
   const genericEntry = { id: genericId, model: genericId, config: `${genericId}.json`, configPath, source_config: configPath,
     title: 'Test · Q4_K_M', name: 'Test · Q4_K_M', model_name: 'Test · Q4_K_M', context: 8192, context_tokens: 8192,
     backend: 'cpu', source: 'gguf', ready: true, missing: [], state: 'ready', component_status: 'present',
-    status: 'usable', engine_version: null, quant: 'Q4_K_M', origin: 'local', total_bytes: 10, text_only: true };
+    status: 'usable', engine_version: null, quant: 'Q4_K_M', origin: 'local', total_bytes: 10,
+    text_only: !vision, vision, projector: vision ? 'mmproj-f16.gguf' : null };
   const catalog = { families: [{ family: 'qwen', title: 'Qwen', about: 'x', images: false, sizes: [{ id: 'iq2_xs', model: 'IQ2_XS', download_gb: 1, ram_needed_gb: 1, about: 'x', on_this_pc: 'fits', installed: true }] }], contexts: [8192], recommendation: { family: 'qwen', model: 'IQ2_XS', context: 8192 }, context_note: '' };
   const hardware = { ram_gb: 32, cpu: { name: 'cpu', cores: 8 }, gpus: [] };
   const calls = [], requests = [];
@@ -39,9 +40,9 @@ function bridgeFixture({ badLibrary = false } = {}) {
     async engine() { return { usable: true, backend: 'cpu', components_dir: join(root, 'components'), engine: { version: '0.1.45', platform: 'windows-x86_64', backend: 'cpu', exe: 'x', root: 'x' } }; },
     async ggufLibrary() { calls.push(['ggufLibrary']); if (badLibrary) throw new Error('Library record is invalid'); return { ok: true, entries: [genericEntry], models: [], invalid: [] }; },
     async ggufAvailability() { calls.push(['ggufAvailability']); return { ok: true, available: true, downloadable: true, code: 'ready', message: 'Other GGUF models are ready on this computer.', backends: ['cpu'] }; },
-    async ggufSettings(id) { calls.push(['ggufSettings', id]); return { ok: true, settings: { id, backend: 'cpu', context_length: 8192, engine_version: null }, engine_choices: { choices: [], clear_pin_label: 'Use newest (clear pin)' } }; },
+    async ggufSettings(id) { calls.push(['ggufSettings', id]); return { ok: true, settings: { id, backend: 'cpu', context_length: 8192, engine_version: null, vision, projector: vision ? 'mmproj-f16.gguf' : null }, engine_choices: { choices: [], clear_pin_label: 'Use newest (clear pin)' } }; },
     async ggufSaveSettings(id, changes) { calls.push(['ggufSaveSettings', id, changes]); return { ok: true, settings: { id, ...changes } }; },
-    async ggufPrepare(id, options) { calls.push(['ggufPrepare', id, options]); return { ok: true, profile: id, backend: 'cpu', version: '1.0.0' }; },
+    async ggufPrepare(id, options) { calls.push(['ggufPrepare', id, options]); return { ok: true, profile: id, backend: 'cpu', version: '1.0.0', vision, projector: vision ? 'mmproj-f16.gguf' : null }; },
     async ggufRemove(id) { calls.push(['ggufRemove', id]); return { removed: true }; },
     async stop(name) { calls.push(['stop', name]); return { ok: true }; },
     async start(name, options) { startedProfile = name; calls.push(['start', name]); return { ok: true, state: 'ready', api_url: 'http://127.0.0.1:18999' }; },
@@ -147,6 +148,24 @@ test('gguf bridge: generic settings and routes call Control, never native settin
   } finally { await f.cleanup(); }
 });
 
+test('gguf bridge: a vision projector entry offers images and a loaded model enables vision capabilities', async () => {
+  const f = bridgeFixture({ vision: true });
+  try {
+    let state = await f.native.refresh(true);
+    const entry = state.installed.models.find(m => m.model === f.genericId);
+    assert.equal(entry.images, 'yes');
+    assert.equal(entry.vision, true);
+    assert.equal(entry.projector, 'mmproj-f16.gguf');
+    const job = await finish(f.native, f.native.operation('load', { model: f.genericId }).id);
+    assert.equal(job.state, 'done', job.error);
+    state = f.native.state();
+    assert.equal(state.instances[0].vision, true);
+    assert.equal(state.capabilities.vision, true);
+    await f.native.unload(state.instances[0].id);
+    assert.notEqual(f.native.state().capabilities.vision, true);
+  } finally { await f.cleanup(); }
+});
+
 test('gguf control: download and import create the default run config for the new model', async () => {
   const calls = [];
   const run = async (args, options = {}) => {
@@ -163,4 +182,22 @@ test('gguf control: download and import create the default run config for the ne
     ['gguf-download-abcd1234', '{}', 'gguf'],
     ['gguf-local-abcd1234', '{}', 'gguf'],
   ]);
+});
+
+test('gguf control: download passes --projector only when one is chosen', async () => {
+  const calls = [];
+  const run = async (args) => {
+    calls.push(args);
+    if (args[0] === 'gguf' && args[1] === 'download') return { code: 0, json: { ok: true, record: { id: 'gguf-download-abcd1234', projector: { name: 'mmproj-f16.gguf' } } }, stderr: '' };
+    if (args[0] === 'settings-save') return { code: 0, json: { ok: true, settings: {} }, stderr: '' };
+    return { code: 2, json: null, stderr: '' };
+  };
+  const control = createControl({ control: { dir: '.', python: 'python', cli: 'nostroma.py' }, env: {}, run });
+  await control.ggufDownload('owner/repo', { revision: 'main', group: 'Q4_K_M', projector: 'mmproj-f16.gguf' });
+  await control.ggufDownload('owner/repo', { revision: 'main', group: 'Q4_K_M' });
+  const downloads = calls.filter(a => a[0] === 'gguf' && a[1] === 'download');
+  assert.equal(downloads.length, 2);
+  assert.deepEqual(downloads[0].slice(downloads[0].indexOf('--projector'), downloads[0].indexOf('--projector') + 2),
+    ['--projector', 'mmproj-f16.gguf']);
+  assert.equal(downloads[1].includes('--projector'), false);
 });

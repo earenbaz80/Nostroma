@@ -225,7 +225,7 @@ export const GUIDE_ZH: GuideTranslation = {
     items: {
       "Otros modelos GGUF": {
         name: "其他 GGUF 模型",
-        text: "“模型”页面上的 Otros modelos GGUF 按钮会打开使用其独立可选引擎运行的其他 GGUF 模型；此版本仅支持文本。若没有兼容引擎，该区域显示“Not available on this computer yet”，且不提供下载或加载。可搜索或粘贴仓库以查看许可证和文件，或选择“Use a local GGUF file…”添加已有文件。标记为“not verified for text chat”的文件不会被推荐，投影器文件不可用。每个已安装模型都有加载或卸载、设置和移除；设置中包含上下文、CPU 或 GPU，以及“Engine version”，可选“Newest (automatic)”、保留的上一版本和模型固定的版本。选择或加载模型绝不会更新引擎。设置通过 GGUF 通用验证保存，绝不使用原生验证。已加载模型在 Monitor 中只显示真实数据，缺失值显示为“—”；不提供图片和结构化输出。",
+        text: "“模型”页面上的 Otros modelos GGUF 按钮会打开使用其独立可选引擎运行的其他 GGUF 模型。没有视觉投影器时仅使用文本；在下载前选择“Vision projector (optional)”，或在本地模型旁放一个 mmproj 文件，模型就能在聊天和 API 中读取图片。不提供结构化输出。若没有兼容引擎，该区域显示“Not available on this computer yet”，且不提供下载或加载。可搜索或粘贴仓库以查看许可证和文件，或选择“Use a local GGUF file…”添加已有文件。标记为“not verified for text chat”的文件不会被推荐。每个已安装模型都有加载或卸载、设置和移除；设置中包含上下文、CPU 或 GPU，以及“Engine version”，可选“Newest (automatic)”、保留的上一版本和模型固定的版本。选择或加载模型绝不会更新引擎。若因引擎版本较新而加载失败，会显示该版本；要不下更新就返回，可选择上一版本，或在所选后端缺少固定版本时按“Use newest (clear pin)”。已加载的通用模型在 Monitor 中只显示真实数据，缺失值显示为“—”；只有加载了视觉投影器时，聊天才提供图片。",
       },
       "Model family": {
         name: "模型系列",
@@ -277,6 +277,10 @@ export const GUIDE_ZH: GuideTranslation = {
     title: "引擎与调优",
     intro: "运行模型的程序，以及启动它时使用的设置。",
     items: {
+      "Tune model": {
+        name: "调优模型",
+        text: "在这台电脑上测量引擎设置并保留最快的设置。对于已下载的模型，它位于“模型”页面。拥有专为其模型形状构建的引擎的模型（例如 Nostra1-Tiny）没有可调优的设置：调优模型会说明这一点，不进行任何测量，也不做任何改动。",
+      },
       "Native engine settings": {
         name: "原生引擎设置",
         text: "这台电脑的引擎理解的参数，按影响分组（响应、GPU 与内存、服务、图像读取、工具、恢复）。留空的值使用引擎自己的默认值，与推荐设置不同的值会在顶部计数。它位于“模型”页面的专家模式之外：调优模型会提供一组快速设置，而这个面板让你自己更改参数。",

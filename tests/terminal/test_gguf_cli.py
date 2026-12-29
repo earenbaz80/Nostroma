@@ -64,6 +64,27 @@ class GgufCliTests(unittest.TestCase):
         listed = json.loads(self.run_cli("gguf", "list", "--output", "json").stdout)
         self.assertEqual(listed["models"], [])
 
+    def test_local_projector_is_reported_by_import_list_and_run_plan(self):
+        folder = self.root / "source" / "vision"
+        write_gguf(folder / "Vision-Q4_K_M.gguf")
+        projector = write_gguf(folder / "mmproj-Vision-f16.gguf", architecture="clip", projector_type="clip")
+        imported = self.run_cli("gguf", "import", str(folder), "--output", "json")
+        self.assertEqual(imported.returncode, 0, imported.stderr)
+        record = json.loads(imported.stdout)["record"]
+        self.assertEqual(record["projector"]["name"], projector.name)
+        self.assertFalse(record["text_only"])
+        listed = json.loads(self.run_cli("gguf", "list", "--output", "json").stdout)["models"][0]
+        self.assertTrue(listed["vision"])
+        self.assertEqual(listed["projector"], projector.name)
+        self.assertIn(f"vision: {projector.name}", self.run_cli("gguf", "list").stdout)
+        plan = self.run_cli("gguf", "run", record["id"], "--plan", "--output", "json")
+        self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
+        body = json.loads(plan.stdout)
+        self.assertTrue(body["vision"])
+        self.assertEqual(body["projector"], projector.name)
+        human = self.run_cli("gguf", "run", record["id"], "--plan")
+        self.assertIn(f"pictures: {projector.name}", human.stdout)
+
     def test_unsupported_record_is_listed_without_load(self):
         bad = write_gguf(self.root / "source" / "Encoder-Q4_K_M.gguf", architecture="bert")
         imported = self.run_cli("gguf", "import", str(bad), "--output", "json")

@@ -1967,7 +1967,7 @@ async function api(req, res, path, method, url) {
       if (sub === 'files' && method === 'GET') return json(res, 200, await native.ggufFiles(url.searchParams.get('repo') ?? '', { revision: url.searchParams.get('revision') || 'main' }));
       if (sub === 'download' && method === 'POST') {
         const body = await readBody(req);
-        return json(res, 200, await native.ggufDownload(body.repo, { revision: body.revision || 'main', group: body.group || null, ...(body.onEvent ? { onEvent: body.onEvent } : {}) }));
+        return json(res, 200, await native.ggufDownload(body.repo, { revision: body.revision || 'main', group: body.group || null, projector: body.projector || null, ...(body.onEvent ? { onEvent: body.onEvent } : {}) }));
       }
       if (sub === 'import' && method === 'POST') return json(res, 200, await native.ggufImport((await readBody(req)).path));
       if (sub === 'remove' && method === 'POST') return json(res, 200, await native.ggufRemove((await readBody(req)).model));
