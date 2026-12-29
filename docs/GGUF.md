@@ -88,7 +88,11 @@ used, existing models and paths are unchanged.
   `python packaging/feed_tool.py build-feed ... --gguf-models FOLDER` (the
   folder holds one `<name>.entry.json` per entry; an invalid one stops the
   build) and `verify-feed` lists the count and exits 3 if Control would drop
-  an entry.
+  an entry. The release workflow (`.github/workflows/release.yml`) writes that
+  folder from the shipped catalog with
+  `python packaging/gguf_catalog_tool.py export-feed release/gguf-models` and
+  passes `--gguf-models release/gguf-models` to `build-feed`, so the published
+  feed carries the same entries as the embedded catalog.
 - **Download:** a Hugging Face repository is resolved to a commit SHA once;
   the complete split set of one model group is downloaded into the configured
   models folder. Files are verified (size and SHA-256), and the library record

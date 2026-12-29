@@ -174,6 +174,15 @@ class ReleaseWorkflowTest(unittest.TestCase):
         for platform in ("windows-x86_64", "linux-x86_64"):
             self.assertIn(f"nostroma-q4-lite-{version}-{platform}-cuda-cuda13.tar.gz", manifest["assets"])
 
+    def test_the_curated_gguf_catalog_is_exported_and_put_in_the_feed(self):
+        feed_steps = self.steps("feed")
+        build = next(str(step.get("run", "")) for step in feed_steps if "build-feed" in str(step.get("run", "")))
+        export = "packaging/gguf_catalog_tool.py export-feed release/gguf-models"
+        self.assertIn(export, build)
+        self.assertIn("--gguf-models release/gguf-models", build)
+        self.assertLess(build.index(export), build.index("build-feed --out release"),
+                        "the entries are exported before the feed is built")
+
     def test_linux_shape_build_carries_the_control_version_as_min_runtime(self):
         script = (ROOT / "packaging" / "build_cuda_linux.sh").read_text(encoding="utf-8")
         self.assertIn("ver=$(sed -n", script)

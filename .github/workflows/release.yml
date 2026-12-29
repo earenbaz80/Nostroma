@@ -488,12 +488,16 @@ jobs:
         run: |
           set -eu
           shopt -s nullglob
+          # The curated Other GGUF catalog travels in the feed as its gguf_models member: one
+          # <name>.entry.json per entry, exported from nostroma_control/gguf_curated.json.
+          python packaging/gguf_catalog_tool.py export-feed release/gguf-models
           # Shape engines (nostroma-q4-lite) and the Qwen4 model entry go into the signed feed:
           # the app and setup fetch the shape engine when Qwen4-35B-A3B is chosen.
           args=(build-feed --out release --sequence "$SEQUENCE"
             --key "$RUNNER_TEMP/release-keys/feed-key.json"
             --engine release/engine --control release/control
             --shapes release/shapes --models packaging
+            --gguf-models release/gguf-models
             --app-json release/tauri-latest.json)
           if [ -n "$CARRY_DSV41_TAG" ]; then
             previous="https://github.com/earenbaz80/Nostroma/releases/download/$CARRY_DSV41_TAG/nostroma-feed.json"

@@ -543,5 +543,35 @@ class FeedCatalogTests(unittest.TestCase):
             feed_tool.build_feed(self.root / "rel2", key=self.key, sequence=4, gguf_models_dir=folder)
 
 
+    def test_export_feed_writes_the_curated_catalog_and_clears_old_entry_files(self):
+        from nostroma_control import feed as feedmod
+        spec = importlib.util.spec_from_file_location("feed_tool", ROOT / "packaging" / "feed_tool.py")
+        feed_tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(feed_tool)
+        tool = _load_tool()
+        catalog = self.root / "catalog.json"
+        # The catalog order is owner/two then owner/one: the export keeps it, not the file-name order.
+        entries = [entry(repo="owner/two", group_key="Other-Q4_K_M", files=[{"path": "Other-Q4_K_M.gguf", "size": 10, "sha256": SHA}]),
+                   entry(repo="owner/one")]
+        catalog.write_text(json.dumps(gguf_curated.dump_catalog(entries), indent=2), encoding="utf-8")
+        folder = self.root / "gguf-models"
+        folder.mkdir()
+        (folder / "stale.entry.json").write_text("{}", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = tool.main(["export-feed", str(folder), "--catalog", str(catalog)])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("Wrote 2 entries", out.getvalue())
+        names = sorted(p.name for p in folder.glob("*.entry.json"))
+        self.assertEqual(len(names), 2)
+        self.assertNotIn("stale.entry.json", names)
+        self.assertEqual([json.loads((folder / name).read_text(encoding="utf-8"))["repo"] for name in names],
+                         ["owner/two", "owner/one"])
+        # build-feed reads the exported folder: the signed feed carries the same entries in the same order.
+        document = feed_tool.build_feed(self.root / "rel-export", key=self.key, sequence=5, gguf_models_dir=folder)
+        self.assertEqual([m["repo"] for m in document["gguf_models"]["models"]], ["owner/two", "owner/one"])
+        loaded = feedmod.fetch(str(self.root / "rel-export"), self.trusted)
+        self.assertEqual([m["repo"] for m in loaded.gguf_models], ["owner/two", "owner/one"])
+
+
 if __name__ == "__main__":
     unittest.main()

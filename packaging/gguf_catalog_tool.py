@@ -27,6 +27,10 @@ refresh
     has new files is left for review.
 list
     Show the entries in the catalog.
+export-feed DIR [--catalog FILE]
+    Write one <name>.entry.json per curated entry into DIR: the folder
+    `packaging/feed_tool.py build-feed --gguf-models DIR` reads for the signed
+    feed's gguf_models member. The release workflow runs it before build-feed.
 
 The script uses the same catalog code as the app (nostroma_control), so a
 catalog entry is exactly what the app's download path accepts.
@@ -36,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tempfile
 import time
@@ -362,6 +367,31 @@ def cmd_list(args) -> int:
     return 0
 
 
+def _entry_filename(entry: dict, index: int) -> str:
+    stem = re.sub(r"[^a-z0-9]+", "-", gguf_curated.entry_id(entry).lower()).strip("-")
+    # build-feed reads the folder sorted by file name: the number keeps the catalog's order.
+    return f"{index:04d}-{stem or 'entry'}.entry.json"
+
+
+def cmd_export_feed(args) -> int:
+    path = Path(args.catalog) if args.catalog else CATALOG
+    entries = gguf_curated.load_catalog(path)["entries"]
+    folder = Path(args.folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.entry.json"):
+        old.unlink()
+    names: dict[str, str] = {}
+    for index, entry in enumerate(entries, 1):
+        name = _entry_filename(entry, index)
+        if name in names:
+            raise GGUFError(f"{gguf_curated.entry_id(entry)}: the file name {name} is already used by {names[name]}.", "duplicate")
+        names[name] = gguf_curated.entry_id(entry)
+        with open(folder / name, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(gguf_curated.validate_entry(entry), indent=2, ensure_ascii=False) + "\n")
+    print(f"Wrote {_plural(len(entries))} to {folder} for feed_tool.py build-feed --gguf-models.")
+    return 0
+
+
 def _network_arguments(parser) -> None:
     parser.add_argument("--catalog", help="catalog file (default: nostroma_control/gguf_curated.json)")
     parser.add_argument("--attempts", type=int, default=3,
@@ -394,6 +424,9 @@ def main(argv: list[str] | None = None) -> int:
     _network_arguments(refresh)
     listing = sub.add_parser("list", help="show the catalog entries")
     listing.add_argument("--catalog")
+    export = sub.add_parser("export-feed", help="write the catalog as one <name>.entry.json per entry for feed_tool.py build-feed --gguf-models")
+    export.add_argument("folder", help="folder to write the *.entry.json files into (old *.entry.json files there are removed)")
+    export.add_argument("--catalog", help="catalog file (default: nostroma_control/gguf_curated.json)")
     args = ap.parse_args(argv)
     try:
         if args.command == "add":
@@ -404,6 +437,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_updates(args)
         if args.command == "refresh":
             return cmd_refresh(args)
+        if args.command == "export-feed":
+            return cmd_export_feed(args)
         return cmd_list(args)
     except GGUFError as exc:
         print(f"gguf_catalog_tool: {exc}", file=sys.stderr)
