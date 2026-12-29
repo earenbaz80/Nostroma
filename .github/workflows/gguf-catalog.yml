@@ -1,0 +1,88 @@
+name: GGUF catalog
+
+# The curated Other GGUF catalog (nostroma_control/gguf_curated.json) checked against Hugging Face once a day.
+# `packaging/gguf_catalog_tool.py verify` reads every entry's repository at its pinned commit and compares the
+# commit, model group, files, sizes, SHA-256, licence and vision projector. It needs the network and only reads;
+# nothing is changed. When an entry no longer matches, the job fails (GitHub notifies the owner) and opens or
+# updates one issue titled "[Other] Curated GGUF catalog differs from Hugging Face" with the output. That issue
+# closes by itself when a later run finds every entry matching again. Run it by hand with workflow_dispatch.
+
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: gguf-catalog
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify the curated catalog against Hugging Face
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Only the standard library is needed: the catalog code uses urllib for Hugging Face.
+      - name: Verify against Hugging Face
+        id: verify
+        shell: bash
+        run: |
+          set -o pipefail
+          python packaging/gguf_catalog_tool.py verify 2>&1 | tee "$RUNNER_TEMP/gguf-catalog-verify.txt"
+      - name: Report
+        if: always() && steps.verify.outcome != 'skipped'
+        uses: actions/github-script@v7
+        env:
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const title = '[Other] Curated GGUF catalog differs from Hugging Face';
+            const report = `${process.env.RUNNER_TEMP}/gguf-catalog-verify.txt`;
+            const output = fs.existsSync(report) ? fs.readFileSync(report, 'utf8').trim() : '';
+            const open = (await github.rest.issues.listForRepo({ ...context.repo, state: 'open', per_page: 100 }))
+              .data.filter(issue => !issue.pull_request && issue.title === title);
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            if (process.env.VERIFY_OUTCOME === 'success') {
+              for (const issue of open) {
+                await github.rest.issues.createComment({
+                  ...context.repo, issue_number: issue.number,
+                  body: `Every curated entry matches Hugging Face again (${run}). Closing this issue.`,
+                });
+                await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed' });
+              }
+              return;
+            }
+            const body = [
+              `\`python packaging/gguf_catalog_tool.py verify\` found a difference with Hugging Face (${run}).`,
+              '',
+              '```',
+              output.slice(-60000) || 'The verify step printed nothing.',
+              '```',
+              '',
+              'Nothing was changed. Refresh an entry with `python packaging/gguf_catalog_tool.py add REPO --group GROUP`, then run `verify` again.',
+              '',
+              'This issue closes by itself when a later scheduled run finds every entry matching.',
+            ].join('\n');
+            if (open.length) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title, body });
+            }
+      - name: Log
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gguf-catalog-verify
+          path: ${{ runner.temp }}/gguf-catalog-verify.txt
+          retention-days: 14
