@@ -272,6 +272,23 @@ On POSIX with Textual installed, run `python3 tools/portable_monitor_pty_smoke.p
 
 For a four-card run, record the exact GPU model/VRAM, driver, selected device IDs, layer split, model revision, context, requested/effective slots and groups before comparing throughput or latency. The UI is not a benchmark. Use the current `docs/BATCHING.md` and `docs/MULTI_GPU.md` for supported engine modes and limitations.
 
+## Other GGUF models (Otros modelos GGUF)
+
+Other GGUF models are an optional mode with their own signed `nostroma-gguf` engine; they do not change existing models, engines or settings. See [GGUF.md](GGUF.md) for limits, privacy, licences and platform availability.
+
+```sh
+nostroma gguf search "qwen gguf" --output json
+nostroma gguf files REPO --revision main --output json
+nostroma gguf download REPO --group Q4_K_M --feed /path/to/feed
+nostroma gguf import /absolute/path/to/Model-Q4_K_M.gguf
+nostroma gguf list --output json
+nostroma gguf run MODEL_ID --plan
+nostroma gguf run MODEL_ID --backend cpu --context 8192
+nostroma gguf remove MODEL_ID
+```
+
+`nostroma launch --family gguf --model MODEL_ID` runs a generic model through the same path. A model starts only on an installed, verified package; the first run or `download` checks the signed feed for a fitting engine, and an installed engine is never auto-replaced. In this version generic models are text-only: `/v1/chat/completions`, `/v1/messages`, stateless `/v1/responses` and `/v1/messages/count_tokens`; embeddings, rerank, audio, structured output, stateful Responses and vision are refused with a plain 4xx error.
+
 ## Current limits
 
 `nostroma code [folder]` starts the pinned DeepSeek Harness, the app's coding agent, in a folder with the model serving now. `--plan` prints what it would do and starts nothing. `--mode manual|plan|bypass` chooses whether it asks before changes (manual, the default), only reads (plan), or changes without asking (bypass). `--model` names the model, and `--output human|json` (or `--json`) chooses the output format. It needs Node 20 or newer on the PATH and the app's DeepSeek Harness component; it downloads and installs nothing. Without the component or the app's agent runtime it exits with code 5 and says the coding assistant is not installed. Without a serving model it exits with code 2 unless `--plan` is used.

@@ -105,17 +105,17 @@ Deliver the generic library, catalog, pinned download, records, local import, ru
 
 Deliver `nostroma-gguf` as an isolated component with explicit update and version retention.
 
-- [ ] **2.1 Engine kind and feed member.**
+- [x] **2.1 Engine kind and feed member.**
   - Add `nostroma_control/gguf_engine.py`: component id `nostroma-gguf`, root `<components>/gguf/engine`, discovery, start test (`--version`), ensure/update integration.
   - Add `generic_engines` member parsing to `nostroma_control/feed.py` (package entry as `engine`, without geometry `shape`); old feeds without it parse unchanged; unknown members keep being ignored.
   - Add explicit `updater` step for installed `nostroma-gguf` beside shape-engine steps; reserve the id in `shape_engine`; never call geometry checks or scan `components/shapes/gguf`.
   - Focused tests: old/new feeds, malformed entries, no cross-selection with q4_lite/dsv41/engine.
 
-- [ ] **2.2 Resolution and verification.**
+- [x] **2.2 Resolution and verification.**
   - Add an explicit branch in `engine_component.expand` for `nostroma-gguf` through `gguf_engine`, verifying signature and every file SHA-256 at each start.
   - Focused tests with test-signed package fixtures: valid package starts; changed file/signature refused; missing package has plain error; no PATH or environment fallback.
 
-- [ ] **2.3 Ensure, explicit update and previous-version selection.**
+- [x] **2.3 Ensure, explicit update and previous-version selection.**
   - `ensure` installs only when no fitting package is installed, or when the pinned `engine_version` is missing and the feed offers that exact version. It never auto-updates an installed engine or changes the default.
   - Explicit `nostroma update` / app engine update installs a newer verified package as default; pinned models keep their version.
   - Retain newest + previous per platform/backend (`KEEP_VERSIONS=2`); prune older packages except those running or named by a live run config; removing a model releases its pin.
@@ -123,13 +123,13 @@ Deliver `nostroma-gguf` as an isolated component with explicit update and versio
   - Failed update/start check leaves active engine and models untouched.
   - Focused tests for every rule above, including a pin older than the two retained versions and stale pins.
 
-- [ ] **2.4 Build and packaging.**
+- [x] **2.4 Build and packaging.**
   - Add the engine build script for the pinned upstream llama.cpp commit and `llama-server` (do not use or edit `third_party/nostroma-llama`); include licence and source pin in the manifest/notes.
   - Add generic-engine mode to `packaging/package_engine.py` (manifest id `nostroma-gguf`, no geometry shape) and matching option to `packaging/feed_tool.py` for `generic_engines`.
   - Build/test target order: `windows-x86_64` CUDA and CPU first; remaining platform packages are Phase 5/release work.
   - Focused packaging tests: archive id, feed member, never accepted as `nostroma-engine` or geometry engine, old feed parsers still work.
 
-- [ ] **2.5 Phase 2 checks.** Focused engine/feed/updater/packaging tests and existing component tests. At this gate run the full Terminal suite once (`tests/terminal`) and record the result.
+- [x] **2.5 Phase 2 checks.** Focused engine/feed/updater/packaging tests and existing component tests. At this gate run the full Terminal suite once (`tests/terminal`) and record the result.
 
 **Phase 2 exit:** a test-signed `nostroma-gguf` package installs, verifies, starts its start test, updates explicitly, retains the previous version and resolves through `component:nostroma-gguf`. Real signed publication remains a release gate.
 
@@ -137,24 +137,24 @@ Deliver `nostroma-gguf` as an isolated component with explicit update and versio
 
 Deliver text-only chat through the generic engine, with tools, reasoning, real Monitor metrics and honest capabilities.
 
-- [ ] **3.1 Run-config kind and llama-server supervision.**
+- [x] **3.1 Run-config kind and llama-server supervision.**
   - Add `serve/gguf_kind.py` (recognizes `arch: "gguf"`, builds args, plain refusals) and `serve/gguf_backend.py` (supervises the resolved `nostroma-gguf` child).
   - Start on `127.0.0.1` with a free port, internal API key, `--jinja`, `-np 1`, model/context/GPU/thread/KV args, metrics enabled on loopback; health wait; stop with runtime/server; logs in normal engine log.
   - Skip native tokenizer loading for `arch: "gguf"` only; keep schema-valid `tokenizer` field.
   - Tests with a stub `llama-server`: argument construction, loopback binding, health failure, shutdown, no bare binary start.
 
-- [ ] **3.2 Chat completions and Messages.**
+- [x] **3.2 Chat completions and Messages.**
   - Translate `/v1/chat/completions` and `/v1/messages` (stream and non-stream) to llama.cpp chat completions; map text, reasoning, tool calls, usage and timings to existing Nostroma fields/events.
   - Pass client tools; use `--jinja` and the GGUF chat template; do not apply Qwen/DeepSeek sampling defaults.
   - Refuse with plain 4xx: image content, `/v1/responses` (stateless/stateful), `/v1/messages/count_tokens`, embeddings, rerank, structured output (`response_format`/JSON schema), extra parallel sessions, disk sessions and server-side MCP tool execution.
   - Tests: stub streams for text/reasoning/tool calls; Anthropic and OpenAI dialects; refusals cause no llama-server request and do not disturb other models.
 
-- [ ] **3.3 Capabilities (`/v1/status`).**
+- [x] **3.3 Capabilities (`/v1/status`).**
   - Compute generic `/v1/status` separately: `dialects` only `/v1/chat/completions` and `/v1/messages`; `vision` false/unavailable; `image_generation` disabled; `structured_output.formats` empty; concurrency 1/1; drafting none; loaded context real.
   - Do not change existing models' `/v1/status`; add regression test.
   - App host capability description for a loaded generic model advertises only those two dialects.
 
-- [ ] **3.4 Monitor metrics contract (`/metrics`).**
+- [x] **3.4 Monitor metrics contract (`/metrics`).**
   - Serve the Nostroma `/metrics` JSON from the public server port in the shape `native-control.poll`/`NativeMonitor` consume.
   - `live`: `state` (`idle`/`reading`/`generating`/`unloaded`), `running`/`queued` from Nostroma queue, `tok_s`, `tok_s_mean`, `prefill_tok_s_mean`, prompt progress; unknown values `null`/omitted.
   - `engine`: `model`, `max_context`; omit/ null inapplicable fields (expert slots/experts).
@@ -162,7 +162,7 @@ Deliver text-only chat through the generic engine, with tools, reasoning, real M
   - Never use the legacy `supervisor.mjs` zero-defaulting Monitor path. `/metrics` failure marks metrics unavailable while serving continues.
   - Stub tests: Prometheus fixture mapped to exact JSON; missing metric shows "—"; no zero defaults; failure behavior; `NativeMonitor` integration reads it.
 
-- [ ] **3.5 Phase 3 checks.** Focused adapter/server/runtime tests; one direct real local text smoke test if a local engine package is available, otherwise keep it for the manual gate without weakening tests. Verify no existing `/metrics` or `/v1/status` change without a generic model.
+- [x] **3.5 Phase 3 checks.** Focused adapter/server/runtime tests; one direct real local text smoke test if a local engine package is available, otherwise keep it for the manual gate without weakening tests. Verify no existing `/metrics` or `/v1/status` change without a generic model.
 
 **Phase 3 exit:** with a stub engine, generic text chat (tools/reasoning), refusals, `/v1/status` and `/metrics` behave per design; existing models untouched.
 
@@ -170,19 +170,19 @@ Deliver text-only chat through the generic engine, with tools, reasoning, real M
 
 Deliver the user-facing opt-in mode without changing the default model lifecycle.
 
-- [ ] **4.1 Terminal commands.**
+- [x] **4.1 Terminal commands.**
   - Add `nostroma gguf search|files|download|list|import|remove|run` and the family choice in `nostroma launch` labeled "Otros modelos GGUF".
   - `download` runs the availability check before bytes; `run --engine-version` offers the choices in 6.1; `ensure` never auto-updates; `list` shows usable/unsupported status.
   - `nostroma components engine` / `nostroma update` list generic versions, default, previous and pinned models without changing Nostroma engine rows; update is the explicit install action.
   - Tests for commands, labels, refusals, ensure/update behavior and launch choices (extra family only when opened).
 
-- [ ] **4.2 App entry bridge.**
+- [x] **4.2 App entry bridge.**
   - Add Control/native-control allowlist bridge from 6.4: generic entries merge into the installed snapshot and `/api/models`; no generic records means unchanged payloads; `recordFile` accepts only `<data>/gguf/runs/<id>.json` matching a live `arch: "gguf"` record; other outside paths still refused.
   - Generic settings use `gguf_library` validation via `/api/gguf/` or allowlisted native-control methods, never native settings validation.
   - Load runs ensure, starts the normal server/profile and registers an instance for chat and `NativeMonitor`; Unload uses existing runtime lifecycle. Bad generic record is reported invalid without breaking existing models.
   - Tests listed in design section 9 "App entry bridge tests".
 
-- [ ] **4.3 App screen "Otros modelos GGUF".**
+- [x] **4.3 App screen "Otros modelos GGUF".**
   - Add opt-in Models screen area and onboarding/model-picker entry with exact label "Otros modelos GGUF"; empty state, read-only search/details when unavailable; text-only note.
   - Platform availability gate: on v1 Windows with fitting engine open; elsewhere show "Not available on this computer yet" with no Download/Load; offline without installed engine disables Download with a plain message.
   - Repository card: license/link, model groups/sizes/shards/fit, non-chat hints marked "not verified for text chat", projector files not usable, Download progress/cancel/resume/errors.
@@ -191,7 +191,7 @@ Deliver the user-facing opt-in mode without changing the default model lifecycle
   - Downloads under configured models folder included in storage usage/free-space/folder move; local imports untouched.
   - Add `/api/gguf/` routes calling Control; no inference process in Node host.
 
-- [ ] **4.4 App guide and tests.**
+- [x] **4.4 App guide and tests.**
   - Update `apps/host/src/components/AppGuide.tsx` with screen words and controls, including the labels fixed in the design.
   - Add app/UI tests and non-regression tests for existing screens; run `npm test` in `apps/host` (focused first, full at gate).
 
@@ -200,7 +200,7 @@ Deliver the user-facing opt-in mode without changing the default model lifecycle
   - Verify `/v1/status` reports only the two dialects and no vision/structured output; Monitor shows state, speeds, context and "—" for missing data; choosing a model does not auto-update an engine; explicit update keeps the previous version selectable; import the owner's local DeepSeek GGUF if available, otherwise the pinned public substitute from section 3.
   - Confirm existing Qwen3.8/DeepSeek-V4.1 model paths still select their old engines and no external `llama-server` is used. Measure speed separately; do not promise numbers.
 
-- [ ] **4.6 Phase 4 gate.** Run full `tests/terminal` and `npm test` in `apps/host`; record passed/failed/skipped in the phase note. Commit each task locally.
+- [x] **4.6 Phase 4 gate.** Run full `tests/terminal` and `npm test` in `apps/host`; record passed/failed/skipped in the phase note. Commit each task locally.
 
 **Phase 4 exit:** all v1 features work end to end on Windows; app, Terminal, API and Monitor match the design; existing behavior is unchanged.
 
@@ -211,13 +211,13 @@ Only start after v1 acceptance. Keep every addition opt-in and covered by non-re
 - [ ] **5.1 Vision and image input.**
   - Add `mmproj` selection/download/record fields, image content translation, `/v1/status` vision capability, UI notes/controls and tests; keep v1 text behavior unchanged when no projector is loaded.
 
-- [ ] **5.2 Stateless Responses and token count.**
+- [x] **5.2 Stateless Responses and token count.**
   - Add stateless `/v1/responses` translation and `/v1/messages/count_tokens` (if supported by the pinned engine); refuse stateful Responses clearly; update `/v1/status` dialects only when implemented and tested.
 
 - [ ] **5.3 More platforms and backends.**
   - Build/sign/test Linux CUDA/HIP, Windows HIP, macOS Metal and SYCL packages in the `generic_engines` feed format; enable them through `gguf_engine.availability` only when a fitting package exists. No UI rewrite.
 
-- [ ] **5.4 Docs and broader catalog polish.**
+- [x] **5.4 Docs and broader catalog polish.**
   - Add `docs/GGUF.md` (or the chosen section in `docs/MODELS.md`) in project style: what the mode is, v1 limits, how to download/import/run/update/rollback, licenses, privacy, platform availability. Update `docs/TERMINAL*.md` for `nostroma gguf`.
   - Broaden non-chat classification and catalog labels only if tested. Embeddings/rerank/audio stay refused until their engine mode and adapter are implemented and validated.
 
@@ -276,10 +276,10 @@ Update this table as work lands. A new agent must be able to resume from here.
 | Phase | Status (todo / in progress / done / blocked) | Last commit | Notes / gate results |
 |---|---|---|---|
 | 1 — Control foundation | done (1.1–1.7; one existing profile test fails only because Node is absent in this shell) | 1fd92220 | New focused tests: 58 passed, 1 skipped. Existing model/downloader/profile regressions: 237 passed, 9 skipped, 1 environment failure. |
-| 2 — Engine component | todo | — | — |
-| 3 — Server adapter and API | todo | — | — |
-| 4 — Terminal, app and acceptance | todo | — | — |
-| 5 — Deferred features and platforms | todo | — | — |
+| 2 — Engine component | done (2.1–2.5) | local commits | Focused engine/feed/updater/packaging checks: 211 passed, 10 skipped in the Phase 5-focused rerun; full Phase 2 terminal gate: 3186 passed, 108 skipped, 5 failed (all 5 caused by new GGUF spawn env / eager CLI imports; fixed and re-run green: 4 passed + test_no_debugger_children green). |
+| 3 — Server adapter and API | done (3.1–3.5) | local commits | `test_gguf_server.py` 24 passed; streaming Anthropic generator and early hook in `serve/server.py`; stub-engine tests only (no real local package). |
+| 4 — Terminal, app and acceptance | in progress: 4.1–4.4, 4.6 done; 4.5 blocked on a signed/test-signed package and feed | local commits | `test_gguf_cli.py` 7 passed; `gguf-bridge.test.mjs` 4 passed; `app-guide-translations` 7 passed; `npm run typecheck` passes; `npm test` has one pre-existing unrelated failure (`locale-gaps`: Qwen4 copy missing from en catalog), all GGUF/AppGuide tests pass. |
+| 5 — Deferred features and platforms | in progress: 5.2, 5.4 done; 5.3 availability/build enabled, release package builds/signing pending; 5.1 deferred until v1 manual acceptance | local commits | Stateless Responses + count_tokens tested (stub engine); availability opens all `BACKEND_MATRIX` combinations only with a fitting installed/feed package; `docs/GGUF.md` added and `docs/TERMINAL.md` updated. |
 | Release gate | blocked on release keys/feed publication | — | — |
 
 ### Decisions log
@@ -296,3 +296,10 @@ Add one row for every choice made under section 3 or any deviation. Include date
 | 2026-12-28 | 1.5 | Run configs live at `<data>/gguf/runs/<id>.json` with a `profiles.py` profile of the same id; default backend is `cpu` with 0 GPU layers, GPU backends default to 99 unless given. `save_settings` accepts only backend, context_length, gpu_layers and engine_version; entries skip missing/invalid configs and carry both the fixed fields and native-control aliases. Removal deletes only a download's managed folder and record/config/profile, never local files. | Keeps generic configs and profiles outside the install folder while allowing a future allowlisted bridge; generic validation stays separate from native settings. |
 | 2026-12-28 | 1.6 | `gguf_engine.availability` takes an optional verified feed object or loader and scans installed `nostroma-gguf` manifests under `<components>/gguf/engine/`; Phase 1 never fetches the feed or checks signatures itself. Only `windows-x86_64` with a CUDA or CPU package opens; an offline computer with no installed package stays closed even if a feed object is passed. | Gives the app and Terminal one gate now, while the signed-feed parsing and package verification land with the Phase 2 engine component. |
 | 2026-12-28 | 1.7 | Phase 1 gate: new focused tests `test_gguf_library/catalog/download/local_import/settings/engine_availability` = 58 passed, 1 skipped (downloaded-folder symlink refusal on Windows without symlink support). Existing `test_own_files`, `test_net_transfer`, `test_download_integrity` = 80 passed, 7 skipped; `test_models` = 14 passed; `test_models_inspect_paths`, `test_models_move`, `test_model_folder_case`, `test_model_id_dot`, `test_download_dedup`, `test_profile_identity_0213`, `test_replica_profile`, `test_shared_models_folder` = 124 passed, 1 skipped, 6 subtests; `test_profiles` = 19 passed, 1 skipped, 1 failed: `test_json_alias_is_one_shot_and_keeps_machine_errors` expects `nostroma code --plan` exit 5 without the agent component, but this shell has no `node` on PATH so `code_cmd` returns 2 ("Node 20 or newer is needed..."). Not caused by GGUF code (no changed path is used) and not fixed here. | Records the exact gate state without hiding the environment-only failure; Phase 2 must not start from a hidden red. |
+| 2026-12-28 | 2.1–2.5 | `nostroma-gguf` is a separate component under `<components>/gguf/engine` with its own root, feed member `generic_engines`, explicit updater retention and `ensure` that never replaces an installed engine; build script supports cuda/hip/metal/sycl/cpu. | Keeps generic engines isolated from native and shape engines. |
+| 2026-12-28 | 3.1–3.5 | `serve/gguf_server.py` owns the generic server with `GgufService`, loopback signed child supervision, two chat dialects, Anthropic streaming generated incrementally, honest capabilities and real `/metrics`; native server hooks early only when `arch == "gguf"`. | Existing `/v1/status`, `/metrics` and native paths stay unchanged. |
+| 2026-12-28 | 4.1–4.4 | CLI adds `nostroma gguf ...` and `launch --family gguf`; Control bridge exposes `gguf_control`; Node host exposes `/api/gguf/*` and merges generic entries; app adds the GgufModels screen and AppGuide rows in all eight languages. | End-to-end path without Node inference process; generic settings never use native validation. |
+| 2026-12-28 | 4.6 / 2.5 gate | Full `tests/terminal` run: 3186 passed, 108 skipped, 5 failed (new spawn sites needing `quiet_crash_env` and eager CLI imports); all 5 fixed, focused reruns (211 passed, 10 skipped; 45 passed incl. debugger-children/server/cli; 4 failed tests green). `apps/host` typecheck and focused tests pass; `npm test` left one unrelated pre-existing Qwen4 locale-gap failure. | Records honest gate state; no failure hidden. |
+| 2026-12-28 | 5.2 | Stateless `/v1/responses` is translated to chat completions; stateful fields and structured output are refused; `/v1/messages/count_tokens` uses the child engine `/tokenize`; `/v1/status` and host capabilities now advertise four dialects. | Phase 5 capability update only after implementation and tests (stub engine). |
+| 2026-12-28 | 5.3 | `gguf_engine.availability` and `ensure` accept every `BACKEND_MATRIX` platform/backend only when a fitting package exists; unsupported combinations stay closed with a plain reason. Build script already accepts all five backends; release packaging/signing is still release-pipeline work. | Avoids opening platforms without a package while allowing Phase 5 builds to slot in. |
+| 2026-12-28 | 5.4 | Added `docs/GGUF.md` and a `nostroma gguf` section in `docs/TERMINAL.md`. | Documents the opt-in mode, limits, commands, privacy, licences and platform availability. |

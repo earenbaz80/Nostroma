@@ -1,0 +1,103 @@
+# Other GGUF models (Otros modelos GGUF)
+
+Other GGUF models are an optional, separate mode. They run on their own
+`nostroma-gguf` engine (a signed `llama-server` package) and never change the
+default Nostroma engine, models, settings or profiles. When the mode is not
+used, existing models and paths are unchanged.
+
+## Limits in this version
+
+- **Text only.** Image input and vision projectors (`mmproj`) are not
+  supported yet; projector files are listed as not usable and are refused as
+  image content.
+- **Dialects.** `/v1/chat/completions`, `/v1/messages` (stream and non-stream),
+  stateless `/v1/responses`, and `/v1/messages/count_tokens` (counted by the
+  loaded engine's tokenizer). Stateful Responses, disk sessions, `/slots`
+  controls, embeddings, rerank, audio, structured output (`response_format` /
+  JSON schema) and server-side MCP tools are refused with a plain 4xx error.
+- **One request at a time.** Other requests queue.
+- **No automatic engine updates.** Choosing, loading or running a model never
+  replaces an installed engine. Updates happen only with `nostroma update` or
+  the explicit engine update action in the app.
+
+## Where models come from
+
+- **Download:** a Hugging Face repository is resolved to a commit SHA once;
+  the complete split set of one model group is downloaded into the configured
+  models folder. Files are verified (size and SHA-256), and the library record
+  keeps the repository, commit, group, files, licence and title. A different
+  revision is a separate explicit download.
+- **Local import:** `nostroma gguf import PATH` adds GGUF files that stay where
+  they are; only the library record is written under the data folder.
+
+## Terminal
+
+```sh
+nostroma gguf search "qwen gguf" --output json
+nostroma gguf files REPO --revision main --output json
+nostroma gguf download REPO --group Q4_K_M --feed /path/to/feed
+nostroma gguf import /absolute/path/to/Model-Q4_K_M.gguf
+nostroma gguf list --output json
+nostroma gguf run MODEL_ID --plan
+nostroma gguf run MODEL_ID --backend cpu --context 8192
+nostroma gguf run --path /absolute/path/to/Model-Q4_K_M.gguf
+nostroma gguf remove MODEL_ID
+```
+
+`nostroma launch --family gguf --model MODEL_ID` is the same run path.
+`run --plan` and `download` check availability without starting or changing
+anything. The `download` command checks engine availability before it touches
+the network.
+
+Run choices (backend, context, GPU layers, engine version) are saved per model
+in the GGUF settings record and validated only by the generic settings code,
+never by the native engine validation. Engine version choices are
+`Newest (automatic)`, the retained previous version for the selected backend,
+and any version pinned by the model. A pin that is missing for a newly selected
+backend gives a plain error and offers `Use newest (clear pin)`; it is never
+silently switched.
+
+## App and API
+
+The app shows **Otros modelos GGUF** in Modelos: search or paste a repository,
+see licence and files, download, import a local file, and for each installed
+model Load/Unload, Settings and Remove. If no compatible engine is available,
+the area says **Not available on this computer yet** and offers no download or
+load. A loaded model appears in Monitor with only its real engine readings;
+missing values show as `—`.
+
+The Python host exposes `/api/gguf/availability`, `/api/gguf/library`,
+`/api/gguf/search`, `/api/gguf/files`, `/api/gguf/download`,
+`/api/gguf/import`, `/api/gguf/remove` and `/api/gguf/settings/:id`; `/api/models`
+adds a `gguf` key only when generic entries exist.
+
+## Platforms and engines
+
+Packages use the `nostroma-gguf` component id in the signed feed's
+`generic_engines` member. Availability opens a platform/backend only when a
+fitting package is installed or offered by the feed:
+
+- Windows x86-64: CUDA, CPU, HIP
+- Linux x86-64: CUDA, HIP, SYCL, CPU
+- Linux ARM64: CUDA (DGX Spark)
+- macOS ARM64: Metal, CPU
+- macOS x86-64: CPU
+
+Unsupported combinations are refused with a plain reason and are never
+attempted. Packages are produced and signed by the release pipeline.
+
+## Licences and privacy
+
+Model files stay on the computer; each model's licence comes from its
+repository and is shown before download. The engine package carries the
+llama.cpp licence and pinned upstream commit/source in its manifest and release
+notes. A generic server binds only to `127.0.0.1`, uses its own internal key,
+starts only the verified package binary (never a binary from `PATH`), and sends
+no model data anywhere.
+
+## Updating and rollback
+
+`nostroma update` installs a newer verified `nostroma-gguf` package as the
+default while keeping the previous version available per platform/backend for
+rollback. Pinned models keep their version. Removing a model releases its pin.
+A failed update or start check leaves the active engine and models unchanged.
