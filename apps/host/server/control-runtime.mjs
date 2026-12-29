@@ -360,7 +360,7 @@ export function createControl({ control = findControl(), env = process.env, run 
       throw failure(result, 'The Other GGUF library could not be read.');
     },
     async ggufCatalog() {
-      const result = await call(['catalog'], { timeoutMs: 30_000, boot: 'gguf' });
+      const result = await call(['catalog', ...feedArgs(env.NOSTROMA_UPDATE_FEED ?? null)], { timeoutMs: 30_000, boot: 'gguf' });
       if (result.json?.ok) return result.json;
       throw failure(result, 'The curated GGUF catalog could not be read.');
     },

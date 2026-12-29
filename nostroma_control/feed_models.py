@@ -63,7 +63,7 @@ def remember(feed: feedmod.Feed, root: str | os.PathLike | None = None) -> None:
     when there is no cache and no models, nothing is written. Never raises: a read-only folder just means no offline list."""
     try:
         path = cache_file(root)
-        if not feed.models:
+        if not feed.models and feed.gguf_models is None:
             if path.is_file():
                 path.unlink()
             return
@@ -135,6 +135,44 @@ def load(source: str | None = None, *, fetch: bool = True, root=None, trusted: d
     if cached is not None and cached.models:
         return Loaded(models=cached.models, dropped=cached.models_dropped, via="cache", sequence=cached.sequence)
     return Loaded()
+
+
+@dataclass
+class LoadedCatalog:
+    entries: tuple | None = None      # None: no member / no feed (the embedded catalog stays); () : the member withdraws the catalog
+    dropped: tuple = ()
+    via: str = "none"                 # "feed" (read now), "cache" (the last verified feed) or "none"
+    updated: str = ""
+    sequence: int | None = None
+
+
+def load_gguf_catalog(source: str | None = None, *, fetch: bool = True, root=None, trusted: dict | None = None,
+                      timeout: float = FETCH_TIMEOUT, say=None) -> LoadedCatalog:
+    """The curated Other GGUF catalog of the signed feed (member ``gguf_models``): the feed itself when it can be read now (and verifies), else the last
+    verified feed kept in the cache. Silent: an unreachable feed, a bad signature or a feed without the member gives ``entries=None``, so the embedded
+    catalog stays in use. ``fetch=False`` reads the cache only (offline, the app's listing)."""
+    from nostroma_control import signing
+    try:
+        trusted = trusted if trusted is not None else signing.load_trusted_keys()
+    except Exception:                                    # noqa: BLE001 - a build without keys has no verified catalog
+        return LoadedCatalog()
+    if not trusted:
+        return LoadedCatalog()
+    cached = _read_cache(root, trusted)
+    if fetch and source:
+        try:
+            got = feedmod.fetch(source, trusted, timeout=timeout, channel="stable", last_sequence=cached.sequence if cached else None,
+                                say=say)
+        except Exception as exc:                         # noqa: BLE001 - offline, expired, a downgrade, a bad signature: the last verified feed stays
+            _log.info("the update feed's curated GGUF catalog could not be refreshed: %s", exc)
+        else:
+            remember(got, root)
+            return LoadedCatalog(entries=got.gguf_models, dropped=got.gguf_models_dropped, via="feed",
+                                 updated=got.generated_at[:10], sequence=got.sequence)
+    if cached is not None and cached.gguf_models is not None:
+        return LoadedCatalog(entries=cached.gguf_models, dropped=cached.gguf_models_dropped, via="cache",
+                             updated=cached.generated_at[:10], sequence=cached.sequence)
+    return LoadedCatalog()
 
 
 # ---------------------------------------------------------------------------------------------------- feed model -> catalog entry

@@ -282,5 +282,123 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(self.run_tool("verify", "--catalog", str(self.catalog)), 1, "the card names no licence, so it changed")
 
 
+def _feed_doc(**members) -> dict:
+    document = {"schema_version": 1, "feed": "nostroma-updates", "channel": "stable", "sequence": 1,
+                "generated_at": "2026-12-29T00:00:00Z", "expires_at": None}
+    document.update(members)
+    return document
+
+
+class FeedCatalogTests(unittest.TestCase):
+    """The curated catalog as the feed's optional ``gguf_models`` member (nostroma_control/feed.py, feed_models.load_gguf_catalog)."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.env = {"NOSTROMA_DATA_DIR": str(self.root / "data"), "NOSTROMA_MODELS_DIR": str(self.root / "models"),
+                    "NOSTROMA_PROFILE_DIR": str(self.root / "profiles"), "NOSTROMA_COMPONENTS_DIR": str(self.root / "components")}
+        patch = mock.patch.dict(os.environ, self.env)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.key = __import__("nostroma_control.signing", fromlist=["generate_key"]).generate_key()
+        self.trusted = {self.key["key_id"]: __import__("base64").b64decode(self.key["public"])}
+
+    def _feed(self, name: str, sequence: int, models: list[dict] | None = None) -> Path:
+        from nostroma_control import feed as feedmod
+        from nostroma_control import signing
+        out = self.root / name
+        out.mkdir()
+        members = {} if models is None else {"gguf_models": {"models": models}}
+        payload = (json.dumps(_feed_doc(sequence=sequence, **members), indent=1, sort_keys=True) + "\n").encode()
+        (out / feedmod.FEED_NAME).write_bytes(payload)
+        (out / (feedmod.FEED_NAME + ".sig")).write_text(json.dumps(signing.sign_bytes(self.key, payload)), encoding="utf-8")
+        return out
+
+    def test_a_feed_without_the_member_keeps_the_embedded_catalog_unchanged(self):
+        from nostroma_control import feed as feedmod, feed_models
+        plain = feedmod.parse(json.dumps(_feed_doc()).encode(), source="s", key_id="k")
+        self.assertIsNone(plain.gguf_models)
+        self.assertEqual(plain.gguf_models_dropped, ())
+        loaded = feed_models.load_gguf_catalog(str(self._feed("plain", 1)), trusted=self.trusted)
+        self.assertIsNone(loaded.entries)
+        result = gguf_curated.catalog_entries(feed=loaded)
+        self.assertEqual(result["count"], len(gguf_curated.load_catalog()["entries"]))
+        embedded = gguf_curated.load_catalog()
+        self.assertEqual([e["id"] for e in result["entries"]], [gguf_curated.entry_id(e) for e in embedded["entries"]])
+        self.assertEqual(result["updated"], embedded["updated"])
+
+    def test_a_malformed_entry_is_dropped_and_the_rest_of_the_catalog_works(self):
+        from nostroma_control import feed as feedmod
+        good = entry(repo="owner/one")
+        other = entry(repo="owner/two", group_key="Other-Q4_K_M", files=[{"path": "Other-Q4_K_M.gguf", "size": 10, "sha256": SHA}])
+        with self.assertLogs("nostroma.feed", level="WARNING"):
+            feed = feedmod.parse(json.dumps(_feed_doc(gguf_models={"models": [good, entry(total_bytes=11), other]})).encode(),
+                                 source="s", key_id="k")
+        self.assertEqual([item["repo"] for item in feed.gguf_models], ["owner/one", "owner/two"])
+        self.assertEqual(len(feed.gguf_models_dropped), 1)
+        self.assertNotIn("\n", feed.gguf_models_dropped[0])
+
+    def test_the_signed_feed_replaces_the_catalog_and_an_empty_member_withdraws_it(self):
+        from nostroma_control import feed_models
+        one = entry(repo="owner/one")
+        two = entry(repo="owner/two", group_key="Other-Q4_K_M", files=[{"path": "Other-Q4_K_M.gguf", "size": 10, "sha256": SHA}])
+        loaded = feed_models.load_gguf_catalog(str(self._feed("f1", 5, [one])), trusted=self.trusted)
+        self.assertEqual((loaded.via, len(loaded.entries), loaded.updated), ("feed", 1, "2026-12-29"))
+        result = gguf_curated.catalog_entries(feed=loaded)
+        self.assertEqual([e["repo"] for e in result["entries"]], ["owner/one"])
+        self.assertTrue(feed_models.cache_file().is_file())
+        # A newer feed adds a model and keeps the other: the old embedded catalog is not mixed in.
+        loaded = feed_models.load_gguf_catalog(str(self._feed("f2", 6, [one, two])), trusted=self.trusted)
+        self.assertEqual([e["repo"] for e in gguf_curated.catalog_entries(feed=loaded)["entries"]], ["owner/one", "owner/two"])
+        # Offline, the last verified feed still serves the list.
+        cached = feed_models.load_gguf_catalog(str(self.root / "gone"), trusted=self.trusted)
+        self.assertEqual((cached.via, len(cached.entries)), ("cache", 2))
+        # An empty member withdraws the whole catalog.
+        empty = feed_models.load_gguf_catalog(str(self._feed("f3", 7, [])), trusted=self.trusted)
+        self.assertEqual(gguf_curated.catalog_entries(feed=empty)["count"], 0)
+
+    def test_catalog_control_reads_the_feed_and_falls_back_without_one(self):
+        one = entry(repo="owner/one")
+        out = self._feed("f1", 5, [one])
+        with mock.patch("nostroma_control.signing.load_trusted_keys", return_value=self.trusted):
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                code = gguf_control.main(["catalog", "--feed", str(out)])
+        self.assertEqual(code, 0)
+        body = json.loads(buffer.getvalue())
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["count"], 1)
+        self.assertEqual(body["entries"][0]["id"], gguf_curated.entry_id(gguf_curated.validate_entry(one)))
+        # Without a feed and without a cache: the embedded catalog is served.
+        (self.root / "components" / ".updates" / "feed-models.json").unlink(missing_ok=True)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            self.assertEqual(gguf_control.main(["catalog"]), 0)
+        self.assertEqual(json.loads(buffer.getvalue())["count"], len(gguf_curated.load_catalog()["entries"]))
+
+    def test_feed_tool_build_and_verify_the_gguf_models_member(self):
+        from nostroma_control import feed as feedmod, signing
+        spec = importlib.util.spec_from_file_location("feed_tool", ROOT / "packaging" / "feed_tool.py")
+        feed_tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(feed_tool)
+        folder = self.root / "curated"
+        folder.mkdir()
+        (folder / "one.entry.json").write_text(json.dumps(entry(repo="owner/one")), encoding="utf-8")
+        (folder / "two.entry.json").write_text(json.dumps(entry(repo="owner/two", group_key="Other-Q4_K_M",
+                                                                      files=[{"path": "Other-Q4_K_M.gguf", "size": 10, "sha256": SHA}])),
+                                               encoding="utf-8")
+        out = self.root / "rel"
+        document = feed_tool.build_feed(out, key=self.key, sequence=3, gguf_models_dir=folder)
+        self.assertEqual([m["repo"] for m in document["gguf_models"]["models"]], ["owner/one", "owner/two"])
+        loaded = feedmod.fetch(str(out), self.trusted)
+        self.assertEqual([m["repo"] for m in loaded.gguf_models], ["owner/one", "owner/two"])
+        self.assertEqual(loaded.gguf_models_dropped, ())
+        # An invalid entry stops the build: Control would leave it out.
+        (folder / "bad.entry.json").write_text(json.dumps(entry(repo="owner/bad", total_bytes=99)), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            feed_tool.build_feed(self.root / "rel2", key=self.key, sequence=4, gguf_models_dir=folder)
+
+
 if __name__ == "__main__":
     unittest.main()

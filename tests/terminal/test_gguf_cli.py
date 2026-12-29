@@ -34,8 +34,25 @@ class GgufCliTests(unittest.TestCase):
     def test_help_lists_all_commands(self):
         result = self.run_cli("gguf", "--help")
         self.assertEqual(result.returncode, 0, result.stderr)
-        for command in ("search", "files", "download", "list", "import", "remove", "run"):
+        for command in ("catalog", "search", "files", "download", "list", "import", "remove", "run"):
             self.assertIn(command, result.stdout)
+
+    def test_catalog_lists_curated_entries_and_installed_state(self):
+        from nostroma_control import gguf_curated
+        shipped = gguf_curated.load_catalog()["entries"][0]
+        result = self.run_cli("gguf", "catalog", "--output", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = json.loads(result.stdout)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["count"], len(gguf_curated.load_catalog()["entries"]))
+        self.assertEqual(body["entries"][0]["id"], gguf_curated.entry_id(shipped))
+        self.assertTrue(all("installed" in entry for entry in body["entries"]))
+        self.assertIsNone(body["entries"][0]["installed"])
+        human = self.run_cli("gguf", "catalog")
+        self.assertEqual(human.returncode, 0, human.stderr)
+        self.assertIn(shipped["repo"], human.stdout)
+        self.assertIn("Download", human.stdout)
+        self.assertIn(shipped["note"], human.stdout)
 
     def test_import_list_run_plan_and_remove(self):
         imported = self.run_cli("gguf", "import", str(self.model), "--output", "json")

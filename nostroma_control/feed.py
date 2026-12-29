@@ -301,6 +301,10 @@ class Feed:
     #: the optional generic GGUF engine packages (feed member ``generic_engines``, ``nostroma-gguf``): no geometry shape, kept apart from
     #: ``engine`` and ``shape_engines``. Older Controls ignore the member.
     generic_engines: tuple[EnginePackage, ...] = ()
+    #: the curated Other GGUF catalog (feed member ``gguf_models``, entries as nostroma_control/gguf_curated.py validates them). None: the feed
+    #: carries no such member, so the embedded catalog stays in use; an empty tuple withdraws the whole catalog. Older Controls ignore it.
+    gguf_models: tuple[dict, ...] | None = None
+    gguf_models_dropped: tuple[str, ...] = ()
 
     def url(self, ref: str) -> str:
         return transfer.resolve_ref(transfer.base_of(self.source), ref)
@@ -558,6 +562,38 @@ def _models_member(raw) -> tuple[list[FeedModel], list[str]]:
     return out, dropped
 
 
+def _gguf_models_member(raw) -> tuple[list[dict] | None, list[str]]:
+    """The ``gguf_models`` member (the curated Other GGUF catalog), leniently by entry: (the entries that are well-formed, one plain line for each
+    entry left out). None when the feed carries no such member (the embedded catalog stays in use); an empty list withdraws it. Nothing here refuses the feed."""
+    dropped: list[str] = []
+    if raw is None:
+        return None, dropped
+    if not isinstance(raw, dict) or not isinstance(raw.get("models"), list):
+        dropped.append("The update feed's gguf_models member is not a list of models: ignored.")
+        _log.warning(dropped[-1])
+        return None, dropped
+    from nostroma_control import gguf_curated
+    from nostroma_control.gguf_catalog import GGUFError
+    out: list[dict] = []
+    seen = set()
+    for item in raw["models"]:
+        try:
+            entry = gguf_curated.validate_entry(item)
+        except GGUFError as exc:
+            label = item.get("repo") if isinstance(item, dict) else None
+            dropped.append(f"The update feed lists a curated GGUF model ({label!r}) that is not well-formed, so it is skipped: {exc}")
+            _log.warning(dropped[-1])
+            continue
+        key = gguf_curated.entry_id(entry)
+        if key in seen:
+            dropped.append(f"The update feed lists the curated GGUF model {key!r} twice: the second one is skipped.")
+            _log.warning(dropped[-1])
+            continue
+        seen.add(key)
+        out.append(entry)
+    return out, dropped
+
+
 def parse(payload: bytes, *, source: str, key_id: str) -> Feed:
     """The feed document, strictly. Unknown members are ignored; missing or mistyped ones are errors."""
     try:
@@ -655,10 +691,12 @@ def parse(payload: bytes, *, source: str, key_id: str) -> Feed:
         if len({d.name for d in drafters}) != len(drafters):
             raise FeedError("the feed lists a drafter twice")
     models, models_dropped = _models_member(data.get("models"))
+    gguf_models, gguf_models_dropped = _gguf_models_member(data.get("gguf_models"))
     return Feed(sequence=sequence, channel=channel, generated_at=generated, expires_at=expires, app=app,
                 control=tuple(control), engine=tuple(engine), source=source, key_id=key_id, raw=payload,
                 skipped=tuple(skipped), drafters=tuple(drafters), models=tuple(models), models_dropped=tuple(models_dropped), shape_engines=tuple(shapes),
-                generic_engines=tuple(generics))
+                generic_engines=tuple(generics), gguf_models=None if gguf_models is None else tuple(gguf_models),
+                gguf_models_dropped=tuple(gguf_models_dropped))
 
 
 def _expired_words(expires_at: str, now: dt.datetime, server_now: dt.datetime | None) -> str:
@@ -740,7 +778,7 @@ def fetch(source: str, trusted: dict[str, bytes], *, timeout: float = 30, say=No
         raise FeedError(f"the update feed could not be read: {exc}", 6) from None
     guards.setdefault("server_now", transfer.server_date())
     loaded = verify_and_parse(payload, signature, source=location, trusted=trusted, **guards)
-    return dataclasses.replace(loaded, signature=signature) if loaded.models else loaded
+    return dataclasses.replace(loaded, signature=signature) if loaded.models or loaded.gguf_models is not None else loaded
 
 
 # ---------------------------------------------------------------------------------------------- hardware and selection

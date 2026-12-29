@@ -215,13 +215,23 @@ def _installed(data_dir=None, models_dir=None, environ=None) -> dict[tuple[str, 
     return found
 
 
-def catalog_entries(*, data_dir=None, models_dir=None, environ=None, path: str | Path | None = None) -> dict:
-    """The curated entries, each marked with the local library model of the same verified revision."""
-    loaded = load_catalog(path)
+def catalog_entries(*, data_dir=None, models_dir=None, environ=None, path: str | Path | None = None, feed=None) -> dict:
+    """The curated entries, each marked with the local library model of the same verified revision. ``feed`` is a ``feed_models.LoadedCatalog``:
+    when the signed feed carries the ``gguf_models`` member, that list replaces the embedded catalog (a newer feed adds or withdraws models);
+    otherwise the embedded ``gguf_curated.json`` stays in use."""
+    if feed is not None and getattr(feed, "entries", None) is not None:
+        loaded = {"schema_version": SCHEMA_VERSION, "updated": feed.updated or date.today().isoformat(),
+                  "entries": [validate_entry(item) for item in feed.entries]}
+    else:
+        loaded = load_catalog(path)
     installed = _installed(data_dir=data_dir, models_dir=models_dir, environ=environ)
     entries = []
+    seen = set()
     for entry in loaded["entries"]:
         key = (entry["repo"].lower(), entry["commit"], entry["group_key"])
+        if key in seen:
+            continue
+        seen.add(key)
         entries.append({"id": entry_id(entry), **entry, "installed": installed.get(key)})
     return {"schema_version": loaded["schema_version"], "updated": loaded["updated"],
             "entries": entries, "count": len(entries)}

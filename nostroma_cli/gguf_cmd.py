@@ -1,4 +1,4 @@
-"""`nostroma gguf`: Other GGUF models (search, download, import, list, remove, run)."""
+"""`nostroma gguf`: Other GGUF models (catalog, search, download, import, list, remove, run)."""
 
 from __future__ import annotations
 
@@ -54,6 +54,22 @@ def _feed_loader(feed: str | None):
         with updater.update_lock(components):
             return updater.open_feed(ctx, updater.State(components))
     return load
+
+
+def _offline() -> bool:
+    flags = (os.environ.get("NOSTROMA_OFFLINE") or "", os.environ.get("NOSTROMA_NO_ACQUIRE") or "")
+    return any(value.strip().lower() in ("1", "true", "yes", "on") for value in flags)
+
+
+def load_catalog_feed(source: str | None = None):
+    """The signed feed's ``gguf_models`` member (via feed_models.load_gguf_catalog): the feed when it can be read, else the last verified one kept in
+    the cache, else None (the embedded catalog). Never acquires when offline or when acquiring is forbidden (NOSTROMA_NO_ACQUIRE)."""
+    from nostroma_control import feed_models
+    source = source or os.environ.get("NOSTROMA_UPDATE_FEED") or None
+    try:
+        return feed_models.load_gguf_catalog(source, fetch=bool(source) and not _offline())
+    except Exception:                                  # noqa: BLE001 - a catalog that cannot be read falls back to the embedded one
+        return None
 
 
 def availability(feed: str | None = None) -> dict:
@@ -168,6 +184,25 @@ def cmd_download(a) -> int:
         ready = f"Not usable for text chat: {record.get('reason')}"
     human = f"{record['title']}  {record['id']}  {_mib(record['total_bytes'])}\n{ready}"
     return _out(machine, {"record": record}, human)
+
+
+def cmd_catalog(a) -> int:
+    from nostroma_control import gguf_curated
+    result = gguf_curated.catalog_entries(data_dir=a.data_dir, models_dir=a.models_dir,
+                                          feed=load_catalog_feed(getattr(a, "feed", None)))
+    machine = a.output == "json"
+    entries = result["entries"]
+    lines = []
+    for entry in entries:
+        installed = entry.get("installed") or {}
+        state = "Installed" if installed.get("ready") else ("Installed (not ready)" if installed else "Download")
+        pictures = f"  vision: {entry['projector']}" if entry.get("vision") else ""
+        lines.append(f"{entry['title']}  {_mib(entry['total_bytes'])}  {state}{pictures}\n"
+                     f"  {entry['id']}  {entry['repo']} @ {entry['commit'][:12]}"
+                     + (f"  licence: {entry['license']}" if entry.get("license") else "")
+                     + (f"\n  {entry['note']}" if entry.get("note") else ""))
+    human = "\n".join(lines) or "The curated GGUF catalog is empty."
+    return _out(machine, result, human)
 
 
 def cmd_list(a) -> int:
@@ -326,6 +361,8 @@ def run(a) -> int:
             return cmd_files(a)
         if command == "download":
             return cmd_download(a)
+        if command == "catalog":
+            return cmd_catalog(a)
         if command == "list":
             return cmd_list(a)
         if command == "import":
@@ -340,10 +377,16 @@ def run(a) -> int:
 
 
 def add_parser(sp: argparse._SubParsersAction):
-    p = sp.add_parser("gguf", help=f"{LABEL}: search, download, import, list, remove and run",
+    p = sp.add_parser("gguf", help=f"{LABEL}: catalog, search, download, import, list, remove and run",
                       description="Other GGUF models run on their own optional Nostroma engine. They are text-only unless a vision "
                                   "projector (mmproj) is downloaded or imported with them. They never change the default Nostroma engine, models or settings.")
     g = p.add_subparsers(dest="gguf_command", required=True)
+
+    catalog = g.add_parser("catalog", help="list the curated recommended GGUF models and whether each is installed")
+    catalog.add_argument("--data-dir", help="folder for records and run configs")
+    catalog.add_argument("--models-dir", help="folder for downloaded model files")
+    catalog.add_argument("--feed", help="signed update feed whose gguf_models section replaces the embedded catalog")
+    catalog.add_argument("--output", choices=("human", "json"), default="human")
 
     search = g.add_parser("search", help="search Hugging Face for GGUF repositories")
     search.add_argument("query")

@@ -27,8 +27,9 @@ def cmd_library():
 
 
 def cmd_catalog(args):
+    from nostroma_cli import gguf_cmd
     from nostroma_control import gguf_curated
-    result = gguf_curated.catalog_entries()
+    result = gguf_curated.catalog_entries(feed=gguf_cmd.load_catalog_feed(getattr(args, "feed", None)))
     return _print({"ok": True, **result})
 
 
@@ -111,7 +112,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="gguf-control")
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("library")
-    sub.add_parser("catalog")
+    a = sub.add_parser("catalog")
+    a.add_argument("--feed")
     a = sub.add_parser("availability")
     a.add_argument("--feed")
     a = sub.add_parser("settings-get")
