@@ -1,6 +1,8 @@
 # Nostra1-Tiny 0.1.0 — notices
 
 This file records the licenses of the data used to train the weights and the licenses of the release files.
+The release folder carries the same notice as `NOTICE.md` and the full text of every corpus source license under
+`licenses/data/`.
 
 ## Model and code
 

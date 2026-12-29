@@ -24,8 +24,8 @@ A dense decoder-only transformer trained from scratch for the own-model plan in 
 | `nostra1-tiny-sft-q8_0.gguf` | 60,948,224 | `9be8166a5041562256ed5d12153acd9ce49fa5c06f088c46db63687e700078b7` |
 | `nostra1-tiny-sft-q4_0.gguf` | 32,898,816 | `63f28d0b93dcbf583aaa29ec488f5056d9547d8bdefa5363d97062d1bef6e3fb` |
 
-All three are 91-tensor GGUFs and pass `research/train/check_gguf.py`. The tokenizer files, chat template and both
-license texts sit beside the weights.
+All three are 91-tensor GGUFs and pass `research/train/check_gguf.py`. The tokenizer files, chat template, both
+license texts, `NOTICE.md` and the corpus license texts under `licenses/data/` sit beside the weights.
 
 ## Training
 
@@ -56,6 +56,8 @@ engine 0.1.62 (CUDA 13.5, sm_120), 28–29 December 2026:
   528–545 tok/s (Q8_0), 527–541 tok/s (Q4_0); load 0.21–0.33 s; 391 MiB GPU memory above the pre-start baseline
   for every pack (weights are dequantized to float32 at load). Q8_0 and Q4_0 greedy ids match the Python reference
   with dequantized weights; Q4_0 changes the 8 greedy ids of F16.
+- Host RAM of one engine process (`nostroma.exe --native <pack>`, 512 generated tokens, this machine, 29 December
+  2026, 2 runs): peak working set 258.3–258.5 MiB (F16), 228.3 MiB (Q8_0), 212.1–212.3 MiB (Q4_0).
 
 ## Limits
 

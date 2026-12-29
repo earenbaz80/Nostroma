@@ -279,7 +279,7 @@ untested. The Nostra1 shape runs on the CUDA engine only: **HIP, SYCL and Metal 
 (P4.4), and the default `nostroma` build (Flash-Next) does not load it. It needs the shape engine built with
 `-DNOSTROMA_GEOMETRY=nostra1_tiny`.
 
-Twelve snapshots of permissive code made the training corpus (165,777,681 train tokens and 9,313,003 held-out tokens,
+Thirteen recorded snapshots (the project and twelve permissive code sources) made the training corpus (165,777,681 train tokens and 9,313,003 held-out tokens,
 `research/data/token_report.json`). One 10,120-step pretraining run on the RTX 5060 Ti (bf16 autocast, batch 32,
 sequence 512, 165,806,080 tokens, 4,373.7 s, 37,910 tokens/s, 14,482.4 MiB peak GPU memory) moved held-out loss from
 10.5074 to 3.0816. A 600-step instruction fine-tune on the project-owned synthetic set (2,450,888 bytes, train

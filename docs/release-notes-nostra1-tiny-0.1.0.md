@@ -38,7 +38,18 @@ what was not; the weights and feed entry are not published yet (P6.3).
 - Other GPUs, operating systems, CPUs, or context sizes above 4,096.
 - App install / `nostroma launch` from the public feed: the weights and feed entry are not published (P6.1, P6.3).
 
+## Publication package (prepared, not uploaded)
+
+- Model folder: the three GGUF packs, tokenizer, chat template, `README.md` (model card with license metadata),
+  `NOTICE.md`, both license texts and the corpus source license texts under `licenses/data/`.
+- Feed entry draft `models/nostra1-tiny.entry.json`: family `nostra1_nostra1_tiny`, context 4,096, `min_engine`
+  0.1.62, three quants with real file sizes and SHA-256; `repo` and `revision` wait for the Hugging Face upload.
+- Engine package of shape `nostra1_tiny`: 0.1.62, `windows-x86_64-cuda-cuda13`, `sm_120`, unsigned, text only.
+  A throw-away test key confirmed that `build-feed` + `verify-feed` accept it and the model entry; the real feed
+  is not signed or uploaded.
+
 ## License and data
 
 Code MIT, weights Apache-2.0, data per [OWN_MODEL_DATA.md](OWN_MODEL_DATA.md) (permissive code licenses and
-project-owned synthetic instructions).
+project-owned synthetic instructions); the release folder carries the full source license texts in `NOTICE.md`
+and `licenses/data/`.
