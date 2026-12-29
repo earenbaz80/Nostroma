@@ -4046,5 +4046,9 @@
   "Fits this PC first": "Primeiro os que cabem neste PC",
   "Smallest first": "Primeiro os menores",
   "Needs more memory": "Precisa de mais memória",
-  "No recommended models match this tag.": "Nenhum modelo recomendado corresponde a esta etiqueta."
+  "No recommended models match this tag.": "Nenhum modelo recomendado corresponde a esta etiqueta.",
+  "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct: um pequeno modelo de chat que também lê imagens.",
+  "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B: um modelo de chat muito leve para notebooks pequenos.",
+  "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: o modelo de chat mais leve para computadores antigos ou fracos.",
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: um modelo de chat do BSC ajustado para espanhol e outras línguas ibéricas."
 }

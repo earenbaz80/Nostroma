@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTs } from './helpers/load-ts.mjs';
 
-const { catalogTags, ggufFits, ggufMemoryGb, orderCatalog } = await loadTs(new URL('../src/lib/gguf-catalog.ts', import.meta.url));
+const { CONTEXT_ROOM_GB, catalogTags, ggufFits, ggufMemoryGb, orderCatalog } = await loadTs(new URL('../src/lib/gguf-catalog.ts', import.meta.url));
 
 const entry = (id, total_bytes, tags = []) => ({ id, total_bytes, tags });
 const catalog = [
@@ -43,15 +43,21 @@ test('memory is the RAM without the system room plus the largest usable card; a 
   assert.equal(ggufMemoryGb({ ram_gb: 4, gpus: [] }), 0, 'a PC below the system room has no room');
 });
 
-test('fit compares the files with that memory and makes no claim without a RAM figure', () => {
+test('fit compares the files plus the 1 GiB context room with that memory and makes no claim without a RAM figure', () => {
+  assert.equal(CONTEXT_ROOM_GB, 1);
   assert.equal(ggufFits(2_497_281_312, null), null);
   assert.equal(ggufFits(2_497_281_312, 22), true);
+  assert.equal(ggufFits(2_497_281_312, 2), false, '2.33 GiB plus 1 GiB of context room does not fit in 2 GiB');
+  assert.equal(ggufFits(175_054_528, 2), true, '0.16 GiB plus 1 GiB of context room fits in 2 GiB');
   assert.equal(ggufFits(9_001_753_984, 8.38), false);
   assert.equal(ggufFits(175_054_528, 0), false);
+  assert.equal(ggufFits(0, 1), true, 'an empty file uses only the 1 GiB context room');
+  assert.equal(ggufFits(0, 0.99), false, 'the context room is a full 1 GiB');
 });
 
 test('fit order puts fitting models first in catalog order, then the rest; without memory it is catalog order', () => {
-  assert.deepEqual(ids(orderCatalog(catalog, 'fit', 5)), ['qwen3-8b', 'qwen3-4b', 'smolvlm', 'qwen3-14b']);
-  assert.deepEqual(ids(orderCatalog(catalog, 'fit', 5, 'chat')), ['qwen3-8b', 'qwen3-4b', 'qwen3-14b']);
+  assert.deepEqual(ids(orderCatalog(catalog, 'fit', 5)), ['qwen3-4b', 'smolvlm', 'qwen3-8b', 'qwen3-14b'], 'Qwen3-8B (4.68 + 1 GiB) no longer fits in 5 GiB');
+  assert.deepEqual(ids(orderCatalog(catalog, 'fit', 2)), ['smolvlm', 'qwen3-8b', 'qwen3-4b', 'qwen3-14b'], 'in 2 GiB only SmolVLM fits with its 1 GiB context room');
+  assert.deepEqual(ids(orderCatalog(catalog, 'fit', 5, 'chat')), ['qwen3-4b', 'qwen3-8b', 'qwen3-14b']);
   assert.deepEqual(ids(orderCatalog(catalog, 'fit', null)), ids(catalog));
 });

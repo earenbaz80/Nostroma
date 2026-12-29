@@ -4046,5 +4046,9 @@
   "Fits this PC first": "この PC に収まるものを先に",
   "Smallest first": "小さい順",
   "Needs more memory": "より多くのメモリーが必要",
-  "No recommended models match this tag.": "このタグに一致するおすすめモデルはありません。"
+  "No recommended models match this tag.": "このタグに一致するおすすめモデルはありません。",
+  "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct：画像も読める小型チャットモデル。",
+  "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B：小型ノートパソコン向けの非常に軽いチャットモデル。",
+  "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B：古いパソコンや非力なパソコン向けの最も軽いチャットモデル。",
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct：スペイン語とその他のイベリア諸語に合わせた BSC のチャットモデル。"
 }

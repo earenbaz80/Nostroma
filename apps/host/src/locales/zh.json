@@ -4046,5 +4046,9 @@
   "Fits this PC first": "此电脑放得下的优先",
   "Smallest first": "最小的优先",
   "Needs more memory": "需要更多内存",
-  "No recommended models match this tag.": "没有符合此标签的推荐模型。"
+  "No recommended models match this tag.": "没有符合此标签的推荐模型。",
+  "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct：一个也能读图片的小型聊天模型。",
+  "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B：适合小型笔记本的超轻量聊天模型。",
+  "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B：适合老旧或性能较弱电脑的最轻量聊天模型。",
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct：由 BSC 调优、面向西班牙语及其他伊比利亚语言的聊天模型。"
 }

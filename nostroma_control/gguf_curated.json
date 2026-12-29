@@ -203,6 +203,98 @@
           "sha256": "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65"
         }
       ]
+    },
+    {
+      "repo": "ggml-org/gemma-3-4b-it-GGUF",
+      "commit": "d0976223747697cb51e056d85c532013931fe52e",
+      "group_key": "gemma-3-4b-it-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Gemma-3-4B-It · Q4_K_M",
+      "license": "gemma",
+      "note": "Gemma 3 4B Instruct: a small chat model that also reads pictures.",
+      "vision": true,
+      "projector": "mmproj-model-f16.gguf",
+      "tags": [
+        "chat",
+        "small",
+        "vision"
+      ],
+      "total_bytes": 2489757856,
+      "files": [
+        {
+          "path": "gemma-3-4b-it-Q4_K_M.gguf",
+          "size": 2489757856,
+          "sha256": "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863"
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/Qwen3-1.7B-GGUF",
+      "commit": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+      "group_key": "Qwen3-1.7B-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Qwen3-1.7B · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Qwen3 1.7B: a very light chat model for small laptops.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat",
+        "small"
+      ],
+      "total_bytes": 1107409472,
+      "files": [
+        {
+          "path": "Qwen3-1.7B-Q4_K_M.gguf",
+          "size": 1107409472,
+          "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/Qwen3-0.6B-GGUF",
+      "commit": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+      "group_key": "Qwen3-0.6B-Q4_K_M",
+      "quant": "Q4_K_M",
+      "title": "Qwen3-0.6B · Q4_K_M",
+      "license": "apache-2.0",
+      "note": "Qwen3 0.6B: the lightest chat model for old or weak computers.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat",
+        "small"
+      ],
+      "total_bytes": 396705472,
+      "files": [
+        {
+          "path": "Qwen3-0.6B-Q4_K_M.gguf",
+          "size": 396705472,
+          "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
+        }
+      ]
+    },
+    {
+      "repo": "BSC-LT/salamandraTA-7B-instruct-GGUF",
+      "commit": "c46411bba7382cfe7675cca0a973acafa179cc0e",
+      "group_key": "salamandraTA_7B_v3_q4_k_m",
+      "quant": "Q4_K_M",
+      "title": "SalamandraTA-7B-Instruct · Q4_K_M",
+      "license": "gpl-3.0",
+      "note": "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.",
+      "vision": false,
+      "projector": null,
+      "tags": [
+        "chat"
+      ],
+      "total_bytes": 4850334784,
+      "files": [
+        {
+          "path": "salamandraTA_7B_v3_q4_k_m.gguf",
+          "size": 4850334784,
+          "sha256": "765c606cce9eab94358e1f334900bfd7e3b85ab96c6eb9bb841316740a855d51"
+        }
+      ]
     }
   ]
 }
