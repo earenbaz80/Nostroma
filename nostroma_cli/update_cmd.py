@@ -184,6 +184,12 @@ def _line(name: str, result: dict) -> str:
         if status == "failed":
             return f"{name:<8}{before or 'none'}   NOT changed: {result.get('error')}"
         return f"{name:<8}{before or 'none'}   {result.get('note') or status}"
+    if result.get("component") == "nostroma-gguf":      # the optional generic GGUF engine (nostroma_control/gguf_engine.py)
+        from nostroma_control import gguf_engine
+        label = gguf_engine.WORDS["update_label"]
+        if status == "failed":
+            return f"{label}  {result.get('installed_before') or '?'}   NOT changed: {result.get('error')}"
+        return f"{label}  {result.get('note') or status}"
     if result.get("shape"):                              # the engine of a model shape (nostroma_control/shape_engine.py)
         from nostroma_control import shape_engine
         if status == "failed":

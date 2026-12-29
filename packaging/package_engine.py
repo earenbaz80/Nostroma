@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import binary_deps  # noqa: E402
-from nostroma_control import engine_component as ec, shape_engine  # noqa: E402
+from nostroma_control import engine_component as ec, gguf_engine, shape_engine  # noqa: E402
 from nostroma_control.components import BACKEND_MATRIX, host_platform  # noqa: E402
 
 
@@ -163,9 +163,14 @@ def build(src: Path, backend: str, version: str, target: str, out: Path, *, entr
           min_runtime: str | None = None, notes: str = "", tree: bool = False, include: list[str] | None = None,
           variant: str = "", search: list[Path] | None = None, allow_libs: list[str] | None = None,
           check_reader: bool = False, allow_stale_vision: bool = False,
-          shape: str = "") -> Path:
+          shape: str = "", generic: bool = False, licence: str = "", source_pin: str = "") -> Path:
     if target.startswith("macos"):
         raise SystemExit("macOS has no packaged engine: build from source instead (docs/MAC.md).")
+    if generic and shape:
+        raise SystemExit("--generic-engine cannot be combined with --shape: the generic GGUF engine has no geometry shape")
+    if generic:
+        if shape_engine.shape_of_component(gguf_engine.ENGINE_ID) is not None:
+            raise SystemExit("nostroma-gguf must stay reserved from model shapes")
     if shape:
         if not shape_engine.valid(shape):
             raise SystemExit(f"--shape {shape!r} is not a model shape name (the compiled geometry's name, like q4_lite: lower case, digits and _)")
@@ -183,7 +188,7 @@ def build(src: Path, backend: str, version: str, target: str, out: Path, *, entr
         problems = hipblaslt_tuning.check_stage(src, archs)
         if problems:
             raise SystemExit("refusing to package the AMD engine:\n  " + "\n  ".join(problems))
-    entrypoint = entry or ("nostroma.exe" if target.startswith("windows") else "nostroma")
+    entrypoint = entry or (gguf_engine.exe_name(target) if generic else ("nostroma.exe" if target.startswith("windows") else "nostroma"))
     if not (src / entrypoint).is_file():
         raise SystemExit(f"{src / entrypoint} does not exist")
     if check_reader:                       # the release recipes and the CLI ask for it; the library call keeps its old behaviour
@@ -204,13 +209,20 @@ def build(src: Path, backend: str, version: str, target: str, out: Path, *, entr
             shutil.copy2(src / rel, destination)
             files.append({"path": rel, "sha256": sha256(destination), "bytes": destination.stat().st_size})
         files += _bundle_missing_libraries(staging, target, [f["path"] for f in files], search or [], allow_libs or [])
-        component_id = shape_engine.component_id(shape) if shape else ec.COMPONENT_ID     # the engine of a model shape is its own component (nostroma_control/shape_engine.py)
+        component_id = (gguf_engine.ENGINE_ID if generic else
+                        (shape_engine.component_id(shape) if shape else ec.COMPONENT_ID))
         manifest = {"schema_version": ec.SCHEMA_VERSION, "id": component_id, "name": component_id,
                     "version": version, "platform": target, "backend": backend, "archs": list(archs),
                     "min_driver": dict(min_driver or {}), "build_id": build_id or git_build_id(),
                     "entrypoint": entrypoint, "files": files, "signature": None}
         if shape:
             manifest["shape"] = shape
+        if generic:
+            if licence:
+                manifest["licence"] = licence
+            if source_pin:
+                manifest["source_pin"] = source_pin
+            manifest["notes"] = notes or "Generic GGUF engine (llama-server); no model geometry shape."
         if variant:
             manifest["variant"] = variant
         if min_runtime:
@@ -303,6 +315,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="folder to copy a missing imported DLL from (default on Windows: CUDA_PATH/bin/x64, HIP_PATH/bin, PATH)")
     ap.add_argument("--allow-lib", action="append", default=[], metavar="NAME",
                     help="an imported library that really is provided by the target system (rare; named so the check passes)")
+    ap.add_argument("--generic-engine", action="store_true",
+                    help="package the optional generic GGUF engine (nostroma-gguf, llama-server; no geometry shape)")
+    ap.add_argument("--licence", default="", help="licence recorded in a generic-engine manifest, e.g. MIT")
+    ap.add_argument("--source-pin", default="", help="upstream source commit recorded in a generic-engine manifest")
     ap.add_argument("--shape", default="", metavar="GEOMETRY",
                     help="package the engine of a model shape (the name the engine was compiled for, -DNOSTROMA_GEOMETRY=q4_lite): its own component nostroma-q4-lite, installed "
                          "next to the Nostroma engine and never in place of it (nostroma_control/shape_engine.py)")
@@ -346,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
                    archs=tuple(a.arch), min_driver=drivers, build_id=a.build_id, min_runtime=a.min_runtime,
                    notes=a.notes, tree=a.tree, include=a.include, variant=a.variant,
                    search=a.search, allow_libs=a.allow_lib, check_reader=True, allow_stale_vision=a.allow_stale_vision,
-                   shape=a.shape)
+                   shape=a.shape, generic=a.generic_engine, licence=a.licence, source_pin=a.source_pin)
     entries = [p for p in folder.rglob("*") if p.is_file()]
     total = sum(p.stat().st_size for p in entries)
     print(f"{folder}  ({total / (1 << 20):.1f} MiB, {len(entries)} files, manifest sha256 {package_sha256(folder)})")

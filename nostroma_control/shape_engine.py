@@ -28,9 +28,11 @@ from nostroma_control import engine_component as ec
 
 DIR = "shapes"
 FAMILY_PREFIX = "qwen4exp_"
+#: Nostra1 shapes carry their own family: shape ``nostra1_tiny`` -> family ``nostra1_nostra1_tiny``
+NOSTRA1_PREFIX = "nostra1_"
 SHAPE_RE = re.compile(r"[a-z][a-z0-9_]{1,21}[a-z0-9]")                    # q4_lite, q4_mid: the geometry header's name (include/nostroma/core/geometries/<name>.hpp)
 #: component ids that already mean something else; a shape never becomes one of them
-RESERVED = frozenset({"nostroma-engine", "nostroma-control", "nostroma-vision", "nostroma-device", "nostroma-terminal", "nostroma-app", "nostroma-drafter"})
+RESERVED = frozenset({"nostroma-engine", "nostroma-control", "nostroma-vision", "nostroma-device", "nostroma-terminal", "nostroma-app", "nostroma-drafter", "nostroma-gguf"})
 #: DeepSeek-V4.1-Flash-1214 (serve/dsv41_kind.py): its own signed engine package uses the component id `nostroma-dsv41`
 DSV41_SHAPE = "dsv41"
 DSV41_COMPONENT = "nostroma-dsv41"
@@ -81,8 +83,8 @@ def title_from_feed(feed, shape: str) -> str | None:
 
 
 def valid(shape) -> bool:
-    """Is `shape` a name this Control accepts for a model shape?"""
-    return isinstance(shape, str) and bool(SHAPE_RE.fullmatch(shape)) and "__" not in shape and component_id(shape) not in RESERVED
+    """Is `shape` a name this Control accepts for a model shape? `gguf` is reserved for the optional generic GGUF engine."""
+    return isinstance(shape, str) and shape != "gguf" and bool(SHAPE_RE.fullmatch(shape)) and "__" not in shape and component_id(shape) not in RESERVED
 
 
 def component_id(shape: str) -> str:
@@ -96,23 +98,38 @@ def shape_of_component(component: str) -> str | None:
     """``nostroma-q4-lite`` -> ``q4_lite``, ``nostroma-dsv41`` -> ``dsv41``; None for anything else (``nostroma-engine`` included)."""
     if component == DSV41_COMPONENT:
         return DSV41_SHAPE
-    if not isinstance(component, str) or not component.startswith("nostroma-"):
+    if not isinstance(component, str) or component.startswith("nostroma-") is False or component in RESERVED:
+        return None
+    if component == "nostroma-gguf":
         return None
     shape = component[len("nostroma-"):].replace("-", "_")
     return shape if valid(shape) and component_id(shape) == component else None
 
 
 def family_of(shape: str) -> str:
-    """The feed model family of a shape: ``q4_lite`` -> ``qwen4exp_q4_lite`` (a family older Controls do not know, so they never offer the model)."""
+    """The feed model family of a shape: ``q4_lite`` -> ``qwen4exp_q4_lite``, ``nostra1_tiny`` -> ``nostra1_nostra1_tiny``
+    (a family older Controls do not know, so they never offer the model)."""
+    if isinstance(shape, str) and shape.startswith(NOSTRA1_PREFIX):
+        return NOSTRA1_PREFIX + shape
     return FAMILY_PREFIX + shape
 
 
+def is_shape_family(family) -> bool:
+    """Does ``family`` name a model shape (the qwen4exp_ or nostra1_ prefixes)?"""
+    return isinstance(family, str) and (family.startswith(FAMILY_PREFIX) or family.startswith(NOSTRA1_PREFIX))
+
+
 def shape_of_family(family) -> str | None:
-    """``qwen4exp_q4_lite`` -> ``q4_lite``; None for ``qwen4exp`` and every other family."""
-    if not isinstance(family, str) or not family.startswith(FAMILY_PREFIX):
+    """``qwen4exp_q4_lite`` -> ``q4_lite``; ``nostra1_nostra1_tiny`` -> ``nostra1_tiny``; None for another family or a bad shape."""
+    if not isinstance(family, str):
         return None
-    shape = family[len(FAMILY_PREFIX):]
-    return shape if valid(shape) else None
+    if family.startswith(FAMILY_PREFIX):
+        shape = family[len(FAMILY_PREFIX):]
+        return shape if valid(shape) and not shape.startswith(NOSTRA1_PREFIX) else None
+    if family.startswith(NOSTRA1_PREFIX):
+        shape = family[len(NOSTRA1_PREFIX):]
+        return shape if shape.startswith(NOSTRA1_PREFIX) and valid(shape) else None
+    return None
 
 
 def reference(shape: str) -> str:

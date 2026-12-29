@@ -298,6 +298,9 @@ class Feed:
     #: the engines of model shapes (feed member ``shape_engines``, EnginePackage with ``shape``): a separate component for each shape, fetched when a model of that shape is
     #: chosen (nostroma_control/shape_engine.py). Kept out of ``engine`` so that `nostroma update` never picks one as THE engine. Older Controls ignore the member.
     shape_engines: tuple[EnginePackage, ...] = ()
+    #: the optional generic GGUF engine packages (feed member ``generic_engines``, ``nostroma-gguf``): no geometry shape, kept apart from
+    #: ``engine`` and ``shape_engines``. Older Controls ignore the member.
+    generic_engines: tuple[EnginePackage, ...] = ()
 
     def url(self, ref: str) -> str:
         return transfer.resolve_ref(transfer.base_of(self.source), ref)
@@ -370,6 +373,16 @@ def _shape_engine_package(item: dict, skipped: list | None = None) -> EnginePack
         return None
     pkg = _engine_package(item, skipped)
     return dataclasses.replace(pkg, shape=shape) if pkg is not None else None
+
+
+def _generic_engine_package(item: dict, skipped: list | None = None) -> EnginePackage | None:
+    """An entry of ``generic_engines``: the same engine entry as ``engine``, without a model geometry shape."""
+    if not isinstance(item, dict):
+        raise FeedError("a generic engine entry in the feed is not an object")
+    if item.get("shape"):
+        _skipping(skipped, f"generic engine {item.get('version')!r}", "that names a model shape")
+        return None
+    return _engine_package(item, skipped)
 
 
 def _control_package(item: dict, version: str, skipped: list | None = None) -> ControlPackage | None:
@@ -448,8 +461,8 @@ def _model_entry(item) -> FeedModel:
     family = _need(item, "family", str, where)
     if not _MODEL_FAMILY.fullmatch(family):
         raise FeedError(f"the feed's {where} has no valid family")
-    if family.startswith(shape_engine.FAMILY_PREFIX) and shape_engine.shape_of_family(family) is None:
-        raise FeedError(f"the feed's {where} names a model shape that is not a valid name ({family[len(shape_engine.FAMILY_PREFIX):]!r})")
+    if shape_engine.is_shape_family(family) and shape_engine.shape_of_family(family) is None:
+        raise FeedError(f"the feed's {where} names a model shape that is not a valid name ({family!r})")
     repo = _need(item, "repo", str, where)
     revision = _need(item, "revision", str, where)
     if not _MODEL_REPO.fullmatch(repo) or ".." in repo:
@@ -621,6 +634,18 @@ def parse(payload: bytes, *, source: str, key_id: str) -> Feed:
             if ident in seen:
                 raise FeedError(f"the feed lists the engine for {pkg.shape} {pkg.label} twice")
             seen.add(ident)
+    generics = []
+    raw_generic = data.get("generic_engines")
+    if raw_generic is not None:
+        if not isinstance(raw_generic, dict) or not isinstance(raw_generic.get("packages"), list):
+            raise FeedError("the feed's generic_engines member lists no packages")
+        generics = [e for e in (_generic_engine_package(item, skipped) for item in raw_generic["packages"]) if e is not None]
+        seen_generic = set()
+        for pkg in generics:
+            ident = (pkg.version, pkg.platform, pkg.backend, pkg.variant)
+            if ident in seen_generic:
+                raise FeedError(f"the feed lists generic engine {pkg.label} twice")
+            seen_generic.add(ident)
     drafters = []
     raw_drafters = data.get("drafters")
     if raw_drafters is not None:
@@ -632,7 +657,8 @@ def parse(payload: bytes, *, source: str, key_id: str) -> Feed:
     models, models_dropped = _models_member(data.get("models"))
     return Feed(sequence=sequence, channel=channel, generated_at=generated, expires_at=expires, app=app,
                 control=tuple(control), engine=tuple(engine), source=source, key_id=key_id, raw=payload,
-                skipped=tuple(skipped), drafters=tuple(drafters), models=tuple(models), models_dropped=tuple(models_dropped), shape_engines=tuple(shapes))
+                skipped=tuple(skipped), drafters=tuple(drafters), models=tuple(models), models_dropped=tuple(models_dropped), shape_engines=tuple(shapes),
+                generic_engines=tuple(generics))
 
 
 def _expired_words(expires_at: str, now: dt.datetime, server_now: dt.datetime | None) -> str:

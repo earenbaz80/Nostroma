@@ -1,0 +1,6 @@
+{
+  "repo": "https://github.com/ggml-org/llama.cpp.git",
+  "commit": "3cf03257f219afbe7334045ff7c6a06ac68c627d",
+  "licence": "MIT",
+  "notes": "Upstream llama.cpp source pin for the optional nostroma-gguf engine. It matches the pin already recorded in third_party/nostroma-llama/UPSTREAM.md; the generic build fetches this commit into its own work folder and never edits third_party/nostroma-llama."
+}

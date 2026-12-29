@@ -317,7 +317,7 @@ def carried_dsv41(previous_feed: Path, base: str) -> dict:
 def build_feed(out: Path, *, key: dict, sequence: int, channel: str = "stable", engine_dir: Path | None = None,
                control_dir: Path | None = None, app_json: Path | None = None, expires_days: int | None = None,
                now: dt.datetime | None = None, drafters_dir: Path | None = None, models_dir: Path | None = None,
-               shapes_dir: Path | None = None, dsv41_member: dict | None = None) -> dict:
+               shapes_dir: Path | None = None, generic_dir: Path | None = None, dsv41_member: dict | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     install_manifest = ""
     document: dict = {"schema_version": feedmod.SCHEMA_VERSION, "feed": "nostroma-updates", "channel": channel,
@@ -336,6 +336,14 @@ def build_feed(out: Path, *, key: dict, sequence: int, channel: str = "stable", 
                 raise SystemExit(f"{p.name} names no shape: pack it from a package made with package_engine.py --shape")
             entries.append(item)
         document["shape_engines"] = {"packages": entries}
+    if generic_dir:                              # the optional generic GGUF engine (feed member generic_engines): no geometry shape
+        entries = []
+        for p in sorted(Path(generic_dir).glob("*.entry.json")):
+            item = json.loads(p.read_text(encoding="utf-8"))
+            if item.get("shape"):
+                raise SystemExit(f"{p.name} names a shape: a generic engine entry must not name one (pack it from package_engine.py --generic-engine)")
+            entries.append(item)
+        document["generic_engines"] = {"packages": entries}
     if drafters_dir:
         document["drafters"] = {"packages": [json.loads(p.read_text(encoding="utf-8"))
                                              for p in sorted(Path(drafters_dir).glob("*.entry.json"))]}
@@ -353,7 +361,9 @@ def build_feed(out: Path, *, key: dict, sequence: int, channel: str = "stable", 
         if len({m["id"] for m in packages}) != len(packages):
             raise SystemExit("two model entries have the same id")
         document["models"] = {"packages": packages}
-    wanted = {m["family"][len("qwen4exp_"):] for m in (document.get("models") or {}).get("packages", []) if str(m.get("family", "")).startswith("qwen4exp_")}
+    from nostroma_control import shape_engine
+    wanted = {shape for shape in (shape_engine.shape_of_family(m.get("family", ""))
+                                  for m in (document.get("models") or {}).get("packages", [])) if shape}
     have = {e["shape"] for e in (document.get("shape_engines") or {}).get("packages", [])}
     if wanted - have:                             # a model of its own shape with no engine in the feed could be listed and never run
         raise SystemExit("the feed lists a model for the shape " + ", ".join(sorted(wanted - have)) + " but no engine for it (build-feed --shapes FOLDER, with the .entry.json "
@@ -513,6 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     bf.add_argument("--carry-dsv41-base", metavar="URL", help="the https folder of the release that holds those archives, e.g. " + DSV41_BASE_EXAMPLE)
     bf.add_argument("--no-dsv41-carry", action="store_true", help="build the feed without the frozen DeepSeek member (a test feed, or the owner's choice)")
     bf.add_argument("--shapes", type=Path, help="folder of the model-shape engines' .entry.json files (feed member shape_engines; pack-engine writes them for a package made with package_engine.py --shape)")
+    bf.add_argument("--generic-engines", "--generic-engine", dest="generic_dir", type=Path,
+                    help="folder of the generic GGUF engine's .entry.json files (feed member generic_engines; pack-engine writes them for a package made with package_engine.py --generic-engine)")
     bf.add_argument("--models", type=Path, help="folder of the models' <id>.entry.json files (feed member models: the model list setup and the screens show after the built-in ones)")
     bf.add_argument("--drafters", type=Path, help="folder of the DFlash2 drafters' .entry.json files (feed member drafters; pack-drafter writes them)")
     bf.add_argument("--control", type=Path)
@@ -556,9 +568,9 @@ def main(argv: list[str] | None = None) -> int:
         member = carried_dsv41(a.carry_dsv41, a.carry_dsv41_base) if a.carry_dsv41 else None
         doc = build_feed(a.out, key=_load_key(a.key), sequence=a.sequence, channel=a.channel, engine_dir=a.engine,
                          control_dir=a.control, app_json=a.app_json, expires_days=a.expires_days, drafters_dir=a.drafters, models_dir=a.models, shapes_dir=a.shapes,
-                         dsv41_member=member)
+                         generic_dir=a.generic_dir, dsv41_member=member)
         print(f"wrote {a.out / feedmod.FEED_NAME} (+ .sig); engines {len((doc.get('engine') or {}).get('packages', []))}, "
-              f"frozen deepseek engines {len((doc.get('dsv41') or {}).get('packages', []))}, shape engines {len((doc.get('shape_engines') or {}).get('packages', []))}, drafters {len((doc.get('drafters') or {}).get('packages', []))}, models {len((doc.get('models') or {}).get('packages', []))}, control {'yes' if 'control' in doc else 'no'}, app {'yes' if 'app' in doc else 'no'}")
+              f"frozen deepseek engines {len((doc.get('dsv41') or {}).get('packages', []))}, shape engines {len((doc.get('shape_engines') or {}).get('packages', []))}, generic engines {len((doc.get('generic_engines') or {}).get('packages', []))}, drafters {len((doc.get('drafters') or {}).get('packages', []))}, models {len((doc.get('models') or {}).get('packages', []))}, control {'yes' if 'control' in doc else 'no'}, app {'yes' if 'app' in doc else 'no'}")
     elif a.cmd == "set-app-platform":
         url = a.url or f"https://github.com/earenbaz80/Nostroma/releases/latest/download/{a.archive.name}"
         entry = set_app_platform(a.app_json, target=a.target, archive=a.archive, signature_file=a.sig, url=url, version=a.version,
@@ -570,6 +582,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ok: sequence {loaded.sequence}, channel {loaded.channel}, signed by {loaded.key_id}, "
               f"{len(loaded.engine)} engine packages, control {len(loaded.control)}, drafters {len(loaded.drafters)}, app {'yes' if loaded.app else 'no'}"
               + (f", {len(loaded.shape_engines)} shape engines ({', '.join(sorted({p.shape for p in loaded.shape_engines}))})" if loaded.shape_engines else "")
+              + (f", {len(loaded.generic_engines)} generic engines" if loaded.generic_engines else "")
               + (f", {len(loaded.models)} models ({', '.join(m.id for m in loaded.models)})" if loaded.models else ""))
         if loaded.models_dropped:                 # Control would skip these: a signed feed must not carry them
             print(*loaded.models_dropped, sep=chr(10), file=sys.stderr)

@@ -1764,6 +1764,18 @@ def _shape_steps(ctx: Context, feed: feedmod.Feed, engine: bool) -> list:
             for shape in shape_engine.installed_shapes(ctx.components)]
 
 
+def _gguf_step(ctx: Context, feed: feedmod.Feed, engine: bool) -> list:
+    """The explicit update step for an installed generic GGUF engine (nostroma_control/gguf_engine.py).
+    An optional component installed beside the Nostroma engine; a PC that never installed one has no such step."""
+    if not engine:
+        return []
+    from nostroma_control import gguf_engine
+    platform = (ctx.hardware or {}).get("platform") or ec.host_platform()
+    if not gguf_engine.installed_backends(ctx.components, platform=platform):
+        return []
+    return [(gguf_engine.ENGINE_ID, lambda: gguf_engine.update_installed(ctx, feed))]
+
+
 def run_update(ctx: Context, *, engine: bool = True, control: bool = True, app: bool = False) -> dict:
     """`nostroma update`: the feed once, then the engine, Control and (if asked) the app installer, each reported separately.
     A component that fails does not undo one that succeeded; the exit code is the worst one."""
@@ -1775,7 +1787,7 @@ def run_update(ctx: Context, *, engine: bool = True, control: bool = True, app: 
         state.save()
         _model_check(ctx, feed, state, engine=engine, control=control)
         steps = ([("engine", lambda: update_engine(ctx, feed, state))] if engine else []) + \
-                _shape_steps(ctx, feed, engine) + \
+                _shape_steps(ctx, feed, engine) + _gguf_step(ctx, feed, engine) + \
                 ([("control", lambda: update_control(ctx, feed, state))] if control else []) + \
                 ([("app", lambda: update_app(ctx, feed))] if app else [])
         for name, step in steps:

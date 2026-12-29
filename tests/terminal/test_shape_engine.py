@@ -140,6 +140,15 @@ class Names(unittest.TestCase):
         self.assertEqual(shape_engine.family_of("q4_lite"), "qwen4exp_q4_lite")
         self.assertEqual(shape_engine.shape_of_family("qwen4exp_q4_lite"), "q4_lite")
         self.assertEqual(shape_engine.reference("q4_lite"), "component:nostroma-q4-lite")
+        self.assertEqual(shape_engine.family_of("nostra1_tiny"), "nostra1_nostra1_tiny")
+        self.assertEqual(shape_engine.shape_of_family("nostra1_nostra1_tiny"), "nostra1_tiny")
+        self.assertEqual(shape_engine.component_id("nostra1_tiny"), "nostroma-nostra1-tiny")
+        self.assertEqual(shape_engine.shape_of_component("nostroma-nostra1-tiny"), "nostra1_tiny")
+        self.assertEqual(shape_engine.reference("nostra1_tiny"), "component:nostroma-nostra1-tiny")
+        self.assertTrue(shape_engine.valid("nostra1_tiny"))
+        self.assertIsNone(shape_engine.shape_of_family("qwen4exp_nostra1_tiny"))
+        self.assertIsNone(shape_engine.shape_of_family("nostra1_q4_lite"))
+        self.assertIsNone(shape_engine.shape_of_family("nostra1_"))
         self.assertEqual(shape_engine.component_id("dsv41"), "nostroma-dsv41")
         self.assertEqual(shape_engine.exe_name("dsv41", target="linux-x86_64"), "nostroma-dsv41")
         self.assertEqual(shape_engine.exe_name("dsv41", target="windows-x86_64"), "nostroma-dsv41.exe")
@@ -251,6 +260,19 @@ class Feed(Base):
         loaded = feedmod.fetch(self.url, signing.load_trusted_keys())
         (m,) = loaded.models
         self.assertEqual((m.family, m.shape), (shape_engine.family_of(SHAPE), SHAPE))
+
+    def test_a_nostra1_shape_and_model_round_trip_through_a_signed_feed(self):
+        shape = "nostra1_tiny"
+        comp = shape_engine.component_id(shape)
+        self.assertEqual(comp, "nostroma-nostra1-tiny")
+        self.publish("0.1.62", shape=shape, models=[model_entry(id="nostra1-tiny", title="Nostra1-Tiny", family=shape_engine.family_of(shape), repo="test/Nostra1-Tiny-GGUF")])
+        loaded = feedmod.fetch(self.url, signing.load_trusted_keys())
+        (m,) = loaded.models
+        self.assertEqual((m.family, m.shape), ("nostra1_nostra1_tiny", shape))
+        self.assertEqual([(p.shape, p.version) for p in loaded.shape_engines], [(shape, "0.1.62")])
+        pkg, _ = shape_engine.choose(loaded, shape, self.hw)
+        self.assertIsNotNone(pkg)
+        self.assertEqual(pkg.shape, shape)
         self.assertIsNone(feedmod.parse(json.dumps({"schema_version": 1, "channel": "stable", "generated_at": "2026-11-08T00:00:00Z", "sequence": 1,
                                                     "models": {"packages": [model_entry(id="plain-one", family="qwen4exp")]}}).encode(), source="x", key_id="k").models[0].shape)
 

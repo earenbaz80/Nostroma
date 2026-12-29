@@ -142,6 +142,7 @@ class EntryPointsSetItForEveryChild(unittest.TestCase):
 # listed here (and, when it starts a Nostroma program - the engine, the picture reader, sd-cli, setup, a worker - it builds its environment with
 # quiet_crash_env or inherits the one an entry point set).
 NOSTROMA_PROGRAMS = {
+    "serve/gguf_backend.py": 1,         # signed llama-server child (quiet_crash_env)
     "serve/server.py": 7,              # the engine, the picture reader (env from child_env / vision_env), the nostroma-device probe, before_load commands
     "serve/images.py": 1,              # sd-cli (image_env)
     "serve/lifeline.py": 4,            # the wrapper every child goes through (ps, a watcher); no program of ours of its own
@@ -151,6 +152,7 @@ NOSTROMA_PROGRAMS = {
     "nostroma_control/tune_engine.py": 2,  # tuning engine (wrapped) + ps
     "nostroma_control/tune_session.py": 1,  # tuning worker (quiet_crash_env)
     "nostroma_control/tuning.py": 1,     # engine --help (engine_env)
+    "nostroma_control/gguf_engine.py": 1,   # engine --version start test (quiet_crash_env)
     "nostroma_control/shape_engine.py": 2,  # engine --version / --geometry (inherit)
     "nostroma_control/updater.py": 3,       # --version probes (inherit)
     "nostroma_cli/bench_standard.py": 2,    # `nostroma.py serve` (inherits: cli.main sets it) + taskkill

@@ -295,6 +295,9 @@ def read_manifest(folder: Path, component_id: str = COMPONENT_ID) -> EngineCompo
     if component_id == COMPONENT_ID:
         if data.get("shape"):
             raise ComponentProblem(f"{MANIFEST} is the engine of a model shape, not the Nostroma engine")
+    elif component_id == "nostroma-gguf":
+        if data.get("shape"):
+            raise ComponentProblem(f"{MANIFEST} is the engine of a model shape, not the generic GGUF engine")
     else:
         from nostroma_control import shape_engine
         shape = str(data.get("shape") or "")
@@ -354,6 +357,8 @@ def read_manifest_any(folder: Path) -> EngineComponent:
         raw_id = json.loads((folder / MANIFEST).read_text(encoding="utf-8-sig")).get("id")
     except (OSError, ValueError, AttributeError):
         raw_id = None
+    if raw_id == "nostroma-gguf":
+        return read_manifest(folder, raw_id)
     if isinstance(raw_id, str) and raw_id != COMPONENT_ID:
         from nostroma_control import shape_engine
         if shape_engine.shape_of_component(raw_id):
@@ -1079,12 +1084,16 @@ def wrong_make_notice(built: str, archs: tuple[str, ...], here: str) -> str:
 
 
 def resolve(root: Path | None = None, *, backend: str | None = None, target: str | None = None,
-            full: bool = False, runtime: str | None = None, component_id: str = COMPONENT_ID) -> EngineComponent:
+            full: bool = False, runtime: str | None = None, component_id: str = COMPONENT_ID,
+            version: str | None = None) -> EngineComponent:
     """The engine to start on this machine, or `EngineMissing` / `EngineIntegrityError`. Never downloads, never creates
-    the folder. `full=True` hashes every file (a start does); the default is the quick check the listings use."""
+    the folder. `full=True` hashes every file (a start does); the default is the quick check the listings use.
+    `version` restricts the choice to one installed version (a model's pinned generic engine)."""
     base = root or components_dir()
     target = target or host_platform()
     found, problems = scan(base, component_id)
+    if version is not None:
+        found = [item for item in found if item.version == version]
     if not found and not problems:
         raise EngineMissing("the component folder holds no engine package", base)
     wanted = split_backend(backend)[0] or None if backend else backend     # "amd" / "hip-rx6000" name the hip family
@@ -1183,6 +1192,14 @@ def expand(value: str, cfg: dict | None = None, *, root: Path | None = None, ful
         return value
     name = value[len(REFERENCE_PREFIX):]
     backend = (cfg or {}).get("backend")
+    if name == "nostroma-gguf":
+        from nostroma_control import gguf_engine
+        return str(gguf_engine.find(
+            root,
+            backend=backend if backend in BACKEND_MATRIX else None,
+            full=full,
+            version=(cfg or {}).get("engine_version") or None,
+        ).exe)
     if name not in ("", COMPONENT_ID):
         from nostroma_control import shape_engine
         shape = shape_engine.shape_of_component(name)
@@ -1223,6 +1240,13 @@ def status(root: Path | None = None, *, backend: str | None = None, full: bool =
         shapes = shape_engine.status(root)
         if shapes:
             report["shapes"] = shapes
+    except Exception:                                 # noqa: BLE001 - informational only
+        pass
+    try:                                              # the optional generic GGUF engine: reported only when this PC has one
+        from nostroma_control import gguf_engine
+        generic = gguf_engine.status(base)
+        if generic:
+            report["gguf"] = generic
     except Exception:                                 # noqa: BLE001 - informational only
         pass
     return report
