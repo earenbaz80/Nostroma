@@ -6,8 +6,11 @@
  * For `pyright` it runs the CLI with `--outputjson` on those files and reads its JSON report.
  * For `pylsp` it speaks the Language Server Protocol over stdio: initialize, didOpen for each
  * file, wait for `textDocument/publishDiagnostics`, then exit. It writes one JSON answer on
- * stdout: `{ ok: true, server, version, diagnostics }` or `{ ok: false, error }`. It writes no
- * file and keeps only errors and warnings of the changed files.
+ * stdout: `{ ok: true, server, version, diagnostics }` or `{ ok: false, error }`. The worker
+ * itself writes no file, but the installed `pyright` or `pylsp` executable it starts (and
+ * pylsp plugins) runs outside the OS sandbox with the user's permissions and can read or write
+ * files or run code; the 15 s limit only stops it when it runs too long. It keeps only errors
+ * and warnings of the changed files.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';

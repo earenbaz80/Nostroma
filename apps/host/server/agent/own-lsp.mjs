@@ -5,12 +5,15 @@
  * project's language server for errors and warnings in the files a round changed and sends a
  * bounded summary back to the model in the next round. For TypeScript and JavaScript it uses the
  * project's own TypeScript package (`node_modules/typescript`, found from the folder upwards),
- * else the TypeScript package that ships with the app, in a short-lived read-only child process.
- * For Python it uses `pylsp` or `pyright` when one is found in the project (`.venv`,
- * `node_modules`) or on PATH, in a short-lived child process with the same time limit. The
- * queries read files only and write nothing. With no language server and for files that are not
- * TypeScript, JavaScript or Python, it reports `ran: false` with a reason and the turn goes on
- * without blocking.
+ * else the TypeScript package that ships with the app, in a short-lived child process outside
+ * the OS sandbox. For Python it uses `pylsp` or `pyright` when one is found in the project
+ * (`.venv`, `node_modules`) or on PATH, in a short-lived child process outside the OS sandbox
+ * with the same time limit. These child processes are not sandboxed and are not guaranteed
+ * read-only: the TypeScript package (which may be the project's own), the installed `pylsp`
+ * executable with its plugins, and `pyright` run with the user's permissions and may read or
+ * write files or run code. The switch is opt-in; use it with trusted projects and tools. With
+ * no language server and for files that are not TypeScript, JavaScript or Python, it reports
+ * `ran: false` with a reason and the turn goes on without blocking.
  */
 import { spawn } from 'node:child_process';
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
