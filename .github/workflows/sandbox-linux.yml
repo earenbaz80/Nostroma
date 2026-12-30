@@ -62,6 +62,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Host packages
+        working-directory: apps/host
+        run: npm ci --no-audit --no-fund
       - name: Bubblewrap and unprivileged user namespaces
         run: |
           sudo apt-get update

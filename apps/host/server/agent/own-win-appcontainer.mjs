@@ -168,6 +168,16 @@ public static class NostromaAppContainer
         return h;
     }
 
+    static IntPtr OpenInheritableInput(string path)
+    {
+        SECURITY_ATTRIBUTES sa = new SECURITY_ATTRIBUTES();
+        sa.nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES));
+        sa.bInheritHandle = true;
+        IntPtr h = CreateFileW(path, 0x80000000u, 7u, ref sa, 3u, 0x80u, IntPtr.Zero);
+        if (h == new IntPtr(-1)) throw new Exception("cannot open input file: " + path);
+        return h;
+    }
+
     static void Pump(string path, ref long offset, bool toError)
     {
         try
@@ -191,11 +201,12 @@ public static class NostromaAppContainer
         catch { }
     }
 
-    public static int Run(string name, string commandLine, string cwd, string outPath, string errPath, int timeoutMs)
+    public static int Run(string name, string commandLine, string cwd, string outPath, string errPath, string inPath, int timeoutMs)
     {
         IntPtr sid = EnsureSid(name);
         IntPtr hOut = OpenInheritable(outPath);
         IntPtr hErr = OpenInheritable(errPath);
+        IntPtr hIn = OpenInheritableInput(inPath);
         IntPtr attr = IntPtr.Zero;
         IntPtr scPtr = IntPtr.Zero;
         IntPtr handlesPtr = IntPtr.Zero;
@@ -209,9 +220,9 @@ public static class NostromaAppContainer
         try
         {
             UIntPtr attrSize = UIntPtr.Zero;
-            InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref attrSize);
+            InitializeProcThreadAttributeList(IntPtr.Zero, 3, 0, ref attrSize);
             attr = Marshal.AllocHGlobal((int)attrSize.ToUInt64());
-            if (!InitializeProcThreadAttributeList(attr, 2, 0, ref attrSize)) throw new Exception("InitializeProcThreadAttributeList failed");
+            if (!InitializeProcThreadAttributeList(attr, 3, 0, ref attrSize)) throw new Exception("InitializeProcThreadAttributeList failed");
 
             SECURITY_CAPABILITIES sc = new SECURITY_CAPABILITIES();
             sc.AppContainerSid = sid;
@@ -225,15 +236,17 @@ public static class NostromaAppContainer
 
             // Inherit only the two output files. The helper's own stdio handles (Node's pipes)
             // must never leak into the AppContainer tree, or a lingering child keeps them open.
-            int handlesSize = IntPtr.Size * 2;
+            int handlesSize = IntPtr.Size * 3;
             handlesPtr = Marshal.AllocHGlobal(handlesSize);
             Marshal.WriteIntPtr(handlesPtr, 0, hOut);
             Marshal.WriteIntPtr(handlesPtr, IntPtr.Size, hErr);
+            Marshal.WriteIntPtr(handlesPtr, IntPtr.Size * 2, hIn);
             if (!UpdateProcThreadAttribute(attr, 0, (UIntPtr)0x00020002UL, handlesPtr, (UIntPtr)handlesSize, IntPtr.Zero, IntPtr.Zero)) throw new Exception("UpdateProcThreadAttribute(handle list) failed");
 
             STARTUPINFOEXW siex = new STARTUPINFOEXW();
             siex.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEXW));
             siex.StartupInfo.dwFlags = 0x00000100;
+            siex.StartupInfo.hStdInput = hIn;
             siex.StartupInfo.hStdOutput = hOut;
             siex.StartupInfo.hStdError = hErr;
             siex.lpAttributeList = attr;
@@ -306,6 +319,7 @@ public static class NostromaAppContainer
             if (siexPtr != IntPtr.Zero) Marshal.FreeHGlobal(siexPtr);
             if (scPtr != IntPtr.Zero) Marshal.FreeHGlobal(scPtr);
             if (attr != IntPtr.Zero) { DeleteProcThreadAttributeList(attr); Marshal.FreeHGlobal(attr); }
+            if (hIn != IntPtr.Zero) CloseHandle(hIn);
             if (hOut != IntPtr.Zero) CloseHandle(hOut);
             if (hErr != IntPtr.Zero) CloseHandle(hErr);
         }
@@ -324,7 +338,7 @@ ${CSHARP_SOURCE}
 if ($config.mode -eq 'sid') { $sid = [NostromaAppContainer]::Sid($config.name); [System.IO.File]::WriteAllText($config.out, $sid, (New-Object System.Text.UTF8Encoding($false))); exit 0 }
 $timeoutMs = 0
 if ($null -ne $config.timeoutMs) { $timeoutMs = [int]$config.timeoutMs }
-exit [NostromaAppContainer]::Run($config.name, $config.commandLine, $config.cwd, $config.stdout, $config.stderr, $timeoutMs)
+exit [NostromaAppContainer]::Run($config.name, $config.commandLine, $config.cwd, $config.stdout, $config.stderr, $config.stdin, $timeoutMs)
 `;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
@@ -719,6 +733,8 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     mkdirSync(ioDir, { recursive: true });
     const stdoutPath = join(ioDir, 'stdout.txt');
     const stderrPath = join(ioDir, 'stderr.txt');
+    const stdinPath = join(ioDir, 'stdin.bin');
+    writeFileSync(stdinPath, '');
     const { ps1 } = helperDir();
     const configPath = join(ioDir, 'job.json');
 
@@ -739,11 +755,11 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     // is mapped last and always removed by undo(), including when the launch never starts.
       const childCwd = substDrive ? `${substDrive}:\\` : mirrorDir;
       writeFileSync(configPath, JSON.stringify({
-        mode: 'run', name: CONTAINER_NAME, commandLine, cwd: childCwd, stdout: stdoutPath, stderr: stderrPath, timeoutMs: limitMs,
+        mode: 'run', name: CONTAINER_NAME, commandLine, cwd: childCwd, stdout: stdoutPath, stderr: stderrPath, stdin: stdinPath, timeoutMs: limitMs,
       }));
       const launch = { file: ps, args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath] };
       return {
-        ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo,
+        ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo, stdinPath,
       };
   } catch (error) {
     try { undo(); } catch { /* keep the original error */ }

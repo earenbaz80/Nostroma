@@ -342,9 +342,10 @@ class InstalledModelsNeedNoNetwork(unittest.TestCase):
                     '"hf": _HfTable(get("hf_endpoint")),',   # qwen4_catalog's local setup helper name, not HF_ENDPOINT
                     'base = (endpoint if endpoint is not None else (os.environ.get("HF_ENDPOINT") or "").strip().rstrip("/") or HF_DEFAULT)')
         found = []
+        gguf_download_modules = {"gguf_catalog.py", "gguf_download.py"}   # Other GGUF models: the app downloads them from Hugging Face on request (acquisition.require)
         for folder in ("nostroma_cli", "serve", "nostroma_control"):
             for p in (ROOT / folder).rglob("*.py"):
-                if "test" in p.name:
+                if "test" in p.name or p.name in gguf_download_modules:
                     continue
                 text = p.read_text(encoding="utf-8", errors="replace")
                 for line in harmless:

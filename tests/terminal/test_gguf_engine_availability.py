@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +54,8 @@ class AvailabilityTests(unittest.TestCase):
         folder.mkdir(parents=True, exist_ok=True)
         exe = folder / "llama-server.exe"
         exe.write_bytes(b"generic engine stub")
+        if os.name != "nt":
+            exe.chmod(0o755)
         manifest = {
             "schema_version": 2, "id": package_id, "name": package_id, "version": version,
             "platform": platform, "backend": backend, "archs": [] if backend == "cpu" else ["sm_86"],
