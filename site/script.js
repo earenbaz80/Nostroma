@@ -563,6 +563,15 @@
       renderDownloadBar();
     });
     renderDownloadBar();
+    /* Show the fixed bar only after the hardware checker. */
+    const check = document.getElementById("check");
+    if (check) {
+      const updateBar = () => downloadBar.classList.toggle("is-visible", check.getBoundingClientRect().bottom < 0);
+      window.addEventListener("scroll", updateBar, { passive: true });
+      updateBar();
+    } else {
+      downloadBar.classList.add("is-visible");
+    }
   }
 
   function revealHashTarget() {
