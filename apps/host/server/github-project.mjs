@@ -94,14 +94,19 @@ export async function createProjectRepository({ cwd, token, login, name, private
 
 /** Push one branch of a folder to its origin. Used by the agent before it opens a PR. */
 export async function pushProjectBranch({ cwd, token, branch }) {
+  const checkBranchName = value => {
+    if (/[\s\x00-\x1f]/.test(value)) throw new Error('A branch name cannot contain spaces or control characters.');
+    if (value.startsWith('-')) throw new Error('A branch name cannot start with a dash.');
+  };
   let named = String(branch ?? '').trim();
-  if (/[\s\x00-\x1f]/.test(named)) throw new Error('A branch name cannot contain spaces or control characters.');
+  checkBranchName(named);
   const inside = await run(cwd, ['rev-parse', '--is-inside-work-tree']);
   if (!inside.ok || inside.out !== 'true') throw new Error('That folder is not a Git repository.');
   if (!named) {
     const head = await run(cwd, ['symbolic-ref', '--short', 'HEAD']);
     if (!head.ok || !head.out) throw new Error('That folder has no branch to push.');
     named = head.out;
+    checkBranchName(named);
   }
   const remote = await run(cwd, ['remote', 'get-url', 'origin']);
   if (!remote.ok || !remote.out) throw new Error('That folder has no origin repository. Link it to GitHub first.');
