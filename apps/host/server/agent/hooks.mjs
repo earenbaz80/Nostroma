@@ -27,11 +27,12 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { cleanEnvironment } from './safe-env.mjs';
 import { killTree } from './own-process.mjs';
 import { prepareSandbox } from './own-sandbox.mjs';
+import { WIN_APP_CONTAINER } from './own-win-appcontainer.mjs';
 
 export const HOOK_EVENTS = ['PreToolUse', 'PostToolUse'];
 export const HOOK_DEFAULT_TIMEOUT_MS = 5000;
@@ -247,6 +248,15 @@ function runOneHook(hook, payload, { workspace, dataDir }) {
       return;
     }
     cleanup = prepared.cleanup;
+    if (prepared.stdinPath) {
+      try {
+        writeFileSync(prepared.stdinPath, JSON.stringify(payload));
+      } catch (e) {
+        spawnError = e;
+        finish(null, null);
+        return;
+      }
+    }
     kernelSandbox = prepared.backend === 'wsl-bwrap' || prepared.backend === 'bwrap';
     startedAt = Date.now();
     try {
@@ -280,7 +290,8 @@ function runOneHook(hook, payload, { workspace, dataDir }) {
       if (settled) return;
       timedOut = true;
       // Kill the whole tree: the sandbox launcher, bwrap/wsl, the hook and any child it started.
-      if (child) killTree(child, process.platform);
+      // An AppContainer helper owns a Job Object with kill-on-close: terminating it kills the whole tree now.
+      if (child) prepared.backend === WIN_APP_CONTAINER ? child.kill() : killTree(child, process.platform);
       killSandboxedProcesses(prepared, hookToken);
       forceTimer = setTimeout(() => finish(null, 'SIGKILL'), 500);
       forceTimer.unref?.();
@@ -288,7 +299,7 @@ function runOneHook(hook, payload, { workspace, dataDir }) {
     timer.unref?.();
     try {
       child.stdin?.on('error', () => {});
-      child.stdin?.end(JSON.stringify(payload));
+      child.stdin?.end(prepared.stdinPath ? undefined : JSON.stringify(payload));
     } catch { /* a hook that does not read stdin still runs */ }
   });
 }

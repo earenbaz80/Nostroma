@@ -219,9 +219,11 @@ def source_hint(url: str) -> str:
 
 
 def model_alias(name: str) -> str:
-    """A --model name as setup keeps it: DeepSeek-V4.1-Flash-1214's build aliases map to the GSQ-RCO build name."""
-    if isinstance(name, str) and dsv41_family.resolve_build(name):
-        return dsv41_family.resolve_build(name)
+    """A --model name as setup keeps it: DeepSeek-V4.1-Flash-1214's build aliases map to the GSQ-RCO build name, except names that are already a size of a built-in family (IQ1_M is the Coder's size too)."""
+    if isinstance(name, str) and name not in MODELS:
+        resolved = dsv41_family.resolve_build(name)
+        if resolved:
+            return resolved
     return name
 
 

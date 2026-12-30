@@ -91,7 +91,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: ${{ startsWith(matrix.only, 'host') }}
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
           cache-dependency-path: apps/host/package-lock.json
       - name: Python packages
@@ -140,7 +140,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: ${{ startsWith(matrix.only, 'host') }}
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
           cache-dependency-path: apps/host/package-lock.json
       - name: Python packages
@@ -230,7 +230,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: ${{ startsWith(matrix.only, 'host') }}
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
           cache-dependency-path: apps/host/package-lock.json
       - name: Python packages

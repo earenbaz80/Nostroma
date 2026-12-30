@@ -4,7 +4,7 @@ import { engineVersionOptions } from '../lib/engine-version';
 import { catalogTags, ggufFits, ggufMemoryGb, orderCatalog, type CatalogOrder } from '../lib/gguf-catalog';
 import { tr } from '../lib/i18n';
 import { nativeAction, nativeState, useNative, type NativeJob } from '../lib/native';
-import { Btn, ErrorNotice } from './ui';
+import { Btn, ErrorNotice, Select } from './ui';
 
 const LABEL = 'Otros modelos GGUF';
 
@@ -46,6 +46,8 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
     const [importPath, setImportPath] = useState('');
     const [catalogTag, setCatalogTag] = useState(''), [catalogOrder, setCatalogOrder] = useState<CatalogOrder>('catalog');
     const [settings, setSettings] = useState<SettingsResponse | null>(null);
+    const [settingBackend, setSettingBackend] = useState('');
+    const [settingEngine, setSettingEngine] = useState('');
     const instances = native?.instances ?? [];
     const installed = (library.entries ?? []).filter(e => e.ready);
     const unsupported = (library.models ?? []).filter(m => m.loadable === false);
@@ -148,7 +150,10 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
         await run('unload', async () => { await nativeAction(`instances/${instanceId}/unload`); });
     }
     async function openSettings(id: string) {
-        await run('settings', async () => { setSettings(await api.get<SettingsResponse>(`/api/gguf/settings/${encodeURIComponent(id)}`)); });
+        await run('settings', async () => {
+            const next = await api.get<SettingsResponse>(`/api/gguf/settings/${encodeURIComponent(id)}`);
+            setSettings(next); setSettingBackend(next.settings.backend); setSettingEngine(next.settings.engine_version ?? '');
+        });
     }
     async function saveSettings(backend: string, context: number, engineVersion: string) {
         if (!settings) return;
@@ -156,7 +161,8 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             const saved = await api.post<SettingsResponse>(`/api/gguf/settings/${encodeURIComponent(settings.settings.id)}`, {
                 backend, context_length: context, engine_version: engineVersion,
             });
-            setSettings(saved); setNotice('Settings saved.'); await refresh();
+            setSettings(saved); setSettingBackend(saved.settings.backend); setSettingEngine(saved.settings.engine_version ?? '');
+            setNotice('Settings saved.'); await refresh();
         });
     }
 
@@ -176,19 +182,14 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
                 <h3 className="h4">{tr('Recommended')}</h3>
                 <p className="small muted">{tr('Curated GGUF models chosen and verified by Nostroma. Each download uses the checked revision.')}</p>
                 <div className="row" data-gguf-catalog-controls>
-                    <label className="small muted" htmlFor="gguf-catalog-tag">{tr('Tag')}
-                        <select id="gguf-catalog-tag" className="field" value={catalogTag} onChange={e => setCatalogTag(e.target.value)}>
-                            <option value="">{tr('All tags')}</option>
-                            {tags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
-                        </select>
-                    </label>
-                    <label className="small muted" htmlFor="gguf-catalog-order">{tr('Order')}
-                        <select id="gguf-catalog-order" className="field" value={catalogOrder} onChange={e => setCatalogOrder(e.target.value as CatalogOrder)}>
-                            <option value="catalog">{tr('Recommended')}</option>
-                            <option value="fit">{tr('Fits this PC first')}</option>
-                            <option value="size">{tr('Smallest first')}</option>
-                        </select>
-                    </label>
+                    <span className="small muted">{tr('Tag')}
+                        <Select ariaLabel={tr('Tag')} translateLabels={false} value={catalogTag} onChange={setCatalogTag}
+                            options={[{ value: '', label: tr('All tags') }, ...tags.map(tag => ({ value: tag, label: tag }))]} />
+                    </span>
+                    <span className="small muted">{tr('Order')}
+                        <Select ariaLabel={tr('Order')} translateLabels={false} value={catalogOrder} onChange={value => setCatalogOrder(value as CatalogOrder)}
+                            options={[{ value: 'catalog', label: tr('Recommended') }, { value: 'fit', label: tr('Fits this PC first') }, { value: 'size', label: tr('Smallest first') }]} />
+                    </span>
                 </div>
                 {shownCatalog.map(entry => {
                     const fit = ggufFits(entry.total_bytes, memoryGb);
@@ -213,15 +214,14 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             </div>
             {files ? <div className="stack" data-gguf-repo>
                 <p className="small"><strong>{files.repo}</strong> · {files.commit}{files.license ? ` · ${files.license}` : ''}{files.card_url ? <> · <a href={files.card_url} target="_blank" rel="noreferrer">{tr('License and model card')}</a></> : null}</p>
-                {(files.projectors ?? []).length ? <label className="small muted" htmlFor="gguf-projector">{tr('Vision projector (optional)')}
-                    <select className="field" id="gguf-projector" value={projector} onChange={e => setProjector(e.target.value)}>
-                        <option value="">{tr('Text only')}</option>
-                        {(files.projectors ?? []).map(p => <option key={p.name} value={p.name} disabled={p.downloadable === false}>
-                            {p.name} · {mb(p.size)}{p.downloadable === false ? ` · ${p.reason ?? tr('not downloadable')}` : ''}
-                        </option>)}
-                    </select>
+                {(files.projectors ?? []).length ? <span className="small muted">{tr('Vision projector (optional)')}
+                    <Select ariaLabel={tr('Vision projector (optional)')} translateLabels={false} value={projector} onChange={setProjector}
+                        options={[{ value: '', label: tr('Text only') }, ...(files.projectors ?? []).map(p => ({
+                            value: p.name, disabled: p.downloadable === false,
+                            label: `${p.name} · ${mb(p.size)}${p.downloadable === false ? ` · ${p.reason ?? tr('not downloadable')}` : ''}`,
+                        }))]} />
                     <span className="small muted">{tr('Pictures need a projector that matches the model.')}</span>
-                </label> : null}
+                </span> : null}
                 {files.groups.map(g => <div key={g.group_key} className="row">
                     <span>{g.quant || g.group_key} · {mb(g.total_bytes)} · {g.files?.length ?? 0} {tr('file(s)')}{g.not_verified_for_text_chat ? ` · ${tr('not verified for text chat')}` : ''}</span>
                     <Btn size="sm" disabled={!available || !!busy || g.downloadable === false} title={!available ? tr(blockedText) : g.reason ?? undefined} onClick={() => void download(g.group_key)}>{tr('Download')}</Btn>
@@ -253,31 +253,23 @@ export function GgufModels({ onClose }: { onClose: () => void }) {
             <h3 className="h4">{tr('Settings')} · {settings.settings.title ?? settings.settings.id}</h3>
             <p className="small muted">{settings.settings.vision ? `${tr('Vision projector')}: ${settings.settings.projector ?? '—'}` : tr('Text only')}</p>
             <label className="small muted">{tr('Context')}<input className="field" type="number" min={1024} defaultValue={settings.settings.context_length} id="gguf-setting-context" /></label>
-            <label className="small muted">{tr('Run on')}
-                <select className="field" id="gguf-setting-backend" defaultValue={settings.settings.backend}>
-                    <option value="cpu">CPU</option>
-                    <option value="cuda">GPU (CUDA)</option>
-                    <option value="hip">GPU (HIP)</option>
-                    <option value="metal">GPU (Metal)</option>
-                    <option value="sycl">GPU (SYCL)</option>
-                </select>
-            </label>
+            <span className="small muted">{tr('Run on')}
+                <Select ariaLabel={tr('Run on')} translateLabels={false} value={settingBackend} onChange={setSettingBackend}
+                    options={[{ value: 'cpu', label: 'CPU' }, { value: 'cuda', label: 'GPU (CUDA)' }, { value: 'hip', label: 'GPU (HIP)' }, { value: 'metal', label: 'GPU (Metal)' }, { value: 'sycl', label: 'GPU (SYCL)' }]} />
+            </span>
             {choices?.missing_pinned ? <div className="small inline-error">
                 <p>{tr(`Engine version ${settings.settings.engine_version} is not installed for ${settings.settings.backend}.`)}</p>
-                <Btn size="sm" disabled={!!busy} onClick={() => { const s = settings; const ctx = Number((document.getElementById('gguf-setting-context') as HTMLInputElement | null)?.value ?? s.settings.context_length); const backend = (document.getElementById('gguf-setting-backend') as HTMLSelectElement | null)?.value ?? s.settings.backend; void saveSettings(backend, ctx, ''); }}>{choices.clear_pin_label ?? 'Use newest (clear pin)'}</Btn>
+                <Btn size="sm" disabled={!!busy} onClick={() => { const s = settings; const ctx = Number((document.getElementById('gguf-setting-context') as HTMLInputElement | null)?.value ?? s.settings.context_length); void saveSettings(settingBackend, ctx, ''); }}>{choices.clear_pin_label ?? 'Use newest (clear pin)'}</Btn>
             </div> : null}
-            <label className="small muted">{tr('Engine version')}
-                <select className="field" id="gguf-setting-engine" defaultValue={settings.settings.engine_version ?? ''}>
-                    {engineVersionOptions(choices).map(option => <option key={option.value || 'automatic'} value={option.value}>{option.label}</option>)}
-                </select>
-            </label>
+            <span className="small muted">{tr('Engine version')}
+                <Select ariaLabel={tr('Engine version')} translateLabels={false} value={settingEngine} onChange={setSettingEngine}
+                    options={engineVersionOptions(choices)} />
+            </span>
             <p className="small muted">{tr('Choosing or loading a model never updates the engine. Only an explicit update installs a newer one.')}</p>
             <div className="row">
                 <Btn size="sm" disabled={!!busy} onClick={() => {
                     const ctx = Number((document.getElementById('gguf-setting-context') as HTMLInputElement | null)?.value ?? settings.settings.context_length);
-                    const backend = (document.getElementById('gguf-setting-backend') as HTMLSelectElement | null)?.value ?? settings.settings.backend;
-                    const engineVersion = (document.getElementById('gguf-setting-engine') as HTMLSelectElement | null)?.value ?? '';
-                    void saveSettings(backend, ctx, engineVersion);
+                    void saveSettings(settingBackend, ctx, settingEngine);
                 }}>{tr('Save settings')}</Btn>
                 <Btn size="sm" variant="ghost" onClick={() => setSettings(null)}>{tr('Cancel')}</Btn>
             </div>

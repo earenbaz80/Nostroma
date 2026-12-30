@@ -1008,6 +1008,7 @@ function prepareNativeWindowsSandbox(root, { command, env = process.env, platfor
     };
     return {
       ok: true, dir, mirror, cwd: prepared.cwd ?? mirror, env: prepared.env, cleanup, launch: prepared.launch,
+      stdinPath: prepared.stdinPath,
       backend: WIN_APP_CONTAINER, kernel: '',
     };
   } catch (error) {

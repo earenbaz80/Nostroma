@@ -1654,7 +1654,7 @@ class NostromaEngine:
         """` pen_from=N` for a leg that continues a request (prompt + what it generated): where the reply began, Nostroma's penalty window start. The all-cards split engine
         (sFNX) counts its penalty window over the last penalty_last_n tokens of the whole context, so the continued prompt gives it the same window and the engine refuses the
         key (GEN: unknown key pen_from): it is not sent."""
-        if self.split_engine or self.dsv41_engine or prompt_len <= orig_len:
+        if self.split_engine or getattr(self, "dsv41_engine", False) or prompt_len <= orig_len:
             return ""
         return f" pen_from={orig_len - 1}"
 
