@@ -131,7 +131,7 @@ def run_pyright(server, files, workspace, env):
     try:
         result = subprocess.run(
             command,
-            stdin=subprocess.DEVNULL,
+            input=b"",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             **spawn_kwargs(env, workspace),
