@@ -1,6 +1,6 @@
 """Short-lived Python diagnostics worker for the Windows AppContainer sandbox.
 
-Reads one JSON request from the file passed as argv[1] (or stdin): `{ files, servers, preload }`.
+Reads one JSON request from the file passed as argv[1]: `{ files, servers, preload }`.
 `files` are paths relative to the workspace (the process cwd). `servers` lists candidates such
 as `{ kind: 'pylsp', command: 'python', args: ['-m', 'pylsp'] }`. For `pyright` it runs the CLI
 with `--outputjson` and reads its JSON report; for `pylsp` it speaks the Language Server
@@ -40,6 +40,32 @@ def write_answer(value):
 def clean_error(value):
     text = re.sub(r"\s+", " ", str(value or "")).strip()[:300]
     return text or "no answer"
+
+
+def clean_message(value):
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def position(start):
+    def one(key):
+        try:
+            return max(0, int(start.get(key, 0))) + 1
+        except (TypeError, ValueError):
+            return 1
+
+    return one("line"), one("character")
+
+
+def code_and_rule(value):
+    if value is None or value == "":
+        return 0, ""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = None
+    if number is not None and number.is_integer():
+        return int(number), ""
+    return 0, value.strip() if isinstance(value, str) else ""
 
 
 def cap_text(current, chunk, limit):
@@ -136,8 +162,6 @@ def run_pyright(server, files, workspace, env):
             stderr=subprocess.PIPE,
             **spawn_kwargs(env, workspace),
         )
-    except FileNotFoundError as error:
-        return {"ok": False, "error": clean_error(error)}
     except OSError as error:
         return {"ok": False, "error": clean_error(error)}
     stdout = decode(result.stdout)
@@ -161,17 +185,9 @@ def run_pyright(server, files, workspace, env):
         severity = "error" if item.get("severity") == "error" else "warning" if item.get("severity") == "warning" else None
         if not severity:
             continue
-        start = (item.get("range") or {}).get("start") or {}
-        try:
-            line = max(0, int(start.get("line", 0))) + 1
-        except (TypeError, ValueError):
-            line = 1
-        try:
-            column = max(0, int(start.get("character", 0))) + 1
-        except (TypeError, ValueError):
-            column = 1
+        line, column = position((item.get("range") or {}).get("start") or {})
         rule = item.get("rule").strip() if isinstance(item.get("rule"), str) else ""
-        message = re.sub(r"\s+", " ", str(item.get("message") or "")).strip()
+        message = clean_message(item.get("message"))
         key = (matched, line, column, rule, message)
         if key in seen:
             continue
@@ -260,8 +276,6 @@ def run_pylsp(server, files, workspace, env):
             stderr=subprocess.PIPE,
             **spawn_kwargs(env, workspace),
         )
-    except FileNotFoundError as error:
-        return {"ok": False, "error": clean_error(error)}
     except OSError as error:
         return {"ok": False, "error": clean_error(error)}
     messages = queue.Queue()
@@ -394,8 +408,6 @@ def run_pylsp(server, files, workspace, env):
             except queue.Empty:
                 return finish(result_payload())
             if message is None:
-                if settled:
-                    break
                 return fail(
                     "pylsp stopped before diagnostics: "
                     + (stderr["text"].strip()[:300] or "no answer")
@@ -455,28 +467,9 @@ def run_pylsp(server, files, workspace, env):
                 severity = "error" if item.get("severity") == 1 else "warning" if item.get("severity") == 2 else None
                 if not severity:
                     continue
-                start = (item.get("range") or {}).get("start") or {}
-                try:
-                    line = max(0, int(start.get("line", 0))) + 1
-                except (TypeError, ValueError):
-                    line = 1
-                try:
-                    column = max(0, int(start.get("character", 0))) + 1
-                except (TypeError, ValueError):
-                    column = 1
-                raw_code = item.get("code")
-                numeric = 0
-                rule = ""
-                try:
-                    if raw_code is not None and raw_code != "":
-                        numeric = int(float(raw_code))
-                        if not float(raw_code).is_integer():
-                            numeric = 0
-                except (TypeError, ValueError):
-                    numeric = 0
-                if not numeric and isinstance(raw_code, str) and raw_code.strip():
-                    rule = raw_code.strip()
-                message_text = re.sub(r"\s+", " ", str(item.get("message") or "")).strip()
+                line, column = position((item.get("range") or {}).get("start") or {})
+                numeric, rule = code_and_rule(item.get("code"))
+                message_text = clean_message(item.get("message"))
                 items.append(
                     {
                         "file": file,
@@ -497,27 +490,12 @@ def run_pylsp(server, files, workspace, env):
         finish({"ok": False, "error": "pylsp ended without an answer"})
 
 
-def discover_servers(workspace):
-    servers = [
-        {"kind": "pylsp", "command": sys.executable, "args": ["-m", "pylsp"]},
-        {"kind": "pyright", "command": sys.executable, "args": ["-m", "pyright"]},
-    ]
-    for rel in (
-        os.path.join("node_modules", "pyright", "bin", "pyright"),
-        os.path.join("node_modules", "pyright", "index.js"),
-    ):
-        if os.path.isfile(os.path.join(workspace, rel)):
-            servers.append({"kind": "pyright", "command": "node", "args": [rel.replace("\\", "/")]})
-            break
-    return servers
-
-
 def main():
-    if len(sys.argv) > 1:
-        with open(sys.argv[1], "r", encoding="utf-8") as handle:
-            request = json.load(handle)
-    else:
-        request = json.loads(sys.stdin.read() or "{}")
+    if len(sys.argv) < 2:
+        write_answer({"ok": False, "error": "missing request file"})
+        return
+    with open(sys.argv[1], "r", encoding="utf-8") as handle:
+        request = json.load(handle)
     workspace = os.path.abspath(os.getcwd())
     files = []
     for item in request.get("files") if isinstance(request.get("files"), list) else []:
@@ -525,7 +503,7 @@ def main():
         if text:
             files.append(text)
     raw_servers = request.get("servers")
-    servers = raw_servers if isinstance(raw_servers, list) else discover_servers(workspace)
+    servers = raw_servers if isinstance(raw_servers, list) else []
     if not servers:
         write_answer({"ok": False, "noServer": True, "error": "no Python language server was found in the sandbox"})
         return

@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, Python behavior bug with real pyright diagnostics in AppContainer, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-30T17:10:15.910Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite roadmap --task python-type-error --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --report ../../docs/coding-eval-own-roadmap-qwen38-20261230-python-type-error-appcontainer-off-t600.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "python-type-error"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": false,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 600,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": false
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by repairToolArguments before the call) and editor diagnostics (count, errors and total duration) are counted per task and per run"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 1,
+        "percent": 100
+      },
+      "turns": {
+        "total": 1,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 12,
+        "average": 12
+      },
+      "toolCalls": 12,
+      "toolErrors": 1,
+      "readCalls": 4,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 0,
+      "projectChecksPassed": 0,
+      "projectChecksFailed": 0,
+      "lspChecks": 0,
+      "lspErrors": 0,
+      "lspWarnings": 0,
+      "lspDurationMs": 0,
+      "lspAverageDurationMs": null,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 7318,
+        "averagePeakContextTokens": 7318,
+        "averageInitialContextTokens": 4138,
+        "averageFinalContextTokens": 7318
+      },
+      "usage": {
+        "tokensIn": 66304,
+        "tokensOut": 998,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 63960,
+          "cacheHitRate": 0.9646
+        }
+      },
+      "tasks": [
+        {
+          "id": "python-type-error",
+          "title": "Fix a Python behavior bug without leaving a type error",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "behavior tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 12,
+          "toolCalls": 12,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 7318,
+            "initialContextTokens": 4138,
+            "finalContextTokens": 7318,
+            "averageContextTokens": 5608.5
+          },
+          "usage": {
+            "tokensIn": 66304,
+            "tokensOut": 998,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 63960,
+              "cacheHitRate": 0.9646
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 12,
+              "toolCalls": 12,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "contextTokens": 7318,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2363
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

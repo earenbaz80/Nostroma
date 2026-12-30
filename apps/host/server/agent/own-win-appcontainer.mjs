@@ -669,7 +669,7 @@ export function appContainerNodeOptions({ allowedFlags = process.allowedNodeEnvi
  */
 export function prepareWindowsAppContainer({
   dir, mirror, command, env = process.env, readOnly = false, mirrorReadOnly = false, nodeModules = null,
-  pythonPath = [], extraReadOnlyDirs = [], extraReadOnlyMounts = [], timeoutMs = 0, extraEnv = {},
+  pythonPath = [], extraReadOnlyMounts = [], timeoutMs = 0, extraEnv = {},
 }) {
   const backend = windowsAppContainerBackend('win32');
   if (!backend.ok) return { ok: false, error: 'sandbox_unsupported', reason: backend.reason };
@@ -683,12 +683,6 @@ export function prepareWindowsAppContainer({
     mkdirSync(tmp, { recursive: true });
     if (!grant(mirrorDir, sid, mirrorReadOnly ? '(OI)(CI)RX' : '(OI)(CI)M')) return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the mirror to the container' };
     if (!grant(tmp, sid, '(OI)(CI)M')) return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the temp folder to the container' };
-    for (const item of Array.isArray(extraReadOnlyDirs) ? extraReadOnlyDirs : []) {
-      const source = typeof item === 'string' ? resolve(item) : '';
-      if (source && existsSync(source) && !grantReadOnly(source, sid)) {
-        return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the read-only toolchain to the container' };
-      }
-    }
     const cacheRoot = join(windowsSandboxRoot(), CACHE_DIR_NAME);
     mkdirSync(cacheRoot, { recursive: true });
     const nodeDir = stageNode(cacheRoot, sid);
@@ -826,8 +820,7 @@ export function prepareWindowsAppContainer({
       }));
       const launch = { file: ps, args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath] };
       return {
-        ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo, stdinPath,
-        pythonAvailable: Boolean(pythonDir), mounts,
+        ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo, stdinPath, mounts,
       };
   } catch (error) {
     try { undo(); } catch { /* keep the original error */ }

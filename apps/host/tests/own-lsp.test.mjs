@@ -13,7 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
@@ -552,6 +552,91 @@ test('own lsp: pyright in a read-only Windows AppContainer blocks writes, hides 
   assert.equal(after.warnings, 0);
   assert.match(after.output, /Python \(pyright 1\.1\.0-stub\) diagnostics: 0 errors, 0 warnings in 1 file/);
   assert.equal(readFileSync(join(workspace, 'src', 'app.py'), 'utf8'), PYTHON_FIXED);
+});
+
+test('own lsp: real pyright in a read-only Windows AppContainer finds the error before the fix and none after it', async t => {
+  if (appContainerSkip(t)) return;
+  const packageDir = realPyrightPackage();
+  if (!packageDir) {
+    t.skip('real pyright is not installed');
+    return;
+  }
+  const workspace = tempDir(t, 'nostroma-lsp-win-real-pyright-');
+  writeFiles(workspace, { 'src/app.py': PYTHON_WITH_ERROR });
+  mkdirSync(join(workspace, 'node_modules'), { recursive: true });
+  cpSync(packageDir, join(workspace, 'node_modules', 'pyright'), { recursive: true });
+  const before = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], windowsBackend: 'appcontainer' });
+  assert.equal(before.ran, true, before.reason);
+  assert.equal(before.sandbox, WIN_APP_CONTAINER);
+  assert.equal(before.server, 'pyright');
+  assert.match(String(before.version ?? ''), /^\d+\.\d+\.\d+/, `a real pyright version was reported: ${before.version}`);
+  assert.equal(before.passed, false);
+  assert.equal(before.errors, 1);
+  assert.equal(before.warnings, 0);
+  assert.equal(before.diagnostics[0].file, 'src/app.py');
+  assert.equal(before.diagnostics[0].line, 4);
+  assert.equal(before.diagnostics[0].rule, 'reportArgumentType');
+  assert.equal(readFileSync(join(workspace, 'src', 'app.py'), 'utf8'), PYTHON_WITH_ERROR);
+  writeFileSync(join(workspace, 'src', 'app.py'), PYTHON_FIXED);
+  const after = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], windowsBackend: 'appcontainer' });
+  assert.equal(after.ran, true, after.reason);
+  assert.equal(after.sandbox, WIN_APP_CONTAINER);
+  assert.equal(after.server, 'pyright');
+  assert.equal(after.passed, true);
+  assert.equal(after.errors, 0);
+  assert.equal(after.warnings, 0);
+  assert.equal(readFileSync(join(workspace, 'src', 'app.py'), 'utf8'), PYTHON_FIXED);
+});
+
+test('own lsp: Windows without WSL2 chooses AppContainer for Python diagnostics without windowsBackend', t => {
+  if (appContainerSkip(t)) return;
+  const base = tempDir(t, 'nostroma-lsp-auto-appcontainer-');
+  const fakeBin = join(base, 'bin');
+  const workspace = join(base, 'workspace');
+  mkdirSync(fakeBin, { recursive: true });
+  writeFiles(workspace, {
+    'src/app.py': PYTHON_WITH_ERROR,
+    'node_modules/pyright/bin/pyright': FAKE_PYRIGHT_RO,
+  });
+  const where = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'where.exe');
+  assert.equal(existsSync(where), true, 'where.exe exists to stand in for a failing wsl.exe');
+  copyFileSync(where, join(fakeBin, 'wsl.exe'));
+  const lspUrl = new URL('../server/agent/own-lsp.mjs', import.meta.url).href;
+  const sandboxUrl = new URL('../server/agent/own-sandbox.mjs', import.meta.url).href;
+  const winUrl = new URL('../server/agent/own-win-appcontainer.mjs', import.meta.url).href;
+  const probePath = join(base, 'probe.mjs');
+  writeFileSync(probePath, [
+    `import { runLspDiagnostics } from ${JSON.stringify(lspUrl)};`,
+    `import { kernelSandboxBackend } from ${JSON.stringify(sandboxUrl)};`,
+    `import { WIN_APP_CONTAINER, windowsAppContainerBackend } from ${JSON.stringify(winUrl)};`,
+    'const workspace = process.argv[2];',
+    "const kernel = kernelSandboxBackend('win32');",
+    "if (kernel.ok) { console.log(JSON.stringify({ error: 'fake wsl.exe was accepted as a kernel backend' })); process.exit(2); }",
+    "const backend = windowsAppContainerBackend('win32');",
+    "if (!backend.ok) { console.log(JSON.stringify({ error: 'AppContainer unavailable: ' + backend.reason })); process.exit(3); }",
+    "const result = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], timeoutMs: 60000 });",
+    'console.log(JSON.stringify({ kernelOk: kernel.ok, ran: result.ran, sandbox: result.sandbox, server: result.server, errors: result.errors, reason: result.reason ?? null }));',
+    "const good = result.ran === true && result.sandbox === WIN_APP_CONTAINER && result.server === 'pyright' && result.errors === 1;",
+    'if (!good) process.exit(1);',
+    '',
+  ].join('\n'));
+  const env = { ...process.env, PATH: `${fakeBin};${process.env.PATH ?? ''}` };
+  delete env.NOSTROMA_SANDBOX_BACKEND;
+  const child = spawnSync(process.execPath, [probePath, workspace], {
+    cwd: base, env, encoding: 'utf8', timeout: 180_000, windowsHide: true,
+  });
+  const output = `${child.stdout ?? ''}${child.stderr ?? ''}`;
+  assert.equal(child.error, undefined, `the child probe ran: ${child.error?.message ?? ''}`);
+  let report = null;
+  try { report = JSON.parse(child.stdout?.trim().split(/\r?\n/).at(-1) ?? ''); } catch { /* asserted below */ }
+  assert.ok(report, `the child probe printed a JSON report: ${output}`);
+  assert.equal(report.error ?? null, null, `the fake wsl.exe probe failed: ${output}`);
+  assert.equal(report.kernelOk, false, 'the kernel probe reports no WSL2');
+  assert.equal(report.ran, true, `Python diagnostics ran: ${output}`);
+  assert.equal(report.sandbox, WIN_APP_CONTAINER, `automatic selection used AppContainer without windowsBackend: ${output}`);
+  assert.equal(report.server, 'pyright');
+  assert.equal(report.errors, 1);
+  assert.equal(child.status, 0, `the child probe passed: ${output}`);
 });
 
 test('own lsp: Windows AppContainer with no Python server reports the no-server reason', async t => {
