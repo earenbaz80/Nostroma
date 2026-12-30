@@ -754,7 +754,7 @@
       }
       try {
         await navigator.clipboard.writeText(`${text} ${url}`);
-        const status = $("[data-share-status]");
+        const status = $("[data-status]");
         if (status) status.hidden = false;
       } catch { /* clipboard unavailable */ }
     });
