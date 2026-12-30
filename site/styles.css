@@ -4753,3 +4753,6 @@ html {
   .to-top { right: 12px; box-shadow: 0 6px 20px rgba(43, 30, 10, .28); }
   .hero-github { padding: 10px 2px; }
 }
+
+.support-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
+.support-status { font-size: 0.9rem; opacity: 0.8; }
