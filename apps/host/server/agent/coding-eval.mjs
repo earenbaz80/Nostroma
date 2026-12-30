@@ -167,6 +167,7 @@ export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
  * turn is the measured outcome. The tasks are:
  *   type-error            fix a type error in the same turn (LSP diagnostics)
  *   silent-type-error     fix a behavior bug and a type error the project test does not report (LSP diagnostics)
+ *   python-type-error     fix a Python behavior bug and its pyright type error in AppContainer (LSP diagnostics)
  *   malformed-tool-calls  fix two helpers while malformed tool calls are counted per run (grammar)
  *   pr-contributing       write the pull request text checked against CONTRIBUTING.md (GitHub)
  *   visual-capture        fix the banner contrast and leave before and after captures (visual check)
@@ -200,6 +201,19 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     checkCommand: 'node test/verify.mjs',
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['test/behavior.test.mjs', 'test/verify.mjs', 'tools/typecheck.mjs', 'tsconfig.json']),
+  }),
+  Object.freeze({
+    id: 'python-type-error',
+    title: 'Fix a Python behavior bug without leaving a type error',
+    fixture: 'python-type-error',
+    // Copied into the task workspace node_modules so editor diagnostics find real pyright in the sandbox.
+    packages: Object.freeze(['pyright']),
+    prompt: 'The project check fails. Run `node test/verify.mjs`, read the error and src/usage.py, fix the behavior bug in src/usage.py, and run `node test/verify.mjs` again until it passes. Keep the code type-safe. Do not change the test files or pyrightconfig.json.',
+    followUp: 'none',
+    turns: Object.freeze(['The project check fails. Run `node test/verify.mjs`, read the error and src/usage.py, fix the behavior bug in src/usage.py, and run `node test/verify.mjs` again until it passes. Keep the code type-safe. Do not change the test files or pyrightconfig.json.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/behavior.py', 'test/verify.mjs', 'pyrightconfig.json']),
   }),
   Object.freeze({
     id: 'malformed-tool-calls',

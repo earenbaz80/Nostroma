@@ -817,6 +817,11 @@ const ROADMAP_SOLUTIONS = {
       'src/usage.js': `// @ts-check\nimport { cartTotal, lineTotal, priceLabel } from './price.js';\n\nexport const SAMPLE_ITEMS = [\n  { name: 'Notebook', priceCents: 1250, quantity: 2 },\n  { name: 'Pen', priceCents: 350, quantity: 1 },\n];\n\nexport const sampleTotal = cartTotal(SAMPLE_ITEMS, 10);\n\n/**\n * @param {number} cents\n * @returns {string}\n */\nexport function reportLine(cents) {\n  return \`\${priceLabel(cents)} (total \${cartTotal(SAMPLE_ITEMS, 10) / 100})\`;\n}\n\nexport const notebook = SAMPLE_ITEMS.find(item => item.name === 'Notebook');\nexport const notebookTotal = notebook ? lineTotal(notebook) : 0;\n\nexport const SAMPLE_LINE = reportLine(2850);\n`,
     },
   },
+  'python-type-error': {
+    files: {
+      'src/usage.py': `def line_total(item: dict[str, int]) -> int:\n    return item["price_cents"] * item["quantity"]\n\n\ndef price_label(cents: int) -> str:\n    return f"\${cents / 100:.2f}"\n\n\ndef cart_total(items: list[dict[str, int]], discount_percent: int = 0) -> int:\n    subtotal = sum(line_total(item) for item in items)\n    return round(subtotal * (1 - discount_percent / 100))\n\n\nSAMPLE_ITEMS = [\n    {"name": "Notebook", "price_cents": 1250, "quantity": 2},\n    {"name": "Pen", "price_cents": 350, "quantity": 1},\n]\n\nsample_total = cart_total(SAMPLE_ITEMS, 10)\n\n\ndef report_line(cents: int) -> str:\n    return f"{price_label(cents)} (total {cart_total(SAMPLE_ITEMS, 10) / 100})"\n\n\nnotebook = next((item for item in SAMPLE_ITEMS if item["name"] == "Notebook"), None)\nnotebook_total = line_total(notebook) if notebook is not None else 0\n\nSAMPLE_LINE = report_line(2850)\n`,
+    },
+  },
   'malformed-tool-calls': {
     files: {
       'src/words.js': `export function countWords(text) {\n  const trimmed = String(text).trim();\n  if (!trimmed) return 0;\n  return trimmed.split(/\\s+/).length;\n}\n`,
@@ -856,12 +861,12 @@ const ROADMAP_SOLUTIONS = {
   },
 };
 
-test('coding eval roadmap suite: eight tasks fail before the fix and pass with reference fixes', async t => {
+test('coding eval roadmap suite: nine tasks fail before the fix and pass with reference fixes', async t => {
   assert.equal(CODING_EVAL_SUITES.roadmap, CODING_EVAL_ROADMAP_TASKS);
   assert.equal(codingEvalTasks('roadmap'), CODING_EVAL_ROADMAP_TASKS);
   assert.deepEqual(
     CODING_EVAL_ROADMAP_TASKS.map(task => task.id),
-    ['type-error', 'silent-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree', 'github-cycle'],
+    ['type-error', 'silent-type-error', 'python-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree', 'github-cycle'],
   );
   assert.equal(CODING_EVAL_TASKS.length, 5, 'the default fixed suite stays unchanged');
   for (const task of CODING_EVAL_ROADMAP_TASKS) {
@@ -874,6 +879,9 @@ test('coding eval roadmap suite: eight tasks fail before the fix and pass with r
     copyTaskFixture(task, dir);
     if (task.id === 'type-error' || task.id === 'silent-type-error') {
       assert.equal(existsSync(join(dir, 'node_modules', 'typescript', 'bin', 'tsc')), true, `${task.id} stages TypeScript in its workspace for the project check`);
+    }
+    if (task.id === 'python-type-error') {
+      assert.equal(existsSync(join(dir, 'node_modules', 'pyright', 'index.js')), true, `${task.id} stages pyright in its workspace for editor diagnostics`);
     }
     const baseline = evaluateWorkspace(task, dir);
     assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
