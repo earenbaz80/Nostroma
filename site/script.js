@@ -732,6 +732,25 @@
     });
   }
 
+
+  /* Share without third-party trackers: native share sheet, else copy. */
+  const shareButton = $("[data-share]");
+  if (shareButton) {
+    shareButton.addEventListener("click", async () => {
+      const url = "https://earenbaz80.github.io/Nostroma/";
+      const text = "Nostroma: powerful AI on your own computer. Free, open source, no account, no subscription.";
+      if (navigator.share) {
+        try { await navigator.share({ title: "Nostroma", text, url }); } catch { /* user cancelled */ }
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        const status = $("[data-share-status]");
+        if (status) status.hidden = false;
+      } catch { /* clipboard unavailable */ }
+    });
+  }
+
   /* Reveal once, only when motion is welcome. */
   const revealNodes = $$("[data-reveal]");
   if (reducedMotion || !("IntersectionObserver" in window)) {
