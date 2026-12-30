@@ -24,8 +24,9 @@ import { addMemory, memoryList, readMemory, removeMemory } from '../memory.mjs';
 import { chatSearchData, chatSearchText, searchChats } from '../chat-search.mjs';
 import { skillFileText, skillSlug, writeCreatedSkill } from '../skill-files.mjs';
 import { parseRepo } from '../github-repo.mjs';
-import { githubCreatePullRequest, githubIssue, githubIssues } from '../github-api.mjs';
+import { githubCommentPullRequest, githubCreatePullRequest, githubIssue, githubIssues, githubPullRequest } from '../github-api.mjs';
 import { pushProjectBranch } from '../github-project.mjs';
+import { formatPullRequestText } from '../github-pr-text.mjs';
 import { PROPOSE_MEMORY, PROPOSE_SKILL, proposalFor, proposalReply } from './turn-review.mjs';
 
 const [configFile] = process.argv.slice(2);
@@ -181,18 +182,48 @@ function toolList() {
         annotations: { readOnlyHint: false },
       },
       {
-        name: 'github_create_pull_request',
-        description: 'Open a GitHub pull request from a branch that is already pushed. It changes GitHub, so Manual mode asks first.',
+        name: 'github_get_pull_request',
+        description: 'Read one GitHub pull request with its body, reviews, conversation comments and review comments. Use it after opening a pull request to check feedback and before answering it. It only reads.',
         inputSchema: {
           type: 'object',
           properties: {
             repo: { type: 'string', description: 'owner/name, or a github.com address.' },
-            title: { type: 'string', description: 'The pull request title.' },
-            body: { type: 'string', description: 'What changed and why.' },
+            number: { type: 'number', description: 'The pull request number.' },
+          },
+          required: ['repo', 'number'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+      },
+      {
+        name: 'github_create_pull_request',
+        description: 'Open a GitHub pull request from a branch that is already pushed. The title starts with its area in square brackets ([Engine], [GUI], [TUI], [Benchmark], [Docs] or [Other]), then a short description. The body must follow CONTRIBUTING.md with these lines: "Problem and result:", "Approach:", "Validation:", "Passed:", "Failed:", "Not run:" and "Limits:", each with real content and no placeholders. It changes GitHub, so Manual mode asks first.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            repo: { type: 'string', description: 'owner/name, or a github.com address.' },
+            title: { type: 'string', description: 'The pull request title, starting with its area, such as "[Other] Fix the greeting".' },
+            body: { type: 'string', description: 'The pull request body following CONTRIBUTING.md: "Problem and result:", "Approach:", "Validation:", "Passed:", "Failed:", "Not run:" and "Limits:" with real content.' },
             head: { type: 'string', description: 'The branch with the changes.' },
             base: { type: 'string', description: 'The branch to merge into. Default is the repository default.' },
           },
-          required: ['repo', 'title', 'head'],
+          required: ['repo', 'title', 'body', 'head'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false },
+      },
+      {
+        name: 'github_comment_pull_request',
+        description: 'Comment on a GitHub pull request, or reply to one review comment when reply_to is given. Use it to answer reviews and comments, and say what you changed or what still needs a decision. It changes GitHub, so Manual mode asks first.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            repo: { type: 'string', description: 'owner/name, or a github.com address.' },
+            number: { type: 'number', description: 'The pull request number.' },
+            body: { type: 'string', description: 'The comment text.' },
+            reply_to: { type: 'number', description: 'A review comment id to reply to in its thread. Leave it out for a general comment.' },
+          },
+          required: ['repo', 'number', 'body'],
           additionalProperties: false,
         },
         annotations: { readOnlyHint: false },
@@ -284,11 +315,26 @@ async function call(name, args = {}) {
     const pushed = await pushProjectBranch({ cwd: project.path, token: cfg.githubToken, branch: args.branch });
     return { text: `Pushed ${pushed.branch} to ${pushed.remote}.`, structuredContent: { kind: 'github_push_branch', ...pushed, folder: project.path } };
   }
+  if (name === 'github_get_pull_request') {
+    if (!cfg.githubToken) throw new Error('Connect GitHub in Settings first.');
+    const repo = githubRepo(args.repo);
+    const pull = await githubPullRequest(cfg.githubToken, repo, args.number);
+    return { text: formatPullRequestText(pull), structuredContent: { kind: 'github_get_pull_request', repo: `${repo.owner}/${repo.repo}`, pull } };
+  }
   if (name === 'github_create_pull_request') {
     if (!cfg.githubToken) throw new Error('Connect GitHub in Settings first.');
     const repo = githubRepo(args.repo);
     const pull = await githubCreatePullRequest(cfg.githubToken, repo, { title: args.title, body: args.body, head: args.head, base: args.base });
     return { text: `Opened pull request #${pull.number}: ${pull.title}\n${pull.url}`, structuredContent: { kind: 'github_create_pull_request', repo: `${repo.owner}/${repo.repo}`, pull } };
+  }
+  if (name === 'github_comment_pull_request') {
+    if (!cfg.githubToken) throw new Error('Connect GitHub in Settings first.');
+    const repo = githubRepo(args.repo);
+    const comment = await githubCommentPullRequest(cfg.githubToken, repo, { number: args.number, body: args.body, replyTo: args.reply_to });
+    const text = comment.replyTo
+      ? `Replied to review comment ${comment.replyTo} on pull request #${args.number}: ${comment.url || 'posted'}`
+      : `Commented on pull request #${args.number}: ${comment.url || 'posted'}`;
+    return { text, structuredContent: { kind: 'github_comment_pull_request', repo: `${repo.owner}/${repo.repo}`, comment } };
   }
   if (name === 'save_skill') {
     if (!cfg.createdSkillsDir || !cfg.liveSkillsDir) throw new Error('Skills are not available in this install.');

@@ -27,6 +27,9 @@ export const READ_ONLY_TOOLS = new Set([
   // skill ask below; a suggestion saves nothing until the person presses Save in its card.
   'mcp__nostroma-agent__search_chats',
   'mcp__nostroma-agent__propose_memory', 'mcp__nostroma-agent__propose_skill',
+  // GitHub reads: the own loop's native tools and the agent MCP server. Pushes, pull requests and comments ask below.
+  'github_list_issues', 'github_get_issue', 'github_get_pull_request',
+  'mcp__nostroma-agent__github_list_issues', 'mcp__nostroma-agent__github_get_issue', 'mcp__nostroma-agent__github_get_pull_request',
   // (web_search and web_fetch are not here: the first use in a chat asks, see webDecision.)
   // Delegation: the child it starts is governed by this same gate.
   'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'workflow',
@@ -810,6 +813,10 @@ export function manualDecision(exec, options = {}) {
     const count = Array.isArray(args.steps) ? args.steps.length : 0;
     return { kind: 'ask', reason: `Update the structured plan${args.title ? `: ${clip(args.title, 80)}` : ''} (${count} step${count === 1 ? '' : 's'})` };
   }
+  const githubTool = tool.replace(/^mcp__nostroma-agent__/, '');
+  if (githubTool === 'github_push_branch') return { kind: 'ask', reason: `Push branch ${clip(args.branch ?? 'from the project folder', 80)} to GitHub` };
+  if (githubTool === 'github_create_pull_request') return { kind: 'ask', reason: `Open a GitHub pull request: ${clip(args.title, 120)}` };
+  if (githubTool === 'github_comment_pull_request') return { kind: 'ask', reason: `Comment on GitHub pull request #${args.number}: ${clip(args.body, 160)}` };
   if (tool === 'mcp__nostroma-agent__remember') return { kind: 'ask', reason: `Remember this note: ${clip(args.text, 240)}` };
   if (tool === 'mcp__nostroma-agent__forget') return { kind: 'ask', reason: `Forget the note ${clip(args.id ?? args.text, 180)}` };
   if (tool === 'mcp__nostroma-agent__save_skill') {
@@ -847,8 +854,9 @@ export const PLAN_REFUSAL = 'Plan mode only looks and changes nothing, so it can
 export function planDecision(exec) {
   const tool = String(exec.name ?? '');
   if (!tool.startsWith('mcp__') || tool.startsWith(LOOK_ONLY_SERVER)) return null;
-  // Reading the saved chats changes nothing; Plan may use it like any other look-only tool.
+  // Reading the saved chats and GitHub changes nothing; Plan may use them like any other look-only tool.
   if (tool === 'mcp__nostroma-agent__search_chats') return null;
+  if (READ_ONLY_TOOLS.has(tool)) return null;
   return { kind: 'deny', reason: PLAN_REFUSAL };
 }
 
