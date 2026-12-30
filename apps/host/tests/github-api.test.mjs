@@ -1,6 +1,7 @@
 /** GitHub's REST answers, mapped into the shapes the settings and the agent use. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pullRequestChecklist } from '../server/github-pr-checklist.mjs';
 import {
   GithubError,
   githubAccount,
@@ -92,6 +93,19 @@ test('a pull request without the CONTRIBUTING.md checklist is refused before any
     error => error instanceof GithubError && /placeholder/i.test(error.message),
   );
   assert.equal(called, false);
+});
+
+test('the checklist allows code and HTML while it still refuses placeholders', () => {
+  const codeBody = PR_BODY.replace('Only the final punctuation changes.', 'Keep `Promise<void>` and <div class="greet"> markup; the result is an Array<string>.');
+  assert.deepEqual(pullRequestChecklist('[Other] Fix start', codeBody), { ok: true, problems: [] });
+  const fencedBody = PR_BODY.replace('Only the final punctuation changes.', 'Example:\n```js\nconst value = <T>(input: T) => input;\n```');
+  assert.deepEqual(pullRequestChecklist('[Other] Fix start', fencedBody), { ok: true, problems: [] });
+  const inline = pullRequestChecklist('[Other] Fix start', PR_BODY.replace('Only the final punctuation changes.', 'Hello, <name>.'));
+  assert.equal(inline.ok, false);
+  assert.match(inline.problems.join(' '), /placeholder/i);
+  const spaced = pullRequestChecklist('[Other] Fix start', PR_BODY.replace('no manual check', '<what you did not run>'));
+  assert.equal(spaced.ok, false);
+  assert.match(spaced.problems.join(' '), /placeholder/i);
 });
 
 test('a pull request is read with its reviews, comments and review comments through apiBase', async () => {
