@@ -4770,5 +4770,4 @@ html {
 .download-bar.is-visible { transform: none; }
 @media (prefers-reduced-motion: reduce) { .download-bar { transition: none; } }
 
-.support-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
-.support-status { font-size: 0.9rem; opacity: 0.8; }
+.support { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
