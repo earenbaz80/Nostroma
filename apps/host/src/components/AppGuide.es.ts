@@ -550,7 +550,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Editor diagnostics': {
         name: 'Diagnóstico del editor',
-        text: 'Después de que el asistente cambie un archivo TypeScript o JavaScript, el editor lo comprueba y muestra los errores. Desactivado por defecto; actívalo en Ajustes → Herramientas. Si no se encuentra un editor, el turno continúa y lo indica.',
+        text: 'Después de que el asistente cambie un archivo TypeScript, JavaScript o Python, el editor lo comprueba y muestra los errores. Para Python usa pylsp o pyright si hay uno instalado. Desactivado por defecto; actívalo en Ajustes → Herramientas. Si no se encuentra un editor, el turno continúa y lo indica.',
       },
       'Structured plans': {
         name: "Planes estructurados",

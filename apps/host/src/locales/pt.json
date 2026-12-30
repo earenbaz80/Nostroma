@@ -4052,6 +4052,6 @@
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: o modelo de chat mais leve para computadores antigos ou fracos.",
   "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: um modelo de chat do BSC ajustado para espanhol e outras línguas ibéricas.",
   "s9964": "Mostrar os erros do editor após uma edição",
-  "s9963": "Depois que o assistente altera um arquivo TypeScript ou JavaScript, o editor o verifica e mostra os erros. Desativado, a menos que você o ative.",
+  "s9963": "Depois que o assistente altera um arquivo TypeScript, JavaScript ou Python, o editor o verifica e mostra os erros. Para Python, usa pylsp ou pyright quando um deles está instalado. Desativado, a menos que você o ative.",
   "Editor diagnostics": "Diagnóstico do editor"
 }

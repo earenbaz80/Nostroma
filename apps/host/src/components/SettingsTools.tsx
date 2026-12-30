@@ -59,7 +59,7 @@ export interface ToolsState {
   projectInstructions: boolean;
   /** Run the project's own checks after the assistant changes a file. On unless the person turns it off. */
   checksAfterEdit: boolean;
-  /** Ask the project's TypeScript language service for errors after an edit. Off unless the person turns it on. */
+  /** Ask the project's TypeScript language service or Python server for errors after an edit. Off unless the person turns it on. */
   lspDiagnostics: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
@@ -441,7 +441,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
 
     <section className="settings-section">
       <Collapse id="editor-diagnostics" title="Editor diagnostics" summary={tr(state.lspDiagnostics ? 'On' : 'Off')}>
-        <Field label={tr('Show editor errors after an edit')} hint={tr('After the assistant changes a TypeScript or JavaScript file, the editor checks it and shows the errors. Off unless you turn it on.')}>
+        <Field label={tr('Show editor errors after an edit')} hint={tr('After the assistant changes a TypeScript, JavaScript or Python file, the editor checks it and shows the errors. For Python it uses pylsp or pyright when one is installed. Off unless you turn it on.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.lspDiagnostics} aria-label={tr('Show editor errors after an edit')} disabled={busy} onClick={() => void save({ lspDiagnostics: !state.lspDiagnostics })} />
         </Field>
       </Collapse>

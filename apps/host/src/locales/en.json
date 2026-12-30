@@ -4051,7 +4051,7 @@
   "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B: a very light chat model for small laptops.",
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: the lightest chat model for old or weak computers.",
   "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.",
-  "s9963": "After the assistant changes a TypeScript or JavaScript file, the editor checks it and shows the errors. Off unless you turn it on.",
+  "s9963": "After the assistant changes a TypeScript, JavaScript or Python file, the editor checks it and shows the errors. For Python it uses pylsp or pyright when one is installed. Off unless you turn it on.",
   "s9964": "Show editor errors after an edit",
   "Editor diagnostics": "Editor diagnostics"
 }

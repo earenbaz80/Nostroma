@@ -545,7 +545,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Editor diagnostics': {
         name: 'Diagnostic de l’éditeur',
-        text: 'Après que l’assistant a modifié un fichier TypeScript ou JavaScript, l’éditeur le vérifie et affiche les erreurs. Désactivé par défaut ; activez-le dans Paramètres → Outils. Si aucun éditeur n’est trouvé, le tour continue et le signale.',
+        text: 'Après que l’assistant a modifié un fichier TypeScript, JavaScript ou Python, l’éditeur le vérifie et affiche les erreurs. Pour Python, il utilise pylsp ou pyright quand l’un est installé. Désactivé par défaut ; activez-le dans Paramètres → Outils. Si aucun éditeur n’est trouvé, le tour continue et le signale.',
       },
       'Structured plans': {
         name: "Plans structurés",

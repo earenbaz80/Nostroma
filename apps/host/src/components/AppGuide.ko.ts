@@ -545,7 +545,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Editor diagnostics': {
         name: '편집기 진단',
-        text: '어시스턴트가 TypeScript 또는 JavaScript 파일을 변경하면 편집기가 파일을 확인하고 오류를 표시합니다. 기본적으로 꺼져 있으며 설정 → 도구에서 켭니다. 편집기를 찾지 못하면 턴은 계속되고 그 사실을 알립니다.',
+        text: '어시스턴트가 TypeScript, JavaScript 또는 Python 파일을 변경하면 편집기가 파일을 확인하고 오류를 표시합니다. Python에는 pylsp 또는 pyright가 설치되어 있으면 그것을 사용합니다. 기본적으로 꺼져 있으며 설정 → 도구에서 켭니다. 편집기를 찾지 못하면 턴은 계속되고 그 사실을 알립니다.',
       },
       'Structured plans': {
         name: "구조화된 계획",
