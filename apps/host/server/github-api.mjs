@@ -7,6 +7,8 @@
  * exposed to the renderer: the token stays in the host's state file.
  */
 
+import { pullRequestChecklist, pullRequestChecklistMessage } from './github-pr-checklist.mjs';
+
 const API = 'https://api.github.com';
 
 const headers = token => ({
@@ -38,9 +40,10 @@ const sentence = (status, body) => {
 };
 
 /** One request, with GitHub's own message turned into one sentence. */
-export async function githubRequest(token, path, { method = 'GET', body, fetchImpl = fetch, signal = timeout() } = {}) {
+export async function githubRequest(token, path, { method = 'GET', body, fetchImpl = fetch, signal = timeout(), apiBase = API } = {}) {
   if (!token) throw new GithubError('Connect GitHub first.', 401);
-  const answer = await fetchImpl(`${API}${path}`, {
+  const base = String(apiBase || API).replace(/\/+$/, '');
+  const answer = await fetchImpl(`${base}${path}`, {
     method,
     headers: { ...headers(token), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -142,18 +145,22 @@ export async function githubIssue(token, repo, number, options = {}) {
 export async function githubCreatePullRequest(token, repo, { title, body = '', head, base } = {}, options = {}) {
   const cleanTitle = String(title ?? '').trim();
   const cleanHead = String(head ?? '').trim();
+  if (!cleanTitle) throw new GithubError('Give the pull request a title.', 400);
+  if (!cleanHead) throw new GithubError('Name the branch with the changes.', 400);
+  if (/[\s\x00-\x1f]/.test(cleanHead)) throw new GithubError('Branch names cannot contain spaces or control characters.', 400);
+  const cleanBody = String(body ?? '').slice(0, 60000);
+  const checklist = pullRequestChecklist(cleanTitle, cleanBody);
+  if (!checklist.ok) throw new GithubError(pullRequestChecklistMessage(checklist.problems), 400);
   let cleanBase = String(base ?? '').trim() || String(repo.defaultBranch ?? '').trim();
   if (!cleanBase) {
     const details = await githubRequest(token, repoPath(repo), options);
     cleanBase = String(details?.default_branch ?? 'main');
   }
-  if (!cleanTitle) throw new GithubError('Give the pull request a title.', 400);
-  if (!cleanHead) throw new GithubError('Name the branch with the changes.', 400);
-  if (/[\s\x00-\x1f]/.test(cleanHead) || /[\s\x00-\x1f]/.test(cleanBase)) throw new GithubError('Branch names cannot contain spaces or control characters.', 400);
+  if (/[\s\x00-\x1f]/.test(cleanBase)) throw new GithubError('Branch names cannot contain spaces or control characters.', 400);
   const data = await githubRequest(token, `${repoPath(repo)}/pulls`, {
     ...options,
     method: 'POST',
-    body: { title: cleanTitle, body: String(body ?? '').slice(0, 60000), head: cleanHead, base: cleanBase },
+    body: { title: cleanTitle, body: cleanBody, head: cleanHead, base: cleanBase },
   });
   return {
     number: Number(data?.number) || 0,
@@ -163,4 +170,72 @@ export async function githubCreatePullRequest(token, repo, { title, body = '', h
     head: String(data?.head?.ref ?? cleanHead),
     base: String(data?.base?.ref ?? cleanBase),
   };
+}
+
+const comment = raw => ({
+  id: Number(raw?.id) || 0,
+  author: String(raw?.user?.login ?? ''),
+  body: String(raw?.body ?? ''),
+  url: String(raw?.html_url ?? ''),
+  createdAt: String(raw?.created_at ?? ''),
+});
+
+/** One pull request with its reviews, conversation comments and inline review comments. */
+export async function githubPullRequest(token, repo, number, options = {}) {
+  const n = Number(number);
+  if (!Number.isInteger(n) || n < 1) throw new GithubError('Give the pull request number.', 400);
+  const base = `${repoPath(repo)}/pulls/${n}`;
+  const [raw, reviewsRaw, commentsRaw, reviewCommentsRaw] = await Promise.all([
+    githubRequest(token, base, options),
+    githubRequest(token, `${base}/reviews?per_page=50`, options).catch(() => []),
+    githubRequest(token, `${repoPath(repo)}/issues/${n}/comments?per_page=50`, options).catch(() => []),
+    githubRequest(token, `${base}/comments?per_page=50`, options).catch(() => []),
+  ]);
+  return {
+    number: Number(raw?.number) || n,
+    title: String(raw?.title ?? ''),
+    state: String(raw?.state ?? ''),
+    draft: raw?.draft === true,
+    merged: raw?.merged === true,
+    url: String(raw?.html_url ?? ''),
+    author: String(raw?.user?.login ?? ''),
+    body: String(raw?.body ?? ''),
+    head: String(raw?.head?.ref ?? ''),
+    base: String(raw?.base?.ref ?? ''),
+    createdAt: String(raw?.created_at ?? ''),
+    updatedAt: String(raw?.updated_at ?? ''),
+    reviews: (Array.isArray(reviewsRaw) ? reviewsRaw : []).map(review => ({
+      id: Number(review?.id) || 0,
+      author: String(review?.user?.login ?? ''),
+      state: String(review?.state ?? ''),
+      body: String(review?.body ?? ''),
+      submittedAt: String(review?.submitted_at ?? ''),
+      url: String(review?.html_url ?? ''),
+    })),
+    comments: (Array.isArray(commentsRaw) ? commentsRaw : []).map(comment),
+    reviewComments: (Array.isArray(reviewCommentsRaw) ? reviewCommentsRaw : []).map(item => ({
+      ...comment(item),
+      path: String(item?.path ?? ''),
+      line: Number.isFinite(Number(item?.line ?? item?.original_line)) ? Number(item?.line ?? item?.original_line) : null,
+      inReplyTo: Number.isFinite(Number(item?.in_reply_to_id)) ? Number(item.in_reply_to_id) : null,
+    })),
+  };
+}
+
+/** Post a comment on a pull request, or reply to one review comment when replyTo is given. */
+export async function githubCommentPullRequest(token, repo, { number, body, replyTo = null } = {}, options = {}) {
+  const n = Number(number);
+  if (!Number.isInteger(n) || n < 1) throw new GithubError('Give the pull request number.', 400);
+  const text = String(body ?? '').trim();
+  if (!text) throw new GithubError('Write the comment text.', 400);
+  const replyId = replyTo == null || String(replyTo).trim() === '' ? null : Number(replyTo);
+  if (replyTo != null && String(replyTo).trim() !== '' && (!Number.isInteger(replyId) || replyId < 1)) {
+    throw new GithubError('Give the review comment number to answer.', 400);
+  }
+  const raw = await githubRequest(
+    token,
+    replyId ? `${repoPath(repo)}/pulls/${n}/comments/${replyId}/replies` : `${repoPath(repo)}/issues/${n}/comments`,
+    { ...options, method: 'POST', body: { body: text.slice(0, 60000) } },
+  );
+  return { ...comment(raw), replyTo: replyId, kind: replyId ? 'review_reply' : 'comment' };
 }

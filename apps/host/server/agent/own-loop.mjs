@@ -15,6 +15,7 @@ import { createOwnGoals, createGoalTools, describeGoal, plainGoalError } from '.
 import { PlanStore, planView } from './plan.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
 import { createReviewTools } from './own-review.mjs';
+import { createGithubTools } from './own-github.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -114,6 +115,8 @@ export function createOwnRuntime({
   connections = () => [],
   defaultLocalId = () => null,
   tools = () => undefined,
+  github = () => null,
+  workspaces = () => [],
   folderClaims = new FolderClaims(),
   trackerFolders = () => ({ exclude: [], forbid: [] }),
   toolDefinitions = null,
@@ -215,6 +218,11 @@ export function createOwnRuntime({
     for (const definition of createReviewTools({
       memoryFile: memoryPath,
       createdSkillsDir: createdSkillsPath,
+      tools: () => currentToolsView(),
+    })) registry.register(definition);
+    for (const definition of createGithubTools({
+      github,
+      workspaces: () => (typeof workspaces === 'function' ? workspaces() : workspaces),
       tools: () => currentToolsView(),
     })) registry.register(definition);
   }
@@ -449,6 +457,7 @@ export function createOwnRuntime({
 
       turnSecrets = [...new Set([
         target?.apiKey,
+        ...(() => { try { const account = typeof github === 'function' ? github() : github; return [typeof account === 'string' ? account : account?.token]; } catch { return []; } })(),
         ...((connections() ?? []).map(connection => connection?.apiKey)),
         ...((localInstances() ?? []).map(instance => instance?.key)),
         currentToolsView()?.search?.key,

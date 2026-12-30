@@ -189,7 +189,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       ownBuilt = true;
       own = createOwnRuntime({
         dataDir, localInstances, connections, defaultLocalId, log, onTurn, onGoal, onPlan, plans, tools, searchMock,
-        skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders,
+        github, workspaces, skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders,
         onResume: info => { try { const out = onResume(info); if (out && typeof out.catch === 'function') out.catch(() => {}); } catch { /* page gone */ } },
       });
     }
