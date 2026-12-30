@@ -10,7 +10,7 @@ export async function completeTurn({
   goalsFlow, planTask, guardStopped, getGuardStopped, finalReason, turn, planStore, chatId, capture, emitPlan,
   emit, cards, tracker, noteDeliverable, tripGuard, guard, answerTextSeen, goals, announceGoal,
   autoRollback, hasUnverifiedEdit, toolRounds, maxToolRounds, verifyBlockedText, clearGoalStatus,
-  doneFrame, target, now, startedAt, finalCut, changed, setJournalStatus,
+  doneFrame, target, now, startedAt, finalCut, changed, setJournalStatus, visualAfterTurn,
 }) {
   goalsFlow.endPlanRun();
   if (planTask && !guardStopped && finalReason !== 'length' && !turn.goalRun) {
@@ -43,6 +43,12 @@ export async function completeTurn({
     }
     const note = guardNote(guardStopped);
     if (note) emit(note);
+  }
+  // Take the after picture before any automatic rollback, so it shows the edited page.
+  let visual = null;
+  if (typeof visualAfterTurn === 'function') {
+    try { visual = await visualAfterTurn(); } catch { visual = null; }
+    if (visual?.notice) emit({ type: 'notice', code: 'own-visual-capture', message: visual.notice });
   }
   if (finalReason !== 'verification-blocked' && hasUnverifiedEdit()
     && (guardStopped || toolRounds >= maxToolRounds)) {

@@ -4053,5 +4053,8 @@
   "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: um modelo de chat do BSC ajustado para espanhol e outras línguas ibéricas.",
   "s9964": "Mostrar os erros do editor após uma edição",
   "s9963": "Depois que o assistente altera um arquivo TypeScript, JavaScript ou Python, o editor o verifica e mostra os erros. Para Python, usa pylsp ou pyright quando um deles está instalado. Desativado, a menos que você o ative.",
-  "Editor diagnostics": "Diagnóstico do editor"
+  "Editor diagnostics": "Diagnóstico do editor",
+  "s9965": "Verificação visual automática",
+  "s9966": "Tirar uma imagem antes e outra depois das mudanças de interface",
+  "s9967": "Depois que o assistente mudar um arquivo de estilo ou de página, o Nostroma tira no navegador uma imagem antes e outra depois da página do projeto e adiciona as duas ao turno. Desativado a menos que você o ative. Precisa do Chrome ou do Edge neste computador."
 }

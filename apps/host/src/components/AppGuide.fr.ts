@@ -547,6 +547,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Diagnostic de l’éditeur',
         text: 'Après que l’assistant a modifié un fichier TypeScript, JavaScript ou Python, l’éditeur le vérifie et affiche les erreurs. Pour Python, il utilise pylsp ou pyright quand l’un est installé. Chaque vérification s’exécute dans un environnement isolé en lecture seule qui peut lire des fichiers mais pas les écrire. Désactivé par défaut ; activez-le dans Paramètres → Outils. Si aucun éditeur n’est trouvé, le tour continue et le signale.',
       },
+      'Automatic visual check': {
+        name: 'Vérification visuelle automatique',
+        text: 'Après que l’assistant a modifié un fichier de style ou de page, Nostroma ouvre la page du projet dans le navigateur et ajoute au tour une image avant et une image après. Il ouvre le fichier index.html à la racine du projet. Désactivé par défaut ; activez-le dans Paramètres → Outils. Si le navigateur ou la page manque, le tour continue et le signale.',
+      },
       'Structured plans': {
         name: "Plans structurés",
         text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",

@@ -14,6 +14,7 @@ log({ event: 'start', args: argv, headless: argv.includes('--headless') });
 const tools = [
   { name: 'browser_navigate', description: 'Navigate to a URL', inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   { name: 'browser_snapshot', description: 'Take a snapshot of the page', inputSchema: { type: 'object', properties: {} } },
+  { name: 'browser_take_screenshot', description: 'Take a screenshot of the page', inputSchema: { type: 'object', properties: { type: { type: 'string' } } } },
   { name: 'browser_click', description: 'Click an element on the page', inputSchema: { type: 'object', properties: { element: { type: 'string' } } } },
   { name: 'browser_tabs', description: 'List, create, close or select browser tabs', inputSchema: { type: 'object', properties: { action: { type: 'string' } } } },
   { name: 'browser_evaluate', description: 'Evaluate a function on the page', inputSchema: { type: 'object', properties: { function: { type: 'string' } } } },
@@ -23,6 +24,7 @@ function callTool(name, args = {}) {
   log({ event: 'call', name, args });
   if (name === 'browser_navigate') return { content: [{ type: 'text', text: `Page title: Nostroma browser test\nUrl: ${args.url ?? ''}` }] };
   if (name === 'browser_snapshot') return { content: [{ type: 'text', text: 'Hello from the browser test' }] };
+  if (name === 'browser_take_screenshot') return { content: [{ type: 'image', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lGMX7QAAAABJRU5ErkJggg==', mimeType: 'image/png' }] };
   if (name === 'browser_click') return { content: [{ type: 'text', text: `Clicked on the page: ${args.element ?? ''}` }] };
   if (name === 'browser_tabs') return { content: [{ type: 'text', text: `Tabs: 1 (action ${args.action ?? 'list'})` }] };
   if (name === 'browser_evaluate') return { content: [{ type: 'text', text: `Evaluated: ${args.function ?? ''}` }] };

@@ -20,7 +20,7 @@ import {
 
 export function createTurnTools({
   provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
-  checksAfterEditOn, lspDiagnosticsOn, chatId, turn, webAllowed, emit, withLocalFileHint,
+  checksAfterEditOn, lspDiagnosticsOn, visualCheckOn, visualBeforeEdit, chatId, turn, webAllowed, emit, withLocalFileHint,
   cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
   quiesceForVerification, verifyAfterEdits, lspAfterEdits, stopNow, finishCancelled, finishUnverified,
   hasUnverifiedEdit, getGuardStopped, getMessages, setPendingRound, persistTurn, notePendingResult,
@@ -270,6 +270,13 @@ export function createTurnTools({
           notePendingResult(call);
           showDenied(call, safeReason);
           continue;
+        }
+        if (visualCheckOn && (call.name === 'write' || call.name === 'edit')) {
+          const visualPath = String(call.prepared?.args?.file_path ?? call.prepared?.args?.path ?? '');
+          if (visualPath) {
+            const before = await visualBeforeEdit(visualPath);
+            if (before?.cancelled) return cancelledResult();
+          }
         }
         let verificationBlockedByJobs = false;
         if (checksAfterEditOn && SHELL_TOOLS.has(call.name) && call.prepared?.ok

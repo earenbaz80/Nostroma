@@ -4053,5 +4053,8 @@
   "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: 스페인어와 다른 이베리아 언어에 맞춘 BSC의 채팅 모델.",
   "s9964": "편집 후 편집기 오류 표시",
   "s9963": "어시스턴트가 TypeScript, JavaScript 또는 Python 파일을 변경하면 편집기가 파일을 확인하고 오류를 표시합니다. Python에는 pylsp 또는 pyright가 설치되어 있으면 그것을 사용합니다. 켤 때까지 꺼져 있습니다.",
-  "Editor diagnostics": "편집기 진단"
+  "Editor diagnostics": "편집기 진단",
+  "s9965": "자동 시각 검사",
+  "s9966": "UI 변경 전후 사진 찍기",
+  "s9967": "어시스턴트가 스타일 또는 페이지 파일을 바꾸면 Nostroma가 브라우저에서 프로젝트 페이지의 전후 사진을 찍어 둘 다 턴에 추가합니다. 켜기 전에는 꺼져 있습니다. 이 컴퓨터에 Chrome 또는 Edge가 필요합니다."
 }

@@ -35,6 +35,7 @@ import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
 import { runLspDiagnostics } from './own-lsp.mjs';
+import { capturePage } from './own-visual.mjs';
 import { prewarmKernelSandbox } from './own-sandbox.mjs';
 import {
   MAX_VERIFY_STOP_NUDGES, createVerificationState, hasFreshPass, noteCodeEditPaths,
@@ -141,6 +142,7 @@ export function createOwnRuntime({
   summaryTimeoutMs = 30_000,
   prices = null,
   onResume = null,
+  runVisualCapture = capturePage,
 } = {}) {
   const baseRetryMs = Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BASE_MS;
   const ownDir = join(dataDir, 'agent', 'own');
@@ -378,6 +380,7 @@ export function createOwnRuntime({
     const verifyEvidence = createVerificationState();
     let checksAfterEditOn = false;
     let lspDiagnosticsOn = false;
+    let visualCheckOn = false;
     let hadCodeEdit = false;
     const rollback = { autoRollback: async () => null, hasRollback: () => false };
     const hasUnverifiedEdit = () => checksAfterEditOn && hadCodeEdit && !hasFreshPass(verifyEvidence);
@@ -493,8 +496,9 @@ export function createOwnRuntime({
       const { prompt, projectInstructionsOn, messages: preparedMessages } = context;
       checksAfterEditOn = context.checksAfterEditOn;
       lspDiagnosticsOn = context.lspDiagnosticsOn === true;
+      visualCheckOn = context.visualCheckOn === true;
       messages = preparedMessages;
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, lspDiagnostics: lspDiagnosticsOn, local: provider.local };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, lspDiagnostics: lspDiagnosticsOn, visualCheck: visualCheckOn, local: provider.local };
       if (checksAfterEditOn || ['shell', 'bash', 'pwsh'].some(name => registry.isAvailable(name, toolContext))) prewarmKernelSandbox(platform);
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
@@ -529,13 +533,14 @@ export function createOwnRuntime({
       let gateFor = null;
       const {
         guard, tripGuard, getGuardStopped, preToolHook, postToolHook,
-        cards, quiesceForVerification, verifyAfterEdits, lspAfterEdits,
+        cards, quiesceForVerification, verifyAfterEdits, lspAfterEdits, visualBeforeEdit, visualAfterTurn,
       } = createTurnInit({
         hooks, sessionId: record.sessionId, chatId, workspace, turn, secrets, log, redact, emit, traces, requestId, now,
         tracker, noteTouchedPath, noteDeliverable, dataDir,
         getRound: () => toolRounds, getResultBudget: () => resultBudget,
         planningTurn, target, stopNow, platform, toolContext, changed, turnNumber,
         gateFor: call => gateFor(call), askApproval, discoverProjectCheck, runProjectVerification, runLspDiagnostics, jobs,
+        visualCheckOn, visualView: currentToolsView, runVisualCapture,
         cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT, planRefusal: PLAN_REFUSAL,
       });
       const helpersFlow = createTurnHelpers({
@@ -579,7 +584,7 @@ export function createOwnRuntime({
       let verifiedAnswerOnly = false;
       const toolsFlow = createTurnTools({
         provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
-        checksAfterEditOn, lspDiagnosticsOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
+        checksAfterEditOn, lspDiagnosticsOn, visualCheckOn, visualBeforeEdit, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
         cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
         quiesceForVerification, verifyAfterEdits, lspAfterEdits, stopNow, finishCancelled, finishUnverified,
         hasUnverifiedEdit, getGuardStopped, getMessages: () => messages,
@@ -632,7 +637,7 @@ export function createOwnRuntime({
         emit, cards, tracker, noteDeliverable, tripGuard, guard, answerTextSeen, goals, announceGoal,
         autoRollback, hasUnverifiedEdit, toolRounds, maxToolRounds: MAX_TOOL_ROUNDS,
         verifyBlockedText: VERIFY_BLOCKED_TEXT, clearGoalStatus, doneFrame, target, now, startedAt,
-        finalCut, changed, setJournalStatus: status => { journalStatus = status; },
+        finalCut, changed, setJournalStatus: status => { journalStatus = status; }, visualAfterTurn,
       });
     } catch (e) {
       return await failures.handleError(e);
