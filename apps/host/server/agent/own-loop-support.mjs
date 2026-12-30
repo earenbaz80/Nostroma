@@ -156,6 +156,7 @@ export function buildDoneFrame(turn, target, prices, { cancelled = false, finish
     tps,
     ttftMs: turn.ttftMs ?? 0,
     retries: turn.retries ?? 0,
+    repairedToolCalls: turn.repairedToolCalls ?? 0,
     costUsd: costUsdFor({ target, tokensIn: promptTokens, tokensOut: completionTokens, prices }),
     ...(turn.cacheReadTokens != null ? { cachedTokens: turn.cacheReadTokens, cacheHitRate: turn.cacheHitRate } : {}),
   };

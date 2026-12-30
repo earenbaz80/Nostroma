@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "fail",
+  "allTasksPassed": false,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement (type error fixed in one turn, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-30T00:11:06.336Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite roadmap --task worktree --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --report ../../docs/coding-eval-own-roadmap-qwen38-20261230-worktree-t600.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "worktree"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 600,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object) and repaired tool calls (malformed arguments fixed by repairToolArguments before the call) are counted per run"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 0,
+        "total": 1,
+        "percent": 0
+      },
+      "turns": {
+        "total": 1,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 46,
+        "average": 46
+      },
+      "toolCalls": 50,
+      "toolErrors": 1,
+      "readCalls": 4,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 0,
+      "projectChecksPassed": 0,
+      "projectChecksFailed": 0,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 12381,
+        "averagePeakContextTokens": 12381,
+        "averageInitialContextTokens": 4203,
+        "averageFinalContextTokens": 12381
+      },
+      "usage": {
+        "tokensIn": 401713,
+        "tokensOut": 2803,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 396076,
+          "cacheHitRate": 0.986
+        }
+      },
+      "tasks": [
+        {
+          "id": "worktree",
+          "title": "Leave a fix on its own branch and worktree",
+          "pass": false,
+          "reason": "turn timed out after 600 s",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: the branch fix/slug must exist\r\n\r\n1 !== 0\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen3.8-flash-next-iq3_s-worktree/workspace/test/verify.mjs:27:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 1,\r\n  expected: 0,\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 46,
+          "toolCalls": 50,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 12381,
+            "initialContextTokens": 4203,
+            "finalContextTokens": 12381,
+            "averageContextTokens": 8793.8
+          },
+          "usage": {
+            "tokensIn": 401713,
+            "tokensOut": 2803,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 396076,
+              "cacheHitRate": 0.986
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "aborted",
+              "modelRequests": 46,
+              "toolCalls": 50,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "contextTokens": 12381,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": true,
+              "error": "turn timed out after 600 s"
+            }
+          ],
+          "systemPromptChars": 2354
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "qwen3.8-flash-next-iq3_s/worktree: turn timed out after 600 s"
+  ]
+}

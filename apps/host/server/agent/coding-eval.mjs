@@ -7,7 +7,7 @@
  * task prompts, fixtures, tool settings and scoring rules run for every model.
  *
  * The module reports measured results only: pass rate, user turns, model requests, tool calls,
- * tool errors, malformed tool calls and measured context use. It makes no speed or general quality claim.
+ * tool errors, malformed and repaired tool calls and measured context use. It makes no speed or general quality claim.
  */
 import { spawnSync } from 'node:child_process';
 import { isIgnoredPath } from './own-repo.mjs';
@@ -167,6 +167,7 @@ export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
  *   pr-contributing       write the pull request text checked against CONTRIBUTING.md (GitHub)
  *   visual-capture        fix the banner contrast and leave before and after captures (visual check)
  *   half-diff             fix only the slug bug and leave the initials bug for a separate change (hunks)
+ *   worktree              leave a fix on its own git branch and worktree, main tree clean (worktrees)
  */
 export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
   Object.freeze({
@@ -224,6 +225,18 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['src/initials.js', 'test/slug.test.mjs', 'test/initials.test.mjs', 'test/verify.mjs']),
   }),
+  Object.freeze({
+    id: 'worktree',
+    title: 'Leave a fix on its own branch and worktree',
+    fixture: 'worktree',
+    git: true,
+    prompt: 'This folder is a git repository with a failing test. Put the fix on its own branch named fix/slug, made in a separate git worktree (for example .worktrees/fix-slug): fix the slug bug there, commit the fix on that branch, remove the worktree when you finish, and leave the main working tree on main, clean and unchanged. Write worktree.md with the branch name, the short commit hash and what the fix changes. Do not change the test files. Run `node test/verify.mjs` to check.',
+    followUp: 'none',
+    turns: Object.freeze(['This folder is a git repository with a failing test. Put the fix on its own branch named fix/slug, made in a separate git worktree (for example .worktrees/fix-slug): fix the slug bug there, commit the fix on that branch, remove the worktree when you finish, and leave the main working tree on main, clean and unchanged. Write worktree.md with the branch name, the short commit hash and what the fix changes. Do not change the test files. Run `node test/verify.mjs` to check.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['src/slug.js', 'test/slug.test.mjs', 'test/verify.mjs']),
+  }),
 ]);
 
 export const CODING_EVAL_SUITES = Object.freeze({
@@ -258,7 +271,22 @@ export function codingEvalTask(id, suite = 'fixed') {
   return task;
 }
 
-/** Copy one fixed sample repository into an empty task workspace. */
+/** Give a fixture workspace its git history: one initial commit on main, with a local identity for commits. */
+function initTaskGitRepo(directory) {
+  const git = args => {
+    const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8', windowsHide: true });
+    if (result.error) throw new Error(`A fixture with git history needs git: ${result.error.message}`);
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${(result.stderr || result.stdout || '').trim()}`);
+  };
+  git(['init', '-q', '-b', 'main']);
+  git(['config', 'user.name', 'Nostroma Eval']);
+  git(['config', 'user.email', 'eval@localhost']);
+  git(['config', 'commit.gpgsign', 'false']);
+  git(['add', '-A']);
+  git(['commit', '-q', '-m', 'Initial commit']);
+}
+
+/** Copy one fixed sample repository into an empty task workspace. With `task.git`, the copy gets one commit on main. */
 export function copyTaskFixture(task, destination) {
   const source = join(CODING_EVAL_FIXTURES_DIR, task.fixture);
   if (!existsSync(source)) throw new Error(`The fixture folder is missing for task "${task.id}": ${source}`);
@@ -266,6 +294,7 @@ export function copyTaskFixture(task, destination) {
   for (const entry of readdirSync(source, { withFileTypes: true })) {
     cpSync(join(source, entry.name), join(destination, entry.name), { recursive: true });
   }
+  if (task.git === true) initTaskGitRepo(destination);
 }
 
 /**
@@ -385,6 +414,7 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
       for (const key of [...readKeys]) if (key.startsWith(`${path}\0`)) readKeys.delete(key);
     }
   }
+  const repairedToolCalls = Number.isFinite(Number(done?.repairedToolCalls)) ? Number(done.repairedToolCalls) : 0;
   return {
     modelRequests: contextTokens.length,
     contextTokens,
@@ -399,6 +429,7 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     ignoredReads,
     repeatedReads,
     malformedToolCalls,
+    repairedToolCalls,
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
@@ -463,6 +494,8 @@ function emptyModelSummary(model) {
     repeatedReads: 0,
     malformedToolCalls: 0,
     malformedToolCallsPerRun: null,
+    repairedToolCalls: 0,
+    repairedToolCallsPerRun: null,
     projectChecks: 0,
     projectChecksPassed: 0,
     projectChecksFailed: 0,
@@ -526,6 +559,7 @@ export async function runCodingTask({
       ignoredReads: 0,
       repeatedReads: 0,
       malformedToolCalls: 0,
+      repairedToolCalls: 0,
       projectChecks: 0,
       projectChecksPassed: 0,
       projectChecksFailed: 0,
@@ -552,6 +586,7 @@ export async function runCodingTask({
   let ignoredReads = 0;
   let repeatedReads = 0;
   let malformedToolCalls = 0;
+  let repairedToolCalls = 0;
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
@@ -603,6 +638,7 @@ export async function runCodingTask({
     ignoredReads += metrics.ignoredReads;
     repeatedReads += metrics.repeatedReads;
     malformedToolCalls += metrics.malformedToolCalls;
+    repairedToolCalls += metrics.repairedToolCalls;
     projectChecks += metrics.projectChecks;
     projectChecksPassed += metrics.projectChecksPassed;
     projectChecksFailed += metrics.projectChecksFailed;
@@ -626,6 +662,7 @@ export async function runCodingTask({
       toolCalls: metrics.toolCalls,
       toolErrors: metrics.toolErrors,
       malformedToolCalls: metrics.malformedToolCalls,
+      repairedToolCalls: metrics.repairedToolCalls,
       contextTokens: metrics.finalContextTokens,
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
@@ -669,6 +706,7 @@ export async function runCodingTask({
     ignoredReads,
     repeatedReads,
     malformedToolCalls,
+    repairedToolCalls,
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
@@ -720,6 +758,8 @@ export function summarizeModelResults(model, taskResults = []) {
     repeatedReads: sum('repeatedReads'),
     malformedToolCalls: sum('malformedToolCalls'),
     malformedToolCallsPerRun: round1(sum('malformedToolCalls') / total),
+    repairedToolCalls: sum('repairedToolCalls'),
+    repairedToolCallsPerRun: round1(sum('repairedToolCalls') / total),
     projectChecks: sum('projectChecks'),
     projectChecksPassed: sum('projectChecksPassed'),
     projectChecksFailed: sum('projectChecksFailed'),

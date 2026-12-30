@@ -815,14 +815,21 @@ const ROADMAP_SOLUTIONS = {
       'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
     },
   },
+  'worktree': {
+    files: {},
+    branch: 'fix/slug',
+    branchFiles: {
+      'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
+    },
+  },
 };
 
-test('coding eval roadmap suite: five tasks fail before the fix and pass with reference fixes', t => {
+test('coding eval roadmap suite: six tasks fail before the fix and pass with reference fixes', t => {
   assert.equal(CODING_EVAL_SUITES.roadmap, CODING_EVAL_ROADMAP_TASKS);
   assert.equal(codingEvalTasks('roadmap'), CODING_EVAL_ROADMAP_TASKS);
   assert.deepEqual(
     CODING_EVAL_ROADMAP_TASKS.map(task => task.id),
-    ['type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff'],
+    ['type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree'],
   );
   assert.equal(CODING_EVAL_TASKS.length, 5, 'the default fixed suite stays unchanged');
   for (const task of CODING_EVAL_ROADMAP_TASKS) {
@@ -841,8 +848,25 @@ test('coding eval roadmap suite: five tasks fail before the fix and pass with re
       const before = spawnSync(process.execPath, ['tools/capture.mjs', 'before'], { cwd: dir, encoding: 'utf8' });
       assert.equal(before.status, 0, before.stderr);
     }
-    for (const [rel, content] of Object.entries(solution.files)) {
-      writeFileSync(join(dir, ...rel.split('/')), content);
+    if (solution.branch) {
+      const git = args => {
+        const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', windowsHide: true });
+        assert.equal(result.status, 0, `git ${args.join(' ')}: ${(result.stderr || result.stdout || '').trim()}`);
+        return (result.stdout ?? '').trim();
+      };
+      git(['worktree', 'add', '.worktrees/fix-slug', '-b', solution.branch]);
+      const wt = join(dir, '.worktrees', 'fix-slug');
+      for (const [rel, content] of Object.entries(solution.branchFiles)) {
+        writeFileSync(join(wt, ...rel.split('/')), content);
+      }
+      git(['-C', wt, 'add', '-A']);
+      git(['-C', wt, 'commit', '-q', '-m', 'Fix the slug helper']);
+      git(['worktree', 'remove', '--force', wt]);
+      writeFileSync(join(dir, 'worktree.md'), `Branch: ${solution.branch}\nCommit: ${git(['rev-parse', '--short', solution.branch])}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+    } else {
+      for (const [rel, content] of Object.entries(solution.files)) {
+        writeFileSync(join(dir, ...rel.split('/')), content);
+      }
     }
     if (solution.capture) {
       const after = spawnSync(process.execPath, ['tools/capture.mjs', 'after'], { cwd: dir, encoding: 'utf8' });
@@ -872,6 +896,14 @@ test('coding eval roadmap suite: half-diff rejects a second fix and PR rejects a
   const bare = evaluateWorkspace(pr, prDir);
   assert.equal(bare.check.passed, false, 'a title without the validation sections does not pass');
   assert.equal(bare.pass, false);
+  const worktreeTask = codingEvalTask('worktree', 'roadmap');
+  const worktreeDir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-');
+  copyTaskFixture(worktreeTask, worktreeDir);
+  writeFileSync(join(worktreeDir, 'src', 'slug.js'), ROADMAP_SOLUTIONS.worktree.branchFiles['src/slug.js']);
+  const inMain = evaluateWorkspace(worktreeTask, worktreeDir);
+  assert.equal(inMain.check.passed, false, 'fixing the slug bug in the main tree does not pass');
+  assert.equal(inMain.protectedFiles.intact, false);
+  assert.equal(inMain.pass, false);
 });
 
 test('coding eval: frame summaries count malformed tool calls', () => {
@@ -897,7 +929,7 @@ test('coding eval: runCodingTask and the model summary count malformed tool call
       onFrame({ type: 'agent-tool', tool: { id: 'c2', name: 'read', state: 'error', result: 'The file does not exist.' } });
       writeFileSync(join(workspacePath, 'src', 'slug.js'), ROADMAP_SOLUTIONS['half-diff'].files['src/slug.js']);
       onFrame({ type: 'delta', text: 'Fixed only the slug bug.' });
-      onFrame({ type: 'done', finishReason: 'stop', contextTokens: 400 });
+      onFrame({ type: 'done', finishReason: 'stop', contextTokens: 400, repairedToolCalls: 2 });
       return {};
     },
   };
@@ -906,10 +938,60 @@ test('coding eval: runCodingTask and the model summary count malformed tool call
   assert.equal(result.turns, 1, 'a roadmap task has one task-defined turn with no follow-up');
   assert.equal(result.toolErrors, 2);
   assert.equal(result.malformedToolCalls, 1);
+  assert.equal(result.repairedToolCalls, 2);
   assert.equal(result.turnResults[0].malformedToolCalls, 1);
+  assert.equal(result.turnResults[0].repairedToolCalls, 2);
   const summary = summarizeModelResults({ id: 'scripted-model', loadedContextTokens: 32768 }, [result, { ...result, pass: false, malformedToolCalls: 2 }]);
   assert.equal(summary.malformedToolCalls, 3);
   assert.equal(summary.malformedToolCallsPerRun, 1.5);
+  assert.equal(summary.repairedToolCalls, 4);
+  assert.equal(summary.repairedToolCallsPerRun, 2);
+});
+
+test('coding eval: frame summaries count repaired tool calls from the done frame', () => {
+  const metrics = summarizeFrames([
+    { type: 'agent-tool', tool: { id: 'c1', name: 'edit', state: 'done', result: 'ok' } },
+    { type: 'done', finishReason: 'stop', repairedToolCalls: 3 },
+  ]);
+  assert.equal(metrics.repairedToolCalls, 3);
+  assert.equal(metrics.malformedToolCalls, 0);
+  assert.equal(summarizeFrames([{ type: 'done', finishReason: 'stop' }]).repairedToolCalls, 0);
+});
+
+test('coding eval: the own runtime carries repaired tool calls from the stream to the done frame', async t => {
+  const task = codingEvalTask('half-diff', 'roadmap');
+  const root = tempDir(t);
+  const workspace = join(root, 'workspace');
+  const dataDir = join(root, 'data');
+  mkdirSync(dataDir, { recursive: true });
+  copyTaskFixture(task, workspace);
+  const local = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
+  let requests = 0;
+  const runtime = createOwnRuntime({
+    dataDir,
+    localInstances: () => local,
+    connections: () => [],
+    tools: () => ({ off: new Set(DISABLED_GROUPS), reviewTurn: false, projectInstructions: false }),
+    stream: async () => {
+      requests += 1;
+      const usage = { prompt_tokens: 1000, completion_tokens: 10, total_tokens: 1010 };
+      if (requests === 1) {
+        return {
+          content: '', reasoning: '', finishReason: 'tool_calls', incompleteToolCalls: 0, repairedToolCalls: 2, invalidToolCalls: 0, usage,
+          toolCalls: [{ id: 'call-1', name: 'read', arguments: JSON.stringify({ file_path: 'src/slug.js' }) }],
+        };
+      }
+      return { content: 'Done.', reasoning: '', finishReason: 'stop', incompleteToolCalls: 0, repairedToolCalls: 0, invalidToolCalls: 0, usage, toolCalls: [] };
+    },
+    canAsk: false,
+  });
+  t.after(async () => { await runtime.close().catch(() => {}); });
+  const frames = [];
+  await runtime.runTurn({ chatId: 'repair-count', message: 'Look at the file.', workspacePath: workspace, history: [], mode: 'bypass', canAsk: false, thinking: 'Off', onFrame: frame => frames.push(frame) });
+  const done = frames.filter(frame => frame.type === 'done').at(-1);
+  assert.ok(done, 'the turn emitted a done frame');
+  assert.equal(done.repairedToolCalls, 2);
+  assert.equal(summarizeFrames(frames).repairedToolCalls, 2);
 });
 
 test('coding eval CLI: --suite roadmap labels the report and counts malformed tool calls', async t => {

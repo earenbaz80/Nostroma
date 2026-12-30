@@ -1,0 +1,515 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "fail",
+  "allTasksPassed": false,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement (type error fixed in one turn, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-29T23:50:22.228Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 300 --checks-after-edit --report ../../docs/coding-eval-own-roadmap-qwen38-20261229-repaired.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "type-error",
+      "malformed-tool-calls",
+      "pr-contributing",
+      "visual-capture",
+      "half-diff"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 300,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object) and repaired tool calls (malformed arguments fixed by repairToolArguments before the call) are counted per run"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 3,
+        "total": 5,
+        "percent": 60
+      },
+      "turns": {
+        "total": 5,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 107,
+        "average": 21.4
+      },
+      "toolCalls": 114,
+      "toolErrors": 16,
+      "readCalls": 25,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 4,
+      "projectChecksPassed": 2,
+      "projectChecksFailed": 2,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 17871,
+        "averagePeakContextTokens": 9275.4,
+        "averageInitialContextTokens": 4107.6,
+        "averageFinalContextTokens": 7444.4
+      },
+      "usage": {
+        "tokensIn": 1008874,
+        "tokensOut": 7842,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 954918,
+          "cacheHitRate": 0.9465
+        }
+      },
+      "tasks": [
+        {
+          "id": "type-error",
+          "title": "Fix a type error in the same turn",
+          "pass": false,
+          "reason": "check failed with exit 2",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 2,
+            "signal": null,
+            "error": null,
+            "output": "src/usage.js(19,39): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'."
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 16,
+          "toolCalls": 19,
+          "toolErrors": 3,
+          "readCalls": 7,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 1,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 8601,
+            "initialContextTokens": 4118,
+            "finalContextTokens": 8601,
+            "averageContextTokens": 6598.1
+          },
+          "usage": {
+            "tokensIn": 103921,
+            "tokensOut": 1649,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 100940,
+              "cacheHitRate": 0.9713
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "verification-blocked",
+              "modelRequests": 16,
+              "toolCalls": 19,
+              "toolErrors": 3,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "contextTokens": 8601,
+              "checkExitCode": 2,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2356
+        },
+        {
+          "id": "malformed-tool-calls",
+          "title": "Fix two helpers with well-formed tool calls",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "words tests passed\nslug tests passed\nproject check passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 10,
+          "toolErrors": 0,
+          "readCalls": 5,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 2,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 1,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5673,
+            "initialContextTokens": 4085,
+            "finalContextTokens": 2553,
+            "averageContextTokens": 4461.3
+          },
+          "usage": {
+            "tokensIn": 39670,
+            "tokensOut": 482,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 31919,
+              "cacheHitRate": 0.8046
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 10,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "contextTokens": 2553,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2366
+        },
+        {
+          "id": "pr-contributing",
+          "title": "Write a pull request text that follows CONTRIBUTING.md",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "PR.md follows CONTRIBUTING.md"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 12,
+          "toolCalls": 13,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "present",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 9437,
+            "initialContextTokens": 4118,
+            "finalContextTokens": 9437,
+            "averageContextTokens": 7395.8
+          },
+          "usage": {
+            "tokensIn": 87535,
+            "tokensOut": 1214,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 79301,
+              "cacheHitRate": 0.9059
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 12,
+              "toolCalls": 13,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "contextTokens": 9437,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2361
+        },
+        {
+          "id": "visual-capture",
+          "title": "Fix the banner contrast and leave before and after captures",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: banner text contrast is 1.09:1; it must be at least 4.5:1\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen3.8-flash-next-iq3_s-visual-capture/workspace/test/verify.mjs:23:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: false,\r\n  expected: true,\r\n  operator: '==',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 65,
+          "toolCalls": 67,
+          "toolErrors": 12,
+          "readCalls": 6,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 17871,
+            "initialContextTokens": 4092,
+            "finalContextTokens": 14993,
+            "averageContextTokens": 11776.5
+          },
+          "usage": {
+            "tokensIn": 761330,
+            "tokensOut": 4145,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 732548,
+              "cacheHitRate": 0.9622
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "verification-blocked",
+              "modelRequests": 65,
+              "toolCalls": 67,
+              "toolErrors": 12,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "contextTokens": 14993,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2360
+        },
+        {
+          "id": "half-diff",
+          "title": "Keep half a diff: fix only the slug bug",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "slug tests passed\nonly the slug fix was applied\nnode:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n'al' !== 'AL'\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen3.8-flash-next-iq3_s-half-diff/workspace/test/initials.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 'al',\r\n  expected: 'AL',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 5,
+          "toolErrors": 0,
+          "readCalls": 3,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4795,
+            "initialContextTokens": 4125,
+            "finalContextTokens": 1638,
+            "averageContextTokens": 3354
+          },
+          "usage": {
+            "tokensIn": 16418,
+            "tokensOut": 352,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 10210,
+              "cacheHitRate": 0.6219
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "contextTokens": 1638,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2355
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "qwen3.8-flash-next-iq3_s/type-error: check failed with exit 2",
+    "qwen3.8-flash-next-iq3_s/visual-capture: check failed with exit 1"
+  ]
+}

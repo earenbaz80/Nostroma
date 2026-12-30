@@ -87,6 +87,7 @@ export function createTurnStream({
       }
     }
     const measured = addUsage(turn, streamed?.usage ?? callUsage);
+    turn.repairedToolCalls = (turn.repairedToolCalls ?? 0) + (Number(streamed?.repairedToolCalls) || 0);
     traces.record(sessionId, {
       kind: 'model', chatId, requestId, round: getRound(),
       model: target?.name ?? target?.modelId ?? '', local: provider.local,
