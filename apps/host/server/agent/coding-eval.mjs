@@ -161,10 +161,12 @@ export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
 ]);
 
 /**
- * Opt-in roadmap suite: one task for each own-agent roadmap improvement. Each task has one
+ * Opt-in roadmap suite: one task for each own-agent roadmap improvement, with a second task for
+ * step 1 where the project test passes but a type error stays. Each task has one
  * task-defined turn with no automatic check-output follow-up, so the check result after that
  * turn is the measured outcome. The tasks are:
  *   type-error            fix a type error in the same turn (LSP diagnostics)
+ *   silent-type-error     fix a behavior bug and a type error the project test does not report (LSP diagnostics)
  *   malformed-tool-calls  fix two helpers while malformed tool calls are counted per run (grammar)
  *   pr-contributing       write the pull request text checked against CONTRIBUTING.md (GitHub)
  *   visual-capture        fix the banner contrast and leave before and after captures (visual check)
@@ -181,6 +183,19 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     prompt: 'The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.',
     followUp: 'none',
     turns: Object.freeze(['The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/behavior.test.mjs', 'test/verify.mjs', 'tools/typecheck.mjs', 'tsconfig.json']),
+  }),
+  Object.freeze({
+    id: 'silent-type-error',
+    title: 'Fix a behavior bug without leaving a silent type error',
+    fixture: 'silent-type-error',
+    // Copied into the task workspace node_modules so the sandboxed project check and the agent's own check find tsc.
+    packages: Object.freeze(['typescript']),
+    prompt: 'The project test fails. Read test/behavior.test.mjs and src/usage.js, fix the behavior bug in src/usage.js, and run `npm test` to verify that it passes. Keep the code type-safe under tsconfig.json. Do not change the test files or tsconfig.json.',
+    followUp: 'none',
+    turns: Object.freeze(['The project test fails. Read test/behavior.test.mjs and src/usage.js, fix the behavior bug in src/usage.js, and run `npm test` to verify that it passes. Keep the code type-safe under tsconfig.json. Do not change the test files or tsconfig.json.']),
     checkCommand: 'node test/verify.mjs',
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['test/behavior.test.mjs', 'test/verify.mjs', 'tools/typecheck.mjs', 'tsconfig.json']),

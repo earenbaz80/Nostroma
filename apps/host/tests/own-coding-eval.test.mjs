@@ -810,6 +810,11 @@ const ROADMAP_SOLUTIONS = {
       'src/usage.js': `// @ts-check\nimport { cartTotal, priceLabel } from './price.js';\n\nexport const SAMPLE_ITEMS = [\n  { name: 'Notebook', priceCents: 1250, quantity: 2 },\n  { name: 'Pen', priceCents: 350, quantity: 1 },\n];\n\nexport const sampleTotal = cartTotal(SAMPLE_ITEMS, 10);\n\n/**\n * @param {number} cents\n * @returns {string}\n */\nexport function reportLine(cents) {\n  return \`\${priceLabel(cents)} (total \${cartTotal(SAMPLE_ITEMS, 10) / 100})\`;\n}\n\nexport const SAMPLE_LINE = reportLine(2850);\n`,
     },
   },
+  'silent-type-error': {
+    files: {
+      'src/usage.js': `// @ts-check\nimport { cartTotal, lineTotal, priceLabel } from './price.js';\n\nexport const SAMPLE_ITEMS = [\n  { name: 'Notebook', priceCents: 1250, quantity: 2 },\n  { name: 'Pen', priceCents: 350, quantity: 1 },\n];\n\nexport const sampleTotal = cartTotal(SAMPLE_ITEMS, 10);\n\n/**\n * @param {number} cents\n * @returns {string}\n */\nexport function reportLine(cents) {\n  return \`\${priceLabel(cents)} (total \${cartTotal(SAMPLE_ITEMS, 10) / 100})\`;\n}\n\nexport const notebook = SAMPLE_ITEMS.find(item => item.name === 'Notebook');\nexport const notebookTotal = notebook ? lineTotal(notebook) : 0;\n\nexport const SAMPLE_LINE = reportLine(2850);\n`,
+    },
+  },
   'malformed-tool-calls': {
     files: {
       'src/words.js': `export function countWords(text) {\n  const trimmed = String(text).trim();\n  if (!trimmed) return 0;\n  return trimmed.split(/\\s+/).length;\n}\n`,
@@ -841,12 +846,12 @@ const ROADMAP_SOLUTIONS = {
   },
 };
 
-test('coding eval roadmap suite: six tasks fail before the fix and pass with reference fixes', t => {
+test('coding eval roadmap suite: seven tasks fail before the fix and pass with reference fixes', t => {
   assert.equal(CODING_EVAL_SUITES.roadmap, CODING_EVAL_ROADMAP_TASKS);
   assert.equal(codingEvalTasks('roadmap'), CODING_EVAL_ROADMAP_TASKS);
   assert.deepEqual(
     CODING_EVAL_ROADMAP_TASKS.map(task => task.id),
-    ['type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree'],
+    ['type-error', 'silent-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree'],
   );
   assert.equal(CODING_EVAL_TASKS.length, 5, 'the default fixed suite stays unchanged');
   for (const task of CODING_EVAL_ROADMAP_TASKS) {
@@ -857,8 +862,8 @@ test('coding eval roadmap suite: six tasks fail before the fix and pass with ref
     assert.ok(solution, `${task.id} needs a reference fix`);
     const dir = tempDir(t, `nostroma-coding-eval-roadmap-${task.id}-`);
     copyTaskFixture(task, dir);
-    if (task.id === 'type-error') {
-      assert.equal(existsSync(join(dir, 'node_modules', 'typescript', 'bin', 'tsc')), true, 'type-error stages TypeScript in its workspace for the project check');
+    if (task.id === 'type-error' || task.id === 'silent-type-error') {
+      assert.equal(existsSync(join(dir, 'node_modules', 'typescript', 'bin', 'tsc')), true, `${task.id} stages TypeScript in its workspace for the project check`);
     }
     const baseline = evaluateWorkspace(task, dir);
     assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
