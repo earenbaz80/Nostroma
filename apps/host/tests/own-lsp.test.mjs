@@ -109,6 +109,22 @@ test('own lsp: the TypeScript language service reports the type error before the
   assert.match(after.output, /0 errors, 0 warnings/);
 });
 
+test('own lsp: TypeScript in the kernel sandbox checks a type: module project with the app package', async t => {
+  if (!pySandboxAvailable()) {
+    t.skip('no read-only kernel sandbox for TypeScript diagnostics on this machine');
+    return;
+  }
+  const workspace = tempDir(t);
+  writeFiles(workspace, TYPECHECK_PROJECT);
+  const result = await runLspDiagnostics({ workspace, changedFiles: ['src/value.js'], networkPermission: false });
+  assert.equal(result.ran, true, result.reason);
+  assert.ok(['bwrap', 'wsl-bwrap'].includes(result.sandbox), `the kernel sandbox ran the query: ${result.sandbox}`);
+  assert.equal(result.server, 'typescript');
+  assert.equal(result.passed, false);
+  assert.equal(result.errors, 1);
+  assert.equal(result.diagnostics[0].code, 2345);
+});
+
 test('own lsp: no changed source file or no folder reports why and never throws', async t => {
   const workspace = tempDir(t);
   const notSource = await runLspDiagnostics({ workspace, changedFiles: ['README.md'] });

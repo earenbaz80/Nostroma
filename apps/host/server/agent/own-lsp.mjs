@@ -244,13 +244,16 @@ async function runTypeScriptDiagnostics({ workspace, files, signal, timeoutMs, p
     const root = resolve(workspace);
     const modulesRoot = join(root, 'node_modules');
     const insideModules = typescriptLib === modulesRoot || typescriptLib.startsWith(modulesRoot + sep);
-    const libDir = dirname(typescriptLib);
     let sandboxLib;
     let binds = [];
     if (insideModules) {
       sandboxLib = `/workspace/node_modules/${relative(modulesRoot, typescriptLib).split(sep).join('/')}`;
     } else {
-      binds = [{ source: libDir, target: '/workspace/.nostroma-lsp/typescript/lib' }];
+      // Mount the whole package, not only lib/: its package.json marks it as CommonJS, and
+      // without it a project package.json with "type": "module" makes require() return {}
+      // on Node releases that allow requiring ES modules.
+      const packageRoot = resolve(dirname(typescriptLib), '..');
+      binds = [{ source: packageRoot, target: '/workspace/.nostroma-lsp/typescript' }];
       sandboxLib = '/workspace/.nostroma-lsp/typescript/lib/typescript.js';
     }
     prepared = prepareReadOnlyKernelSandbox(workspace, {
