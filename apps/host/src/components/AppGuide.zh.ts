@@ -543,6 +543,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "项目检查",
         text: "助手更改文件后，会运行项目已定义的检查并读取结果。默认开启；可在设置 → 工具中关闭。更改代码的回合没有新的通过检查就不能以已验证结束。",
       },
+      "Editor diagnostics": {
+        name: "编辑器诊断",
+        text: "助手修改 TypeScript、JavaScript 或 Python 文件后，编辑器会检查该文件并显示错误。对于 Python，如果安装了 pylsp 或 pyright，就会使用它。默认关闭；可在设置 → 工具中开启。找不到编辑器时，本轮继续并会说明。",
+      },
       'Structured plans': {
         name: "结构化计划",
         text: "允许助手在工作时在共享计划面板中编写和更新计划。默认关闭；请在设置 → 工具中开启。手动模式会在更改计划前询问，计划模式会拒绝。",

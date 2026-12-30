@@ -543,6 +543,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Vérifications du projet",
         text: "Après que l’assistant a modifié un fichier, il exécute les vérifications déjà définies par votre projet et lit le résultat. Activé par défaut ; désactivez-le dans Paramètres → Outils. Un tour qui modifie du code ne peut pas se terminer comme vérifié sans une vérification récente réussie.",
       },
+      'Editor diagnostics': {
+        name: 'Diagnostic de l’éditeur',
+        text: 'Après que l’assistant a modifié un fichier TypeScript, JavaScript ou Python, l’éditeur le vérifie et affiche les erreurs. Pour Python, il utilise pylsp ou pyright quand l’un est installé. Désactivé par défaut ; activez-le dans Paramètres → Outils. Si aucun éditeur n’est trouvé, le tour continue et le signale.',
+      },
       'Structured plans': {
         name: "Plans structurés",
         text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",

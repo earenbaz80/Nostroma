@@ -3829,7 +3829,7 @@
   "s9488": "O Nono não diz nada entre estas horas e mantém a cara. Deixa ambos vazios para desativar.",
   "s9489": "O Nono fica em silêncio durante o seu horário de silêncio.",
   "s9490": "Repor Nono",
-  "s9491": "Esquece os conselhos que o Nono ocultou ou usou, o que já disse e onde está.",
+  "s9491": "Esquece os conselhos que o Nono ocultou ou usou, o que já disse e onde está.",
   "s9492": "Canto",
   "s9493": "Abaixo",
   "s9494": "Acima",
@@ -4050,5 +4050,8 @@
   "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct: um pequeno modelo de chat que também lê imagens.",
   "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B: um modelo de chat muito leve para notebooks pequenos.",
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: o modelo de chat mais leve para computadores antigos ou fracos.",
-  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: um modelo de chat do BSC ajustado para espanhol e outras línguas ibéricas."
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: um modelo de chat do BSC ajustado para espanhol e outras línguas ibéricas.",
+  "s9964": "Mostrar os erros do editor após uma edição",
+  "s9963": "Depois que o assistente altera um arquivo TypeScript, JavaScript ou Python, o editor o verifica e mostra os erros. Para Python, usa pylsp ou pyright quando um deles está instalado. Desativado, a menos que você o ative.",
+  "Editor diagnostics": "Diagnóstico do editor"
 }

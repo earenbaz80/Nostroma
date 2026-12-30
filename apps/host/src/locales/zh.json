@@ -3829,7 +3829,7 @@
   "s9488": "Nono 在这段时间内不说话，只保留表情。两项都留空即可关闭。",
   "s9489": "Nono 在安静时段内保持沉默。",
   "s9490": "重置 Nono",
-  "s9491": "忘记 Nono 隐藏或用过的提示、它已说过的话以及它的位置。",
+  "s9491": "忘记 Nono 隐藏或用过的提示、它已说过的话以及它的位置。",
   "s9492": "角落",
   "s9493": "下方",
   "s9494": "上方",
@@ -4050,5 +4050,8 @@
   "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct：一个也能读图片的小型聊天模型。",
   "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B：适合小型笔记本的超轻量聊天模型。",
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B：适合老旧或性能较弱电脑的最轻量聊天模型。",
-  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct：由 BSC 调优、面向西班牙语及其他伊比利亚语言的聊天模型。"
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct：由 BSC 调优、面向西班牙语及其他伊比利亚语言的聊天模型。",
+  "s9964": "编辑后显示编辑器错误",
+  "s9963": "助手更改 TypeScript、JavaScript 或 Python 文件后，编辑器会检查该文件并显示错误。对于 Python，如果安装了 pylsp 或 pyright，就会使用它。关闭状态下不会运行，直到你打开它。",
+  "Editor diagnostics": "编辑器诊断"
 }

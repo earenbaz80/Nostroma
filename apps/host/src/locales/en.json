@@ -3829,7 +3829,7 @@
   "s9488": "Nono says nothing between these times, and keeps its face. Leave both empty to turn them off.",
   "s9489": "Nono is silent during its quiet hours.",
   "s9490": "Reset Nono",
-  "s9491": "Forget the tips Nono hid or used, what it already said, and where it sits.",
+  "s9491": "Forget the tips Nono hid or used, what it already said, and where it sits.",
   "s9492": "Corner",
   "s9493": "Bottom",
   "s9494": "Top",
@@ -4007,7 +4007,7 @@
   "Pictures are available with its vision projector; structured output is not available.": "Pictures are available with its vision projector; structured output is not available.",
   "Other GGUF models are text-only without a vision projector; structured output is not available.": "Other GGUF models are text-only without a vision projector; structured output is not available.",
   "Other GGUF settings": "Other GGUF settings",
-  "Choosing or loading a model never updates the engine. Only an explicit update installs a newer one.":   "Choosing or loading a model never updates the engine. Only an explicit update installs a newer one.",
+  "Choosing or loading a model never updates the engine. Only an explicit update installs a newer one.": "Choosing or loading a model never updates the engine. Only an explicit update installs a newer one.",
   "s9701": "Good for the smallest Qwen4 download and light memory use. Around 1 bit gives the lowest quality of the Qwen4 sizes, so use it for simple tasks.",
   "s9702": "Good for a small Qwen4 download when there is a little more room than UD-IQ1_S. Around 1 bit gives modest quality; pick a larger size for harder work.",
   "s9703": "Good for everyday Qwen4 chat when disk or memory is tight. This 2-bit size is the smallest 2-bit Qwen4 version.",
@@ -4050,5 +4050,8 @@
   "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct: a small chat model that also reads pictures.",
   "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B: a very light chat model for small laptops.",
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: the lightest chat model for old or weak computers.",
-  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages."
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.",
+  "s9963": "After the assistant changes a TypeScript, JavaScript or Python file, the editor checks it and shows the errors. For Python it uses pylsp or pyright when one is installed. Off unless you turn it on.",
+  "s9964": "Show editor errors after an edit",
+  "Editor diagnostics": "Editor diagnostics"
 }

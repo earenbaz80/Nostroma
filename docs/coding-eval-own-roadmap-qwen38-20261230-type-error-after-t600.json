@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement (type error fixed in one turn, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-30T06:44:54.566Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite roadmap --task type-error --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --report ../../docs/coding-eval-own-roadmap-qwen38-20261230-type-error-after-t600.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "type-error"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 600,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by repairToolArguments before the call) and editor diagnostics (count, errors and total duration) are counted per task and per run"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 1,
+        "percent": 100
+      },
+      "turns": {
+        "total": 1,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 5,
+        "average": 5
+      },
+      "toolCalls": 5,
+      "toolErrors": 1,
+      "readCalls": 2,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 1,
+      "projectChecksPassed": 1,
+      "projectChecksFailed": 0,
+      "lspChecks": 1,
+      "lspErrors": 0,
+      "lspWarnings": 0,
+      "lspDurationMs": 473,
+      "lspAverageDurationMs": 473,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 4927,
+        "averagePeakContextTokens": 4927,
+        "averageInitialContextTokens": 4091,
+        "averageFinalContextTokens": 1812
+      },
+      "usage": {
+        "tokensIn": 19331,
+        "tokensOut": 223,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 12812,
+          "cacheHitRate": 0.6628
+        }
+      },
+      "tasks": [
+        {
+          "id": "type-error",
+          "title": "Fix a type error in the same turn",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "behavior tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 5,
+          "toolErrors": 1,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "lspChecks": 1,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 473,
+          "lspAverageDurationMs": 473,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4927,
+            "initialContextTokens": 4091,
+            "finalContextTokens": 1812,
+            "averageContextTokens": 3910.8
+          },
+          "usage": {
+            "tokensIn": 19331,
+            "tokensOut": 223,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 12812,
+              "cacheHitRate": 0.6628
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 1,
+              "lspErrors": 0,
+              "lspDurationMs": 473,
+              "contextTokens": 1812,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2356
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

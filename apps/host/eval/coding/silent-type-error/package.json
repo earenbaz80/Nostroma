@@ -1,0 +1,9 @@
+{
+  "name": "coding-eval-silent-type-error",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/behavior.test.mjs",
+    "typecheck": "node tools/typecheck.mjs"
+  }
+}

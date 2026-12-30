@@ -9,6 +9,7 @@ import { REPEAT_STOP_TEXT } from './own-guardrails.mjs';
 import { repairToolArguments } from './own-local.mjs';
 import { pruneTurnResults } from './own-budget.mjs';
 import { redact } from './redact.mjs';
+import { isLspSource } from './own-lsp.mjs';
 import {
   gateErrorCode, gateErrorJson, parseObject, runPool, workspaceFileHint,
 } from './own-loop-support.mjs';
@@ -19,9 +20,9 @@ import {
 
 export function createTurnTools({
   provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
-  checksAfterEditOn, chatId, turn, webAllowed, emit, withLocalFileHint,
+  checksAfterEditOn, lspDiagnosticsOn, chatId, turn, webAllowed, emit, withLocalFileHint,
   cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
-  quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
+  quiesceForVerification, verifyAfterEdits, lspAfterEdits, stopNow, finishCancelled, finishUnverified,
   hasUnverifiedEdit, getGuardStopped, getMessages, setPendingRound, persistTurn, notePendingResult,
   markHadCodeEdit, getRound, incrementRound, setCreatedGoalThisTurn, setVerifyBlocked, setVerifiedAnswerOnly,
   verifyEditPaths, nextFailingSourceHint, parallelLimit, verifiedAnswerPrompt, cancelledText, deniedText,
@@ -324,6 +325,19 @@ export function createTurnTools({
     appendRound();
     incrementRound();
     const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
+    let lspErrors = 0;
+    if (lspDiagnosticsOn) {
+      const lspFiles = calls
+        .filter(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true)
+        .map(call => String(call.prepared?.args?.file_path ?? call.prepared?.args?.path ?? ''))
+        .filter(isLspSource);
+      if (lspFiles.length) {
+        const diagnostics = await lspAfterEdits([...new Set(lspFiles)]);
+        if (diagnostics?.cancelled) return cancelledResult();
+        lspErrors = diagnostics?.ran === true ? Number(diagnostics.errors) || 0 : 0;
+        if (diagnostics?.message) getMessages().push({ role: 'user', content: diagnostics.message });
+      }
+    }
     if (checksAfterEditOn && changedByTool) {
       // A helper or background job still running could change files after the check, so
       // stop and wait for both and run the check only on a stable tree.
@@ -343,7 +357,7 @@ export function createTurnTools({
         noteDirectVerification(verifyEvidence, verification.command, pass, verification.exitCode);
       }
       const passedCheck = verification?.ran === true && verification?.passed === true && verification?.exitCode === 0;
-      if (passedCheck) {
+      if (passedCheck && lspErrors === 0) {
         setVerifiedAnswerOnly(true);
         getMessages().push({ role: 'user', content: `Project verification after your edit:\n${verification.output}\n\n${verifiedAnswerPrompt}` });
       } else if (verification?.message) {

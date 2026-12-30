@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 export function createTurnVerify({
   stopNow, turn, chatId, platform, toolContext, changed, secrets,
   getRound, turnNumber, cards, gateFor, askApproval, preToolHook, postToolHook,
-  discoverProjectCheck, runProjectVerification, jobs, log, redact,
+  discoverProjectCheck, runProjectVerification, runLspDiagnostics, jobs, log, redact,
   cancelledText, deniedText, planRefusal,
 }) {
   /**
@@ -118,5 +118,98 @@ export function createTurnVerify({
     return { ...verification, message };
   };
 
-  return { quiesceForVerification, verifyAfterEdits };
+  /**
+   * Ask the project's TypeScript language service for the diagnostics of the files the round
+   * changed, when Settings -> Tools -> Editor diagnostics is on. The call goes through the same
+   * gate, card, traces and hooks as the project check; it reads files only. With no server the
+   * turn goes on: the message and the log say that no diagnostics ran.
+   */
+  const lspAfterEdits = async (files = []) => {
+    if (stopNow()) return { cancelled: true };
+    const targets = (Array.isArray(files) ? files : []).map(String).filter(Boolean);
+    const args = { file_path: targets[0] ?? '', files: targets };
+    const lspCall = {
+      id: `lsp-${turnNumber}-${getRound()}-${randomUUID().slice(0, 8)}`,
+      name: 'lsp',
+      argsText: JSON.stringify(args),
+      prepared: { ok: true, args },
+      lookOnly: true,
+      card: null, cardStartedAt: 0, result: null,
+    };
+    cards.showRunning(lspCall);
+    lspCall.card = { ...lspCall.card, lsp: true };
+    const decision = gateFor(lspCall);
+    if (decision.action === 'deny') {
+      const safeReason = redact(decision.reason, secrets);
+      cards.showDenied(lspCall, safeReason);
+      return {
+        ran: false, passed: null, errors: 0, warnings: 0, blocked: true,
+        message: `Editor diagnostics after your edit: they did not run (${safeReason}) Do not claim the editor found no errors.`,
+      };
+    }
+    if (decision.action === 'ask') {
+      const safeReason = redact(decision.reason, secrets);
+      const approval = askApproval({ chatId, callId: lspCall.id, tool: lspCall.name, reason: safeReason, turn });
+      cards.showProposed(lspCall, safeReason);
+      const outcome = await approval;
+      if (outcome === 'cancelled') { cards.showDenied(lspCall, cancelledText); return { cancelled: true }; }
+      if (outcome === 'rejected') {
+        cards.showDenied(lspCall, deniedText);
+        return {
+          ran: false, passed: null, errors: 0, warnings: 0, blocked: true,
+          message: 'Editor diagnostics after your edit: the person denied the check, so nothing ran. Do not claim the editor found no errors.',
+        };
+      }
+      if (outcome === 'plan-refused') {
+        cards.showDenied(lspCall, planRefusal);
+        return {
+          ran: false, passed: null, errors: 0, warnings: 0, blocked: true,
+          message: `Editor diagnostics after your edit: they did not run (${planRefusal}) Do not claim the editor found no errors.`,
+        };
+      }
+      if (stopNow()) { cards.showDenied(lspCall, cancelledText); return { cancelled: true }; }
+      cards.showApproved(lspCall);
+    }
+    const pre = await preToolHook(lspCall.name, args, lspCall.id);
+    if (!pre.allow) {
+      const safeReason = redact(pre.reason, secrets);
+      cards.showDenied(lspCall, safeReason);
+      return {
+        ran: false, passed: null, errors: 0, warnings: 0, blocked: true,
+        message: `Editor diagnostics after your edit: they did not run (${safeReason}) Do not claim the editor found no errors.`,
+      };
+    }
+    const diagnostics = await runLspDiagnostics({
+      workspace: toolContext.workspace,
+      changedFiles: targets,
+      signal: turn.controller.signal,
+      platform,
+    });
+    if (diagnostics.cancelled || stopNow()) {
+      cards.showDenied(lspCall, cancelledText);
+      return { cancelled: true };
+    }
+    lspCall.card = {
+      ...lspCall.card,
+      lsp: true,
+      lspRan: diagnostics.ran === true,
+      lspPassed: diagnostics.ran === true ? diagnostics.errors === 0 : null,
+      lspErrors: diagnostics.ran === true ? diagnostics.errors : null,
+      lspWarnings: diagnostics.ran === true ? diagnostics.warnings : null,
+      lspDurationMs: diagnostics.durationMs ?? null,
+      lspServer: diagnostics.server ?? null,
+    };
+    cards.finalizeResult(lspCall, JSON.stringify(diagnostics));
+    await postToolHook(lspCall.name, args, lspCall.id, lspCall.result);
+    cards.showFinished(lspCall);
+    if (diagnostics.ran !== true) {
+      log(`own · lsp: no diagnostics ran after the edit: ${diagnostics.reason ?? 'no usable server'}`);
+    }
+    const message = diagnostics.ran === true
+      ? `Editor diagnostics after your edit:\n${diagnostics.output}\n\nIf there are errors, fix them with edit and run the check again. Never say the code is clean unless the diagnostics show 0 errors.`
+      : `Editor diagnostics after your edit: no diagnostics ran (${diagnostics.reason ?? 'no usable server'}). Continue with the task; do not claim the editor found no errors.`;
+    return { ...diagnostics, message };
+  };
+
+  return { quiesceForVerification, verifyAfterEdits, lspAfterEdits };
 }

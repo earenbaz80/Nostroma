@@ -548,6 +548,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Comprobaciones del proyecto',
         text: 'Después de que el asistente cambie un archivo, ejecuta las comprobaciones que tu proyecto ya define y lee el resultado. Está activado por defecto; desactívalo en Ajustes → Herramientas. Un turno que cambia código no puede cerrarse como verificado sin una comprobación superada reciente.',
       },
+      'Editor diagnostics': {
+        name: 'Diagnóstico del editor',
+        text: 'Después de que el asistente cambie un archivo TypeScript, JavaScript o Python, el editor lo comprueba y muestra los errores. Para Python usa pylsp o pyright si hay uno instalado. Desactivado por defecto; actívalo en Ajustes → Herramientas. Si no se encuentra un editor, el turno continúa y lo indica.',
+      },
       'Structured plans': {
         name: "Planes estructurados",
         text: "Permite al asistente escribir y actualizar un plan en el panel de planes compartido mientras trabaja. Está desactivado por defecto; actívalo en Ajustes → Herramientas. Manual pregunta antes de cambiar el plan y el modo Plan lo rechaza.",

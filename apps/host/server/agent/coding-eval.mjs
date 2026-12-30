@@ -17,8 +17,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CODING_EVAL_FIXTURES_DIR = fileURLToPath(new URL('../../eval/coding/', import.meta.url));
-/** TypeScript compiler shipped with the host app; fixtures that check types use it through NOSTROMA_EVAL_TSC. */
+/** TypeScript compiler shipped with the host app; fixtures that check types stage the package in their workspace and keep NOSTROMA_EVAL_TSC as the host scoring fallback. */
 export const CODING_EVAL_TSC = fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url));
+/** Packages shipped with the host app that a fixture can stage into its workspace node_modules. */
+export const CODING_EVAL_NODE_MODULES = fileURLToPath(new URL('../../node_modules/', import.meta.url));
 
 export const CODING_EVAL_TASKS = Object.freeze([
   Object.freeze({
@@ -159,10 +161,12 @@ export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
 ]);
 
 /**
- * Opt-in roadmap suite: one task for each own-agent roadmap improvement. Each task has one
+ * Opt-in roadmap suite: one task for each own-agent roadmap improvement, with a second task for
+ * step 1 where the project test passes but a type error stays. Each task has one
  * task-defined turn with no automatic check-output follow-up, so the check result after that
  * turn is the measured outcome. The tasks are:
  *   type-error            fix a type error in the same turn (LSP diagnostics)
+ *   silent-type-error     fix a behavior bug and a type error the project test does not report (LSP diagnostics)
  *   malformed-tool-calls  fix two helpers while malformed tool calls are counted per run (grammar)
  *   pr-contributing       write the pull request text checked against CONTRIBUTING.md (GitHub)
  *   visual-capture        fix the banner contrast and leave before and after captures (visual check)
@@ -174,9 +178,24 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     id: 'type-error',
     title: 'Fix a type error in the same turn',
     fixture: 'type-error',
+    // Copied into the task workspace node_modules so the sandboxed project check and the agent's own check find tsc.
+    packages: Object.freeze(['typescript']),
     prompt: 'The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.',
     followUp: 'none',
     turns: Object.freeze(['The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/behavior.test.mjs', 'test/verify.mjs', 'tools/typecheck.mjs', 'tsconfig.json']),
+  }),
+  Object.freeze({
+    id: 'silent-type-error',
+    title: 'Fix a behavior bug without leaving a silent type error',
+    fixture: 'silent-type-error',
+    // Copied into the task workspace node_modules so the sandboxed project check and the agent's own check find tsc.
+    packages: Object.freeze(['typescript']),
+    prompt: 'The project test fails. Read test/behavior.test.mjs and src/usage.js, fix the behavior bug in src/usage.js, and run `npm test` to verify that it passes. Keep the code type-safe under tsconfig.json. Do not change the test files or tsconfig.json.',
+    followUp: 'none',
+    turns: Object.freeze(['The project test fails. Read test/behavior.test.mjs and src/usage.js, fix the behavior bug in src/usage.js, and run `npm test` to verify that it passes. Keep the code type-safe under tsconfig.json. Do not change the test files or tsconfig.json.']),
     checkCommand: 'node test/verify.mjs',
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['test/behavior.test.mjs', 'test/verify.mjs', 'tools/typecheck.mjs', 'tsconfig.json']),
@@ -286,7 +305,11 @@ function initTaskGitRepo(directory) {
   git(['commit', '-q', '-m', 'Initial commit']);
 }
 
-/** Copy one fixed sample repository into an empty task workspace. With `task.git`, the copy gets one commit on main. */
+/**
+ * Copy one fixed sample repository into an empty task workspace. With `task.git`, the copy gets
+ * one commit on main. Each package named in `task.packages` is copied from the app's node_modules
+ * into the workspace node_modules, so a sandboxed project check finds it without host mounts.
+ */
 export function copyTaskFixture(task, destination) {
   const source = join(CODING_EVAL_FIXTURES_DIR, task.fixture);
   if (!existsSync(source)) throw new Error(`The fixture folder is missing for task "${task.id}": ${source}`);
@@ -295,6 +318,13 @@ export function copyTaskFixture(task, destination) {
     cpSync(join(source, entry.name), join(destination, entry.name), { recursive: true });
   }
   if (task.git === true) initTaskGitRepo(destination);
+  for (const name of Array.isArray(task.packages) ? task.packages : []) {
+    const parts = String(name ?? '').split(/[\\/]/).filter(Boolean);
+    if (!parts.length || parts.some(part => part === '.' || part === '..')) continue;
+    const sourcePackage = join(CODING_EVAL_NODE_MODULES, ...parts);
+    if (!existsSync(sourcePackage)) throw new Error(`The package staged for task "${task.id}" is missing: ${sourcePackage}`);
+    cpSync(sourcePackage, join(destination, 'node_modules', ...parts), { recursive: true });
+  }
 }
 
 /**
@@ -385,6 +415,10 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
+  let lspChecks = 0;
+  let lspErrors = 0;
+  let lspWarnings = 0;
+  let lspDurationMs = 0;
   const readKeys = new Set();
   const pathOf = card => String(card.args?.file_path ?? card.args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
   for (const card of cardList) {
@@ -394,6 +428,16 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
         projectChecks += 1;
         if (card.projectCheckExitCode === 0 && card.projectCheckPassed === true) projectChecksPassed += 1;
         else projectChecksFailed += 1;
+      }
+      continue;
+    }
+    if (card.lsp === true) {
+      if (card.lspRan === true && card.state === 'done') {
+        lspChecks += 1;
+        lspErrors += Number(card.lspErrors) || 0;
+        lspWarnings += Number(card.lspWarnings) || 0;
+        const duration = Number(card.lspDurationMs);
+        if (Number.isFinite(duration) && duration >= 0) lspDurationMs += duration;
       }
       continue;
     }
@@ -422,8 +466,8 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     peakContextTokens,
     finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
     averageContextTokens: roundAverage(contextTokens),
-    toolCalls: cardList.length,
-    toolErrors: cardList.filter(card => card.state === 'error').length,
+    toolCalls: cardList.filter(card => card.lsp !== true).length,
+    toolErrors: cardList.filter(card => card.lsp !== true && card.state === 'error').length,
     readCalls,
     wrongReads,
     ignoredReads,
@@ -433,7 +477,12 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
-    toolsUsed: [...new Set(cardList.map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
+    lspChecks,
+    lspErrors,
+    lspWarnings,
+    lspDurationMs,
+    lspAverageDurationMs: lspChecks ? round1(lspDurationMs / lspChecks) : null,
+    toolsUsed: [...new Set(cardList.filter(card => card.lsp !== true).map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
     errorFrames,
     done: done ? {
       finishReason: done.finishReason ?? null,
@@ -499,6 +548,11 @@ function emptyModelSummary(model) {
     projectChecks: 0,
     projectChecksPassed: 0,
     projectChecksFailed: 0,
+    lspChecks: 0,
+    lspErrors: 0,
+    lspWarnings: 0,
+    lspDurationMs: 0,
+    lspAverageDurationMs: null,
     contextUse: {
       contextMaxTokens: Number(model?.loadedContextTokens) > 0 ? Number(model.loadedContextTokens) : null,
       peakContextTokens: null,
@@ -563,6 +617,11 @@ export async function runCodingTask({
       projectChecks: 0,
       projectChecksPassed: 0,
       projectChecksFailed: 0,
+      lspChecks: 0,
+      lspErrors: 0,
+      lspWarnings: 0,
+      lspDurationMs: 0,
+      lspAverageDurationMs: null,
       toolsUsed: [],
       contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
       usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
@@ -590,6 +649,10 @@ export async function runCodingTask({
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
+  let lspChecks = 0;
+  let lspErrors = 0;
+  let lspWarnings = 0;
+  let lspDurationMs = 0;
   let contextMaxTokens = null;
   let lastEvaluation = baseline;
   let failureReason = null;
@@ -642,6 +705,10 @@ export async function runCodingTask({
     projectChecks += metrics.projectChecks;
     projectChecksPassed += metrics.projectChecksPassed;
     projectChecksFailed += metrics.projectChecksFailed;
+    lspChecks += metrics.lspChecks;
+    lspErrors += metrics.lspErrors;
+    lspWarnings += metrics.lspWarnings;
+    lspDurationMs += metrics.lspDurationMs;
     for (const name of metrics.toolsUsed) toolsUsed.add(name);
     for (const tokens of metrics.contextTokens) contextTokens.push(tokens);
     if (metrics.contextMaxTokens != null) contextMaxTokens = metrics.contextMaxTokens;
@@ -663,6 +730,9 @@ export async function runCodingTask({
       toolErrors: metrics.toolErrors,
       malformedToolCalls: metrics.malformedToolCalls,
       repairedToolCalls: metrics.repairedToolCalls,
+      lspChecks: metrics.lspChecks,
+      lspErrors: metrics.lspErrors,
+      lspDurationMs: metrics.lspDurationMs,
       contextTokens: metrics.finalContextTokens,
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
@@ -710,6 +780,11 @@ export async function runCodingTask({
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
+    lspChecks,
+    lspErrors,
+    lspWarnings,
+    lspDurationMs,
+    lspAverageDurationMs: lspChecks ? round1(lspDurationMs / lspChecks) : null,
     toolsUsed: [...toolsUsed].sort(),
     contextUse: {
       contextMaxTokens,
@@ -763,6 +838,11 @@ export function summarizeModelResults(model, taskResults = []) {
     projectChecks: sum('projectChecks'),
     projectChecksPassed: sum('projectChecksPassed'),
     projectChecksFailed: sum('projectChecksFailed'),
+    lspChecks: sum('lspChecks'),
+    lspErrors: sum('lspErrors'),
+    lspWarnings: sum('lspWarnings'),
+    lspDurationMs: sum('lspDurationMs'),
+    lspAverageDurationMs: sum('lspChecks') ? round1(sum('lspDurationMs') / sum('lspChecks')) : null,
     contextUse: {
       contextMaxTokens: window,
       peakContextTokens: peaks.length ? Math.max(...peaks) : null,

@@ -61,7 +61,8 @@ Options:
   --runtime NAME          Agent runtime to evaluate: own (default) or harness
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
-  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (6 tasks for the roadmap improvements; one turn each, no automatic follow-up)
+  --lsp-diagnostics       Turn on editor diagnostics after edits (TypeScript, off by default)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (7 tasks for the roadmap improvements; one turn each, no automatic follow-up)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -92,6 +93,7 @@ function parseArgs(argv) {
     suite: 'fixed',
     turnTimeoutSec: DEFAULT_TURN_TIMEOUT_S,
     checksAfterEdit: DEFAULT_CHECKS_AFTER_EDIT,
+    lspDiagnostics: false,
     tasks: [],
     report: null,
   };
@@ -175,6 +177,9 @@ function parseArgs(argv) {
         break;
       case '--no-checks-after-edit':
         options.checksAfterEdit = false;
+        break;
+      case '--lsp-diagnostics':
+        options.lspDiagnostics = true;
         break;
       case '--suite': {
         const value = String(need(i, arg)).trim().toLowerCase();
@@ -354,6 +359,11 @@ function failedTaskResult(task, reason, maxTurns) {
     projectChecks: 0,
     projectChecksPassed: 0,
     projectChecksFailed: 0,
+    lspChecks: 0,
+    lspErrors: 0,
+    lspWarnings: 0,
+    lspDurationMs: 0,
+    lspAverageDurationMs: null,
     toolsUsed: [],
     contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
     usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
@@ -369,6 +379,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
     webWithoutAsking: false,
     projectInstructions: true,
     checksAfterEdit: checksAfterEdit === true,
+    lspDiagnostics: false,
     reviewTurn: false,
     browserEnabled: false,
     browserPath: null,
@@ -382,7 +393,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true }) {
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true, lspDiagnostics = false }) {
   const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
   const scratch = join(tmpdir(), 'nostroma-coding-eval', `${safeModel}-${task.id}`);
   try { rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }); } catch { /* fresh scratch */ }
@@ -418,7 +429,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
         dataDir,
         localInstances: () => [localInstance],
         connections: () => [],
-        tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit !== false }),
+        tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit !== false, lspDiagnostics: lspDiagnostics === true }),
         stream: options => {
           if (systemPromptChars == null) {
             const system = (options.messages ?? []).find(message => message?.role === 'system');
@@ -503,7 +514,7 @@ async function main() {
   console.log(`hardware: ${formatHardware(hardware)}`);
   console.log(`runtime: ${options.runtime}`);
   console.log(`suite: ${options.suite}`);
-  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s`);
+  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s; lsp diagnostics: ${options.lspDiagnostics ? 'on' : 'off'}`);
   if (options.runtime === 'harness') console.log(`note: ${HARNESS_NOTE}`);
   console.log(`command: ${command}`);
 
@@ -536,15 +547,16 @@ async function main() {
         runtimeKind: options.runtime,
         turnTimeoutMs: Math.round(options.turnTimeoutSec * 1000),
         checksAfterEdit: options.checksAfterEdit === true,
+        lspDiagnostics: options.lspDiagnostics === true,
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
       const usage = result.usage ?? {};
-      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} malformedToolCalls=${result.malformedToolCalls} repairedToolCalls=${result.repairedToolCalls} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak} cachedTokens=${usage.cache?.cachedTokens ?? 'n/a'} cacheHitRate=${usage.cache?.cacheHitRate ?? 'n/a'} costUsd=${usage.costUsd ?? 'n/a'}${result.pass ? '' : ` (${result.reason})`}`);
+      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} malformedToolCalls=${result.malformedToolCalls} repairedToolCalls=${result.repairedToolCalls} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) lspChecks=${result.lspChecks} lspErrors=${result.lspErrors} lspDurationMs=${result.lspDurationMs} promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak} cachedTokens=${usage.cache?.cachedTokens ?? 'n/a'} cacheHitRate=${usage.cache?.cacheHitRate ?? 'n/a'} costUsd=${usage.costUsd ?? 'n/a'}${result.pass ? '' : ` (${result.reason})`}`);
     }
     const summary = summarizeModelResults({ ...modelMeta, runtime: options.runtime }, taskResults);
     modelResults.push(summary);
-    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, malformed tool calls ${summary.malformedToolCalls} (${summary.malformedToolCallsPerRun}/run), repaired tool calls ${summary.repairedToolCalls} (${summary.repairedToolCallsPerRun}/run), reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}, cached ${summary.usage?.cache?.cachedTokens ?? 'n/a'} (hit ${summary.usage?.cache?.cacheHitRate ?? 'n/a'}), costUsd ${summary.usage?.costUsd ?? 'n/a'}`);
+    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, malformed tool calls ${summary.malformedToolCalls} (${summary.malformedToolCallsPerRun}/run), repaired tool calls ${summary.repairedToolCalls} (${summary.repairedToolCallsPerRun}/run), reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), lspChecks ${summary.lspChecks} (errors ${summary.lspErrors}, avg ${summary.lspAverageDurationMs ?? 'n/a'} ms), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}, cached ${summary.usage?.cache?.cachedTokens ?? 'n/a'} (hit ${summary.usage?.cache?.cacheHitRate ?? 'n/a'}), costUsd ${summary.usage?.costUsd ?? 'n/a'}`);
   }
 
   const failures = modelResults.flatMap(model => model.tasks
@@ -564,7 +576,7 @@ async function main() {
       : options.suite === 'extended'
         ? 'Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
         : options.suite === 'roadmap'
-          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement (type error fixed in one turn, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
           : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,
@@ -579,18 +591,19 @@ async function main() {
       maxTurns: options.maxTurns,
       maxOutputTokens: options.maxOutputTokens,
       checksAfterEdit: options.checksAfterEdit === true,
+      lspDiagnostics: options.lspDiagnostics === true,
       runtime: options.runtime,
       followUp: ['extended', 'roadmap'].includes(options.suite) ? 'none' : 'check-output',
       promptHints: options.suite === 'extended' ? 'none' : options.suite === 'roadmap' ? 'task-defined' : 'suite-defined',
       turnTimeoutSec: options.turnTimeoutSec,
       ...(options.runtime === 'harness' ? { runtimeNote: HARNESS_NOTE } : {}),
       mode: 'bypass',
-      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true },
+      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true, lspDiagnostics: options.lspDiagnostics === true },
       temperature: 0,
       thinking: 'Off',
       checkTimeoutMs: CHECK_TIMEOUT_MS,
       scoring: options.suite === 'roadmap'
-        ? 'fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object) and repaired tool calls (malformed arguments fixed by repairToolArguments before the call) are counted per run'
+        ? 'fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by repairToolArguments before the call) and editor diagnostics (count, errors and total duration) are counted per task and per run'
         : 'fixed check command exits 0 and protected test files match the fixture',
     },
     models: modelResults,
