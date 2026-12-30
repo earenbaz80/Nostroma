@@ -1188,10 +1188,10 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
 
 /**
  * Prepare a read-only Node sandbox for a short script (editor diagnostics): a disposable mirror
- * without secret files, .git or node_modules, Node's permission model with read-only paths and
- * no write permission, no child processes, no addons and (on Node 25+) no network. The project
- * workspace itself is never mounted; the process can only read the mirror and the explicit
- * read-only paths (the worker and the TypeScript package).
+ * without secret files or .git, with the project node_modules linked read-only, Node's permission
+ * model with read-only paths and no write permission, no child processes, no addons and (on Node
+ * 25+) no network. The project workspace itself is never mounted; the process can only read the
+ * mirror and the explicit read-only paths (the worker and the TypeScript package).
  */
 export function prepareReadOnlyNodeSandbox(workspace, {
   args = [], readPaths = [], env = process.env, networkPermission = nodePermissionGatesNetwork(),
@@ -1313,9 +1313,9 @@ export function prepareReadOnlyKernelSandbox(workspace, {
  * The workspace is a disposable mirror without secret files, .git, node_modules or .venv; the
  * mirror is granted read-only to the container (no write), the network is absent and the job
  * object kills the tree. A Windows project `.venv` site-packages is granted read-only and mapped
- * to a temporary subst drive as PYTHONPATH; a project node_modules/pyright package is copied
- * into the mirror read-only. The Python worker reads its request from a file in the mirror
- * because the AppContainer launcher does not attach stdin.
+ * to a temporary subst drive as PYTHONPATH; a project node_modules/pyright is granted read-only
+ * and mounted on its own temporary subst drive. The Python worker reads its request from a file
+ * in the mirror because the AppContainer launcher does not attach stdin.
  */
 export function prepareReadOnlyAppContainerSandbox(workspace, {
   files = [], workerFile = '', preloadFile = '', env = process.env, platform = process.platform, timeoutMs = 0,
@@ -1344,7 +1344,6 @@ export function prepareReadOnlyAppContainerSandbox(workspace, {
     const venvSite = join(venvRoot, 'Lib', 'site-packages');
     const venvPython = join(venvRoot, 'Scripts', 'python.exe');
     const pythonPath = existsSync(venvPython) && existsSync(venvSite) ? [venvSite] : [];
-    const extraReadOnlyDirs = pythonPath.length ? [venvRoot] : [];
 
     const nodePyright = join(resolvedRoot, 'node_modules', 'pyright');
     let nodePyrightFile = null;
@@ -1367,7 +1366,7 @@ export function prepareReadOnlyAppContainerSandbox(workspace, {
       dir, mirror, workspace: resolvedRoot,
       command: 'python .nostroma-lsp/own-lsp-py-worker.py .nostroma-lsp/request.json',
       env: childEnv, readOnly: false, mirrorReadOnly: true,
-      pythonPath, extraReadOnlyDirs, extraReadOnlyMounts: nodePyrightFile ? [nodePyright] : [], timeoutMs,
+      pythonPath, extraReadOnlyMounts: nodePyrightFile ? [nodePyright] : [], timeoutMs,
     });
     if (!prepared.ok) {
       try { prepared.undo?.(); } catch { /* none */ }

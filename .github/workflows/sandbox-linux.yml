@@ -85,6 +85,23 @@ jobs:
           # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
+      - name: Kernel sandbox Node
+        run: |
+          if [ ! -x /usr/bin/node ] && [ ! -x /usr/local/bin/node ]; then
+            sudo install -m 0755 "$(command -v node)" /usr/local/bin/node
+          fi
+          /usr/local/bin/node --version 2>/dev/null || /usr/bin/node --version
+      - name: Require kernel sandbox Node
+        working-directory: apps/host
+        run: |
+          node --input-type=module <<'NODE'
+          import { kernelNodeAvailable } from './server/agent/own-sandbox.mjs';
+          if (!kernelNodeAvailable()) {
+            console.error('kernelNodeAvailable() is false: the kernel sandbox TypeScript tests would skip');
+            process.exit(1);
+          }
+          console.log('kernelNodeAvailable() is true');
+          NODE
       - name: Warm Maven cache
         run: |
           if command -v mvn >/dev/null 2>&1 && command -v java >/dev/null 2>&1; then

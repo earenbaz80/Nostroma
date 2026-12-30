@@ -10,7 +10,7 @@
  *   Node's permission sandbox (`--permission` with read-only paths, no write permission, no
  *   child processes, no addons and, on Node 25+, no network), or in the read-only kernel sandbox
  *   when Node cannot gate the network. The project files are read from a disposable mirror
- *   without secret files, `.git` or `node_modules`.
+ *   without secret files or `.git`, with `node_modules` read-only.
  * - Python uses `pylsp` or `pyright` inside the read-only kernel sandbox (bubblewrap on Linux,
  *   WSL2 + bubblewrap on Windows): a disposable mirror of the workspace mounted read-only, no
  *   network, no capabilities and a private `/tmp`; the server is found inside the sandbox (a
@@ -18,7 +18,7 @@
  *   Windows without WSL2 + bubblewrap, Python uses a read-only AppContainer mirror when
  *   AppContainer is available: the network is absent, the mirror is read-only, a project
  *   `.venv\Lib\site-packages` is granted read-only and mapped as `PYTHONPATH`, and a project
- *   `node_modules/pyright` package is copied into the mirror read-only. A small Node preload
+ *   `node_modules/pyright` is granted read-only and mounted on a temporary subst drive. A small Node preload
  *   redirects pyright's Python search-path call to files so Node never needs named pipes that
  *   AppContainer denies.
  * Without a sandbox, or with no language server, it reports `ran: false` with a reason and the
@@ -229,6 +229,28 @@ function collectWorker(prepared, request, { signal, timeoutMs, platform, started
   });
 }
 
+function workerFailure(prepared, run, files, label, noServerReason = null) {
+  if (run.outcome === 'timeout') {
+    return emptyResult({
+      files, durationMs: run.durationMs, timedOut: true, sandbox: prepared.backend,
+      reason: `${label} diagnostics timed out after ${run.timeoutMs} ms.`,
+    });
+  }
+  if (run.outcome === 'cancelled') {
+    return emptyResult({ files, durationMs: run.durationMs, cancelled: true, reason: 'cancelled', sandbox: prepared.backend });
+  }
+  if (run.outcome === 'spawn-failed') {
+    return emptyResult({ files, durationMs: run.durationMs, reason: `The ${label} diagnostics process could not start.`, sandbox: prepared.backend });
+  }
+  const parsed = run.parsed;
+  if (parsed && parsed.ok === true) return null;
+  if (noServerReason && parsed?.noServer === true) {
+    return emptyResult({ files, durationMs: run.durationMs, reason: noServerReason, sandbox: prepared.backend });
+  }
+  const detail = clip(String(parsed?.error ?? run.stderr.trim() ?? '').replace(/\s+/g, ' ').trim() || 'no answer', 300);
+  return emptyResult({ files, durationMs: run.durationMs, reason: `${label} diagnostics failed: ${detail}`, sandbox: prepared.backend });
+}
+
 async function runTypeScriptDiagnostics({ workspace, files, signal, timeoutMs, platform, env, networkPermission }) {
   const started = Date.now();
   const typescriptLib = findTypeScriptLibrary(workspace, { env });
@@ -277,23 +299,9 @@ async function runTypeScriptDiagnostics({ workspace, files, signal, timeoutMs, p
     return emptyResult({ files, reason: NO_SANDBOX_REASON, durationMs: Date.now() - started });
   }
   const run = await collectWorker(prepared, request, { signal, timeoutMs, platform, started });
-  if (run.outcome === 'timeout') {
-    return emptyResult({
-      files, durationMs: run.durationMs, timedOut: true, sandbox: prepared.backend,
-      reason: `TypeScript diagnostics timed out after ${run.timeoutMs} ms.`,
-    });
-  }
-  if (run.outcome === 'cancelled') {
-    return emptyResult({ files, durationMs: run.durationMs, cancelled: true, reason: 'cancelled', sandbox: prepared.backend });
-  }
-  if (run.outcome === 'spawn-failed') {
-    return emptyResult({ files, durationMs: run.durationMs, reason: 'The TypeScript diagnostics process could not start.', sandbox: prepared.backend });
-  }
+  const failure = workerFailure(prepared, run, files, 'TypeScript');
+  if (failure) return failure;
   const parsed = run.parsed;
-  if (!parsed || parsed.ok !== true) {
-    const detail = clip(String(parsed?.error ?? run.stderr.trim() ?? '').replace(/\s+/g, ' ').trim() || 'no answer', 300);
-    return emptyResult({ files, durationMs: run.durationMs, reason: `TypeScript diagnostics failed: ${detail}`, sandbox: prepared.backend });
-  }
   const diagnostics = (Array.isArray(parsed.diagnostics) ? parsed.diagnostics : []).map(normalizeDiagnostic);
   const errors = diagnostics.filter(item => item.severity === 'error').length;
   const warnings = diagnostics.filter(item => item.severity === 'warning').length;
@@ -307,7 +315,7 @@ async function runTypeScriptDiagnostics({ workspace, files, signal, timeoutMs, p
 
 async function runPythonDiagnostics({ workspace, files, signal, timeoutMs, platform, env, windowsBackend }) {
   const started = Date.now();
-  if (signal?.aborted) return emptyResult({ files, cancelled: true, reason: 'cancelled', durationMs: 0 });
+  if (signal?.aborted) return emptyResult({ files, cancelled: true, reason: 'cancelled', durationMs: Date.now() - started });
   const nativeWindows = nativeWindowsRequested(platform, windowsBackend);
   if (!nativeWindows && (!kernelSandboxBackend(platform).ok || !kernelNodeAvailable(platform))) {
     return emptyResult({ files, reason: NO_SANDBOX_REASON, durationMs: Date.now() - started });
@@ -334,26 +342,9 @@ async function runPythonDiagnostics({ workspace, files, signal, timeoutMs, platf
     return emptyResult({ files, reason: NO_SANDBOX_REASON, durationMs: Date.now() - started });
   }
   const run = await collectWorker(prepared, request, { signal, timeoutMs, platform, started });
-  if (run.outcome === 'timeout') {
-    return emptyResult({
-      files, durationMs: run.durationMs, timedOut: true, sandbox: prepared.backend,
-      reason: `Python diagnostics timed out after ${run.timeoutMs} ms.`,
-    });
-  }
-  if (run.outcome === 'cancelled') {
-    return emptyResult({ files, durationMs: run.durationMs, cancelled: true, reason: 'cancelled', sandbox: prepared.backend });
-  }
-  if (run.outcome === 'spawn-failed') {
-    return emptyResult({ files, durationMs: run.durationMs, reason: 'The Python diagnostics process could not start.', sandbox: prepared.backend });
-  }
+  const failure = workerFailure(prepared, run, files, 'Python', NO_SANDBOXED_PYTHON_SERVER_REASON);
+  if (failure) return failure;
   const parsed = run.parsed;
-  if (!parsed || parsed.ok !== true) {
-    if (parsed?.noServer === true) {
-      return emptyResult({ files, durationMs: run.durationMs, reason: NO_SANDBOXED_PYTHON_SERVER_REASON, sandbox: prepared.backend });
-    }
-    const detail = clip(String(parsed?.error ?? run.stderr.trim() ?? '').replace(/\s+/g, ' ').trim() || 'no answer', 300);
-    return emptyResult({ files, durationMs: run.durationMs, reason: `Python diagnostics failed: ${detail}`, sandbox: prepared.backend });
-  }
   const diagnostics = (Array.isArray(parsed.diagnostics) ? parsed.diagnostics : []).map(normalizeDiagnostic);
   const errors = diagnostics.filter(item => item.severity === 'error').length;
   const warnings = diagnostics.filter(item => item.severity === 'warning').length;
