@@ -4769,3 +4769,5 @@ html {
 .download-bar { transform: translateY(110%); transition: transform .35s ease; }
 .download-bar.is-visible { transform: none; }
 @media (prefers-reduced-motion: reduce) { .download-bar { transition: none; } }
+
+.support { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
