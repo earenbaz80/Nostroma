@@ -16,7 +16,7 @@ import { PROPOSE_MEMORY, PROPOSE_SKILL, proposalFor } from './turn-review.mjs';
 
 const SHELL = new Set(['pwsh', 'bash', 'job_kill', 'job_output', 'job_list']);
 const WRITE = new Set(['write', 'edit', 'plan_write', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__save_skill']);
-const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'ask_user_question', 'mcp__nostroma-agent__search_chats', PROPOSE_MEMORY, PROPOSE_SKILL]);
+const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'ask_user_question', 'mcp__nostroma-agent__search_chats', 'github_list_issues', 'github_get_issue', 'github_get_pull_request', PROPOSE_MEMORY, PROPOSE_SKILL]);
 
 /** Delegation tools have no card: the helper agents show as rows, and the tool's raw reply ("started subagent <id>") is not for the person. */
 export const NO_CARD = new Set(['subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'list_agents']);
@@ -87,6 +87,12 @@ const WORDS = {
   'mcp__nostroma-agent__forget': a => ['Forgets a note.', a.text ?? a.id],
   'mcp__nostroma-agent__search_chats': a => ['Searches your earlier chats.', a.query],
   'mcp__nostroma-agent__save_skill': a => ['Saves a skill from this work.', a.name],
+  github_list_issues: a => ['Looks at GitHub issues.', a.repo],
+  github_get_issue: a => ['Reads a GitHub issue.', a.repo ? `${a.repo}#${a.number}` : a.number],
+  github_push_branch: a => ['Pushes a branch to GitHub.', a.branch ?? a.folder],
+  github_get_pull_request: a => ['Reads a GitHub pull request and its reviews.', a.repo ? `${a.repo}#${a.number}` : a.number],
+  github_create_pull_request: a => ['Opens a GitHub pull request.', a.title],
+  github_comment_pull_request: a => ['Comments on a GitHub pull request.', a.body],
   [PROPOSE_MEMORY]: a => ['Suggests a note for later.', a.text],
   [PROPOSE_SKILL]: a => ['Suggests a skill from this work.', a.name],
 };
@@ -123,6 +129,12 @@ const VERBS = {
   'mcp__nostroma-agent__forget': ['Forgetting a note', 'Forgot the note', "Couldn't forget the note"],
   'mcp__nostroma-agent__search_chats': ['Searching your earlier chats', 'Searched your earlier chats', "Couldn't search your chats"],
   'mcp__nostroma-agent__save_skill': ['Saving a skill', 'Saved a skill', "Couldn't save the skill"],
+  github_list_issues: ['Looking at GitHub issues', 'Looked at GitHub issues', "Couldn't look at GitHub issues"],
+  github_get_issue: ['Reading a GitHub issue', 'Read a GitHub issue', "Couldn't read the GitHub issue"],
+  github_push_branch: ['Pushing a branch to GitHub', 'Pushed a branch to GitHub', "Couldn't push the branch"],
+  github_get_pull_request: ['Reading a GitHub pull request', 'Read a GitHub pull request', "Couldn't read the pull request"],
+  github_create_pull_request: ['Opening a GitHub pull request', 'Opened a GitHub pull request', "Couldn't open the pull request"],
+  github_comment_pull_request: ['Commenting on a GitHub pull request', 'Commented on a GitHub pull request', "Couldn't comment on the pull request"],
   [PROPOSE_MEMORY]: ['Suggesting a note for later', 'Suggested a note for later', "Couldn't suggest the note"],
   [PROPOSE_SKILL]: ['Suggesting a skill from this work', 'Suggested a skill from this work', "Couldn't suggest the skill"],
 };

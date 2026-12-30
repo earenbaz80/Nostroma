@@ -42,6 +42,7 @@ const ARG_ALIASES = Object.freeze({
   run_in_background: ['runInBackground'],
   max_results: ['maxResults'],
   ignore_case: ['ignoreCase'],
+  reply_to: ['replyTo'],
 });
 
 /** Map common model spellings to a canonical argument only when the schema defines that argument. */

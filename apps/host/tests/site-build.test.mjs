@@ -152,14 +152,15 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(strings.includes('{{windowsSizeMb}} MB · ↓'));
     assert.ok(strings.includes('Install for your user. No administrator rights required. The current build is Windows x64.'));
     assert.ok(strings.includes('1 package is still to build. The table above lists every pending platform and package.'));
-    assert.ok(strings.some((value) => value.startsWith('The public download is 0.2.16. 0.2.17 is published and listed below.')));
+    assert.ok(strings.includes('The current public download is 0.2.16. Platform details and known limits are below.'));
     assert.ok(!strings.some((value) => /\b1 packages\b|\b1 are still\b/.test(value)));
 
     // The singular pending strings have no translations yet, but the pages are written first.
     const built = run();
     assert.equal(built.status, 1, built.stdout + built.stderr);
     const html = await readFile(join(scratch, 'site', 'index.html'), 'utf8');
-    assert.ok(html.includes('<span class="download-bar__meta">Windows x64 · 99 MB</span>'));
+    assert.ok(html.includes('<span class="download-bar__meta" data-download-bar-meta="">Windows and Linux installers</span>'));
+    assert.ok(html.includes('<span data-download-bar-text="meta-windows">Windows x64 · 99 MB</span>'));
     assert.ok(html.includes('<span class="status-tag">Public</span>'));
     assert.ok(html.includes('<span class="button__meta">99 MB · ↓</span>'));
     assert.ok(html.includes('Install for your user. No administrator rights required. The current build is Windows x64.'));
@@ -167,7 +168,7 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(!html.includes('112 MB'));
     assert.ok(
       html.includes(
-        `<meta name="description" content="Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 24 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows and Linux ${release.version} are public.">`,
+        `<meta name="description" content="Free and open source: desktop app, terminal and engine for large Qwen models on hardware you own, using GPU, RAM and SSD together. No account and no per-token bill for local inference. Windows and Linux ${release.version} are public.">`,
       ),
     );
     assert.ok(html.includes(`Local inference <span class="slash">/</span> Public ${release.version}`));
@@ -195,7 +196,8 @@ test('download bar, download cards and pending counts follow release.json', asyn
       ),
     );
     const esHtml = await readFile(join(scratch, 'site', 'es', 'index.html'), 'utf8');
-    assert.ok(esHtml.includes('<span class="download-bar__meta">Windows x64 · 99 MB</span>'));
+    assert.ok(esHtml.includes('<span class="download-bar__meta" data-download-bar-meta="">Instaladores de Windows y Linux</span>'));
+    assert.ok(esHtml.includes('<span data-download-bar-text="meta-windows">Windows x64 · 99 MB</span>'));
     assert.ok(esHtml.includes('<span class="status-tag">Público</span>'));
     assert.ok(esHtml.includes(`Público ${release.version}`));
     assert.ok(esHtml.includes(`Nostroma ${release.version} · motor 0.1.62 · Público`));

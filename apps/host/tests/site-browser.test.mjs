@@ -364,9 +364,12 @@ test('navigation: section links, active state, back-to-top and the fixed downloa
     if (barHref.endsWith('-windows-x64-setup.exe')) {
       assert.match(barHref, new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-windows-x64-setup\\.exe$`));
       assert.match(barLabel, /Download for Windows/);
-    } else {
+    } else if (barHref.endsWith('-linux-x86_64.AppImage')) {
       assert.match(barHref, new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-linux-x86_64\\.AppImage$`));
       assert.match(barLabel, /Download for Linux/);
+    } else {
+      assert.equal(barHref, '#install');
+      assert.match(barLabel, /See install options/);
     }
 
     // When the hardware check finds no pack, the bar stops pushing a

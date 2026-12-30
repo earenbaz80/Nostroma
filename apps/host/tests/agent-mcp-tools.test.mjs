@@ -104,12 +104,15 @@ test('GitHub tools appear only with a saved token, and a bad repository is refus
     await ask('initialize', { protocolVersion: '2024-11-05' });
     const list = await ask('tools/list', {});
     assert.deepEqual(list.result.tools.map(tool => tool.name).sort(), [
-      'forget', 'github_create_pull_request', 'github_get_issue', 'github_list_issues', 'github_push_branch',
-      'remember', 'save_skill', 'search_chats',
+      'forget', 'github_comment_pull_request', 'github_create_pull_request', 'github_get_issue', 'github_get_pull_request',
+      'github_list_issues', 'github_push_branch', 'remember', 'save_skill', 'search_chats',
     ]);
     const refused = await ask('tools/call', { name: 'github_list_issues', arguments: { repo: 'not a repository' } });
     assert.equal(refused.result.isError, true);
     assert.match(refused.result.content[0].text, /owner\/name/);
+    const bare = await ask('tools/call', { name: 'github_create_pull_request', arguments: { repo: 'ada/notes', title: 'Fix start', body: 'Closes #7', head: 'fix-start' } });
+    assert.equal(bare.result.isError, true);
+    assert.match(bare.result.content[0].text, /CONTRIBUTING\.md/);
     writeFileSync(configFile, JSON.stringify({ githubToken: '', githubWorkspaces: [] }));
     const without = await ask('tools/list', {});
     assert.equal(without.result.tools.some(tool => tool.name.startsWith('github_')), false, 'no token, no GitHub tools');
