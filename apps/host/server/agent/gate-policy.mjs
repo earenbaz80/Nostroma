@@ -20,7 +20,7 @@ const BROWSER_LOOKING = new Set(['browser_snapshot', 'browser_take_screenshot', 
 
 /** Tools that cannot change anything on this computer. Everything else asks. */
 export const READ_ONLY_TOOLS = new Set([
-  'read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'skill', 'present', 'lsp',
+  'read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'skill', 'present', 'lsp', 'visual',
   'get_goal', 'create_goal', 'update_goal', 'list_agents', 'list_subagent_models', 'job_list', 'job_output',
   'ask_user_question', 'exit_plan_mode',
   // The app's own agent tools: chat recall and the end-of-turn suggestions only read. Remembering and learning a

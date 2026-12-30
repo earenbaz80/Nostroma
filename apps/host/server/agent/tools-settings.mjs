@@ -47,6 +47,8 @@ function normalize(raw) {
     checksAfterEdit: r.checksAfterEdit !== false,
     // Ask the project's TypeScript language service for errors after an edit (LSP step 1). Off by default.
     lspDiagnostics: r.lspDiagnostics === true,
+    // Take a before and an after picture of a UI change in the browser (visual check step 3). Off by default.
+    visualCheck: r.visualCheck === true,
     // Review the turn at its end and suggest a memory or a skill. Off by default.
     reviewTurn: r.reviewTurn === true,
     // Let the assistant create and update a structured plan with a tool. Off by default.
@@ -151,6 +153,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       projectInstructions: s.projectInstructions,
       checksAfterEdit: s.checksAfterEdit,
       lspDiagnostics: s.lspDiagnostics,
+      visualCheck: s.visualCheck,
       reviewTurn: s.reviewTurn,
       structuredPlan: s.structuredPlan,
       // `found` means the browser tool can run: a browser on this computer AND the tool server in the agent component.
@@ -202,6 +205,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
         projectInstructions: s.projectInstructions === true,
         checksAfterEdit: s.checksAfterEdit !== false,
         lspDiagnostics: s.lspDiagnostics === true,
+        visualCheck: s.visualCheck === true,
         reviewTurn: s.reviewTurn === true,
         structuredPlan: s.structuredPlan === true,
         browserEnabled: s.browser.enabled && !!(probe.found && probe.cli),
@@ -249,6 +253,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       if (typeof change?.projectInstructions === 'boolean') s.projectInstructions = change.projectInstructions;
       if (typeof change?.checksAfterEdit === 'boolean') s.checksAfterEdit = change.checksAfterEdit;
       if (typeof change?.lspDiagnostics === 'boolean') s.lspDiagnostics = change.lspDiagnostics;
+      if (typeof change?.visualCheck === 'boolean') s.visualCheck = change.visualCheck;
       if (typeof change?.reviewTurn === 'boolean') s.reviewTurn = change.reviewTurn;
       if (typeof change?.structuredPlan === 'boolean') s.structuredPlan = change.structuredPlan;
       if (change?.browser && typeof change.browser.enabled === 'boolean') s.browser = { enabled: change.browser.enabled };

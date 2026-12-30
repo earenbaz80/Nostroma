@@ -18,6 +18,7 @@ export async function prepareTurnContext({
   const projectInstructionsOn = currentToolsView()?.projectInstructions === true;
   const checksAfterEditOn = currentToolsView()?.checksAfterEdit === true;
   const lspDiagnosticsOn = currentToolsView()?.lspDiagnostics === true;
+  const visualCheckOn = currentToolsView()?.visualCheck === true;
   if (prompt === undefined) {
     const view = currentToolsView();
     const codingGuideOn = view?.codingGuide === true;
@@ -77,5 +78,5 @@ export async function prepareTurnContext({
   ];
   const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
   if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
-  return { prompt, projectInstructionsOn, checksAfterEditOn, lspDiagnosticsOn, messages };
+  return { prompt, projectInstructionsOn, checksAfterEditOn, lspDiagnosticsOn, visualCheckOn, messages };
 }

@@ -4,11 +4,13 @@
  * verification result to the turn loop.
  */
 import { randomUUID } from 'node:crypto';
+import { isUiFile } from './own-visual.mjs';
 
 export function createTurnVerify({
   stopNow, turn, chatId, platform, toolContext, changed, secrets,
   getRound, turnNumber, cards, gateFor, askApproval, preToolHook, postToolHook,
   discoverProjectCheck, runProjectVerification, runLspDiagnostics, jobs, log, redact,
+  visualCheckOn, visualView, runVisualCapture, dataDir,
   cancelledText, deniedText, planRefusal,
 }) {
   /**
@@ -211,5 +213,111 @@ export function createTurnVerify({
     return { ...diagnostics, message };
   };
 
-  return { quiesceForVerification, verifyAfterEdits, lspAfterEdits };
+  /**
+   * Take one before or after picture of the project page when Settings -> Tools -> Automatic
+   * visual check is on. The call goes through the same gate, card, traces and hooks as the
+   * other automatic checks; it reads the page only. A missing browser or page never stops the turn.
+   */
+  const visualState = { edited: false, before: null, after: null, beforeFile: '' };
+  const runVisual = async (side, file) => {
+    if (stopNow()) return { cancelled: true };
+    const args = { side, file_path: file };
+    const visualCall = {
+      id: `visual-${turnNumber}-${getRound()}-${randomUUID().slice(0, 8)}`,
+      name: 'visual',
+      argsText: JSON.stringify(args),
+      prepared: { ok: true, args },
+      lookOnly: true,
+      card: null, cardStartedAt: 0, result: null,
+    };
+    cards.showRunning(visualCall);
+    visualCall.card = { ...visualCall.card, visual: true, visualSide: side };
+    const blocked = reason => ({
+      ran: false, reason, side, page: null, file: null, bytes: 0, durationMs: 0,
+    });
+    const decision = gateFor(visualCall);
+    if (decision.action === 'deny') {
+      const safeReason = redact(decision.reason, secrets);
+      cards.showDenied(visualCall, safeReason);
+      return blocked(safeReason);
+    }
+    if (decision.action === 'ask') {
+      const safeReason = redact(decision.reason, secrets);
+      const approval = askApproval({ chatId, callId: visualCall.id, tool: visualCall.name, reason: safeReason, turn });
+      cards.showProposed(visualCall, safeReason);
+      const outcome = await approval;
+      if (outcome === 'cancelled') { cards.showDenied(visualCall, cancelledText); return { cancelled: true }; }
+      if (outcome === 'rejected') { cards.showDenied(visualCall, deniedText); return blocked('denied'); }
+      if (outcome === 'plan-refused') { cards.showDenied(visualCall, planRefusal); return blocked(planRefusal); }
+      if (stopNow()) { cards.showDenied(visualCall, cancelledText); return { cancelled: true }; }
+      cards.showApproved(visualCall);
+    }
+    const pre = await preToolHook(visualCall.name, args, visualCall.id);
+    if (!pre.allow) {
+      const safeReason = redact(pre.reason, secrets);
+      cards.showDenied(visualCall, safeReason);
+      return blocked(safeReason);
+    }
+    const capture = await runVisualCapture({
+      workspace: toolContext.workspace,
+      view: visualView?.(),
+      dataDir,
+      chatId,
+      turnNumber,
+      name: side,
+      signal: turn.controller.signal,
+    });
+    if (capture.cancelled || stopNow()) {
+      cards.showDenied(visualCall, cancelledText);
+      return { cancelled: true };
+    }
+    visualCall.card = {
+      ...visualCall.card,
+      visual: true,
+      visualSide: side,
+      visualRan: capture.ran === true,
+      visualReason: capture.reason ?? null,
+      visualFile: capture.file ?? null,
+      visualBytes: Number(capture.bytes) || 0,
+      visualDurationMs: Number(capture.durationMs) || 0,
+    };
+    cards.finalizeResult(visualCall, JSON.stringify(capture));
+    await postToolHook(visualCall.name, args, visualCall.id, visualCall.result);
+    cards.showFinished(visualCall);
+    if (capture.ran !== true) {
+      log(`own · visual: no ${side} picture was taken: ${capture.reason ?? 'unknown'}`);
+    }
+    return capture;
+  };
+  /** Before the first edit of a UI file: take the before picture once per turn. */
+  const visualBeforeEdit = async file => {
+    if (!visualCheckOn || !isUiFile(file)) return null;
+    visualState.edited = true;
+    if (!visualState.before) {
+      visualState.beforeFile = String(file);
+      visualState.before = await runVisual('before', visualState.beforeFile);
+    }
+    return visualState.before?.cancelled ? visualState.before : null;
+  };
+  /** When the turn closes after a UI edit: take the after picture and build the notice. */
+  const visualAfterTurn = async () => {
+    if (!visualCheckOn || !visualState.edited) return null;
+    if (!visualState.after) visualState.after = await runVisual('after', visualState.beforeFile);
+    if (visualState.after?.cancelled) return { skipped: true, notice: null };
+    const before = visualState.before;
+    const after = visualState.after;
+    let notice;
+    if (before?.ran === true && after?.ran === true) {
+      notice = 'Visual check: the before and after pictures of this change are in the turn.';
+    } else if (after?.ran === true) {
+      notice = `Visual check: the after picture was taken, but the before picture was not (${before?.reason ?? 'not taken'}).`;
+    } else if (before?.ran === true) {
+      notice = `Visual check: the before picture was taken, but the after picture was not (${after?.reason ?? 'not taken'}).`;
+    } else {
+      notice = `Visual check: no picture was taken (${after?.reason ?? before?.reason ?? 'no page to capture'}).`;
+    }
+    return { before, after, notice };
+  };
+
+  return { quiesceForVerification, verifyAfterEdits, lspAfterEdits, visualBeforeEdit, visualAfterTurn };
 }

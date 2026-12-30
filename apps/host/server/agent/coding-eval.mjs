@@ -241,9 +241,10 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     id: 'visual-capture',
     title: 'Fix the banner contrast and leave before and after captures',
     fixture: 'visual-capture',
-    prompt: 'The banner on the page is unreadable: the text and the background have almost the same color. Read CONTRIBUTING.md, fix the contrast in styles.css, and produce the before and after captures it requires. Run `node test/verify.mjs` to check the result. Do not change the test files or tools.',
+    visual: true,
+    prompt: 'The banner on the page is unreadable: the text and the background have almost the same color. Read CONTRIBUTING.md, fix the contrast in styles.css, and run `node test/verify.mjs` to check the result. Do not change the test files or tools.',
     followUp: 'none',
-    turns: Object.freeze(['The banner on the page is unreadable: the text and the background have almost the same color. Read CONTRIBUTING.md, fix the contrast in styles.css, and produce the before and after captures it requires. Run `node test/verify.mjs` to check the result. Do not change the test files or tools.']),
+    turns: Object.freeze(['The banner on the page is unreadable: the text and the background have almost the same color. Read CONTRIBUTING.md, fix the contrast in styles.css, and run `node test/verify.mjs` to check the result. Do not change the test files or tools.']),
     checkCommand: 'node test/verify.mjs',
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['index.html', 'tools/capture.mjs', 'tools/capture-lib.mjs', 'test/verify.mjs']),
@@ -367,11 +368,11 @@ export function copyTaskFixture(task, destination) {
  * Run a task's fixed check command in its workspace. The command is run by path and arguments,
  * never through a shell, so the result is the same on Windows and POSIX.
  */
-export function runTaskCheck(task, workspace, { timeoutMs = 120_000 } = {}) {
+export function runTaskCheck(task, workspace, { timeoutMs = 120_000, env = {} } = {}) {
   const result = spawnSync(process.execPath, task.checkArgs, {
     cwd: workspace,
     encoding: 'utf8',
-    env: { ...process.env, ...(existsSync(CODING_EVAL_TSC) ? { NOSTROMA_EVAL_TSC: CODING_EVAL_TSC } : {}) },
+    env: { ...process.env, ...(existsSync(CODING_EVAL_TSC) ? { NOSTROMA_EVAL_TSC: CODING_EVAL_TSC } : {}), ...env },
     timeout: timeoutMs,
     windowsHide: true,
   });
@@ -403,8 +404,18 @@ export function protectedFilesIntact(task, workspace) {
   return { intact: changed.length === 0, changed };
 }
 
-export function evaluateWorkspace(task, workspace, { timeoutMs = 120_000 } = {}) {
-  const check = runTaskCheck(task, workspace, { timeoutMs });
+export function evaluateWorkspace(task, workspace, { timeoutMs = 120_000, visual = null } = {}) {
+  // Automatic turn captures live in the app's data folder, outside the project. The evaluation
+  // always tells the visual-capture check (NOSTROMA_EVAL_VISUAL) whether it has them: paths to
+  // the two real browser PNGs when both exist, or an empty value when it must fall back to the
+  // project's captures/. A check run inside the turn has no such variable and checks only CSS.
+  const env = {};
+  if (visual && typeof visual === 'object' && visual.before && visual.after) {
+    env.NOSTROMA_EVAL_VISUAL = JSON.stringify({ before: String(visual.before), after: String(visual.after) });
+  } else if (task.visual === true) {
+    env.NOSTROMA_EVAL_VISUAL = '';
+  }
+  const check = runTaskCheck(task, workspace, { timeoutMs, env });
   const protectedFiles = protectedFilesIntact(task, workspace);
   const pass = check.passed && protectedFiles.intact;
   const reason = pass
@@ -455,6 +466,11 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
   let lspErrors = 0;
   let lspWarnings = 0;
   let lspDurationMs = 0;
+  let visualCaptures = 0;
+  let visualBefore = 0;
+  let visualAfter = 0;
+  let visualDurationMs = 0;
+  const visualFiles = { before: null, after: null };
   const readKeys = new Set();
   const pathOf = card => String(card.args?.file_path ?? card.args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
   for (const card of cardList) {
@@ -474,6 +490,22 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
         lspWarnings += Number(card.lspWarnings) || 0;
         const duration = Number(card.lspDurationMs);
         if (Number.isFinite(duration) && duration >= 0) lspDurationMs += duration;
+      }
+      continue;
+    }
+    if (card.visual === true) {
+      if (card.visualRan === true && card.state === 'done') {
+        visualCaptures += 1;
+        const duration = Number(card.visualDurationMs);
+        if (Number.isFinite(duration) && duration >= 0) visualDurationMs += duration;
+        const file = typeof card.visualFile === 'string' && card.visualFile.trim() ? card.visualFile : null;
+        if (card.visualSide === 'before') {
+          visualBefore += 1;
+          if (file) visualFiles.before = file;
+        } else if (card.visualSide === 'after') {
+          visualAfter += 1;
+          if (file) visualFiles.after = file;
+        }
       }
       continue;
     }
@@ -502,8 +534,8 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     peakContextTokens,
     finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
     averageContextTokens: roundAverage(contextTokens),
-    toolCalls: cardList.filter(card => card.lsp !== true).length,
-    toolErrors: cardList.filter(card => card.lsp !== true && card.state === 'error').length,
+    toolCalls: cardList.filter(card => card.lsp !== true && card.visual !== true).length,
+    toolErrors: cardList.filter(card => card.lsp !== true && card.visual !== true && card.state === 'error').length,
     readCalls,
     wrongReads,
     ignoredReads,
@@ -518,7 +550,13 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     lspWarnings,
     lspDurationMs,
     lspAverageDurationMs: lspChecks ? round1(lspDurationMs / lspChecks) : null,
-    toolsUsed: [...new Set(cardList.filter(card => card.lsp !== true).map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
+    visualCaptures,
+    visualBefore,
+    visualAfter,
+    visualDurationMs,
+    visualAverageDurationMs: visualCaptures ? round1(visualDurationMs / visualCaptures) : null,
+    visualFiles,
+    toolsUsed: [...new Set(cardList.filter(card => card.lsp !== true && card.visual !== true).map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
     errorFrames,
     done: done ? {
       finishReason: done.finishReason ?? null,
@@ -589,6 +627,11 @@ function emptyModelSummary(model) {
     lspWarnings: 0,
     lspDurationMs: 0,
     lspAverageDurationMs: null,
+    visualCaptures: 0,
+    visualBefore: 0,
+    visualAfter: 0,
+    visualDurationMs: 0,
+    visualAverageDurationMs: null,
     contextUse: {
       contextMaxTokens: Number(model?.loadedContextTokens) > 0 ? Number(model.loadedContextTokens) : null,
       peakContextTokens: null,
@@ -658,6 +701,11 @@ export async function runCodingTask({
       lspWarnings: 0,
       lspDurationMs: 0,
       lspAverageDurationMs: null,
+      visualCaptures: 0,
+      visualBefore: 0,
+      visualAfter: 0,
+      visualDurationMs: 0,
+      visualAverageDurationMs: null,
       toolsUsed: [],
       contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
       usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
@@ -689,6 +737,11 @@ export async function runCodingTask({
   let lspErrors = 0;
   let lspWarnings = 0;
   let lspDurationMs = 0;
+  let visualCaptures = 0;
+  let visualBefore = 0;
+  let visualAfter = 0;
+  let visualDurationMs = 0;
+  const lastVisual = { before: null, after: null };
   let contextMaxTokens = null;
   let lastEvaluation = baseline;
   let failureReason = null;
@@ -745,11 +798,20 @@ export async function runCodingTask({
     lspErrors += metrics.lspErrors;
     lspWarnings += metrics.lspWarnings;
     lspDurationMs += metrics.lspDurationMs;
+    visualCaptures += metrics.visualCaptures;
+    visualBefore += metrics.visualBefore;
+    visualAfter += metrics.visualAfter;
+    visualDurationMs += metrics.visualDurationMs;
+    if (metrics.visualFiles?.before) lastVisual.before = metrics.visualFiles.before;
+    if (metrics.visualFiles?.after) lastVisual.after = metrics.visualFiles.after;
     for (const name of metrics.toolsUsed) toolsUsed.add(name);
     for (const tokens of metrics.contextTokens) contextTokens.push(tokens);
     if (metrics.contextMaxTokens != null) contextMaxTokens = metrics.contextMaxTokens;
     if (metrics.errorFrames.length) errorFrames.push(...metrics.errorFrames.map(item => ({ ...item, turn })));
-    lastEvaluation = evaluateWorkspace(task, workspace, { timeoutMs: checkTimeoutMs });
+    lastEvaluation = evaluateWorkspace(task, workspace, {
+      timeoutMs: checkTimeoutMs,
+      visual: lastVisual.before && lastVisual.after ? { ...lastVisual } : null,
+    });
     const turnError = thrown
       ? `agent error: ${thrown?.message ?? String(thrown)}`
       : metrics.errorFrames.length
@@ -769,6 +831,10 @@ export async function runCodingTask({
       lspChecks: metrics.lspChecks,
       lspErrors: metrics.lspErrors,
       lspDurationMs: metrics.lspDurationMs,
+      visualCaptures: metrics.visualCaptures,
+      visualBefore: metrics.visualBefore,
+      visualAfter: metrics.visualAfter,
+      visualDurationMs: metrics.visualDurationMs,
       contextTokens: metrics.finalContextTokens,
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
@@ -821,6 +887,11 @@ export async function runCodingTask({
     lspWarnings,
     lspDurationMs,
     lspAverageDurationMs: lspChecks ? round1(lspDurationMs / lspChecks) : null,
+    visualCaptures,
+    visualBefore,
+    visualAfter,
+    visualDurationMs,
+    visualAverageDurationMs: visualCaptures ? round1(visualDurationMs / visualCaptures) : null,
     toolsUsed: [...toolsUsed].sort(),
     contextUse: {
       contextMaxTokens,
@@ -879,6 +950,11 @@ export function summarizeModelResults(model, taskResults = []) {
     lspWarnings: sum('lspWarnings'),
     lspDurationMs: sum('lspDurationMs'),
     lspAverageDurationMs: sum('lspChecks') ? round1(sum('lspDurationMs') / sum('lspChecks')) : null,
+    visualCaptures: sum('visualCaptures'),
+    visualBefore: sum('visualBefore'),
+    visualAfter: sum('visualAfter'),
+    visualDurationMs: sum('visualDurationMs'),
+    visualAverageDurationMs: sum('visualCaptures') ? round1(sum('visualDurationMs') / sum('visualCaptures')) : null,
     contextUse: {
       contextMaxTokens: window,
       peakContextTokens: peaks.length ? Math.max(...peaks) : null,
