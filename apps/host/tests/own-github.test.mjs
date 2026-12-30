@@ -91,6 +91,18 @@ test('the own GitHub tools open a pull request, read its review and answer it ag
   assert.match(badRepo.error.message, /owner\/name/);
 });
 
+test('github_push_branch rejects a branch name that starts with a dash before running git', async t => {
+  const workspace = temp(t);
+  const tools = Object.fromEntries(createGithubTools({
+    github: () => ({ token: 'secret' }),
+    workspaces: () => [{ path: workspace, name: 'workspace' }],
+  }).map(tool => [tool.name, tool]));
+  const result = await tools.github_push_branch.execute({ branch: '--force' });
+  assert.equal(result.ok, false);
+  assert.match(result.error.message, /cannot start with a dash/);
+  assert.doesNotMatch(result.error.message, /not a Git repository/);
+});
+
 test('the gate lets GitHub reads through and asks before pushes, pull requests and comments', () => {
   assert.equal(manualDecision({ name: 'github_get_pull_request', arguments: {} }), null);
   assert.equal(manualDecision({ name: 'github_list_issues', arguments: {} }), null);
