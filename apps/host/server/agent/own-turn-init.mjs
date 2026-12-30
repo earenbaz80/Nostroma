@@ -11,7 +11,7 @@ export function createTurnInit({
   hooks, sessionId, chatId, workspace, turn, secrets, log, redact, emit, traces, requestId, now,
   tracker, noteTouchedPath, noteDeliverable, dataDir, getRound, getResultBudget,
   planningTurn, target, stopNow, platform, toolContext, changed, turnNumber,
-  gateFor, askApproval, discoverProjectCheck, runProjectVerification, jobs,
+  gateFor, askApproval, discoverProjectCheck, runProjectVerification, runLspDiagnostics, jobs,
   cancelledText, deniedText, planRefusal,
 }) {
   const hookBase = { sessionId, chatId, workspace, mode: turn.mode };
@@ -43,15 +43,15 @@ export function createTurnInit({
     tracker, noteTouchedPath, noteDeliverable, guardCard, dataDir, getResultBudget,
   });
 
-  const { quiesceForVerification, verifyAfterEdits } = createTurnVerify({
+  const { quiesceForVerification, verifyAfterEdits, lspAfterEdits } = createTurnVerify({
     stopNow, turn, chatId, platform, toolContext, changed, secrets,
     getRound, turnNumber, cards, gateFor, askApproval, preToolHook, postToolHook,
-    discoverProjectCheck, runProjectVerification, jobs, log, redact,
+    discoverProjectCheck, runProjectVerification, runLspDiagnostics, jobs, log, redact,
     cancelledText, deniedText, planRefusal,
   });
 
   return {
     guard, tripGuard, guardCard, getGuardStopped: () => guardStopped,
-    preToolHook, postToolHook, cards, quiesceForVerification, verifyAfterEdits,
+    preToolHook, postToolHook, cards, quiesceForVerification, verifyAfterEdits, lspAfterEdits,
   };
 }

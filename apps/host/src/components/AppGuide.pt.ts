@@ -548,6 +548,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Verificações do projeto',
         text: 'Depois que o assistente altera um arquivo, ele executa as verificações que o seu projeto já define e lê o resultado. Ativado por padrão; desative em Configurações → Ferramentas. Um turno que altera código não pode terminar como verificado sem uma verificação recente aprovada.',
       },
+      'Editor diagnostics': {
+        name: 'Diagnóstico do editor',
+        text: 'Depois que o assistente altera um arquivo TypeScript ou JavaScript, o editor o verifica e mostra os erros. Desativado por padrão; ative-o em Configurações → Ferramentas. Se nenhum editor for encontrado, o turno continua e avisa.',
+      },
       'Structured plans': {
         name: "Planos estruturados",
         text: "Permite ao assistente escrever e atualizar um plano no painel de planos compartilhado enquanto trabalha. Desativado por padrão; ative em Configurações → Ferramentas. Manual pergunta antes de alterar o plano e o modo Plano recusa.",

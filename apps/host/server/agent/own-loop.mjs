@@ -33,6 +33,7 @@ import {
 import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
+import { runLspDiagnostics } from './own-lsp.mjs';
 import { prewarmKernelSandbox } from './own-sandbox.mjs';
 import {
   MAX_VERIFY_STOP_NUDGES, createVerificationState, hasFreshPass, noteCodeEditPaths,
@@ -368,6 +369,7 @@ export function createOwnRuntime({
     const changed = new Map();
     const verifyEvidence = createVerificationState();
     let checksAfterEditOn = false;
+    let lspDiagnosticsOn = false;
     let hadCodeEdit = false;
     const rollback = { autoRollback: async () => null, hasRollback: () => false };
     const hasUnverifiedEdit = () => checksAfterEditOn && hadCodeEdit && !hasFreshPass(verifyEvidence);
@@ -481,8 +483,9 @@ export function createOwnRuntime({
       if (context.error) return { error: context.error };
       const { prompt, projectInstructionsOn, messages: preparedMessages } = context;
       checksAfterEditOn = context.checksAfterEditOn;
+      lspDiagnosticsOn = context.lspDiagnosticsOn === true;
       messages = preparedMessages;
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: provider.local };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, lspDiagnostics: lspDiagnosticsOn, local: provider.local };
       if (checksAfterEditOn || ['shell', 'bash', 'pwsh'].some(name => registry.isAvailable(name, toolContext))) prewarmKernelSandbox(platform);
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
@@ -517,13 +520,13 @@ export function createOwnRuntime({
       let gateFor = null;
       const {
         guard, tripGuard, getGuardStopped, preToolHook, postToolHook,
-        cards, quiesceForVerification, verifyAfterEdits,
+        cards, quiesceForVerification, verifyAfterEdits, lspAfterEdits,
       } = createTurnInit({
         hooks, sessionId: record.sessionId, chatId, workspace, turn, secrets, log, redact, emit, traces, requestId, now,
         tracker, noteTouchedPath, noteDeliverable, dataDir,
         getRound: () => toolRounds, getResultBudget: () => resultBudget,
         planningTurn, target, stopNow, platform, toolContext, changed, turnNumber,
-        gateFor: call => gateFor(call), askApproval, discoverProjectCheck, runProjectVerification, jobs,
+        gateFor: call => gateFor(call), askApproval, discoverProjectCheck, runProjectVerification, runLspDiagnostics, jobs,
         cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT, planRefusal: PLAN_REFUSAL,
       });
       const helpersFlow = createTurnHelpers({
@@ -567,9 +570,9 @@ export function createOwnRuntime({
       let verifiedAnswerOnly = false;
       const toolsFlow = createTurnTools({
         provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
-        checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
+        checksAfterEditOn, lspDiagnosticsOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
         cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
-        quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
+        quiesceForVerification, verifyAfterEdits, lspAfterEdits, stopNow, finishCancelled, finishUnverified,
         hasUnverifiedEdit, getGuardStopped, getMessages: () => messages,
         setPendingRound: value => { pendingRound = value; }, persistTurn, notePendingResult,
         markHadCodeEdit: () => { hadCodeEdit = true; }, getRound: () => toolRounds,

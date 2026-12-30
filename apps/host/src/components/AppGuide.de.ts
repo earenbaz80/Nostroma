@@ -543,6 +543,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Projektprüfungen',
         text: 'Nachdem der Assistent eine Datei geändert hat, führt er die Prüfungen aus, die dein Projekt bereits definiert, und liest das Ergebnis. Standardmäßig aktiviert; schalte es in Einstellungen → Tools aus. Ein Turn, der Code ändert, kann nicht als geprüft enden, ohne eine frische bestandene Prüfung.',
       },
+      'Editor diagnostics': {
+        name: 'Editor-Diagnose',
+        text: 'Nachdem der Assistent eine TypeScript- oder JavaScript-Datei geändert hat, prüft der Editor sie und zeigt die Fehler. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Wird kein Editor gefunden, läuft der Turn weiter und sagt es.',
+      },
       'Structured plans': {
         name: "Strukturierte Pläne",
         text: "Erlaubt dem Assistenten, während der Arbeit einen Plan im gemeinsamen Planbereich zu schreiben und zu aktualisieren. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Manual fragt vor Änderungen am Plan, und der Plan-Modus lehnt es ab.",

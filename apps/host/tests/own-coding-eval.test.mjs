@@ -519,6 +519,23 @@ test('coding eval: frame summaries count reads of ignored paths as wrong reads',
   assert.equal(metrics.repeatedReads, 0);
 });
 
+test('coding eval: frame summaries count editor diagnostics separately from tool calls', () => {
+  const metrics = summarizeFrames([
+    { type: 'agent-tool', tool: { id: 'l1', name: 'lsp', state: 'running', lsp: true } },
+    { type: 'agent-tool', tool: { id: 'l1', name: 'lsp', state: 'done', lsp: true, lspRan: true, lspErrors: 1, lspWarnings: 0, lspDurationMs: 420 } },
+    { type: 'agent-tool', tool: { id: 'l2', name: 'lsp', state: 'done', lsp: true, lspRan: true, lspErrors: 0, lspWarnings: 1, lspDurationMs: 300 } },
+    { type: 'agent-tool', tool: { id: 'l3', name: 'lsp', state: 'done', lsp: true, lspRan: false, lspErrors: null, lspDurationMs: 5 } },
+    { type: 'agent-tool', tool: { id: 'e1', name: 'edit', state: 'done' } },
+    { type: 'done', finishReason: 'stop' },
+  ]);
+  assert.equal(metrics.toolCalls, 1, 'diagnostic cards are not tool calls');
+  assert.equal(metrics.lspChecks, 2, 'only a run that reported diagnostics counts');
+  assert.equal(metrics.lspErrors, 1);
+  assert.equal(metrics.lspWarnings, 1);
+  assert.equal(metrics.lspDurationMs, 720);
+  assert.equal(metrics.lspAverageDurationMs, 360);
+});
+
 test('coding eval: frame summaries count automatic project checks and only exit code 0 passes', () => {
   const metrics = summarizeFrames([
     { type: 'agent-tool', tool: { id: 'v1', name: 'bash', state: 'running', projectCheck: true } },
@@ -992,6 +1009,34 @@ test('coding eval: the own runtime carries repaired tool calls from the stream t
   assert.ok(done, 'the turn emitted a done frame');
   assert.equal(done.repairedToolCalls, 2);
   assert.equal(summarizeFrames(frames).repairedToolCalls, 2);
+});
+
+test('coding eval CLI: --lsp-diagnostics records the switch in the report', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-lsp-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '1',
+    '--max-output-tokens', '512',
+    '--suite', 'roadmap',
+    '--task', 'type-error',
+    '--lsp-diagnostics',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.configuration.lspDiagnostics, true);
+  assert.equal(report.configuration.tools.lspDiagnostics, true);
+  assert.match(report.command, /--lsp-diagnostics/);
+  const task = report.models[0].tasks[0];
+  assert.equal(task.id, 'type-error');
+  assert.equal(task.lspChecks, 0);
+  assert.equal(report.models[0].lspChecks, 0);
 });
 
 test('coding eval CLI: --suite roadmap labels the report and counts malformed tool calls', async t => {

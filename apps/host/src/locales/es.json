@@ -4050,5 +4050,8 @@
   "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct: un modelo de chat pequeño que también lee imágenes.",
   "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B: un modelo de chat muy ligero para portátiles pequeños.",
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: el modelo de chat más ligero para ordenadores antiguos o flojos.",
-  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: un modelo de chat de BSC ajustado para español y otras lenguas ibéricas."
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: un modelo de chat de BSC ajustado para español y otras lenguas ibéricas.",
+  "s9964": "Mostrar los errores del editor después de una edición",
+  "s9963": "Después de que el asistente cambie un archivo TypeScript o JavaScript, el editor lo comprueba y muestra los errores. Desactivado salvo que lo actives.",
+  "Editor diagnostics": "Diagnóstico del editor"
 }

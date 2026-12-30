@@ -3829,7 +3829,7 @@
   "s9488": "Nono ничего не говорит в это время и сохраняет лицо. Оставь оба поля пустыми, чтобы выключить.",
   "s9489": "Nono молчит в свои тихие часы.",
   "s9490": "Сбросить Nono",
-  "s9491": "Забыть советы, которые Nono скрыл или использовал, всё, что он уже сказал, и его место.",
+  "s9491": "Забыть советы, которые Nono скрыл или использовал, всё, что он уже сказал, и его место.",
   "s9492": "Угол",
   "s9493": "Снизу",
   "s9494": "Сверху",
@@ -4050,5 +4050,8 @@
   "Gemma 3 4B Instruct: a small chat model that also reads pictures.": "Gemma 3 4B Instruct: небольшая модель чата, которая также читает изображения.",
   "Qwen3 1.7B: a very light chat model for small laptops.": "Qwen3 1.7B: очень лёгкая модель чата для небольших ноутбуков.",
   "Qwen3 0.6B: the lightest chat model for old or weak computers.": "Qwen3 0.6B: самая лёгкая модель чата для старых или слабых компьютеров.",
-  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: модель чата от BSC, настроенная на испанский и другие иберийские языки."
+  "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct: модель чата от BSC, настроенная на испанский и другие иберийские языки.",
+  "s9964": "Показывать ошибки редактора после изменения",
+  "s9963": "После изменения файла TypeScript или JavaScript ассистентом редактор проверяет его и показывает ошибки. Выключено, пока вы не включите.",
+  "Editor diagnostics": "Диагностика редактора"
 }

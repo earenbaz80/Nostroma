@@ -385,6 +385,10 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
+  let lspChecks = 0;
+  let lspErrors = 0;
+  let lspWarnings = 0;
+  let lspDurationMs = 0;
   const readKeys = new Set();
   const pathOf = card => String(card.args?.file_path ?? card.args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
   for (const card of cardList) {
@@ -394,6 +398,16 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
         projectChecks += 1;
         if (card.projectCheckExitCode === 0 && card.projectCheckPassed === true) projectChecksPassed += 1;
         else projectChecksFailed += 1;
+      }
+      continue;
+    }
+    if (card.lsp === true) {
+      if (card.lspRan === true && card.state === 'done') {
+        lspChecks += 1;
+        lspErrors += Number(card.lspErrors) || 0;
+        lspWarnings += Number(card.lspWarnings) || 0;
+        const duration = Number(card.lspDurationMs);
+        if (Number.isFinite(duration) && duration >= 0) lspDurationMs += duration;
       }
       continue;
     }
@@ -422,8 +436,8 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     peakContextTokens,
     finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
     averageContextTokens: roundAverage(contextTokens),
-    toolCalls: cardList.length,
-    toolErrors: cardList.filter(card => card.state === 'error').length,
+    toolCalls: cardList.filter(card => card.lsp !== true).length,
+    toolErrors: cardList.filter(card => card.lsp !== true && card.state === 'error').length,
     readCalls,
     wrongReads,
     ignoredReads,
@@ -433,7 +447,12 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
-    toolsUsed: [...new Set(cardList.map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
+    lspChecks,
+    lspErrors,
+    lspWarnings,
+    lspDurationMs,
+    lspAverageDurationMs: lspChecks ? round1(lspDurationMs / lspChecks) : null,
+    toolsUsed: [...new Set(cardList.filter(card => card.lsp !== true).map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
     errorFrames,
     done: done ? {
       finishReason: done.finishReason ?? null,
@@ -499,6 +518,11 @@ function emptyModelSummary(model) {
     projectChecks: 0,
     projectChecksPassed: 0,
     projectChecksFailed: 0,
+    lspChecks: 0,
+    lspErrors: 0,
+    lspWarnings: 0,
+    lspDurationMs: 0,
+    lspAverageDurationMs: null,
     contextUse: {
       contextMaxTokens: Number(model?.loadedContextTokens) > 0 ? Number(model.loadedContextTokens) : null,
       peakContextTokens: null,
@@ -563,6 +587,11 @@ export async function runCodingTask({
       projectChecks: 0,
       projectChecksPassed: 0,
       projectChecksFailed: 0,
+      lspChecks: 0,
+      lspErrors: 0,
+      lspWarnings: 0,
+      lspDurationMs: 0,
+      lspAverageDurationMs: null,
       toolsUsed: [],
       contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
       usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
@@ -590,6 +619,10 @@ export async function runCodingTask({
   let projectChecks = 0;
   let projectChecksPassed = 0;
   let projectChecksFailed = 0;
+  let lspChecks = 0;
+  let lspErrors = 0;
+  let lspWarnings = 0;
+  let lspDurationMs = 0;
   let contextMaxTokens = null;
   let lastEvaluation = baseline;
   let failureReason = null;
@@ -642,6 +675,10 @@ export async function runCodingTask({
     projectChecks += metrics.projectChecks;
     projectChecksPassed += metrics.projectChecksPassed;
     projectChecksFailed += metrics.projectChecksFailed;
+    lspChecks += metrics.lspChecks;
+    lspErrors += metrics.lspErrors;
+    lspWarnings += metrics.lspWarnings;
+    lspDurationMs += metrics.lspDurationMs;
     for (const name of metrics.toolsUsed) toolsUsed.add(name);
     for (const tokens of metrics.contextTokens) contextTokens.push(tokens);
     if (metrics.contextMaxTokens != null) contextMaxTokens = metrics.contextMaxTokens;
@@ -663,6 +700,9 @@ export async function runCodingTask({
       toolErrors: metrics.toolErrors,
       malformedToolCalls: metrics.malformedToolCalls,
       repairedToolCalls: metrics.repairedToolCalls,
+      lspChecks: metrics.lspChecks,
+      lspErrors: metrics.lspErrors,
+      lspDurationMs: metrics.lspDurationMs,
       contextTokens: metrics.finalContextTokens,
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
@@ -710,6 +750,11 @@ export async function runCodingTask({
     projectChecks,
     projectChecksPassed,
     projectChecksFailed,
+    lspChecks,
+    lspErrors,
+    lspWarnings,
+    lspDurationMs,
+    lspAverageDurationMs: lspChecks ? round1(lspDurationMs / lspChecks) : null,
     toolsUsed: [...toolsUsed].sort(),
     contextUse: {
       contextMaxTokens,
@@ -763,6 +808,11 @@ export function summarizeModelResults(model, taskResults = []) {
     projectChecks: sum('projectChecks'),
     projectChecksPassed: sum('projectChecksPassed'),
     projectChecksFailed: sum('projectChecksFailed'),
+    lspChecks: sum('lspChecks'),
+    lspErrors: sum('lspErrors'),
+    lspWarnings: sum('lspWarnings'),
+    lspDurationMs: sum('lspDurationMs'),
+    lspAverageDurationMs: sum('lspChecks') ? round1(sum('lspDurationMs') / sum('lspChecks')) : null,
     contextUse: {
       contextMaxTokens: window,
       peakContextTokens: peaks.length ? Math.max(...peaks) : null,

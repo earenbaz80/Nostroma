@@ -1,5 +1,15 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Paso 1 de la hoja: diagnóstico del editor (LSP) — 2026-12-30
+
+Rama `pr/own-lsp-diagnostics` sobre `e42c1441`. Medido en Windows x64 (Node v26.13.0), modelo `qwen3.8-flash-next-iq3_s` IQ3_S (contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`.
+
+| Cambio | Evidencia observada | Límites |
+| --- | --- | --- |
+| Diagnóstico del editor opt-in (`lspDiagnostics`, apagado por defecto) en `own-lsp.mjs` y `own-lsp-ts-worker.mjs`; tarjeta, puerta, hooks y traza `lsp` tras cada ronda con `write`/`edit`; resumen acotado a 20 líneas y 2000 caracteres. | `tests/own-lsp.test.mjs`: 6/6 pass, incluido un turno guionado que introduce el error TS2345, recibe el diagnóstico tras la edición y lo corrige en el mismo turno (0 errores tras la segunda edición), y el camino con el interruptor apagado (sin tarjeta ni ronda extra). TypeScript 5.9.3 del paquete de la app o del proyecto; consulta de ~0,5–1,0 s por edición. | Solo TypeScript y JavaScript; sin servidor de lenguaje Python (no hay `pylsp`/`pyright` instalados en la máquina); usa el servicio de lenguaje de TypeScript, no un `typescript-language-server` externo. |
+| Eval de código: `--lsp-diagnostics` y contadores `lspChecks`, `lspErrors`, `lspDurationMs` por tarea y por corrida. | Antes (switch apagado, corridas del paso 0): `docs/coding-eval-own-roadmap-qwen38-20261229-type-error-t600.json`, FAIL (check exit 2, `verification-blocked`, TS2345). Después: `docs/coding-eval-own-roadmap-qwen38-20261230-type-error-lsp-t600.json`, PASS (1 turno, 65 peticiones, 86 tool calls, 21 tool errors, 0 malformadas, 0 reparadas, 17 comprobaciones del editor con 8 con errores, 8 641 ms en total y 508,3 ms de media, check final exit 0, pico 19 310/65 536, coste 0). | Una sola corrida «después» de una sola tarea; el turno terminó `verification-blocked` porque las comprobaciones automáticas del fixture fallaron 17 veces en el sandbox; no se repitió la suite `roadmap` completa con el switch encendido. |
+| Ajustes y guía: interruptor «Editor diagnostics» en Ajustes → Herramientas (apagado por defecto), fila en la App guide, 9 catálogos de idioma actualizados; README del agente. | `tests/settings-tools-locales.test.mjs`, `tests/locale-gaps.test.mjs` y `tests/app-guide-translations.test.mjs`: pass dentro de la corrida focalizada (78 tests, 77 pass, 1 fail de `own-coding-eval.test.mjs` corregido después; la repetición de `own-coding-eval.test.mjs` + `own-lsp.test.mjs` dio 27/27). `tsc --noEmit` exit 0; ESLint focalizado exit 0 tras quitar un parámetro sin usar. | La traducción de los textos nuevos a los ocho idiomas es propia y no fue revisada por hablantes nativos. |
+
 ## Cierre de auditoría 2026-12-28 (contexto/subagentes/trazas, reversibilidad/hooks/proveedor, convergencia)
 
 Cambios locales sobre `main` en `f07137ef`, sin commit ni push en esta ronda. Esta sección registra solo lo medido el 2026-12-28 en Windows x64 (Node v26.13.0, libuv 1.52.1, Python 3.15.2).
