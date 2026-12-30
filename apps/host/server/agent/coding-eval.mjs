@@ -17,8 +17,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CODING_EVAL_FIXTURES_DIR = fileURLToPath(new URL('../../eval/coding/', import.meta.url));
-/** TypeScript compiler shipped with the host app; fixtures that check types use it through NOSTROMA_EVAL_TSC. */
+/** TypeScript compiler shipped with the host app; fixtures that check types stage the package in their workspace and keep NOSTROMA_EVAL_TSC as the host scoring fallback. */
 export const CODING_EVAL_TSC = fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url));
+/** Packages shipped with the host app that a fixture can stage into its workspace node_modules. */
+export const CODING_EVAL_NODE_MODULES = fileURLToPath(new URL('../../node_modules/', import.meta.url));
 
 export const CODING_EVAL_TASKS = Object.freeze([
   Object.freeze({
@@ -174,6 +176,8 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     id: 'type-error',
     title: 'Fix a type error in the same turn',
     fixture: 'type-error',
+    // Copied into the task workspace node_modules so the sandboxed project check and the agent's own check find tsc.
+    packages: Object.freeze(['typescript']),
     prompt: 'The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.',
     followUp: 'none',
     turns: Object.freeze(['The project has a type error. Run `node test/verify.mjs`, read the error and the source files it names, fix the type error in the source code, and run `node test/verify.mjs` again until it passes. Do not change the test files or tsconfig.json.']),
@@ -286,7 +290,11 @@ function initTaskGitRepo(directory) {
   git(['commit', '-q', '-m', 'Initial commit']);
 }
 
-/** Copy one fixed sample repository into an empty task workspace. With `task.git`, the copy gets one commit on main. */
+/**
+ * Copy one fixed sample repository into an empty task workspace. With `task.git`, the copy gets
+ * one commit on main. Each package named in `task.packages` is copied from the app's node_modules
+ * into the workspace node_modules, so a sandboxed project check finds it without host mounts.
+ */
 export function copyTaskFixture(task, destination) {
   const source = join(CODING_EVAL_FIXTURES_DIR, task.fixture);
   if (!existsSync(source)) throw new Error(`The fixture folder is missing for task "${task.id}": ${source}`);
@@ -295,6 +303,13 @@ export function copyTaskFixture(task, destination) {
     cpSync(join(source, entry.name), join(destination, entry.name), { recursive: true });
   }
   if (task.git === true) initTaskGitRepo(destination);
+  for (const name of Array.isArray(task.packages) ? task.packages : []) {
+    const parts = String(name ?? '').split(/[\\/]/).filter(Boolean);
+    if (!parts.length || parts.some(part => part === '.' || part === '..')) continue;
+    const sourcePackage = join(CODING_EVAL_NODE_MODULES, ...parts);
+    if (!existsSync(sourcePackage)) throw new Error(`The package staged for task "${task.id}" is missing: ${sourcePackage}`);
+    cpSync(sourcePackage, join(destination, 'node_modules', ...parts), { recursive: true });
+  }
 }
 
 /**

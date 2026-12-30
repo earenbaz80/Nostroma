@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
+import { codingEvalTask, copyTaskFixture } from '../server/agent/coding-eval.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
 import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, kernelUvToolchain, kernelPoetryToolchain, kernelPipenvToolchain, prepareSandbox, runSandboxedSync, SANDBOX_UNSUPPORTED, POWERSHELL_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
@@ -304,6 +305,24 @@ test('own shell: read-only PowerShell cmdlets run in the kernel sandbox and unsu
   assert.equal(where.error.code, POWERSHELL_UNSUPPORTED);
   assert.match(where.error.message, /Where-Object/);
   assert.match(where.error.message, /Nothing ran/);
+});
+
+test('own verify: the type-error eval fixture finds the staged TypeScript compiler inside the kernel sandbox', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const task = codingEvalTask('type-error', 'roadmap');
+  const workspace = tempDir(t, 'nostroma-kernel-type-error-');
+  copyTaskFixture(task, workspace);
+  const failed = await runProjectVerification({ workspace, changedFiles: [{ path: 'src/usage.js' }] });
+  assert.equal(failed.ran, true, failed.output);
+  assert.equal(failed.passed, false);
+  assert.match(failed.output, /error TS2345/);
+  const usage = readFileSync(join(workspace, 'src', 'usage.js'), 'utf8');
+  writeFileSync(join(workspace, 'src', 'usage.js'), usage.replace("reportLine('2850')", 'reportLine(2850)'));
+  const passed = await runProjectVerification({ workspace, changedFiles: [{ path: 'src/usage.js' }] });
+  assert.equal(passed.ran, true, passed.output);
+  assert.equal(passed.passed, true, passed.output);
+  assert.equal(passed.exitCode, 0);
 });
 
 test('own verify: a shell package check passes and fails with its real exit code inside the kernel sandbox', async t => {

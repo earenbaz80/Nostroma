@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -857,6 +857,9 @@ test('coding eval roadmap suite: six tasks fail before the fix and pass with ref
     assert.ok(solution, `${task.id} needs a reference fix`);
     const dir = tempDir(t, `nostroma-coding-eval-roadmap-${task.id}-`);
     copyTaskFixture(task, dir);
+    if (task.id === 'type-error') {
+      assert.equal(existsSync(join(dir, 'node_modules', 'typescript', 'bin', 'tsc')), true, 'type-error stages TypeScript in its workspace for the project check');
+    }
     const baseline = evaluateWorkspace(task, dir);
     assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
     assert.equal(baseline.pass, false);
