@@ -123,6 +123,7 @@ async function openPage({ viewport = { width: 1280, height: 900 }, releaseData }
 test('catalog: filters and search show only matching packs', { skip, timeout: 60000 }, async () => {
   const { context, page, errors } = await openPage();
   try {
+    await page.locator('.catalog-details > summary').click();
     const qwen38 = page.locator('#qwen38');
     const qwen36 = page.locator('#qwen36');
     const qwen4 = page.locator('#qwen4');
@@ -214,6 +215,7 @@ test('catalog: filters and search show only matching packs', { skip, timeout: 60
 test('catalog: expand and collapse controls and pack groups', { skip, timeout: 60000 }, async () => {
   const { context, page, errors } = await openPage();
   try {
+    await page.locator('.catalog-details > summary').click();
     const toggle = page.locator('[data-expand-all="catalog"]');
     const expandLabel = toggle.locator('[data-expand-label]');
     const collapseLabel = toggle.locator('[data-collapse-label]');
