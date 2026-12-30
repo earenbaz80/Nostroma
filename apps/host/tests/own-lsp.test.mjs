@@ -23,7 +23,7 @@ import {
   NO_SANDBOX_REASON, NO_SANDBOXED_PYTHON_SERVER_REASON, runLspDiagnostics,
 } from '../server/agent/own-lsp.mjs';
 import {
-  kernelNodeAvailable, kernelSandboxBackend, nodePermissionGatesNetwork, prepareReadOnlyNodeSandbox,
+  kernelNodeAvailable, kernelSandboxBackend, nativeWindowsRequested, nodePermissionGatesNetwork, prepareReadOnlyNodeSandbox,
 } from '../server/agent/own-sandbox.mjs';
 import { WIN_APP_CONTAINER, windowsAppContainerBackend } from '../server/agent/own-win-appcontainer.mjs';
 
@@ -581,7 +581,7 @@ test('own lsp: Python with no pylsp or pyright reports why and never throws', as
   assert.equal(result.ran, false);
   assert.equal(result.passed, null);
   assert.equal(result.errors, 0);
-  if (pySandboxAvailable()) {
+  if (pySandboxAvailable() || nativeWindowsRequested(process.platform)) {
     assert.equal(result.reason, NO_SANDBOXED_PYTHON_SERVER_REASON);
     assert.match(result.reason, /pylsp/);
     assert.match(result.reason, /pyright/);
