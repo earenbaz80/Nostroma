@@ -44,7 +44,9 @@
  * under /tmp without network. Without such a toolchain, or for Go, Rust, Maven or Gradle
  * without a Linux toolchain, checks fail closed: runProjectVerification and the shell tool
  * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed
- * after the run.
+ * after the run. Read-only editor diagnostics shapes reuse the same primitives: Node's permission
+ * model with read-only paths and no write permission, and a read-only kernel mirror for Python
+ * language servers.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -324,7 +326,7 @@ export function kernelSandboxBackend(platform = process.platform) {
 }
 
 /** True when a Linux Node runtime can run inside the kernel sandbox on this platform. */
-function kernelNodeAvailable(platform = process.platform) {
+export function kernelNodeAvailable(platform = process.platform) {
   if (platform !== 'win32' && platform !== 'linux') return false;
   if (kernelNodeProbe?.platform === platform) return kernelNodeProbe.ok;
   let ok = false;
@@ -625,7 +627,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null, extraEnv = {} }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null, extraEnv = {}, mirrorReadOnly = false, extraReadOnlyBinds = [] }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -645,7 +647,7 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, 
     '--proc', '/proc',
     '--dev', '/dev',
     '--tmpfs', '/tmp',
-    '--bind', toLinuxPath(mirror, platform), '/workspace',
+    mirrorReadOnly ? '--ro-bind' : '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
   // Read-only look commands (git status, git log, git diff) need repository metadata.
   // Mount .git read-only; the mirror still hides secrets and is the only writable tree.
@@ -670,6 +672,7 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, inner, 
   if (maven?.ok && maven.javaConf) args.push('--ro-bind-try', maven.javaConf, maven.javaConf);
   if (gradle?.ok && gradle.javaConf) args.push('--ro-bind-try', gradle.javaConf, gradle.javaConf);
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
+  for (const mount of extraReadOnlyBinds) args.push('--ro-bind', mount.source, mount.target);
   args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle, uv, poetry, pipenv, venv, extraEnv), ...inner);
   return args;
 }
@@ -968,7 +971,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
   }
 }
 
-function nativeWindowsRequested(platform, windowsBackend) {
+export function nativeWindowsRequested(platform, windowsBackend) {
   if (platform !== 'win32') return false;
   if (windowsBackend === 'appcontainer' || process.env[WINDOWS_BACKEND_ENV] === 'appcontainer') return true;
   if (!windowsAppContainerBackend(platform).ok) return false;
@@ -1181,6 +1184,229 @@ export function prepareSandbox(workspace, { command, env = process.env, platform
     return prepareKernelSandbox(root, { command: raw, env, platform, kind: 'shell', packageScript: true, extraFiles, extraEnv, innerTimeoutMs });
   }
   return { ok: false, error: SANDBOX_UNSUPPORTED };
+}
+
+/**
+ * Prepare a read-only Node sandbox for a short script (editor diagnostics): a disposable mirror
+ * without secret files, .git or node_modules, Node's permission model with read-only paths and
+ * no write permission, no child processes, no addons and (on Node 25+) no network. The project
+ * workspace itself is never mounted; the process can only read the mirror and the explicit
+ * read-only paths (the worker and the TypeScript package).
+ */
+export function prepareReadOnlyNodeSandbox(workspace, {
+  args = [], readPaths = [], env = process.env, networkPermission = nodePermissionGatesNetwork(),
+} = {}) {
+  if (!networkPermission) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  if (!Array.isArray(args) || !args.length) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  const root = String(workspace ?? '').trim();
+  if (!root) return { ok: false, error: 'no_workspace' };
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), 'nostroma-readonly-sandbox-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(root, mirror);
+    const nodeModules = linkNodeModules(root, mirror);
+    const temp = join(dir, 'tmp');
+    mkdirSync(temp, { recursive: true });
+    const nodePath = realNodePath();
+    const reads = new Set([mirror, dirname(nodePath)]);
+    if (nodeModules) reads.add(resolve(nodeModules));
+    for (const item of Array.isArray(readPaths) ? readPaths : []) {
+      if (typeof item !== 'string' || !item.trim()) continue;
+      const resolved = resolve(item);
+      if (existsSync(resolved)) reads.add(resolved);
+    }
+    const permissionArgs = [...NODE_FLAGS, ...[...reads].map(path => `--allow-fs-read=${path}`)];
+    const safeEnv = cleanEnvironment(env);
+    const cleanEnv = {
+      ...safeEnv,
+      TMP: temp, TEMP: temp, TMPDIR: temp,
+      NODE_OPTIONS: '',
+    };
+    const launch = { file: nodePath, args: [...permissionArgs, ...args.map(String)] };
+    const cleanup = cleanupFor(dir);
+    return { ok: true, dir, mirror, cwd: mirror, env: cleanEnv, cleanup, launch, backend: 'node-permission' };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+/**
+ * Prepare a read-only kernel sandbox (bubblewrap on Linux, WSL2 + bubblewrap on Windows) for a
+ * short command that pipes JSON on stdin and stdout (editor diagnostics workers). The workspace
+ * is a disposable mirror mounted read-only (no secret files, .git or node_modules), the network
+ * and host processes are unshared, capabilities are dropped, /tmp is private and writable, and
+ * an optional project Linux .venv is mounted read-only and copied to /tmp/.venv.
+ */
+export function prepareReadOnlyKernelSandbox(workspace, {
+  inner = [], env = process.env, platform = process.platform, extraFiles = [], stageFiles = [], extraEnv = {},
+  includeNodeModules = true, useProjectVenv = false, extraReadOnlyBinds = [],
+} = {}) {
+  const backend = kernelSandboxBackend(platform);
+  if (!backend.ok) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  if (!Array.isArray(inner) || !inner.length) return { ok: false, error: SANDBOX_UNSUPPORTED };
+  const root = String(workspace ?? '').trim();
+  if (!root) return { ok: false, error: 'no_workspace' };
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), 'nostroma-lsp-sandbox-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(root, mirror, { extraFiles });
+    const staged = (Array.isArray(stageFiles) ? stageFiles : [])
+      .filter(file => file && typeof file.source === 'string' && typeof file.name === 'string' && file.name && !/[\\/]/.test(file.name));
+    if (staged.length) {
+      const extraDir = join(mirror, '.nostroma-lsp');
+      mkdirSync(extraDir, { recursive: true });
+      for (const file of staged) copyFileSync(resolve(file.source), join(extraDir, file.name));
+    }
+    const nodeModulesPath = join(resolve(root), 'node_modules');
+    const nodeModules = includeNodeModules && existsSync(nodeModulesPath) ? nodeModulesPath : null;
+    if (nodeModules) mkdirSync(join(mirror, 'node_modules'), { recursive: true });
+    const venv = useProjectVenv ? projectVenvFor(root, platform) : null;
+    const secretMaskPath = join(dir, 'secret-mask');
+    writeFileSync(secretMaskPath, '');
+    const mounts = [];
+    for (const item of Array.isArray(extraReadOnlyBinds) ? extraReadOnlyBinds : []) {
+      const source = item?.source ? resolve(String(item.source)) : '';
+      const target = typeof item?.target === 'string' ? item.target : '';
+      if (!source || !target.startsWith('/workspace/') || target.includes('..')) continue;
+      const rel = target.slice('/workspace/'.length);
+      mkdirSync(join(mirror, ...rel.split('/')), { recursive: true });
+      mounts.push({ source: toLinuxPath(source, platform), target });
+    }
+    const bwrapArgs = kernelBwrapArgs({
+      mirror, platform, nodeModules, gitDir: null, inner, venv,
+      secretMask: toLinuxPath(secretMaskPath, platform), extraEnv,
+      mirrorReadOnly: true, extraReadOnlyBinds: mounts,
+    });
+    const launch = platform === 'win32'
+      ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
+      : { file: 'bwrap', args: bwrapArgs };
+    // The launcher itself needs the host PATH (to find wsl.exe on Windows), while the sandbox
+    // gets its own fixed environment through --clearenv. A test-supplied env cannot hide the
+    // launcher.
+    const baseEnv = cleanEnvironment(process.env);
+    const extra = cleanEnvironment(env);
+    const pathValue = baseEnv.PATH ?? baseEnv.Path ?? process.env.PATH ?? KERNEL_PATH;
+    const hostEnv = { ...baseEnv, ...extra, PATH: pathValue, Path: pathValue };
+    if (platform === 'win32') {
+      const systemRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
+      if (!hostEnv.SystemRoot) hostEnv.SystemRoot = systemRoot;
+      if (!hostEnv.windir) hostEnv.windir = systemRoot;
+    }
+    const cleanup = cleanupFor(dir);
+    return {
+      ok: true, dir, mirror, cwd: mirror, env: hostEnv, cleanup, launch,
+      backend: backend.kind, kernel: backend.kernel, venv: Boolean(venv?.linux),
+    };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+/**
+ * Prepare a read-only AppContainer sandbox for Python editor diagnostics on Windows without WSL.
+ * The workspace is a disposable mirror without secret files, .git, node_modules or .venv; the
+ * mirror is granted read-only to the container (no write), the network is absent and the job
+ * object kills the tree. A Windows project `.venv` site-packages is granted read-only and mapped
+ * to a temporary subst drive as PYTHONPATH; a project node_modules/pyright package is copied
+ * into the mirror read-only. The Python worker reads its request from a file in the mirror
+ * because the AppContainer launcher does not attach stdin.
+ */
+export function prepareReadOnlyAppContainerSandbox(workspace, {
+  files = [], workerFile = '', preloadFile = '', env = process.env, platform = process.platform, timeoutMs = 0,
+} = {}) {
+  if (platform !== 'win32' || !windowsAppContainerBackend(platform).ok) {
+    return { ok: false, error: SANDBOX_UNSUPPORTED };
+  }
+  if (!workerFile || !existsSync(workerFile) || !preloadFile || !existsSync(preloadFile)) {
+    return { ok: false, error: 'sandbox_failed', reason: 'the Python diagnostics worker is missing' };
+  }
+  const root = String(workspace ?? '').trim();
+  if (!root) return { ok: false, error: 'no_workspace' };
+  let dir;
+  try {
+    dir = mkdtempSync(join(windowsSandboxRoot(), 'run-lsp-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(root, mirror);
+    const extraDir = join(mirror, '.nostroma-lsp');
+    mkdirSync(extraDir, { recursive: true });
+    copyFileSync(workerFile, join(extraDir, 'own-lsp-py-worker.py'));
+    copyFileSync(preloadFile, join(extraDir, 'nostroma-node-preload.cjs'));
+
+    const resolvedRoot = resolve(root);
+    const venvRoot = join(resolvedRoot, '.venv');
+    const venvSite = join(venvRoot, 'Lib', 'site-packages');
+    const venvPython = join(venvRoot, 'Scripts', 'python.exe');
+    const pythonPath = existsSync(venvPython) && existsSync(venvSite) ? [venvSite] : [];
+    const extraReadOnlyDirs = pythonPath.length ? [venvRoot] : [];
+
+    const nodePyright = join(resolvedRoot, 'node_modules', 'pyright');
+    let nodePyrightFile = null;
+    if (existsSync(join(nodePyright, 'bin', 'pyright'))) nodePyrightFile = join('bin', 'pyright');
+    else if (existsSync(join(nodePyright, 'index.js'))) nodePyrightFile = 'index.js';
+
+    const tmp = join(dir, 'tmp');
+    mkdirSync(join(tmp, 'appdata'), { recursive: true });
+    mkdirSync(join(tmp, 'localappdata'), { recursive: true });
+    const childEnv = {
+      ...cleanEnvironment(env),
+      PYTHONDONTWRITEBYTECODE: '1',
+      PYTHONNOUSERSITE: '1',
+      PYTHONIOENCODING: 'utf-8',
+      PYTHONUTF8: '1',
+      APPDATA: join(tmp, 'appdata'),
+      LOCALAPPDATA: join(tmp, 'localappdata'),
+    };
+    const prepared = prepareWindowsAppContainer({
+      dir, mirror, workspace: resolvedRoot,
+      command: 'python .nostroma-lsp/own-lsp-py-worker.py .nostroma-lsp/request.json',
+      env: childEnv, readOnly: false, mirrorReadOnly: true,
+      pythonPath, extraReadOnlyDirs, extraReadOnlyMounts: nodePyrightFile ? [nodePyright] : [], timeoutMs,
+    });
+    if (!prepared.ok) {
+      try { prepared.undo?.(); } catch { /* none */ }
+      removeSandboxDir(dir);
+      return prepared;
+    }
+    const pyrightMount = nodePyrightFile
+      ? (prepared.mounts ?? []).find(mount => resolve(mount.source) === resolve(nodePyright))
+      : null;
+    const nodePyrightServer = nodePyrightFile && pyrightMount
+      ? { kind: 'pyright', command: 'node', args: [join(pyrightMount.root, nodePyrightFile)] }
+      : null;
+    const pythonServers = [
+      { kind: 'pylsp', command: 'python', args: ['-m', 'pylsp'] },
+      { kind: 'pyright', command: 'python', args: ['-m', 'pyright'] },
+    ];
+    const servers = pythonPath.length
+      ? [...pythonServers, ...(nodePyrightServer ? [nodePyrightServer] : [])]
+      : [...(nodePyrightServer ? [nodePyrightServer] : []), ...pythonServers];
+    writeFileSync(join(extraDir, 'request.json'), JSON.stringify({
+      files: (Array.isArray(files) ? files : []).map(String),
+      servers,
+      preload: '.nostroma-lsp/nostroma-node-preload.cjs',
+    }));
+    const baseCleanup = cleanupFor(dir);
+    const cleanup = () => {
+      try { prepared.undo?.(); } catch { /* keep cleaning the folder */ }
+      const removed = baseCleanup();
+      if (removed) { try { prepared.undo?.(); } catch { /* retry a failed unmount after the folder is gone */ } }
+      return removed;
+    };
+    return {
+      ok: true, dir, mirror, cwd: prepared.cwd ?? mirror, env: prepared.env, cleanup, launch: prepared.launch,
+      backend: WIN_APP_CONTAINER, kernel: '', noStdin: true,
+    };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
 }
 
 /** Run a short Node command in a fresh sandbox and collect its result. Used by tests and probes. */

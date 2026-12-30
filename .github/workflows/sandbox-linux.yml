@@ -9,6 +9,11 @@ on:
     paths:
       - '.github/workflows/sandbox-linux.yml'
       - 'apps/host/server/agent/own-sandbox.mjs'
+      - 'apps/host/server/agent/own-lsp.mjs'
+      - 'apps/host/server/agent/own-lsp-ts-worker.mjs'
+      - 'apps/host/server/agent/own-lsp-py-worker.mjs'
+      - 'apps/host/server/agent/own-lsp-py-worker.py'
+      - 'apps/host/server/agent/own-lsp-appcontainer-preload.cjs'
       - 'apps/host/server/agent/own-readonly-powershell.mjs'
       - 'apps/host/server/agent/own-verification-evidence.mjs'
       - 'apps/host/server/agent/own-verify.mjs'
@@ -25,10 +30,16 @@ on:
       - 'apps/host/tests/own-shell.test.mjs'
       - 'apps/host/tests/own-verify.test.mjs'
       - 'apps/host/tests/own-jobs.test.mjs'
+      - 'apps/host/tests/own-lsp.test.mjs'
   pull_request:
     paths:
       - '.github/workflows/sandbox-linux.yml'
       - 'apps/host/server/agent/own-sandbox.mjs'
+      - 'apps/host/server/agent/own-lsp.mjs'
+      - 'apps/host/server/agent/own-lsp-ts-worker.mjs'
+      - 'apps/host/server/agent/own-lsp-py-worker.mjs'
+      - 'apps/host/server/agent/own-lsp-py-worker.py'
+      - 'apps/host/server/agent/own-lsp-appcontainer-preload.cjs'
       - 'apps/host/server/agent/own-readonly-powershell.mjs'
       - 'apps/host/server/agent/own-verification-evidence.mjs'
       - 'apps/host/server/agent/own-verify.mjs'
@@ -45,6 +56,7 @@ on:
       - 'apps/host/tests/own-shell.test.mjs'
       - 'apps/host/tests/own-verify.test.mjs'
       - 'apps/host/tests/own-jobs.test.mjs'
+      - 'apps/host/tests/own-lsp.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -164,4 +176,5 @@ jobs:
             tests/own-sandbox.test.mjs \
             tests/own-shell.test.mjs \
             tests/own-verify.test.mjs \
-            tests/own-jobs.test.mjs
+            tests/own-jobs.test.mjs \
+            tests/own-lsp.test.mjs

@@ -5,7 +5,12 @@
  * workspace). Builds a TypeScript language service from the project's own tsconfig.json or
  * jsconfig.json (a small allowJs + checkJs default when the project has none), asks it for the
  * syntactic and semantic diagnostics of those files, and writes one JSON answer on stdout:
- * `{ ok: true, typescript, diagnostics }` or `{ ok: false, error }`. It writes no file.
+ * `{ ok: true, typescript, diagnostics }` or `{ ok: false, error }`. The host runs this worker
+ * inside a read-only sandbox (Node's permission model with read-only paths and no write
+ * permission, no child processes, no addons and no network, or the read-only kernel sandbox):
+ * the workspace is a disposable mirror without secret files, `.git` or `node_modules`, and the
+ * TypeScript library path given by the host (which may be the project's own package) is
+ * read-only. The worker writes no file.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

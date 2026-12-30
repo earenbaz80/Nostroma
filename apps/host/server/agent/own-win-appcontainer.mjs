@@ -542,6 +542,19 @@ function grant(dir, sid, perm) {
   return !result.error && result.status === 0;
 }
 
+/** Grant the container read-only access to a folder tree through NTFS inheritance. */
+function grantReadOnly(dir, sid) {
+  const target = resolve(String(dir ?? ''));
+  if (!target || !existsSync(target)) return false;
+  // An inheritable ACE on the folder reaches existing children through NTFS inheritance without
+  // walking and rewriting every file (a full venv can hold thousands of files). This stays fast
+  // and also covers a venv that is replaced later at the same path.
+  const result = spawnSync('icacls', [target, '/grant:r', `*${sid}:(OI)(CI)RX`, '/Q'], {
+    encoding: 'utf8', windowsHide: true, timeout: 60_000,
+  });
+  return !result.error && result.status === 0;
+}
+
 function stageToolchain(cacheRoot, name, sourceDir, version, mainExe, sid) {
   const dest = join(cacheRoot, name);
   const marker = join(dest, '.nostroma-stage.json');
@@ -654,7 +667,10 @@ export function appContainerNodeOptions({ allowedFlags = process.allowedNodeEnvi
  * Prepare the launch for one native Windows AppContainer run. The caller already created the
  * mirror and copied the workspace without secrets.
  */
-export function prepareWindowsAppContainer({ dir, mirror, command, env = process.env, readOnly = false, nodeModules = null, timeoutMs = 0, extraEnv = {} }) {
+export function prepareWindowsAppContainer({
+  dir, mirror, command, env = process.env, readOnly = false, mirrorReadOnly = false, nodeModules = null,
+  pythonPath = [], extraReadOnlyDirs = [], extraReadOnlyMounts = [], timeoutMs = 0, extraEnv = {},
+}) {
   const backend = windowsAppContainerBackend('win32');
   if (!backend.ok) return { ok: false, error: 'sandbox_unsupported', reason: backend.reason };
   let undo = () => true;
@@ -665,8 +681,14 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     const mirrorDir = resolve(mirror);
     const tmp = join(dir, 'tmp');
     mkdirSync(tmp, { recursive: true });
-    if (!grant(mirrorDir, sid, '(OI)(CI)M')) return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the mirror to the container' };
+    if (!grant(mirrorDir, sid, mirrorReadOnly ? '(OI)(CI)RX' : '(OI)(CI)M')) return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the mirror to the container' };
     if (!grant(tmp, sid, '(OI)(CI)M')) return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the temp folder to the container' };
+    for (const item of Array.isArray(extraReadOnlyDirs) ? extraReadOnlyDirs : []) {
+      const source = typeof item === 'string' ? resolve(item) : '';
+      if (source && existsSync(source) && !grantReadOnly(source, sid)) {
+        return { ok: false, error: 'sandbox_failed', reason: 'cannot grant the read-only toolchain to the container' };
+      }
+    }
     const cacheRoot = join(windowsSandboxRoot(), CACHE_DIR_NAME);
     mkdirSync(cacheRoot, { recursive: true });
     const nodeDir = stageNode(cacheRoot, sid);
@@ -682,8 +704,16 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     let substGuard = null;
     let nodeDrive = null;
     let nodeGuard = null;
+    const readOnlyMaps = [];
     undo = () => {
       let ok = true;
+      const remaining = [];
+      for (const mapped of readOnlyMaps) {
+        if (unmapMirrorDrive(mapped.letter)) releaseLock(mapped.guard);
+        else { remaining.push(mapped); ok = false; }
+      }
+      readOnlyMaps.length = 0;
+      readOnlyMaps.push(...remaining);
       if (substDrive) {
         if (unmapMirrorDrive(substDrive)) { releaseLock(substGuard); substGuard = null; substDrive = null; }
         else ok = false;
@@ -702,6 +732,42 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     nodeGuard = nodeMap?.guard ?? null;
     const driveRootOf = letter => letter + ':' + String.fromCharCode(92);
     const nodeRoot = nodeDrive ? driveRootOf(nodeDrive) : nodeDir;
+    const usedDrives = new Set([substDrive, nodeDrive].filter(Boolean));
+    const pythonRoots = [];
+    const mounts = [];
+    const mountReadOnly = (source, label) => {
+      if (!grantReadOnly(source, sid)) {
+        try { undo(); } catch { /* keep the original error */ }
+        return { error: 'sandbox_failed', reason: `cannot grant ${label} to the container` };
+      }
+      const mapped = mapDrive(source, usedDrives);
+      if (!mapped) {
+        try { undo(); } catch { /* keep the original error */ }
+        return { error: 'sandbox_failed', reason: `cannot map ${label} for the container` };
+      }
+      readOnlyMaps.push(mapped);
+      usedDrives.add(mapped.letter);
+      const root = driveRootOf(mapped.letter);
+      mounts.push({ source, root });
+      return { root };
+    };
+    if (Array.isArray(pythonPath) && pythonPath.length) {
+      for (const item of pythonPath) {
+        const source = typeof item === 'string' ? resolve(item) : '';
+        if (!source || !existsSync(source)) continue;
+        const mounted = mountReadOnly(source, 'the Python packages');
+        if (mounted.error) return mounted;
+        pythonRoots.push(mounted.root);
+      }
+    }
+    if (Array.isArray(extraReadOnlyMounts) && extraReadOnlyMounts.length) {
+      for (const item of extraReadOnlyMounts) {
+        const source = typeof item === 'string' ? resolve(item) : '';
+        if (!source || !existsSync(source)) continue;
+        const mounted = mountReadOnly(source, 'the read-only package');
+        if (mounted.error) return mounted;
+      }
+    }
 
     const systemRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
     const system32 = join(systemRoot, 'System32');
@@ -726,6 +792,7 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
     const nodeOptions = appContainerNodeOptions();
     if (nodeOptions) safe.NODE_OPTIONS = nodeOptions;
     else delete safe.NODE_OPTIONS;
+    if (Array.isArray(pythonPath) && pythonPath.length) safe.PYTHONPATH = pythonRoots.join(';');
     safe.SystemRoot = systemRoot;
     safe.windir = systemRoot;
 
@@ -760,6 +827,7 @@ export function prepareWindowsAppContainer({ dir, mirror, command, env = process
       const launch = { file: ps, args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, configPath] };
       return {
         ok: true, backend: WIN_APP_CONTAINER, sid, launch, env: safe, cwd: childCwd, undo, stdinPath,
+        pythonAvailable: Boolean(pythonDir), mounts,
       };
   } catch (error) {
     try { undo(); } catch { /* keep the original error */ }

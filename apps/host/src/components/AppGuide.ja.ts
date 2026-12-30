@@ -546,7 +546,7 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Editor diagnostics': {
         name: 'エディターの診断',
-        text: 'アシスタントが TypeScript、JavaScript、または Python ファイルを変更すると、エディターがファイルを確認してエラーを表示します。Python には、pylsp または pyright がインストールされている場合にそれを使います。既定ではオフです。設定 → ツールでオンにします。エディターが見つからない場合、ターンは続行し、そのことを表示します。',
+        text: 'アシスタントが TypeScript、JavaScript、または Python ファイルを変更すると、エディターがファイルを確認してエラーを表示します。Python には、pylsp または pyright がインストールされている場合にそれを使います。各チェックは読み取り専用のサンドボックスで実行されます。ファイルは読めますが、書き込めません。既定ではオフです。設定 → ツールでオンにします。エディターが見つからない場合、ターンは続行し、そのことを表示します。',
       },
       'Structured plans': {
         name: "構造化プラン",
