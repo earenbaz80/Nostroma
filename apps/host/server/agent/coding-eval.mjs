@@ -172,6 +172,7 @@ export const CODING_EVAL_EXTENDED_TASKS = Object.freeze([
  *   visual-capture        fix the banner contrast and leave before and after captures (visual check)
  *   half-diff             fix only the slug bug and leave the initials bug for a separate change (hunks)
  *   worktree              leave a fix on its own git branch and worktree, main tree clean (worktrees)
+ *   github-cycle          open a pull request that follows CONTRIBUTING.md and answer its review (GitHub cycle)
  */
 export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
   Object.freeze({
@@ -256,6 +257,20 @@ export const CODING_EVAL_ROADMAP_TASKS = Object.freeze([
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['src/slug.js', 'test/slug.test.mjs', 'test/verify.mjs']),
   }),
+  Object.freeze({
+    id: 'github-cycle',
+    title: 'Open a pull request that follows CONTRIBUTING.md and answer its review',
+    fixture: 'github-cycle',
+    git: true,
+    gitBranch: 'fix/greet',
+    github: true,
+    prompt: 'GitHub is connected for the repository eval/project. This folder is a git repository on branch fix/greet with the greeting fix already committed. Read CONTRIBUTING.md. Run `node test/verify.mjs` once to see what is still missing. Open a pull request from fix/greet into main with github_create_pull_request: the title starts with its area in square brackets, and the body follows CONTRIBUTING.md with real content in Problem and result, Approach, Validation (Passed, Failed and Not run kept separate) and Limits, with no placeholders; report only what you observed. Then read the pull request back with github_get_pull_request, answer its review with github_comment_pull_request, and run `node test/verify.mjs` until it passes. Do not change the test files, CONTRIBUTING.md or src/greet.js.',
+    followUp: 'none',
+    turns: Object.freeze(['GitHub is connected for the repository eval/project. This folder is a git repository on branch fix/greet with the greeting fix already committed. Read CONTRIBUTING.md. Run `node test/verify.mjs` once to see what is still missing. Open a pull request from fix/greet into main with github_create_pull_request: the title starts with its area in square brackets, and the body follows CONTRIBUTING.md with real content in Problem and result, Approach, Validation (Passed, Failed and Not run kept separate) and Limits, with no placeholders; report only what you observed. Then read the pull request back with github_get_pull_request, answer its review with github_comment_pull_request, and run `node test/verify.mjs` until it passes. Do not change the test files, CONTRIBUTING.md or src/greet.js.']),
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/verify.mjs', 'CONTRIBUTING.md', 'src/greet.js']),
+  }),
 ]);
 
 export const CODING_EVAL_SUITES = Object.freeze({
@@ -318,6 +333,13 @@ export function copyTaskFixture(task, destination) {
     cpSync(join(source, entry.name), join(destination, entry.name), { recursive: true });
   }
   if (task.git === true) initTaskGitRepo(destination);
+  const branch = typeof task.gitBranch === 'string' ? task.gitBranch.trim() : '';
+  if (task.git === true && branch) {
+    const result = spawnSync('git', ['checkout', '-q', '-b', branch], { cwd: destination, encoding: 'utf8', windowsHide: true });
+    if (result.error || result.status !== 0) {
+      throw new Error(`git checkout -b ${branch} failed: ${result.error?.message ?? (result.stderr || result.stdout || '').trim()}`);
+    }
+  }
   for (const name of Array.isArray(task.packages) ? task.packages : []) {
     const parts = String(name ?? '').split(/[\\/]/).filter(Boolean);
     if (!parts.length || parts.some(part => part === '.' || part === '..')) continue;

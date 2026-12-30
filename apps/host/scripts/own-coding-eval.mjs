@@ -25,6 +25,7 @@ import os, { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import { EVAL_GITHUB_TOKEN, startEvalGithub } from '../server/agent/eval-github.mjs';
 import { streamChat } from '../server/agent/own-model.mjs';
 import {
   CODING_EVAL_SUITES, codingEvalTask, codingEvalTasks, copyTaskFixture, runCodingTask, summarizeModelResults,
@@ -62,7 +63,7 @@ Options:
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
   --lsp-diagnostics       Turn on editor diagnostics after edits (TypeScript, off by default)
-  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (7 tasks for the roadmap improvements; one turn each, no automatic follow-up)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (8 tasks for the roadmap improvements; one turn each, no automatic follow-up)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -401,8 +402,10 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
   const dataDir = join(scratch, 'data');
   mkdirSync(dataDir, { recursive: true });
   let runtime = null;
+  let githubServer = null;
   try {
     copyTaskFixture(task, workspace);
+    if (task.github === true) githubServer = await startEvalGithub({ workspace });
     const localInstance = {
       id: `coding-eval-${modelId}`.replace(/[^A-Za-z0-9._-]/g, '-'),
       label: `Coding eval ${modelId}`,
@@ -429,6 +432,8 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
         dataDir,
         localInstances: () => [localInstance],
         connections: () => [],
+        github: () => (githubServer ? { token: EVAL_GITHUB_TOKEN, login: 'nostroma-eval', apiBase: githubServer.url } : null),
+        workspaces: () => [{ path: workspace, name: task.fixture }],
         tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit !== false, lspDiagnostics: lspDiagnostics === true }),
         stream: options => {
           if (systemPromptChars == null) {
@@ -455,6 +460,9 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
   } finally {
     if (runtime) {
       try { await runtime.close(); } catch { /* best effort */ }
+    }
+    if (githubServer) {
+      try { await githubServer.close(); } catch { /* best effort */ }
     }
     try { rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ }
   }
@@ -576,7 +584,7 @@ async function main() {
       : options.suite === 'extended'
         ? 'Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
         : options.suite === 'roadmap'
-          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
           : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,

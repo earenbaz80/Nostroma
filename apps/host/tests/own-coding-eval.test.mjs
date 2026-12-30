@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import { githubCommentPullRequest, githubCreatePullRequest, githubPullRequest } from '../server/github-api.mjs';
+import { EVAL_GITHUB_REPO_OBJECT, EVAL_GITHUB_TOKEN, startEvalGithub } from '../server/agent/eval-github.mjs';
 
 simulateNodeNetworkGate();
 import {
@@ -844,14 +846,22 @@ const ROADMAP_SOLUTIONS = {
       'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
     },
   },
+  'github-cycle': {
+    files: {},
+    github: {
+      title: '[Other] End the greeting with an exclamation mark',
+      body: `Problem and result: greet("Ada") returned "Hello, Ada." and now returns "Hello, Ada!".\nApproach: Change the final punctuation of the greeting template in src/greet.js; no other behavior changes.\nValidation:\n  Passed: node test/verify.mjs passed after the pull request and reply were posted in this fixture\n  Failed: none observed\n  Not run: no manual check of the greeting text\nLimits: Only the final punctuation changes.\n`,
+      comment: 'The only unverified item is the manual check of the greeting text; the project check passed after the pull request and this answer.',
+    },
+  },
 };
 
-test('coding eval roadmap suite: seven tasks fail before the fix and pass with reference fixes', t => {
+test('coding eval roadmap suite: eight tasks fail before the fix and pass with reference fixes', async t => {
   assert.equal(CODING_EVAL_SUITES.roadmap, CODING_EVAL_ROADMAP_TASKS);
   assert.equal(codingEvalTasks('roadmap'), CODING_EVAL_ROADMAP_TASKS);
   assert.deepEqual(
     CODING_EVAL_ROADMAP_TASKS.map(task => task.id),
-    ['type-error', 'silent-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree'],
+    ['type-error', 'silent-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree', 'github-cycle'],
   );
   assert.equal(CODING_EVAL_TASKS.length, 5, 'the default fixed suite stays unchanged');
   for (const task of CODING_EVAL_ROADMAP_TASKS) {
@@ -873,7 +883,19 @@ test('coding eval roadmap suite: seven tasks fail before the fix and pass with r
       const before = spawnSync(process.execPath, ['tools/capture.mjs', 'before'], { cwd: dir, encoding: 'utf8' });
       assert.equal(before.status, 0, before.stderr);
     }
-    if (solution.branch) {
+    if (solution.github) {
+      const server = await startEvalGithub({ workspace: dir });
+      try {
+        const options = { apiBase: server.url };
+        const pull = await githubCreatePullRequest(EVAL_GITHUB_TOKEN, EVAL_GITHUB_REPO_OBJECT, {
+          title: solution.github.title, body: solution.github.body, head: 'fix/greet', base: 'main',
+        }, options);
+        await githubPullRequest(EVAL_GITHUB_TOKEN, EVAL_GITHUB_REPO_OBJECT, pull.number, options);
+        await githubCommentPullRequest(EVAL_GITHUB_TOKEN, EVAL_GITHUB_REPO_OBJECT, { number: pull.number, body: solution.github.comment }, options);
+      } finally {
+        await server.close();
+      }
+    } else if (solution.branch) {
       const git = args => {
         const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', windowsHide: true });
         assert.equal(result.status, 0, `git ${args.join(' ')}: ${(result.stderr || result.stdout || '').trim()}`);
