@@ -545,7 +545,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Editor diagnostics': {
         name: 'Editor-Diagnose',
-        text: 'Nachdem der Assistent eine TypeScript-, JavaScript- oder Python-Datei geändert hat, prüft der Editor sie und zeigt die Fehler. Für Python verwendet er pylsp oder pyright, wenn eines installiert ist. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Wird kein Editor gefunden, läuft der Turn weiter und sagt es.',
+        text: 'Nachdem der Assistent eine TypeScript-, JavaScript- oder Python-Datei geändert hat, prüft der Editor sie und zeigt die Fehler. Für Python verwendet er pylsp oder pyright, wenn eines installiert ist. Jede Prüfung läuft in einer schreibgeschützten Sandbox: Sie kann Dateien lesen, aber nicht schreiben. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Wird kein Editor gefunden, läuft der Turn weiter und sagt es.',
       },
       'Structured plans': {
         name: "Strukturierte Pläne",

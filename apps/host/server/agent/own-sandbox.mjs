@@ -971,7 +971,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
   }
 }
 
-function nativeWindowsRequested(platform, windowsBackend) {
+export function nativeWindowsRequested(platform, windowsBackend) {
   if (platform !== 'win32') return false;
   if (windowsBackend === 'appcontainer' || process.env[WINDOWS_BACKEND_ENV] === 'appcontainer') return true;
   if (!windowsAppContainerBackend(platform).ok) return false;
@@ -1300,6 +1300,107 @@ export function prepareReadOnlyKernelSandbox(workspace, {
     return {
       ok: true, dir, mirror, cwd: mirror, env: hostEnv, cleanup, launch,
       backend: backend.kind, kernel: backend.kernel, venv: Boolean(venv?.linux),
+    };
+  } catch (error) {
+    if (dir) removeSandboxDir(dir);
+    return { ok: false, error: error?.message ?? 'sandbox_failed' };
+  }
+}
+
+/**
+ * Prepare a read-only AppContainer sandbox for Python editor diagnostics on Windows without WSL.
+ * The workspace is a disposable mirror without secret files, .git, node_modules or .venv; the
+ * mirror is granted read-only to the container (no write), the network is absent and the job
+ * object kills the tree. A Windows project `.venv` site-packages is granted read-only and mapped
+ * to a temporary subst drive as PYTHONPATH; a project node_modules/pyright package is copied
+ * into the mirror read-only. The Python worker reads its request from a file in the mirror
+ * because the AppContainer launcher does not attach stdin.
+ */
+export function prepareReadOnlyAppContainerSandbox(workspace, {
+  files = [], workerFile = '', preloadFile = '', env = process.env, platform = process.platform, timeoutMs = 0,
+} = {}) {
+  if (platform !== 'win32' || !windowsAppContainerBackend(platform).ok) {
+    return { ok: false, error: SANDBOX_UNSUPPORTED };
+  }
+  if (!workerFile || !existsSync(workerFile) || !preloadFile || !existsSync(preloadFile)) {
+    return { ok: false, error: 'sandbox_failed', reason: 'the Python diagnostics worker is missing' };
+  }
+  const root = String(workspace ?? '').trim();
+  if (!root) return { ok: false, error: 'no_workspace' };
+  let dir;
+  try {
+    dir = mkdtempSync(join(windowsSandboxRoot(), 'run-lsp-'));
+    const mirror = join(dir, 'workspace');
+    mkdirSync(mirror, { recursive: true });
+    copyMirror(root, mirror);
+    const extraDir = join(mirror, '.nostroma-lsp');
+    mkdirSync(extraDir, { recursive: true });
+    copyFileSync(workerFile, join(extraDir, 'own-lsp-py-worker.py'));
+    copyFileSync(preloadFile, join(extraDir, 'nostroma-node-preload.cjs'));
+
+    const resolvedRoot = resolve(root);
+    const venvRoot = join(resolvedRoot, '.venv');
+    const venvSite = join(venvRoot, 'Lib', 'site-packages');
+    const venvPython = join(venvRoot, 'Scripts', 'python.exe');
+    const pythonPath = existsSync(venvPython) && existsSync(venvSite) ? [venvSite] : [];
+    const extraReadOnlyDirs = pythonPath.length ? [venvRoot] : [];
+
+    const nodePyright = join(resolvedRoot, 'node_modules', 'pyright');
+    let nodePyrightFile = null;
+    if (existsSync(join(nodePyright, 'bin', 'pyright'))) nodePyrightFile = join('bin', 'pyright');
+    else if (existsSync(join(nodePyright, 'index.js'))) nodePyrightFile = 'index.js';
+
+    const tmp = join(dir, 'tmp');
+    mkdirSync(join(tmp, 'appdata'), { recursive: true });
+    mkdirSync(join(tmp, 'localappdata'), { recursive: true });
+    const childEnv = {
+      ...cleanEnvironment(env),
+      PYTHONDONTWRITEBYTECODE: '1',
+      PYTHONNOUSERSITE: '1',
+      PYTHONIOENCODING: 'utf-8',
+      PYTHONUTF8: '1',
+      APPDATA: join(tmp, 'appdata'),
+      LOCALAPPDATA: join(tmp, 'localappdata'),
+    };
+    const prepared = prepareWindowsAppContainer({
+      dir, mirror, workspace: resolvedRoot,
+      command: 'python .nostroma-lsp/own-lsp-py-worker.py .nostroma-lsp/request.json',
+      env: childEnv, readOnly: false, mirrorReadOnly: true,
+      pythonPath, extraReadOnlyDirs, extraReadOnlyMounts: nodePyrightFile ? [nodePyright] : [], timeoutMs,
+    });
+    if (!prepared.ok) {
+      try { prepared.undo?.(); } catch { /* none */ }
+      removeSandboxDir(dir);
+      return prepared;
+    }
+    const pyrightMount = nodePyrightFile
+      ? (prepared.mounts ?? []).find(mount => resolve(mount.source) === resolve(nodePyright))
+      : null;
+    const nodePyrightServer = nodePyrightFile && pyrightMount
+      ? { kind: 'pyright', command: 'node', args: [join(pyrightMount.root, nodePyrightFile)] }
+      : null;
+    const pythonServers = [
+      { kind: 'pylsp', command: 'python', args: ['-m', 'pylsp'] },
+      { kind: 'pyright', command: 'python', args: ['-m', 'pyright'] },
+    ];
+    const servers = pythonPath.length
+      ? [...pythonServers, ...(nodePyrightServer ? [nodePyrightServer] : [])]
+      : [...(nodePyrightServer ? [nodePyrightServer] : []), ...pythonServers];
+    writeFileSync(join(extraDir, 'request.json'), JSON.stringify({
+      files: (Array.isArray(files) ? files : []).map(String),
+      servers,
+      preload: '.nostroma-lsp/nostroma-node-preload.cjs',
+    }));
+    const baseCleanup = cleanupFor(dir);
+    const cleanup = () => {
+      try { prepared.undo?.(); } catch { /* keep cleaning the folder */ }
+      const removed = baseCleanup();
+      if (removed) { try { prepared.undo?.(); } catch { /* retry a failed unmount after the folder is gone */ } }
+      return removed;
+    };
+    return {
+      ok: true, dir, mirror, cwd: prepared.cwd ?? mirror, env: prepared.env, cleanup, launch: prepared.launch,
+      backend: WIN_APP_CONTAINER, kernel: '', noStdin: true,
     };
   } catch (error) {
     if (dir) removeSandboxDir(dir);

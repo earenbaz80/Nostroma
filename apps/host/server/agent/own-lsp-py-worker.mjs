@@ -320,8 +320,10 @@ function sandboxServers(workspace) {
     add('pylsp', `${VENV_DIR}/bin/python`, ['-m', 'pylsp']);
     add('pyright', `${VENV_DIR}/bin/python`, ['-m', 'pyright']);
   }
-  const nodePyright = join(workspace, 'node_modules', 'pyright', 'bin', 'pyright');
-  if (existsSync(nodePyright)) add('pyright', 'node', [nodePyright]);
+  const nodePyright = join(workspace, 'node_modules', 'pyright');
+  for (const file of [join(nodePyright, 'bin', 'pyright'), join(nodePyright, 'index.js')]) {
+    if (existsSync(file)) { add('pyright', 'node', [file]); break; }
+  }
   for (const dir of SYSTEM_BIN_DIRS) {
     if (isExecutable(`${dir}/pylsp`)) add('pylsp', `${dir}/pylsp`);
     if (isExecutable(`${dir}/pyright`)) add('pyright', `${dir}/pyright`);

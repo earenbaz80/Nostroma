@@ -14,7 +14,13 @@
  * - Python uses `pylsp` or `pyright` inside the read-only kernel sandbox (bubblewrap on Linux,
  *   WSL2 + bubblewrap on Windows): a disposable mirror of the workspace mounted read-only, no
  *   network, no capabilities and a private `/tmp`; the server is found inside the sandbox (a
- *   Linux project `.venv`, `node_modules/pyright`, or `pylsp`/`pyright` on the Linux side).
+ *   Linux project `.venv`, `node_modules/pyright`, or `pylsp`/`pyright` on the Linux side). On
+ *   Windows without WSL2 + bubblewrap, Python uses a read-only AppContainer mirror when
+ *   AppContainer is available: the network is absent, the mirror is read-only, a project
+ *   `.venv\Lib\site-packages` is granted read-only and mapped as `PYTHONPATH`, and a project
+ *   `node_modules/pyright` package is copied into the mirror read-only. A small Node preload
+ *   redirects pyright's Python search-path call to files so Node never needs named pipes that
+ *   AppContainer denies.
  * Without a sandbox, or with no language server, it reports `ran: false` with a reason and the
  * turn goes on without blocking. The 15 s limit only stops a query that runs too long.
  */
@@ -24,18 +30,20 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { watchProcess } from './own-process.mjs';
 import {
-  kernelNodeAvailable, kernelSandboxBackend, nodePermissionGatesNetwork,
-  prepareReadOnlyKernelSandbox, prepareReadOnlyNodeSandbox,
+  kernelNodeAvailable, kernelSandboxBackend, nativeWindowsRequested, nodePermissionGatesNetwork,
+  prepareReadOnlyAppContainerSandbox, prepareReadOnlyKernelSandbox, prepareReadOnlyNodeSandbox,
 } from './own-sandbox.mjs';
 
 export const LSP_TIMEOUT_MS = 15_000;
 export const LSP_LINE_LIMIT = 20;
 export const LSP_CHARS_LIMIT = 2_000;
 export const NO_SANDBOX_REASON = 'Editor diagnostics did not run: no read-only sandbox is available on this machine.';
-export const NO_SANDBOXED_PYTHON_SERVER_REASON = 'No Python language server was found inside the read-only sandbox. Install pylsp (python-lsp-server) or pyright for the sandbox (Linux WSL) or in a Linux project .venv.';
+export const NO_SANDBOXED_PYTHON_SERVER_REASON = 'No Python language server was found inside the read-only sandbox. Install pylsp (python-lsp-server) or pyright in the project .venv or node_modules/pyright, or on the sandbox PATH.';
 const OUTPUT_LIMIT = 256_000;
 const WORKER = fileURLToPath(new URL('./own-lsp-ts-worker.mjs', import.meta.url));
 const PY_WORKER = fileURLToPath(new URL('./own-lsp-py-worker.mjs', import.meta.url));
+const PY_WORKER_NATIVE = fileURLToPath(new URL('./own-lsp-py-worker.py', import.meta.url));
+const PY_PRELOAD_NATIVE = fileURLToPath(new URL('./own-lsp-appcontainer-preload.cjs', import.meta.url));
 const PROCESS_HELPER = fileURLToPath(new URL('./own-process.mjs', import.meta.url));
 const HOST_TYPESCRIPT_LIB = fileURLToPath(new URL('../../node_modules/typescript/lib/typescript.js', import.meta.url));
 const TS_SOURCE_EXTENSION = /\.(?:[cm]?[jt]sx?)$/i;
@@ -196,7 +204,7 @@ function collectWorker(prepared, request, { signal, timeoutMs, platform, started
       child = spawn(prepared.launch.file, prepared.launch.args, {
         cwd: prepared.cwd,
         env: prepared.env,
-        stdio: ['pipe', 'pipe', 'pipe'],
+        stdio: [prepared.noStdin ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         windowsHide: true,
         detached: platform !== 'win32',
       });
@@ -212,10 +220,12 @@ function collectWorker(prepared, request, { signal, timeoutMs, platform, started
     child.on('error', () => { spawnFailed = true; finish('spawn-failed'); });
     child.on('close', () => finish('answered'));
     watcher.attach(child);
-    try {
-      child.stdin?.on('error', () => { /* the close handler reports it */ });
-      child.stdin?.end(JSON.stringify(request));
-    } catch { /* the close handler reports it */ }
+    if (!prepared.noStdin) {
+      try {
+        child.stdin?.on('error', () => { /* the close handler reports it */ });
+        child.stdin?.end(JSON.stringify(request));
+      } catch { /* the close handler reports it */ }
+    }
   });
 }
 
@@ -295,24 +305,35 @@ async function runTypeScriptDiagnostics({ workspace, files, signal, timeoutMs, p
   });
 }
 
-async function runPythonDiagnostics({ workspace, files, signal, timeoutMs, platform, env }) {
+async function runPythonDiagnostics({ workspace, files, signal, timeoutMs, platform, env, windowsBackend }) {
   const started = Date.now();
   if (signal?.aborted) return emptyResult({ files, cancelled: true, reason: 'cancelled', durationMs: 0 });
-  if (!kernelSandboxBackend(platform).ok || !kernelNodeAvailable(platform)) {
+  const nativeWindows = nativeWindowsRequested(platform, windowsBackend);
+  if (!nativeWindows && (!kernelSandboxBackend(platform).ok || !kernelNodeAvailable(platform))) {
     return emptyResult({ files, reason: NO_SANDBOX_REASON, durationMs: Date.now() - started });
   }
-  const prepared = prepareReadOnlyKernelSandbox(workspace, {
-    inner: ['node', '/workspace/.nostroma-lsp/own-lsp-py-worker.mjs'],
-    stageFiles: [
-      { source: PY_WORKER, name: 'own-lsp-py-worker.mjs' },
-      { source: PROCESS_HELPER, name: 'own-process.mjs' },
-    ],
-    env, platform, useProjectVenv: true,
-  });
+  let prepared;
+  let request = null;
+  if (nativeWindows) {
+    prepared = prepareReadOnlyAppContainerSandbox(workspace, {
+      files, workerFile: PY_WORKER_NATIVE, preloadFile: PY_PRELOAD_NATIVE,
+      env, platform, timeoutMs: limitFor(timeoutMs) + 5_000,
+    });
+  } else {
+    prepared = prepareReadOnlyKernelSandbox(workspace, {
+      inner: ['node', '/workspace/.nostroma-lsp/own-lsp-py-worker.mjs'],
+      stageFiles: [
+        { source: PY_WORKER, name: 'own-lsp-py-worker.mjs' },
+        { source: PROCESS_HELPER, name: 'own-process.mjs' },
+      ],
+      env, platform, useProjectVenv: true,
+    });
+    request = { workspace: '/workspace', files, sandboxed: true };
+  }
   if (!prepared.ok) {
     return emptyResult({ files, reason: NO_SANDBOX_REASON, durationMs: Date.now() - started });
   }
-  const run = await collectWorker(prepared, { workspace: '/workspace', files, sandboxed: true }, { signal, timeoutMs, platform, started });
+  const run = await collectWorker(prepared, request, { signal, timeoutMs, platform, started });
   if (run.outcome === 'timeout') {
     return emptyResult({
       files, durationMs: run.durationMs, timedOut: true, sandbox: prepared.backend,
@@ -358,6 +379,7 @@ export async function runLspDiagnostics({
   platform = process.platform,
   env = process.env,
   networkPermission = nodePermissionGatesNetwork(),
+  windowsBackend = null,
 } = {}) {
   const started = Date.now();
   const root = String(workspace ?? '').trim();
@@ -380,7 +402,7 @@ export async function runLspDiagnostics({
     ? await runTypeScriptDiagnostics({ workspace: realRoot, files: tsFiles, signal, timeoutMs, platform, env, networkPermission })
     : null;
   const pyResult = pyFiles.length
-    ? await runPythonDiagnostics({ workspace: realRoot, files: pyFiles, signal, timeoutMs, platform, env })
+    ? await runPythonDiagnostics({ workspace: realRoot, files: pyFiles, signal, timeoutMs, platform, env, windowsBackend })
     : null;
   if (tsResult && !pyResult) return tsResult;
   if (pyResult && !tsResult) return pyResult;
