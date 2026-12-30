@@ -32,6 +32,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { cleanEnvironment } from './safe-env.mjs';
 import { killTree } from './own-process.mjs';
 import { prepareSandbox } from './own-sandbox.mjs';
+import { WIN_APP_CONTAINER } from './own-win-appcontainer.mjs';
 
 export const HOOK_EVENTS = ['PreToolUse', 'PostToolUse'];
 export const HOOK_DEFAULT_TIMEOUT_MS = 5000;
@@ -289,7 +290,8 @@ function runOneHook(hook, payload, { workspace, dataDir }) {
       if (settled) return;
       timedOut = true;
       // Kill the whole tree: the sandbox launcher, bwrap/wsl, the hook and any child it started.
-      if (child) killTree(child, process.platform);
+      // An AppContainer helper owns a Job Object with kill-on-close: terminating it kills the whole tree now.
+      if (child) prepared.backend === WIN_APP_CONTAINER ? child.kill() : killTree(child, process.platform);
       killSandboxedProcesses(prepared, hookToken);
       forceTimer = setTimeout(() => finish(null, 'SIGKILL'), 500);
       forceTimer.unref?.();
