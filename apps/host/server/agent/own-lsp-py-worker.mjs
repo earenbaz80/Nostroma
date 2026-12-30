@@ -6,15 +6,17 @@
  * For `pyright` it runs the CLI with `--outputjson` on those files and reads its JSON report.
  * For `pylsp` it speaks the Language Server Protocol over stdio: initialize, didOpen for each
  * file, wait for `textDocument/publishDiagnostics`, then exit. It writes one JSON answer on
- * stdout: `{ ok: true, server, version, diagnostics }` or `{ ok: false, error }`. The worker
- * itself writes no file, but the installed `pyright` or `pylsp` executable it starts (and
- * pylsp plugins) runs outside the OS sandbox with the user's permissions and can read or write
- * files or run code; the 15 s limit only stops it when it runs too long. It keeps only errors
- * and warnings of the changed files.
+ * stdout: `{ ok: true, server, version, diagnostics }` or `{ ok: false, error }`. The host runs
+ * this worker inside the read-only kernel sandbox: the workspace is a disposable mirror mounted
+ * read-only, there is no network and `/tmp` is private. With `sandboxed: true` it finds a Python
+ * language server inside the sandbox (a Linux project `.venv` mounted read-only at
+ * `/toolchain/venv`, `node_modules/pyright`, or `pylsp`/`pyright` on the Linux side) and returns
+ * `noServer: true` when none is installed. It
+ * keeps only errors and warnings of the changed files.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { killTree } from './own-process.mjs';
 
@@ -294,17 +296,67 @@ function runPylsp({ workspace, files, server }) {
   });
 }
 
+const VENV_DIR = '/toolchain/venv';
+const SYSTEM_BIN_DIRS = ['/usr/local/bin', '/usr/bin', '/bin'];
+const MISSING_SERVER = /ENOENT|not found|No module named|Cannot find module|Modulenotfounderror/i;
+
+const isExecutable = path => {
+  try { accessSync(path, constants.X_OK); return true; } catch { return false; }
+};
+
+/** Python language servers available inside the read-only sandbox, in the order they are tried. */
+function sandboxServers(workspace) {
+  const servers = [];
+  const seen = new Set();
+  const add = (kind, command, args = []) => {
+    const key = `${kind}\0${command}\0${args.join('\0')}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    servers.push({ kind, command, args });
+  };
+  if (isExecutable(`${VENV_DIR}/bin/pylsp`)) add('pylsp', `${VENV_DIR}/bin/pylsp`);
+  if (isExecutable(`${VENV_DIR}/bin/pyright`)) add('pyright', `${VENV_DIR}/bin/pyright`);
+  if (existsSync(`${VENV_DIR}/bin/python`)) {
+    add('pylsp', `${VENV_DIR}/bin/python`, ['-m', 'pylsp']);
+    add('pyright', `${VENV_DIR}/bin/python`, ['-m', 'pyright']);
+  }
+  const nodePyright = join(workspace, 'node_modules', 'pyright', 'bin', 'pyright');
+  if (existsSync(nodePyright)) add('pyright', 'node', [nodePyright]);
+  for (const dir of SYSTEM_BIN_DIRS) {
+    if (isExecutable(`${dir}/pylsp`)) add('pylsp', `${dir}/pylsp`);
+    if (isExecutable(`${dir}/pyright`)) add('pyright', `${dir}/pyright`);
+  }
+  add('pylsp', 'python3', ['-m', 'pylsp']);
+  add('pyright', 'python3', ['-m', 'pyright']);
+  return servers;
+}
+
 async function main() {
   const request = JSON.parse((await readStdin()) || '{}');
   const workspace = resolve(String(request.workspace ?? '.'));
   const files = (Array.isArray(request.files) ? request.files : []).map(String).filter(Boolean);
-  const server = request.server && typeof request.server === 'object' ? request.server : null;
-  if (!server || typeof server.command !== 'string' || !server.command) throw new Error('missing the Python language server command');
-  let answer;
-  if (server.kind === 'pyright') answer = await runPyright({ workspace, files, server });
-  else if (server.kind === 'pylsp') answer = await runPylsp({ workspace, files, server });
-  else answer = { ok: false, error: `unsupported Python language server: ${String(server.kind)}` };
-  writeAnswer(answer);
+  const requested = request.server && typeof request.server === 'object' ? request.server : null;
+  const servers = requested ? [requested] : request.sandboxed === true ? sandboxServers(workspace) : [];
+  if (!servers.length) {
+    writeAnswer({ ok: false, noServer: true, error: 'no Python language server was found in the sandbox' });
+    return;
+  }
+  let answer = null;
+  let missing = 0;
+  let tried = 0;
+  for (const server of servers) {
+    if (!server || typeof server.command !== 'string' || !server.command) continue;
+    tried += 1;
+    if (server.kind === 'pyright') answer = await runPyright({ workspace, files, server });
+    else if (server.kind === 'pylsp') answer = await runPylsp({ workspace, files, server });
+    else answer = { ok: false, error: `unsupported Python language server: ${String(server.kind)}` };
+    if (answer.ok === true) break;
+    if (MISSING_SERVER.test(String(answer.error ?? ''))) missing += 1;
+  }
+  if (answer && answer.ok !== true && tried > 0 && missing === tried) {
+    answer = { ok: false, noServer: true, error: answer.error };
+  }
+  writeAnswer(answer ?? { ok: false, noServer: true, error: 'no Python language server was found in the sandbox' });
 }
 
 main().catch(error => writeAnswer({ ok: false, error: String(error?.message ?? error) }));

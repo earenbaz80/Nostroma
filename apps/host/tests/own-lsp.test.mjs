@@ -1,29 +1,34 @@
 /**
  * Step 1 of the own-agent roadmap: opt-in editor diagnostics (TypeScript and Python) in the own loop.
  *
- * Tests cover the TypeScript language service query on a fixture (error before the fix, none
- * after), the Python queries through pyright and pylsp stubs (error before the fix, none after),
- * the no-server report, the bounded summary, the switch in Settings -> Tools (off by default), the
- * turn that sends the diagnostics to the model after an edit and fixes the type error inside the
- * same turn, a Python edit with no server that keeps the turn going, and the default path with
- * the switch off (no diagnostics, no extra model round).
+ * Tests cover the TypeScript language service query in its read-only Node permission sandbox on a
+ * fixture (error before the fix, none after), the Python queries through pyright and pylsp stubs
+ * inside the read-only kernel sandbox (error before the fix, none after; writes and `.env` are
+ * blocked), the no-server report, the no-sandbox fail-closed report, the bounded summary, the
+ * switch in Settings -> Tools (off by default), the turn that sends the diagnostics to the model
+ * after an edit and fixes the type error inside the same turn, a Python edit with no server that
+ * keeps the turn going, and the default path with the switch off (no diagnostics, no extra model
+ * round). Tests that need a sandbox skip on machines where that sandbox is unavailable.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentTools } from '../server/agent/tools-settings.mjs';
 import {
-  findPythonServers, findTypeScriptLibrary, formatLspOutput, isLspSource, isPythonSource, LSP_CHARS_LIMIT, LSP_LINE_LIMIT,
-  NO_PYTHON_SERVER_REASON, runLspDiagnostics,
+  findTypeScriptLibrary, formatLspOutput, isLspSource, isPythonSource, LSP_CHARS_LIMIT, LSP_LINE_LIMIT,
+  NO_SANDBOX_REASON, NO_SANDBOXED_PYTHON_SERVER_REASON, runLspDiagnostics,
 } from '../server/agent/own-lsp.mjs';
-import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
-
-simulateNodeNetworkGate();
+import {
+  kernelNodeAvailable, kernelSandboxBackend, nodePermissionGatesNetwork, prepareReadOnlyNodeSandbox,
+} from '../server/agent/own-sandbox.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const tsSandboxAvailable = () => nodePermissionGatesNetwork() || (kernelSandboxBackend().ok && kernelNodeAvailable());
+const pySandboxAvailable = () => kernelSandboxBackend().ok && kernelNodeAvailable();
 const DISABLED_GROUPS = ['jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
 const tempDir = (t, prefix = 'nostroma-own-lsp-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -76,10 +81,15 @@ test('own lsp: source filter, TypeScript library lookup and bounded summary', t 
 });
 
 test('own lsp: the TypeScript language service reports the type error before the fix and none after it', async t => {
+  if (!tsSandboxAvailable()) {
+    t.skip('no read-only sandbox for TypeScript diagnostics on this machine');
+    return;
+  }
   const workspace = tempDir(t);
   writeFiles(workspace, TYPECHECK_PROJECT);
   const before = await runLspDiagnostics({ workspace, changedFiles: ['src/value.js'] });
   assert.equal(before.ran, true, before.reason);
+  assert.ok(['node-permission', 'bwrap', 'wsl-bwrap'].includes(before.sandbox), `a read-only sandbox ran the query: ${before.sandbox}`);
   assert.equal(before.server, 'typescript');
   assert.equal(before.passed, false);
   assert.equal(before.errors, 1);
@@ -178,23 +188,35 @@ const FAKE_PYLSP = [
   "});",
   '',
 ].join('\n');
-const emptyPathDir = t => {
-  const dir = join(tempDir(t, 'nostroma-lsp-empty-path-'), 'bin');
-  mkdirSync(dir, { recursive: true });
-  return dir;
-};
+const FAKE_PYRIGHT_RO = [
+  "const fs = require('node:fs');",
+  "const path = require('node:path');",
+  "const files = process.argv.slice(2).filter(arg => !arg.startsWith('--'));",
+  "const abs = path.resolve(process.cwd(), files[0]);",
+  "const text = fs.readFileSync(abs, 'utf8');",
+  "let writeBlocked = false; try { fs.writeFileSync(abs, 'HACK'); } catch { writeBlocked = true; }",
+  "const secretVisible = fs.existsSync(path.resolve(process.cwd(), '.env'));",
+  "const ok = text.includes('\"one\"') && writeBlocked && !secretVisible;",
+  "const message = ok ? 'sandbox ok' : ('writeBlocked=' + writeBlocked + ' secretVisible=' + secretVisible);",
+  "const diagnostics = ok ? [{ file: abs, severity: 'error', rule: 'reportArgumentType', message, range: { start: { line: 3, character: 12 }, end: { line: 3, character: 17 } } }] : [];",
+  "process.stdout.write(JSON.stringify({ version: '1.1.0-stub', generalDiagnostics: diagnostics, summary: { errors: diagnostics.length, warnings: 0, informations: 0 } }));",
+  "process.exit(diagnostics.length ? 1 : 0);",
+  '',
+].join('\n');
 
 test('own lsp: Python diagnostics use the project pyright when it is present and find the error before the fix', async t => {
+  if (!pySandboxAvailable()) {
+    t.skip('no read-only kernel sandbox for Python diagnostics on this machine');
+    return;
+  }
   const workspace = tempDir(t, 'nostroma-lsp-pyright-');
   writeFiles(workspace, {
     'src/app.py': PYTHON_WITH_ERROR,
     'node_modules/pyright/bin/pyright': FAKE_PYRIGHT,
   });
-  const env = { PATH: emptyPathDir(t) };
-  const servers = findPythonServers(workspace, { env });
-  assert.equal(servers.some(server => server.kind === 'pyright'), true, 'the project pyright is found');
-  const before = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], env });
+  const before = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'] });
   assert.equal(before.ran, true, before.reason);
+  assert.ok(['bwrap', 'wsl-bwrap'].includes(before.sandbox), `the kernel sandbox ran the query: ${before.sandbox}`);
   assert.equal(before.server, 'pyright');
   assert.equal(before.version, '1.1.0-stub');
   assert.equal(before.passed, false);
@@ -209,31 +231,29 @@ test('own lsp: Python diagnostics use the project pyright when it is present and
   assert.match(before.output, /Python \(pyright 1\.1\.0-stub\) diagnostics: 1 error, 0 warnings in 1 file/);
   assert.match(before.output, /src\/app\.py\(4,13\): error reportArgumentType:/);
   writeFileSync(join(workspace, 'src', 'app.py'), PYTHON_FIXED);
-  const after = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], env });
+  const after = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'] });
   assert.equal(after.ran, true, after.reason);
   assert.equal(after.passed, true);
   assert.equal(after.errors, 0);
   assert.match(after.output, /Python \(pyright 1\.1\.0-stub\) diagnostics: 0 errors, 0 warnings in 1 file/);
 });
 
-test('own lsp: Python diagnostics use pylsp from PATH over the language server protocol', async t => {
-  const workspace = tempDir(t, 'nostroma-lsp-pylsp-');
-  writeFiles(workspace, { 'src/calc.py': 'x = 1\ny = undefined_name\n' });
-  const binDir = tempDir(t, 'nostroma-lsp-pylsp-bin-');
-  const script = join(binDir, 'fake-pylsp.mjs');
-  writeFileSync(script, FAKE_PYLSP);
-  if (process.platform === 'win32') {
-    writeFileSync(join(binDir, 'pylsp.cmd'), `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
-  } else {
-    const wrapper = join(binDir, 'pylsp');
-    writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
-    chmodSync(wrapper, 0o755);
+test('own lsp: Python diagnostics use pylsp from the project .venv over the language server protocol', async t => {
+  if (!pySandboxAvailable()) {
+    t.skip('no read-only kernel sandbox for Python diagnostics on this machine');
+    return;
   }
-  const env = { PATH: binDir };
-  const servers = findPythonServers(workspace, { env });
-  assert.equal(servers[0]?.kind, 'pylsp', 'pylsp on PATH is found');
-  const before = await runLspDiagnostics({ workspace, changedFiles: ['src/calc.py'], env });
+  const workspace = tempDir(t, 'nostroma-lsp-pylsp-');
+  writeFiles(workspace, {
+    'src/calc.py': 'x = 1\ny = undefined_name\n',
+    '.venv/pyvenv.cfg': 'home = /usr/bin\n',
+    '.venv/bin/python': '',
+    '.venv/bin/pylsp': `#!/usr/bin/env node\n${FAKE_PYLSP}`,
+  });
+  try { chmodSync(join(workspace, '.venv', 'bin', 'pylsp'), 0o755); } catch { /* Windows ignores the bit; the mirror grants execute */ }
+  const before = await runLspDiagnostics({ workspace, changedFiles: ['src/calc.py'] });
   assert.equal(before.ran, true, before.reason);
+  assert.ok(['bwrap', 'wsl-bwrap'].includes(before.sandbox), `the kernel sandbox ran the query: ${before.sandbox}`);
   assert.equal(before.server, 'pylsp');
   assert.equal(before.passed, false);
   assert.equal(before.errors, 1);
@@ -245,7 +265,7 @@ test('own lsp: Python diagnostics use pylsp from PATH over the language server p
   assert.match(before.output, /Python \(pylsp\) diagnostics: 1 error, 0 warnings in 1 file/);
   assert.match(before.output, /src\/calc\.py\(2,1\): error E0602:/);
   writeFileSync(join(workspace, 'src', 'calc.py'), 'x = 1\ny = 2\n');
-  const after = await runLspDiagnostics({ workspace, changedFiles: ['src/calc.py'], env });
+  const after = await runLspDiagnostics({ workspace, changedFiles: ['src/calc.py'] });
   assert.equal(after.ran, true, after.reason);
   assert.equal(after.passed, true);
   assert.equal(after.errors, 0);
@@ -254,15 +274,22 @@ test('own lsp: Python diagnostics use pylsp from PATH over the language server p
 test('own lsp: Python with no pylsp or pyright reports why and never throws', async t => {
   const workspace = tempDir(t, 'nostroma-lsp-pynone-');
   writeFiles(workspace, { 'src/app.py': 'print(1)\n' });
-  const env = { PATH: emptyPathDir(t) };
-  assert.deepEqual(findPythonServers(workspace, { env }), []);
-  const result = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], env });
+  const result = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'] });
+  if (result.ran === true) {
+    assert.equal(result.passed, true, 'a Python server installed on this machine finds no error in the clean file');
+    assert.equal(result.errors, 0);
+    return;
+  }
   assert.equal(result.ran, false);
   assert.equal(result.passed, null);
   assert.equal(result.errors, 0);
-  assert.equal(result.reason, NO_PYTHON_SERVER_REASON);
-  assert.match(result.reason, /pylsp/);
-  assert.match(result.reason, /pyright/);
+  if (pySandboxAvailable()) {
+    assert.equal(result.reason, NO_SANDBOXED_PYTHON_SERVER_REASON);
+    assert.match(result.reason, /pylsp/);
+    assert.match(result.reason, /pyright/);
+  } else {
+    assert.equal(result.reason, NO_SANDBOX_REASON);
+  }
 });
 
 test('own lsp: a Python edit with no language server reports it and the turn goes on', async t => {
@@ -290,9 +317,82 @@ test('own lsp: a Python edit with no language server reports it and the turn goe
   assert.equal(cards[0].state, 'done');
   if (probe.ran !== true) {
     assert.match(message, /no diagnostics ran/);
-    assert.match(message, /pylsp/);
-    assert.match(message, /pyright/);
+    assert.ok(message.includes(probe.reason), 'the message carries the reason the diagnostics did not run');
     assert.equal(cards[0].lspRan, false);
+  }
+});
+
+test('own lsp: the Python read-only sandbox blocks writes inside the mirror and hides .env', async t => {
+  if (!pySandboxAvailable()) {
+    t.skip('no read-only kernel sandbox for Python diagnostics on this machine');
+    return;
+  }
+  const workspace = tempDir(t, 'nostroma-lsp-ro-');
+  writeFiles(workspace, {
+    'src/app.py': PYTHON_WITH_ERROR,
+    'node_modules/pyright/bin/pyright': FAKE_PYRIGHT_RO,
+    '.env': 'SECRET=1\n',
+  });
+  const result = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'] });
+  assert.equal(result.ran, true, result.reason);
+  assert.equal(result.errors, 1);
+  assert.equal(result.diagnostics[0].message, 'sandbox ok');
+  assert.equal(readFileSync(join(workspace, 'src', 'app.py'), 'utf8'), PYTHON_WITH_ERROR, 'the real file is untouched');
+  assert.equal(readFileSync(join(workspace, '.env'), 'utf8'), 'SECRET=1\n', 'the real secret file is untouched');
+});
+
+test('own lsp: the Node read-only sandbox blocks writes and hides secret files', t => {
+  if (!nodePermissionGatesNetwork()) {
+    t.skip('Node without --allow-net has no read-only network gate on this machine');
+    return;
+  }
+  const workspace = tempDir(t, 'nostroma-lsp-node-ro-');
+  writeFiles(workspace, { 'src/a.js': 'export const value = 1;\n', '.env': 'SECRET=1\n' });
+  const code = [
+    "const fs = require('node:fs');",
+    "let writeBlocked = false;",
+    "try { fs.writeFileSync('src/a.js', 'HACK'); } catch { writeBlocked = true; }",
+    "const secret = fs.existsSync('.env');",
+    "const value = fs.readFileSync('src/a.js', 'utf8').trim();",
+    'process.stdout.write(JSON.stringify({ writeBlocked, secret, value }));',
+  ].join('\n');
+  const prepared = prepareReadOnlyNodeSandbox(workspace, { args: ['-e', code], env: process.env });
+  assert.equal(prepared.ok, true);
+  let parsed = null;
+  try {
+    const run = spawnSync(prepared.launch.file, prepared.launch.args, {
+      cwd: prepared.cwd, env: prepared.env, encoding: 'utf8', timeout: 30_000,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    parsed = JSON.parse(run.stdout);
+  } finally {
+    prepared.cleanup();
+  }
+  assert.deepEqual(parsed, { writeBlocked: true, secret: false, value: 'export const value = 1;' });
+  assert.equal(readFileSync(join(workspace, 'src', 'a.js'), 'utf8'), 'export const value = 1;\n');
+  assert.equal(readFileSync(join(workspace, '.env'), 'utf8'), 'SECRET=1\n');
+});
+
+test('own lsp: without a read-only sandbox queries fail closed and report why', async t => {
+  const workspace = tempDir(t, 'nostroma-lsp-nosandbox-');
+  writeFiles(workspace, { ...TYPECHECK_PROJECT, 'src/app.py': PYTHON_WITH_ERROR });
+  const ts = await runLspDiagnostics({ workspace, changedFiles: ['src/value.js'], platform: 'darwin', networkPermission: false });
+  assert.equal(ts.ran, false);
+  assert.equal(ts.reason, NO_SANDBOX_REASON);
+  assert.ok(ts.durationMs < 1000, `fail-closed TypeScript is fast: ${ts.durationMs} ms`);
+  const both = await runLspDiagnostics({ workspace, changedFiles: ['src/value.js', 'src/app.py'], platform: 'darwin', networkPermission: false });
+  assert.equal(both.ran, false);
+  assert.equal(both.reason, NO_SANDBOX_REASON);
+  assert.equal(both.diagnostics.length, 0);
+  assert.ok(both.durationMs < 1000, `fail-closed TypeScript and Python are fast: ${both.durationMs} ms`);
+  assert.equal(readFileSync(join(workspace, 'src', 'app.py'), 'utf8'), PYTHON_WITH_ERROR);
+  if (nodePermissionGatesNetwork()) {
+    const tsOnly = await runLspDiagnostics({ workspace, changedFiles: ['src/value.js'], platform: 'darwin' });
+    assert.equal(tsOnly.ran, true, tsOnly.reason);
+    assert.equal(tsOnly.sandbox, 'node-permission');
+    const pyOnly = await runLspDiagnostics({ workspace, changedFiles: ['src/app.py'], platform: 'darwin' });
+    assert.equal(pyOnly.ran, false);
+    assert.equal(pyOnly.reason, NO_SANDBOX_REASON);
   }
 });
 
@@ -356,6 +456,10 @@ const lspCards = frames => {
 };
 
 test('own lsp: the diagnostics reach the model after an edit and the type error is fixed in the same turn', async t => {
+  if (!tsSandboxAvailable()) {
+    t.skip('no read-only sandbox for TypeScript diagnostics on this machine');
+    return;
+  }
   const workspace = tempDir(t);
   writeFiles(workspace, TYPECHECK_PROJECT);
   const rig = lspRig(t, { lspDiagnostics: true });
