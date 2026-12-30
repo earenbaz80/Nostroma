@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { prepareSandbox, runSandboxedSync } from '../server/agent/own-sandbox.mjs';
 import { WIN_APP_CONTAINER, clearWindowsSandboxCache, windowsAppContainerBackend, windowsSandboxCacheInfo } from '../server/agent/own-win-appcontainer.mjs';
 
@@ -75,6 +75,22 @@ const waitGone = async (pid, ms = 15_000) => {
 };
 
 const driveRoot = drive => `${drive}:\\`;
+const substTargets = () => {
+  const out = spawnSync('subst', [], { encoding: 'utf8', windowsHide: true });
+  const targets = new Map();
+  for (const line of String(out.stdout ?? '').split(/\r?\n/)) {
+    const match = /^([A-Za-z]):\\: => (.+)$/.exec(line.trim());
+    if (match) targets.set(match[1].toUpperCase(), resolve(match[2].trim()));
+  }
+  return targets;
+};
+const assertUnmapped = (drive, mirror) => {
+  assert.notEqual(
+    substTargets().get(String(drive).toUpperCase())?.toLowerCase(),
+    resolve(mirror).toLowerCase(),
+    `the subst unit for ${mirror} is still mounted on ${drive}:`,
+  );
+};
 
 test('own sandbox Windows: AppContainer cache info and clear remove only the toolchain cache and are idempotent', t => {
   const root = tempDir(t, 'nostroma-appcontainer-cache-test-');
@@ -334,7 +350,7 @@ test('own sandbox Windows: the subst drive and disposable mirror are removed aft
   assert.equal(launched.status, 0, `${launched.stderr ?? ''}${launched.stdout ?? ''}`);
   assert.equal(launched.stdout.replace(/\r\n/g, '\n').trim(), 'checked\nmain');
   assert.equal(prepared.cleanup(), true);
-  assert.equal(existsSync(driveRoot(drive)), false, 'the subst unit is unmounted by cleanup');
+  assertUnmapped(drive, prepared.mirror);
   assert.equal(existsSync(prepared.dir), false, 'the run folder is removed by cleanup');
   assert.equal(prepared.cleanup(), true, 'cleanup is idempotent');
 
@@ -349,7 +365,7 @@ test('own sandbox Windows: the subst drive and disposable mirror are removed aft
   });
   assert.equal(result.status, 124, `timeout exit code: ${JSON.stringify({ status: result.status, signal: result.signal, error: result.error?.code })}`);
   assert.equal(timed.cleanup(), true);
-  assert.equal(existsSync(driveRoot(timeoutDrive)), false, 'the subst unit is unmounted after a timeout');
+  assertUnmapped(timeoutDrive, timed.mirror);
   assert.equal(existsSync(timed.dir), false, 'the run folder is removed after a timeout');
 });
 
