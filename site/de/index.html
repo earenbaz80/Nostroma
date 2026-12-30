@@ -115,7 +115,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma ist eine kostenlose Open-Source-Desktop-App mit Terminal und Engine für große Qwen-Modelle auf deiner eigenen Hardware. Kein Konto und keine Rechnung pro Token für lokale Inferenz. Die Engine nutzt Grafikkarte, Systemspeicher und SSD zusammen, sodass ein großes Modell nicht alle Gewichte im VRAM braucht. Chatten, programmieren, Bilder lesen, Aufgaben ausführen und Tools nutzen.
+            Kostenlose Open-Source-KI auf deiner eigenen Hardware. Kein Konto, keine Rechnung pro Token. GPU, RAM und SSD arbeiten zusammen, so braucht ein großes Modell nicht alle Gewichte im VRAM.
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -134,7 +134,7 @@
           </p>
 
           <p class="hero-caveat" data-reveal="">
-            Starte mit Qwen3.6 im 32-GB-RAM-Plan mit einer unterstützten NVIDIA- oder AMD-Karte, oder prüfe unten deine genaue Hardware. Windows und Linux haben Installer. macOS hat noch keinen Installer und nutzt einen Build aus dem Quellcode; die Android-App ist eine signierte APK in den GitHub-Release-Dateien.
+            Starte mit Qwen3.6 im 32-GB-RAM-Plan oder prüfe unten deine genaue Hardware. Installer für Windows und Linux; macOS aus dem Quellcode; Android-APK.
           </p>
         </div>
 
@@ -160,23 +160,11 @@
         </figure>
       </div>
 
-      <dl class="spec-strip shell" data-reveal="">
-        <div>
-          <dt>Laufzeit</dt>
-          <dd>CUDA <span>·</span> HIP <span>·</span> SYCL <span>·</span> Metal</dd>
-        </div>
-        <div>
-          <dt>Systeme</dt>
-          <dd>Windows <span>·</span> Linux <span>·</span> macOS nur Quellcode</dd>
-        </div>
-        <div>
-          <dt>Lizenz</dt>
-          <dd>MIT</dd>
-        </div>
-        <div>
-          <dt>Aktueller Build</dt>
-          <dd>0.2.17 <span class="badge-inline">Öffentlich</span></dd>
-        </div>
+      <dl class="spec-strip proof-strip shell" data-reveal="">
+        <div><dt>Gemessene Ausgabe</dt><dd>93,5 tok/s <span>RTX 5070 · Q2_0 · 4K</span></dd></div>
+        <div><dt>Einstiegsplan</dt><dd>32 GB RAM <span>Qwen3.6</span></dd></div>
+        <div><dt>Dokumentierte Pakete</dt><dd>24 <span>drei Qwen-Familien</span></dd></div>
+        <div><dt>Konten</dt><dd>0 <span>keine Rechnung pro Token · MIT</span></dd></div>
       </dl>
     </section>
 
@@ -288,6 +276,22 @@
       </div>
     </section>
 
+    <section class="section compare" id="compare" aria-labelledby="compare-title">
+      <div class="shell">
+        <h2 id="compare-title">Cloud vs. Nostroma</h2>
+        <table class="compare-table">
+          <thead><tr><th></th><th>Cloud-KI</th><th>Nostroma</th></tr></thead>
+          <tbody>
+            <tr><th>Abonnement</th><td>Monatsplan oder Rechnung pro Token</td><td>Keine</td></tr>
+            <tr><th>Konto</th><td>Erforderlich</td><td>Keine</td></tr>
+            <tr><th>Deine Daten</th><td>An einen Anbieter gesendet</td><td>Bleiben auf deinem Computer</td></tr>
+            <tr><th>Offline</th><td>Nein</td><td>Ja, nach dem Download</td></tr>
+            <tr><th>Kosten</th><td>Jeden Monat</td><td>Kostenlos und Open Source</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="shell">
         <header class="section-head" data-reveal="">
@@ -299,7 +303,7 @@
         <div class="features-head" data-reveal="">
           <h2 id="features-title">Mehr als<br><span class="ink-mark">eine Chat-Box.</span></h2>
           <p class="lede">
-            Die App hält das Gespräch neben den Dateien, den Tools und der Maschine. Fünf Dinge zuerst. Der Rest ist einen Klick entfernt, mit den wichtigen Grenzen.
+            Fünf Dinge zuerst. Der Rest ist einen Klick entfernt.
           </p>
         </div>
 
@@ -702,10 +706,12 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
         <div class="models-head" data-reveal="">
           <h2 id="models-title">Jedes lokale Paket.<br><span class="ink-mark">Aufgelistet.</span></h2>
           <p class="lede">
-            Drei Qwen-Familien, 24 dokumentierte Pakete und deine eigenen Dateien für diese Familien. Jedes Paket unten nennt den Speicher, den die Anleitungen angeben. API-Modelle sind getrennt: Sie laufen beim Anbieter und werden dort abgerechnet.
+            Drei Qwen-Familien, 24 dokumentierte Pakete. Öffne den vollständigen Katalog, wenn du ihn brauchst.
           </p>
         </div>
 
+        <details class="catalog-details">
+          <summary><span>Vollständiger Modellkatalog</span><span class="faq-plus" aria-hidden="true"></span></summary>
         <div class="catalog-tools" data-catalog-tools="">
           <label class="catalog-search">
             <span class="catalog-search__icon" aria-hidden="true">⌕</span>
@@ -903,6 +909,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <p class="catalog-note" data-reveal="">
           Die Anbieterreihenfolge ist eine Empfehlung, keine Geschwindigkeits- oder Qualitätsrangliste: ISTA-DASLab, Unsloth, Gyro, dann andere Anbieter. Gyro spart Speicher und ist langsamer. Die Einrichtung kann bei wenig Speicher eine andere Größe vorauswählen; lies deshalb den Plan vor einem Download. Eine Version kann eine andere Liste anbieten: die Seite Modelle der App und <code>nostroma launch --plan</code> sind maßgeblich. Einige Paketdateien und Modellgewichte haben eigene Lizenzen.
         </p>
+        </details>
       </div>
     </section>
 
@@ -1155,6 +1162,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <p class="lede">Der aktuelle öffentliche Download ist 0.2.17. Plattformdetails und bekannte Grenzen stehen unten.</p>
         </div>
 
+        <details class="releases-details">
+          <summary><span>Release-Status im Detail</span><span class="faq-plus" aria-hidden="true"></span></summary>
         <div class="release-status" role="list" aria-label="Versionsstatus">
           <article class="release-card release-card--current" role="listitem" data-reveal="">
             <div class="release-card__top">
@@ -1290,31 +1299,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </aside>
         </div>        </details>
 
-      </div>
-    </section>
-
-    <section class="section made" id="made" aria-labelledby="made-title">
-      <div class="made-grid shell">
-        <figure class="made-figure" data-reveal="">
-          <div class="made-frame">
-            <img src="../assets/images/pagoda-preview.jpg" width="720" height="414" alt="Ein Voxel-Garten mit einer Pagode, Kirschbäumen und einem kleinen Teich." loading="lazy" decoding="async">
-            <span class="made-frame__tag">Demo-Material</span>
-            <span class="made-frame__index">ABB. 01</span>
-          </div>
-          <figcaption>Voxel-Garten-Demo · Vorhandenes Produktmaterial · Keine Geschwindigkeitsmessung.</figcaption>
-        </figure>
-
-        <div class="made-copy" data-reveal="">
-          <p class="eyebrow">Demo <span class="slash">/</span> Kein Benchmark</p>
-          <h2 id="made-title">Eine Welt neben<br><span class="ink-mark">der Arbeit.</span></h2>
-          <p class="lede">
-            Die App hält die Unterhaltung neben der Arbeit: Dateien, eine Vorschau und das Modell, alles auf demselben Computer.
-          </p>
-          <p class="made-note">
-            Dies ist ein Demonstrationsbild, kein Benchmark. Die Ausgabe hängt von Modell, Paket, Hardware und Prompt ab.
-          </p>
-          <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MEDIA_KIT.md" target="_blank" rel="noreferrer">Media-Kit und Demo-Hinweise <span aria-hidden="true">↗</span></a>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -1394,18 +1379,20 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
       </div>
     </section>
-    <section class="section" id="support" aria-labelledby="support-title">
-      <div class="shell">
+    <section class="section" id="about" aria-labelledby="about-title"><div class="shell">
+        <h2 id="about-title">Über Nostroma</h2>
+        <p>Nostroma wird von einer Person gebaut, aus einer einfachen Idee: Leistungsstarke KI sollte auf deinem Computer laufen, nicht monatlich gemietet werden. Kostenlos, Open Source, kein Konto, kein Abo.</p>
+      </div></section>
+    <section class="section" id="support" aria-labelledby="support-title"><div class="shell">
         <h2 id="support-title">Nostroma unterstützen</h2>
-        <p>Nostroma ist kostenlos und Open Source. Wenn es dir nützt, kannst du seine Entwicklung unterstützen oder es mit jemandem teilen, der es gebrauchen kann.</p>
+        <p>Wenn Nostroma dir hilft, unterstütze seine Entwicklung oder teile es.</p>
         <div class="support-actions">
           <a class="button button--amber" href="https://ko-fi.com/earenbaz80" target="_blank" rel="noreferrer">Spendiere mir einen Kaffee <span aria-hidden="true">↗</span></a>
           <a class="button button--ghost" href="https://github.com/sponsors/earenbaz80" target="_blank" rel="noreferrer">GitHub Sponsors <span aria-hidden="true">↗</span></a>
           <button class="button button--ghost" type="button" data-share="">Nostroma teilen</button>
           <span class="support-status" data-share-status="" role="status" hidden="">Link kopiert</span>
         </div>
-      </div>
-    </section>
+      </div></section>
   </main>
 
   <footer class="site-footer">
