@@ -32,14 +32,18 @@ test('gate policy: the Harness plugin re-exports the shared decisions unchanged'
 
 test('gate policy: look-only shell commands and git subcommands run, everything else asks', () => {
   for (const command of [
-    'ls -la', 'cat a.txt | wc -l', 'git status --porcelain', 'rg -n foo src',
+    'ls -la', 'cat a.txt | wc -l', 'git status --porcelain', 'git worktree list --porcelain', 'rg -n foo src',
     'Get-ChildItem -Recurse src | Select-Object -First 5', 'node --version',
   ]) assert.equal(isReadOnlyShell(command), true, command);
   for (const command of [
     'rm -rf x', 'git commit -m x', 'git push', 'git diff --output=out.txt',
-    'sort -o out.txt a.txt', 'date -s 12:00', '',
+    'sort -o out.txt a.txt', 'date -s 12:00', '', 'git worktree add ../x', 'git worktree prune', 'git worktree remove x', 'git worktree lock x',
   ]) assert.equal(isReadOnlyShell(command), false, command);
   assert.equal(isReadOnlyGit(['status', '--short']), true);
+  assert.equal(isReadOnlyGit(['worktree', 'list']), true);
+  assert.equal(isReadOnlyGit(['worktree', 'list', '--porcelain']), true);
+  assert.equal(isReadOnlyGit(['worktree', 'add', 'x']), false);
+  assert.equal(isReadOnlyGit(['worktree', 'prune']), false);
   assert.equal(isReadOnlyGit(['add', '-A']), false);
   assert.ok(readOnlyCommandNames().includes('ls'));
   assert.equal(maskQuotes('echo "a b"'), 'echo "_"');

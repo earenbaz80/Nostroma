@@ -13,9 +13,11 @@
  * cannot read secrets, write outside the mirror, open a network connection or see/signal host
  * processes. Read-only PowerShell cmdlets and aliases (Get-ChildItem, Get-Content, ...) are
  * translated to Linux commands for bash inside the sandbox; a cmdlet or parameter without a
- * translation fails closed with powershell_unsupported and a clear reason. Look commands mount
- * the workspace .git read-only so git status/log/diff still work; without a kernel sandbox they
- * fail closed with sandbox_unsupported. On native Windows without WSL2 + bubblewrap, supported
+ * translation fails closed with powershell_unsupported and a clear reason. Look commands and
+ * project checks mount a staged read-only git view (.git for a repository, the gitdir and common
+ * dir for a linked worktree) with a sanitized config, so git status/log/diff/branch/show work
+ * while remotes, tokens, includes, aliases and hooks stay out; without a kernel sandbox they fail
+ * closed with sandbox_unsupported. On native Windows without WSL2 + bubblewrap, supported
  * commands run in a native AppContainer backend when it is available (WSL2 stays preferred when
  * present; NOSTROMA_SANDBOX_BACKEND=appcontainer or windowsBackend: 'appcontainer' selects it
  * explicitly). On macOS, and on native Windows when AppContainer is unavailable, direct Node
@@ -627,7 +629,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, gitWorktree = null, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null, extraEnv = {}, mirrorReadOnly = false, extraReadOnlyBinds = [] }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, gitMounts = [], inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null, secretMask = null, extraEnv = {}, mirrorReadOnly = false, extraReadOnlyBinds = [] }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -649,15 +651,10 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, gitDir = null, gitWork
     '--tmpfs', '/tmp',
     mirrorReadOnly ? '--ro-bind' : '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
-  // Read-only look commands (git status, git log, git diff) need repository metadata.
-  // Mount .git read-only; the mirror still hides secrets and is the only writable tree.
-  if (gitDir) args.push('--ro-bind', gitDir, '/workspace/.git');
-  // A linked worktree has a .git file that points to its gitdir; mount a staged read-only
-  // gitdir and the shared common dir so git status/log/diff work in helpers' worktrees too.
-  if (gitWorktree) {
-    args.push('--ro-bind', gitWorktree.stage, '/gitdir');
-    args.push('--ro-bind', gitWorktree.commonDir, '/gitcommon');
-  }
+  // Repository metadata comes from a staged read-only view with a sanitized config (no remotes,
+  // includes, aliases or credentials): look commands and project checks can run git, while
+  // secrets in .git/config and hooks stay outside the sandbox.
+  for (const mount of gitMounts) args.push('--ro-bind', mount.source, mount.target);
   const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle) || (uv?.ok && uv.cache) || Boolean(venv?.linux);
   if (toolchainDir) args.push('--dir', '/toolchain');
   if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
@@ -911,29 +908,94 @@ function kernelToolchainsFor(command, { packageScript = false } = {}) {
   };
 }
 
-/**
- * A linked git worktree has a `.git` file with `gitdir: <path>` and a per-worktree gitdir whose
- * `commondir` points at the shared repository. Stage a small read-only copy of its HEAD, index
- * and an absolute commondir so git look commands resolve refs and objects inside the sandbox.
- */
-function stageLinkedWorktreeGitDir({ dir, gitPath, platform }) {
-  let text;
-  try { text = readFileSync(gitPath, 'utf8'); } catch { return null; }
-  const match = /^gitdir:\s*(.+?)\s*$/im.exec(text);
-  if (!match) return null;
-  const realGitDir = resolve(dirname(gitPath), match[1].trim());
-  let commonDir;
-  try { commonDir = resolve(realGitDir, readFileSync(join(realGitDir, 'commondir'), 'utf8').trim()); } catch { return null; }
-  if (!existsSync(join(realGitDir, 'HEAD')) || !existsSync(commonDir)) return null;
-  const stage = join(dir, 'gitdir');
-  try {
-    mkdirSync(stage, { recursive: true });
-    for (const name of ['HEAD', 'index', 'ORIG_HEAD']) {
-      try { copyFileSync(join(realGitDir, name), join(stage, name)); } catch { /* optional file */ }
+const GIT_VIEW_DIRS = ['objects', 'refs', 'reftable', 'worktrees'];
+
+/** Drop remotes, includes, aliases, credentials and other config that could leak secrets or run programs. */
+function sanitizedGitConfig(text) {
+  const keep = [];
+  let skip = false;
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const header = /^\s*\[([^\]]+)\]/.exec(line);
+    if (header) {
+      const name = header[1].trim().toLowerCase();
+      skip = /^(remote|submodule|url|credential|http|include|includeif|alias)(\s|$)/.test(name);
+      if (!skip) keep.push(line);
+      continue;
     }
-    writeFileSync(join(stage, 'commondir'), '/gitcommon\n');
+    if (skip) continue;
+    if (/^\s*(url|pushurl|extraheader|helper|proxy|password|token|credential)\s*=/i.test(line)) continue;
+    keep.push(line);
+  }
+  const body = keep.join('\n').trim();
+  return body ? `${body}\n` : '';
+}
+
+/** Copy the small read-only git files and a sanitized config into one staged view directory. */
+function fillGitView(stage, files, configSource) {
+  mkdirSync(stage, { recursive: true });
+  for (const file of files) {
+    try { copyFileSync(file.source, join(stage, file.name)); } catch { /* optional file */ }
+  }
+  try { writeFileSync(join(stage, 'config'), sanitizedGitConfig(readFileSync(join(configSource, 'config'), 'utf8'))); } catch { /* no config */ }
+}
+
+/**
+ * Stage a read-only git metadata view for the kernel sandbox: a main repository's .git, or a
+ * linked worktree's gitdir plus its shared common dir. Only HEAD, index, packed refs, a
+ * sanitized config and the object/ref directories are exposed; hooks, remotes and secrets stay
+ * out. Returns bubblewrap bind mounts plus whether the mirror needs a `.git` pointer file.
+ */
+function stageGitMetadata({ dir, workspace, platform }) {
+  const gitPath = join(resolve(workspace), '.git');
+  let stat;
+  try { stat = lstatSync(gitPath); } catch { return null; }
+  const linked = !stat.isDirectory();
+  let gitDir = gitPath;
+  let commonDir = gitPath;
+  if (linked) {
+    try {
+      const match = /^gitdir:\s*(.+?)\s*$/im.exec(readFileSync(gitPath, 'utf8'));
+      if (!match) return null;
+      gitDir = resolve(dirname(gitPath), match[1].trim());
+      commonDir = resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim());
+    } catch { return null; }
+  }
+  if (!existsSync(join(gitDir, 'HEAD')) || !existsSync(commonDir)) return null;
+  const mounts = [];
+  const headFiles = ['HEAD', 'index', 'ORIG_HEAD'].filter(name => existsSync(join(gitDir, name)))
+    .map(name => ({ name, source: join(gitDir, name) }));
+  const commonFiles = ['packed-refs', 'shallow'].filter(name => existsSync(join(commonDir, name)))
+    .map(name => ({ name, source: join(commonDir, name) }));
+  try {
+    if (!linked) {
+      const stage = join(dir, 'gitdir-view');
+      fillGitView(stage, [...headFiles, ...commonFiles], commonDir);
+      for (const name of GIT_VIEW_DIRS) {
+        const source = join(commonDir, name);
+        if (!existsSync(source)) continue;
+        mkdirSync(join(stage, name), { recursive: true });
+        mounts.push({ source: toLinuxPath(source, platform), target: `/workspace/.git/${name}` });
+      }
+      mounts.unshift({ source: toLinuxPath(stage, platform), target: '/workspace/.git' });
+      return { mounts, linked: false };
+    }
+    const gitStage = join(dir, 'gitdir-view');
+    fillGitView(gitStage, headFiles, gitDir);
+    writeFileSync(join(gitStage, 'commondir'), '/gitcommon\n');
+    const commonStage = join(dir, 'gitcommon-view');
+    fillGitView(commonStage, commonFiles, commonDir);
+    for (const name of GIT_VIEW_DIRS) {
+      const source = join(commonDir, name);
+      if (!existsSync(source)) continue;
+      mkdirSync(join(commonStage, name), { recursive: true });
+      mounts.push({ source: toLinuxPath(source, platform), target: `/gitcommon/${name}` });
+    }
+    mounts.unshift(
+      { source: toLinuxPath(gitStage, platform), target: '/gitdir' },
+      { source: toLinuxPath(commonStage, platform), target: '/gitcommon' },
+    );
+    return { mounts, linked: true };
   } catch { return null; }
-  return { stage: toLinuxPath(stage, platform), commonDir: toLinuxPath(commonDir, platform) };
 }
 
 function prepareKernelSandbox(workspace, { command = '', env = process.env, platform = process.platform, kind = 'shell', invocation = null, readOnly = false, packageScript = false, extraFiles = [], extraEnv = {}, innerTimeoutMs = 0 } = {}) {
@@ -953,16 +1015,9 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     copyMirror(workspace, mirror, { extraFiles });
     const nodeModulesPath = join(resolve(workspace), 'node_modules');
     const nodeModules = existsSync(nodeModulesPath) ? nodeModulesPath : null;
-    let gitDir = null;
-    let gitWorktree = null;
-    if (readOnly) {
-      try {
-        const gitPath = join(resolve(workspace), '.git');
-        if (lstatSync(gitPath).isDirectory()) gitDir = toLinuxPath(gitPath, platform);
-        else gitWorktree = stageLinkedWorktreeGitDir({ dir, gitPath, platform });
-      } catch { /* no repository metadata to mount */ }
-    }
-    if (gitWorktree) writeFileSync(join(mirror, '.git'), 'gitdir: /gitdir\n');
+    const gitMetadata = stageGitMetadata({ dir, workspace, platform });
+    const gitMounts = gitMetadata?.mounts ?? [];
+    if (gitMetadata?.linked) writeFileSync(join(mirror, '.git'), 'gitdir: /gitdir\n');
     const needs = kernelToolchainsFor(kernelCommand, { packageScript });
     const rust = needs.rust ? kernelRustToolchain(platform) : null;
     const go = needs.go ? kernelGoToolchain(platform) : null;
@@ -987,7 +1042,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const guardedInner = Number.isFinite(innerTimeoutMs) && innerTimeoutMs > 0
       ? ['/usr/bin/timeout', '--signal=TERM', '--kill-after=2s', `${Math.max(0.1, innerTimeoutMs / 1000)}s`, ...inner]
       : inner;
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, gitDir, gitWorktree, inner: guardedInner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform), extraEnv });
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, gitMounts, inner: guardedInner, rust, go, maven, gradle, uv, poetry, pipenv, venv, secretMask: toLinuxPath(secretMaskPath, platform), extraEnv });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };
@@ -1312,7 +1367,7 @@ export function prepareReadOnlyKernelSandbox(workspace, {
       mounts.push({ source: toLinuxPath(source, platform), target });
     }
     const bwrapArgs = kernelBwrapArgs({
-      mirror, platform, nodeModules, gitDir: null, inner, venv,
+      mirror, platform, nodeModules, inner, venv,
       secretMask: toLinuxPath(secretMaskPath, platform), extraEnv,
       mirrorReadOnly: true, extraReadOnlyBinds: mounts,
     });

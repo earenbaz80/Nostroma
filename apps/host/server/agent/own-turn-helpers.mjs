@@ -3,6 +3,7 @@
  * calls and helpers, the pre-call checkpoint and automatic rollback, and the helper manager.
  * The factory owns the rollback promise for the turn.
  */
+import { isAbsolute, relative, resolve } from 'node:path';
 import { createOwnHelpers } from './own-helpers.mjs';
 import { adjudicate } from './gate-policy.mjs';
 import { workspaceShellPolicy } from './own-shell-policy.mjs';
@@ -46,8 +47,20 @@ export function createTurnHelpers({
 
   // Edits need a real restore point: if any file is skipped, too large, unreadable or cannot be
   // copied, the tool call is denied with checkpoint_failed and the workspace stays as it was.
+  // A helper's own worktree is a separate copy with its own lifecycle: its restore points never
+  // join the parent turn, so a parent rollback cannot undo a helper's worktree change.
+  const helperWorktreesRoot = dataDir ? resolve(dataDir, 'agent', 'own', 'worktrees') : null;
+  const insideHelperWorktree = path => {
+    if (!path || !helperWorktreesRoot) return false;
+    const rel = relative(helperWorktreesRoot, resolve(String(path)));
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  };
   const checkpointCall = ({ name, args }, callWorkspace = null) => {
     const activeWorkspace = callWorkspace ?? workspace;
+    const noteTurnCheckpoint = id => {
+      if (id && !insideHelperWorktree(activeWorkspace)) turnCheckpoints.push(id);
+      return id;
+    };
     try {
       if (name === 'write' || name === 'edit') {
         if (!record?.sessionId) {
@@ -61,11 +74,11 @@ export function createTurnHelpers({
           log(`own · checkpoint failed: ${redact(reason, secrets)}`);
           return { ok: false, reason };
         }
-        turnCheckpoints.push(result.id);
+        noteTurnCheckpoint(result.id);
         return { ok: true, id: result.id };
       }
       const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace: activeWorkspace, name, args });
-      if (id) turnCheckpoints.push(id);
+      noteTurnCheckpoint(id);
       return { ok: true, id: id ?? null };
     } catch (e) {
       const reason = `No restore point could be made: ${e?.message ?? e}`;

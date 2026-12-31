@@ -28,6 +28,7 @@ import {
   invalidateVerification, isCodePath, noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
 } from '../server/agent/own-verification-evidence.mjs';
 import { kernelUvToolchain, kernelPoetryToolchain } from '../server/agent/own-sandbox.mjs';
+import { listHelperDiffs } from '../server/agent/own-worktrees.mjs';
 
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
 const tempDir = (t, prefix = 'nostroma-own-verify-') => {
@@ -291,7 +292,7 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
     });
     return { result, frames: out };
   };
-  return { runtime, workspace, requests, toolLists, frames, queue, run };
+  return { runtime, workspace, dataDir, requests, toolLists, frames, queue, run };
 }
 
 const lastUser = messages => [...messages].reverse().find(message => message.role === 'user')?.content ?? '';
@@ -519,7 +520,7 @@ test('own verify: Project checks on with no defined script reports that no check
   writeFiles(workspace, { 'package.json': JSON.stringify({ name: 'no-checks', scripts: {} }) });
   const rig = makeRig(t, { workspace });
   rig.queue.push(
-    { tool: 'write', args: { file_path: 'notes.txt', content: 'changed\n' } },
+    { tool: 'write', args: { file_path: 'src/code.js', content: 'export const code = 1;\n' } },
     { content: 'Done.' },
   );
   const { result, frames } = await rig.run({ chatId: 'chat-verify-no-script' });
@@ -1043,6 +1044,125 @@ test('own verify: a helper edit requires a fresh check before the final answer i
   const helper = frames.filter(frame => frame.type === 'agent').at(-1)?.agent;
   assert.equal(helper?.status, 'completed');
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: editing only a documentation file does not run the project check', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-doc-');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'verify-doc', private: true, scripts: { test: 'node -e "process.exit(1)"' } }),
+    'NOTES.md': 'old\n',
+  });
+  let parentCalls = 0;
+  const respond = async () => {
+    parentCalls += 1;
+    if (parentCalls === 1) return { tool: 'read', args: { file_path: 'NOTES.md' } };
+    if (parentCalls === 2) return { tool: 'write', args: { file_path: 'NOTES.md', content: 'new\n' } };
+    return { content: 'Updated the note.' };
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-doc-only' });
+  assert.equal(result.error, undefined);
+  assert.equal(readFileSync(join(workspace, 'NOTES.md'), 'utf8'), 'new\n');
+  assert.equal(checkCards(frames).length, 0, 'a doc-only edit triggers no project check');
+  const done = frames.filter(frame => frame.type === 'done');
+  assert.notEqual(done[0]?.finishReason, 'verification-blocked');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.match(visible, /Updated the note\./);
+});
+
+test('own verify: a helper edit in its own worktree does not mark the parent turn unverified', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-helper-wt-');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'verify-helper-wt', private: true, type: 'module', scripts: { test: 'node test/check.mjs' } }),
+    'src/value.js': 'export const value = 1;\n',
+    'test/check.mjs': "import assert from 'node:assert/strict';\nimport { value } from '../src/value.js';\nassert.equal(value, 2, 'value must be 2');\nconsole.log('check passed');\n",
+  });
+  const git = args => spawnSync('git', args, { cwd: workspace, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  assert.equal(git(['init', '-q', '-b', 'main']).status, 0, 'git init');
+  git(['config', 'user.email', 'test@example.com']);
+  git(['config', 'user.name', 'Test']);
+  git(['add', '.']);
+  assert.equal(git(['commit', '-qm', 'initial commit']).status, 0, 'initial commit');
+  let parentCalls = 0;
+  let helperCalls = 0;
+  let markHelperDone;
+  const helperDone = new Promise(resolve => { markHelperDone = resolve; });
+  const respond = async ({ isHelper }) => {
+    if (isHelper) {
+      helperCalls += 1;
+      if (helperCalls === 1) return { tool: 'read', args: { file_path: 'src/value.js' } };
+      if (helperCalls === 2) return { tool: 'write', args: { file_path: 'src/value.js', content: 'export const value = 2;\n' } };
+      markHelperDone();
+      return { content: 'Fixed value in my worktree.' };
+    }
+    parentCalls += 1;
+    if (parentCalls === 1) return { tool: 'subagent', args: { description: 'Fix value', prompt: 'Fix src/value.js in your worktree' } };
+    await helperDone;
+    return { content: 'The helper fixed the value in its worktree.' };
+  };
+  const rig = makeRig(t, { workspace, respond, toolsView: { off: new Set(), checksAfterEdit: true, helperWorktrees: true } });
+  const chatId = 'chat-verify-helper-worktree';
+  const { result, frames } = await rig.run({ chatId });
+  assert.equal(result.error, undefined);
+  const diff = listHelperDiffs({ dataDir: rig.dataDir, chatId });
+  assert.equal(diff.worktrees.length, 1, 'the helper worked in its own worktree');
+  assert.equal(readFileSync(join(diff.worktrees[0].path, 'src', 'value.js'), 'utf8').replace(/\r\n/g, '\n'), 'export const value = 2;\n', 'the helper worktree keeps the fix');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'the main tree is unchanged');
+  assert.equal(checkCards(frames).length, 0, 'the helper worktree edit triggers no project check in the parent');
+  const done = frames.filter(frame => frame.type === 'done');
+  assert.notEqual(done[0]?.finishReason, 'verification-blocked');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.equal(visible.includes('Automatic rollback'), false, 'no rollback runs for a helper worktree edit');
+});
+
+test('own verify: a parent rollback leaves the helper worktree edit untouched', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-helper-rollback-');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'verify-helper-rollback', private: true, type: 'module', scripts: { test: 'node test/check.mjs' } }),
+    'src/value.js': 'export const value = 1;\n',
+    'test/check.mjs': "import assert from 'node:assert/strict';\nimport { value } from '../src/value.js';\nassert.equal(value, 2, 'value must be 2');\nconsole.log('check passed');\n",
+  });
+  const git = args => spawnSync('git', args, { cwd: workspace, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  assert.equal(git(['init', '-q', '-b', 'main']).status, 0, 'git init');
+  git(['config', 'user.email', 'test@example.com']);
+  git(['config', 'user.name', 'Test']);
+  git(['add', '.']);
+  assert.equal(git(['commit', '-qm', 'initial commit']).status, 0, 'initial commit');
+  let parentCalls = 0;
+  let helperCalls = 0;
+  let markHelperDone;
+  const helperDone = new Promise(resolve => { markHelperDone = resolve; });
+  const respond = async ({ isHelper }) => {
+    if (isHelper) {
+      helperCalls += 1;
+      if (helperCalls === 1) return { tool: 'read', args: { file_path: 'src/value.js' } };
+      if (helperCalls === 2) return { tool: 'write', args: { file_path: 'src/value.js', content: 'export const value = 2;\n' } };
+      markHelperDone();
+      return { content: 'Fixed value in my worktree.' };
+    }
+    parentCalls += 1;
+    if (parentCalls === 1) return { tool: 'subagent', args: { description: 'Fix value', prompt: 'Fix src/value.js in your worktree' } };
+    if (parentCalls === 2) {
+      await helperDone;
+      return { tool: 'read', args: { file_path: 'src/value.js' } };
+    }
+    if (parentCalls === 3) {
+      return { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } };
+    }
+    return { content: 'Done.' };
+  };
+  const rig = makeRig(t, { workspace, respond, toolsView: { off: new Set(), checksAfterEdit: true, helperWorktrees: true } });
+  const chatId = 'chat-verify-helper-rollback';
+  const { result, frames } = await rig.run({ chatId });
+  assert.equal(result.error, undefined);
+  const doneFrame = frames.filter(frame => frame.type === 'done')[0];
+  assert.equal(doneFrame?.finishReason, 'verification-blocked', 'the parent turn closes blocked for its own unverified edit');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'the parent edit is rolled back');
+  const diff = listHelperDiffs({ dataDir: rig.dataDir, chatId });
+  assert.equal(diff.worktrees.length, 1, 'the helper worktree still exists');
+  assert.equal(readFileSync(join(diff.worktrees[0].path, 'src', 'value.js'), 'utf8').replace(/\r\n/g, '\n'), 'export const value = 2;\n', 'the parent rollback does not undo the helper worktree file');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.match(visible, /Automatic rollback: restored 1 changed file/);
 });
 
 test('own verify: the next source hint follows the import used by the failing line', t => {

@@ -23,6 +23,8 @@ export function createGitSpecs(spec) {
   tag: spec({ f: 'li', o: 'n', l: 'list sort contains no-contains merged no-merged points-at format column no-column ignore-case omit-empty color no-color',
     post: (seen, count) => count === 0 || LISTING.some(name => seen.has(name)) }),
   remote: spec({ f: 'v', l: 'verbose', max: 0 }),
+  // Only `git worktree list`: add, move, remove, prune, lock and unlock write or delete.
+  worktree: spec({ f: 'v', l: 'porcelain verbose', max: 1, op: word => word === 'list' }),
   // `git config KEY` reads and `git config KEY VALUE` writes, so a key is only taken with --get; no --edit, --add, --unset, --file.
   config: spec({ f: 'lz', l: 'list get get-all get-regexp show-origin show-scope local global system worktree bool int bool-or-int path expiry-date type null name-only includes no-includes', lv: 'default',
     post: (seen, count) => (count > 0 ? ['get', 'get-all', 'get-regexp'].some(name => seen.has(name)) : seen.has('list') || seen.has('l')) }),

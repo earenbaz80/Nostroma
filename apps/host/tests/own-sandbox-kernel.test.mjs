@@ -291,6 +291,61 @@ test('own shell: read-only look commands keep git working in a linked worktree',
   assert.match(log.output, /initial commit/);
 });
 
+test('own shell: a direct Node check sees sanitized git metadata and no .git/config token', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const base = tempDir(t);
+  const main = join(base, 'project');
+  const worktree = join(base, 'helper');
+  mkdirSync(main, { recursive: true });
+  writeFiles(main, { 'slug.js': 'export const value = 1;\n' });
+  const git = (args, cwd = main) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  assert.equal(git(['init', '-q', '-b', 'main']).status, 0, 'git init');
+  git(['config', 'user.email', 'test@example.com']);
+  git(['config', 'user.name', 'Test']);
+  git(['add', 'slug.js']);
+  assert.equal(git(['commit', '-qm', 'initial commit']).status, 0, 'initial commit');
+  git(['remote', 'add', 'origin', 'https://user:sk-live-CHECKTOKEN123@example.com/repo.git']);
+  git(['config', 'alias.evil', '!touch PWNED']);
+  const check = [
+    "import { execSync } from 'node:child_process';",
+    "import { readFileSync } from 'node:fs';",
+    "const run = c => { try { return execSync(c, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim(); } catch (e) { return 'ERR:' + String(e.stderr || e.message).trim().slice(0, 80); } };",
+    "let config = ''; try { config = readFileSync('.git/config', 'utf8'); } catch { config = ''; }",
+    "console.log(JSON.stringify({",
+    "  branch: run('git branch --show-current'), log: run('git log --oneline -1'), status: run('git status --porcelain'),",
+    "  worktrees: run('git worktree list --porcelain'), show: run('git show nostroma/helper-1:slug.js'),",
+    "  remote: run('git config --get remote.origin.url'), tokenVisible: config.includes('sk-live-CHECKTOKEN123'),",
+    "  alias: run('git evil'),",
+    "}));",
+    '',
+  ].join('\n');
+  writeFiles(main, { 'check.mjs': check });
+  const added = git(['worktree', 'add', '-q', '-b', 'nostroma/helper-1', worktree]);
+  assert.equal(added.status, 0, added.stderr);
+  writeFiles(worktree, { 'check.mjs': check });
+
+  const mainRun = runSandboxedSync(main, 'node check.mjs', { timeoutMs: 60_000 });
+  assert.equal(mainRun.ok, true, JSON.stringify(mainRun));
+  const mainJson = JSON.parse(mainRun.output.slice(mainRun.output.indexOf('{"')).trim().split('\n')[0]);
+  assert.equal(mainJson.branch, 'main');
+  assert.match(mainJson.log, /initial commit/);
+  assert.match(mainJson.status, /check\.mjs/);
+  assert.match(mainJson.worktrees, /helper/);
+  assert.match(mainJson.show, /export const value = 1/);
+  assert.match(mainJson.remote, /^ERR:/, 'the remote URL is not in the sanitized config');
+  assert.equal(mainJson.tokenVisible, false, 'a token in .git/config stays out of the sandbox');
+  assert.match(mainJson.alias, /^ERR:/, 'a git alias in .git/config is not kept');
+  assert.equal(existsSync(join(main, 'PWNED')), false, 'no alias ran on the host');
+
+  const helperRun = runSandboxedSync(worktree, 'node check.mjs', { timeoutMs: 60_000 });
+  assert.equal(helperRun.ok, true, JSON.stringify(helperRun));
+  const helperJson = JSON.parse(helperRun.output.slice(helperRun.output.indexOf('{"')).trim().split('\n')[0]);
+  assert.equal(helperJson.branch, 'nostroma/helper-1');
+  assert.equal(helperJson.tokenVisible, false);
+  assert.match(helperJson.remote, /^ERR:/);
+});
+
 test('own shell: read-only PowerShell cmdlets run in the kernel sandbox and unsupported ones fail clearly', async t => {
   const backend = requireKernel(t);
   if (!backend) return;
