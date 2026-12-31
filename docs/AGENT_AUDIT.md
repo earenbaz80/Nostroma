@@ -1,5 +1,14 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Corrida del eval `roadmap` con Qwen4-35B-A3B Q8_0 — 2026-12-31
+
+Medido en Windows x64 (Node v26.13.0), modelo `qwen4-q8_0` Qwen4-35B-A3B Q8_0 (pack `qwen4-q8_0`, contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`, con `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`. Reporte: `docs/coding-eval-own-roadmap-qwen4-q8_0-20261231.json`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Resultado de la suite `roadmap` (9 tareas) | **1/9 PASS** (exit 1), 9 turnos, 76 peticiones, **82 tool calls**, 20 errores de herramienta, **0 llamadas mal formadas y 5 reparadas** (0,6 por corrida), 61 reads (11 equivocadas, 21 repetidas), 0 comprobaciones del editor con error y 0 hechas (el modelo no llegó a editar archivos), 0 comprobaciones de proyecto, 2 capturas visuales (antes 1, después 1, 1926,5 ms promedio), pico de contexto 8 197/65 536, 374 872 tokens de entrada, 4 844 de salida, 343 877 cacheados (0,9173), coste 0. PASS: `visual-capture`. FAIL: `type-error`, `silent-type-error`, `python-type-error`, `malformed-tool-calls`, `pr-contributing`, `half-diff`, `worktree`, `github-cycle` (todos por check con exit 1 o 2). | Una corrida con otro modelo y esta máquina; el resultado no compara velocidad. La tarea `visual-capture` pasó porque esta corrida usó `--visual-check`; la corrida anterior con IQ3_S no lo usó. |
+| Condición para arrancar el paso 6 (gramática en las llamadas a herramientas) | **Sigue sin cumplirse.** En esta corrida (82 tool calls) hubo 0 llamadas mal formadas y 5 reparadas: el arreglo actual actuó 5 veces, pero después de reparar no quedó ninguna llamada mal formada. El paso 0 no muestra que las llamadas mal formadas cuesten después del arreglo actual. El paso 6 no se arranca. | Que el arreglo se use con este modelo prueba que Qwen4 produce argumentos mal formados que la reparación corrige; no prueba que ninguna llamada haya fallado por mala forma. La condición es decisión del dueño. |
+
 ## Corrida del eval `roadmap` con LSP y worktrees — 2026-12-31
 
 Medido en Windows x64 (Node v26.13.0), modelo `qwen3.8-flash-next-iq3_s` IQ3_S (contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`, con `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees`. Reporte: `docs/coding-eval-own-roadmap-qwen38-20261231-lsp-worktrees.json`.
