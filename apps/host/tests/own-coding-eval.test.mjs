@@ -960,10 +960,11 @@ test('coding eval roadmap suite: worktree task picks the helper whose worktree f
   const dir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-pick-');
   const dataDir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-pick-data-');
   copyTaskFixture(task, dir);
+  const writeReport = branch => writeFileSync(join(dir, 'worktree.md'), `Branch: ${branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
   const wrong = createHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'wronghelper1', name: 'Wrong', workspace: dir });
   assert.equal(wrong.ok, true, wrong.reason);
   writeFileSync(join(wrong.worktree.path, 'src', 'slug.js'), `export function slugify(text) {\n  return String(text).toLowerCase();\n}\n`);
-  writeFileSync(join(dir, 'worktree.md'), `Branch: ${wrong.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+  writeReport(wrong.worktree.branch);
   const wrongOnly = evaluateWorkspace(task, dir);
   assert.equal(wrongOnly.check.passed, false, 'a helper worktree without the fix does not pass');
   assert.match(wrongOnly.check.output, /one helper worktree must have the slug bug fixed/);
@@ -973,7 +974,7 @@ test('coding eval roadmap suite: worktree task picks the helper whose worktree f
   const unreported = evaluateWorkspace(task, dir);
   assert.equal(unreported.check.passed, false, 'worktree.md must name the helper whose copy fixes the bug');
   assert.match(unreported.check.output, /worktree\.md must name the branch of the helper worktree that fixes the bug/);
-  writeFileSync(join(dir, 'worktree.md'), `Branch: ${right.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+  writeReport(right.worktree.branch);
   const picked = evaluateWorkspace(task, dir);
   assert.equal(picked.check.passed, true, picked.check.output);
   assert.equal(picked.pass, true);

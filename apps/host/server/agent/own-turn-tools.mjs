@@ -293,10 +293,6 @@ export function createTurnTools({
           ...(protectedApproved ? { protectedWriteApproved: true } : {}),
         });
         finalizeResult(call, withLocalFileHint(raw));
-        if ((call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true) {
-          const editedPath = String(call.prepared?.args?.file_path ?? call.prepared?.args?.path ?? '');
-          if (editedPath && isCodePath(editedPath)) markHadCodeEdit();
-        }
         await postToolHook(call.name, hookArgs, hookCallId, call.result);
         applyLoopGuard(call);
         if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });

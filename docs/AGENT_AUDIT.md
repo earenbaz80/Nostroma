@@ -1,5 +1,14 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Repetición de la suite `roadmap` completa — 2026-12-31 (ronda 2)
+
+Repetición pedida de las 9 tareas con IQ3_S e IQ3_XXS, con los mismos flags de la ronda anterior: `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`, en `http://127.0.0.1:8091`, Nostroma 0.2.17 (motor 0.1.62), contexto 65536.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| IQ3_S, segunda corrida completa | `qwen3.8-flash-next-iq3_s`: **9/9 PASS**, 9 turnos, 75 llamadas de herramienta, 6 errores de herramienta, 0 malformadas, 0 reparadas, 31 lecturas (0 incorrectas, 0 ignoradas, 0 repetidas), 8 checks de proyecto (6 pass, 2 fail), 9 checks de editor (3 errores), 2 capturas visuales, pico 13 199/65 536, coste 0. Reporte: `docs/coding-eval-own-roadmap-qwen38-iq3_s-rerun-20261231.json`. | Dos corridas completas después de los arreglos dieron 9/9 con este modelo (la anterior: `docs/coding-eval-own-roadmap-qwen38-iq3_s-20261231.json`); antes de los arreglos dio 7/9. Los números valen para estas tareas, este modelo y este hardware. |
+| IQ3_XXS, segunda corrida completa | `qwen3.8-flash-next-iq3_xxs`: **8/9**, 9 turnos, 77 llamadas de herramienta, 9 errores de herramienta, 0 malformadas, 0 reparadas, 27 lecturas (0 incorrectas, 0 ignoradas, 0 repetidas), 7 checks de proyecto (6 pass, 1 fail), 7 checks de editor (1 error), 2 capturas visuales, pico 13 611/65 536, coste 0. Reporte: `docs/coding-eval-own-roadmap-qwen38-iq3_xxs-rerun-20261231.json`. | El único fallo fue `worktree`: `turn timed out after 600 s` con 23 peticiones, 17 llamadas y 4 errores de herramienta; el modelo no llamó a `subagent` (no aparece en `toolsUsed`), `protectedFiles.intact` fue true y el check falló con «worktree.md is missing». La corrida completa anterior con IQ3_XXS dio 9/9 (`docs/coding-eval-own-roadmap-qwen38-iq3_xxs-full-20261231.json`): la tarea `worktree` tiene variabilidad del modelo y sigue dependiendo de que el modelo arranque el helper; no se encontró un fallo del bucle en esta corrida. |
+
 ## Correcciones de la lista de pendientes del bucle propio — 2026-12-31
 
 Ronda autónoma pedida sobre la lista de lo que aún no funcionaba bien después de cerrar el roadmap (pasos 0–5 y 7). Se implementaron los puntos 2, 3 y 5 y se documentan como límites los puntos 6 y 7; los puntos 1 y 8 son las corridas completas repetidas.

@@ -178,6 +178,23 @@ test('workspace shell policy allows checks and local scripts, and refuses escape
   assert.equal(shell('Get-Content ../outside.txt').name, 'Get-Content ../outside.txt');
 });
 
+test('workspace shell policy allows git worktree list as a read-only command', t => {
+  const { workspace } = project(t);
+  const call = command => workspaceShellPolicy({ name: 'pwsh', args: { command } }, workspace);
+  assert.equal(call('git worktree list'), null);
+  assert.equal(call('git worktree list --porcelain'), null);
+  assert.equal(call('git worktree list -v'), null);
+  for (const command of [
+    'git worktree add ../x',
+    'git worktree move ../x ../y',
+    'git worktree remove ../x',
+    'git worktree prune',
+    'git worktree lock ../x',
+    'git worktree unlock ../x',
+    'git worktree list --porcelain; echo x',
+  ]) assert.notEqual(call(command), null, command);
+});
+
 test('gate policy denies secret file calls in bypass, manual and plan modes', () => {
   for (const mode of ['bypass', 'manual', 'plan']) {
     for (const exec of [

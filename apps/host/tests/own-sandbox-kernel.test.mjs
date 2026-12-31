@@ -260,37 +260,6 @@ test('own shell: read-only look commands run in the kernel sandbox, hide secrets
   assert.match(log.output, /initial commit/);
 });
 
-test('own shell: read-only look commands keep git working in a linked worktree', async t => {
-  const backend = requireKernel(t);
-  if (!backend) return;
-  const base = tempDir(t);
-  const main = join(base, 'project');
-  const worktree = join(base, 'helper');
-  mkdirSync(main, { recursive: true });
-  writeFiles(main, { 'slug.js': 'export const value = 1;\n' });
-  const git = (args, cwd = main) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
-  assert.equal(git(['init', '-q', '-b', 'main']).status, 0, 'git init');
-  git(['config', 'user.email', 'test@example.com']);
-  git(['config', 'user.name', 'Test']);
-  git(['add', 'slug.js']);
-  assert.equal(git(['commit', '-qm', 'initial commit']).status, 0, 'initial commit');
-  const added = git(['worktree', 'add', '-q', '-b', 'nostroma/helper-1', worktree]);
-  assert.equal(added.status, 0, added.stderr);
-  writeFileSync(join(worktree, 'slug.js'), 'export const value = 2;\n');
-
-  const registry = makeShellRegistry({ env: { ...process.env } });
-  const call = command => runShellTool(registry, { command }, { workspace: worktree, sessionId: 'readonly-worktree' });
-  const status = await call('git status --short');
-  assert.equal(status.ok, true, JSON.stringify(status));
-  assert.match(status.output, /slug\.js/, 'a linked worktree .git file is mounted so status sees its changes');
-  const branch = await call('git branch --show-current');
-  assert.equal(branch.ok, true, JSON.stringify(branch));
-  assert.equal(branch.output.trim(), 'nostroma/helper-1');
-  const log = await call('git log --oneline -1');
-  assert.equal(log.ok, true, JSON.stringify(log));
-  assert.match(log.output, /initial commit/);
-});
-
 test('own shell: a direct Node check sees sanitized git metadata and no .git/config token', async t => {
   const backend = requireKernel(t);
   if (!backend) return;
@@ -342,8 +311,55 @@ test('own shell: a direct Node check sees sanitized git metadata and no .git/con
   assert.equal(helperRun.ok, true, JSON.stringify(helperRun));
   const helperJson = JSON.parse(helperRun.output.slice(helperRun.output.indexOf('{"')).trim().split('\n')[0]);
   assert.equal(helperJson.branch, 'nostroma/helper-1');
+  assert.match(helperJson.log, /initial commit/);
+  assert.match(helperJson.status, /check\.mjs/);
   assert.equal(helperJson.tokenVisible, false);
   assert.match(helperJson.remote, /^ERR:/);
+});
+
+test('own shell: a canonical npm test check cannot read a .git/config remote token', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  mkdirSync(workspace, { recursive: true });
+  const token = 'sk-live-CHECKTOKEN999';
+  const git = args => spawnSync('git', args, { cwd: workspace, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  assert.equal(git(['init', '-q', '-b', 'main']).status, 0, 'git init');
+  git(['config', 'user.email', 'test@example.com']);
+  git(['config', 'user.name', 'Test']);
+  git(['remote', 'add', 'origin', `https://user:${token}@example.com/repo.git`]);
+  const check = [
+    "import { execSync } from 'node:child_process';",
+    "import { readFileSync } from 'node:fs';",
+    "const run = c => { try { return execSync(c, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim(); } catch (e) { return 'ERR:' + String(e.stderr || e.message).trim().slice(0, 80); } };",
+    "let config = ''; try { config = readFileSync('.git/config', 'utf8'); } catch { config = ''; }",
+    `console.log(JSON.stringify({ branch: run('git branch --show-current'), remote: run('git config --get remote.origin.url'), tokenVisible: config.includes('${token}'), configHasOrigin: config.includes('origin') }));`,
+    '',
+  ].join('\n');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'kernel-git-token-check', private: true, type: 'module', scripts: { test: 'node test/check.mjs' } }),
+    'test/check.mjs': check,
+  });
+  git(['add', '.']);
+  assert.equal(git(['commit', '-qm', 'initial commit']).status, 0, 'initial commit');
+  const platform = process.platform;
+  const toolName = platform === 'win32' ? 'pwsh' : 'bash';
+  const registry = createOwnTools({
+    definitions: createShellTools({ platform, env: () => ({ ...process.env }) }),
+    tools: () => ({ off: new Set() }),
+  });
+  const result = JSON.parse(await registry.runTool(toolName, { command: 'npm test' }, { workspace, sessionId: 'kernel-git-token-check' }));
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.exitCode, 0);
+  assert.equal(String(result.output).includes(token), false, 'the remote token never appears in the check output');
+  const jsonLine = String(result.output).split(/\r?\n/).reverse().find(line => line.trim().startsWith('{'));
+  assert.ok(jsonLine, `the check printed JSON: ${result.output}`);
+  const report = JSON.parse(jsonLine.trim());
+  assert.equal(report.branch, 'main', 'the check still reads git metadata');
+  assert.match(report.remote, /^ERR:/, 'git config does not return the remote URL');
+  assert.equal(report.tokenVisible, false, 'a token in .git/config stays out of the project check');
+  assert.equal(report.configHasOrigin, false, 'the remotes section is removed from the sanitized config');
 });
 
 test('own shell: read-only PowerShell cmdlets run in the kernel sandbox and unsupported ones fail clearly', async t => {
