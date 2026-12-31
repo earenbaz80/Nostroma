@@ -460,9 +460,6 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     </section>
 
     <section className="settings-section">
-    </section>
-
-    <section className="settings-section">
       <Collapse id="helper-worktrees" title="Helper worktrees" summary={tr(state.helperWorktrees ? 'On' : 'Off')}>
         <Field label={tr('Give each helper its own worktree')} hint={tr('When a turn starts helpers, each helper works in its own git worktree and branch, so their changes stay apart from the project and from each other. You then choose which helper’s changes to keep. Off unless you turn it on. It needs git and a clean project folder.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.helperWorktrees} aria-label={tr('Give each helper its own worktree')} disabled={busy} onClick={() => void save({ helperWorktrees: !state.helperWorktrees })} />

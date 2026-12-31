@@ -78,6 +78,8 @@ export function createHelperWorktree({
   const head = gitText(workspace, ['rev-parse', 'HEAD'], run);
   if (!head.ok || !head.out.trim()) return fail('This folder has no commit yet, so a worktree cannot start.');
   const baseCommit = head.out.trim();
+  const top = gitText(workspace, ['rev-parse', '--show-toplevel'], run);
+  const repoRoot = top.ok && top.out.trim() ? resolve(top.out.trim()) : resolve(workspace);
   const records = readRecords(dataDir, chatId);
   const existing = records.find(record => record.helperId === helperId);
   if (existing && existsSync(existing.path)) return { ok: true, worktree: publicWorktree(existing) };
@@ -95,7 +97,7 @@ export function createHelperWorktree({
   }
   const record = {
     helperId: String(helperId), name: String(name || 'Helper'), branch, path: folder,
-    baseCommit, workspace: resolve(workspace), createdAt: now(),
+    baseCommit, workspace: repoRoot, createdAt: now(),
   };
   writeRecords(dataDir, chatId, [...records.filter(item => item.helperId !== record.helperId), record]);
   return { ok: true, worktree: publicWorktree(record) };

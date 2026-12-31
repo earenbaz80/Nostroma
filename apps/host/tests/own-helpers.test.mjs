@@ -460,6 +460,14 @@ test('own helpers: the worktree switch off keeps the chat folder, and on gives e
   assert.equal(readFileSync(join(off.ws, 'from-helper.txt'), 'utf8'), 'changed in chat folder\n', 'with the switch off the helper writes in the project folder');
   assert.equal(listHelperDiffs({ dataDir: off.dir, chatId: 'plain' }).worktrees.length, 0, 'no worktree is made with the switch off');
 
+  // Switch on outside git: the helper works in the chat folder, as the roadmap says.
+  const noGit = await rig(t, { tools: { helperWorktrees: true } });
+  const outside = await noGit.run('plain-on', 'SCRIPT:spawn 1 call write {"file_path":"outside.txt","content":"worked outside git\\n"}');
+  assert.equal(outside.result.error, undefined);
+  assert.equal(rows(outside.frames).size, 1, 'the helper starts outside git with the switch on');
+  assert.equal(readFileSync(join(noGit.ws, 'outside.txt'), 'utf8'), 'worked outside git\n', 'outside git the helper writes in the chat folder');
+  assert.equal(listHelperDiffs({ dataDir: noGit.dir, chatId: 'plain-on' }).worktrees.length, 0, 'no worktree is made outside git');
+
   if (!hasGit) return;
 
   // Switch on: the helper gets a worktree and branch; the main tree stays untouched until the diff is kept.

@@ -4085,10 +4085,10 @@
   "s9993": "Garder les changements de ce helper",
   "s9994": "Supprimer l’arbre de travail",
   "s9995": "Supprimer quand même",
-  "s9996": "Ce helper a encore des changements non fusionnés. Supprimer quand même son arbre de travail ? Une branche avec des commits est conservée.",
+  "s9996": "Ce helper a encore des changements non fusionnés. Supprimer quand même son arbre de travail ? Une branche avec des commits est conservée.",
   "s9997": "Aucun helper ne travaille dans son propre arbre de travail dans ce chat.",
   "s9998": "Ce helper n’a rien changé",
   "s9999": "Arbre de travail supprimé",
   "s10000": "Ce helper a ses propres commits, donc son arbre de travail et sa branche restent.",
-  "s10001": "Le changement du helper ne peut pas être appliqué : {0}"
+  "s10001": "Le changement du helper ne peut pas être appliqué : {0}"
 }

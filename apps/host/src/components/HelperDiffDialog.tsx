@@ -169,7 +169,7 @@ export function HelperDiffDialog({ open, chatId, onClose }: { open: boolean; cha
                 </div>
                 <span className="turn-diff__status">{worktree.hasChanges ? tr(worktree.files.length === 1 ? '{0} file' : '{0} files', [worktree.files.length]) : tr('No changes from this helper')}</span>
               </div>
-              {worktree.files.map(file => <div className="helper-diff__file" key={file.rel}>
+              {worktree.files.map(file => <div key={file.rel}>
                 <div className="turn-diff__head">
                   <div className="restore-file__copy">
                     <span className="turn-diff__name">{file.name}</span>
@@ -188,7 +188,7 @@ export function HelperDiffDialog({ open, chatId, onClose }: { open: boolean; cha
                   </div>)}</div>
                 </div>)}
               </div>)}
-              <div className="row helper-diff__actions">
+              <div className="row">
                 <Btn size="sm" variant="primary" disabled={!canKeep || !!busy} onClick={() => void keep(worktree)}>{tr('Keep this helper’s changes')}</Btn>
                 {confirmId === worktree.helperId
                     ? <><Btn size="sm" variant="danger" disabled={!!busy} onClick={() => void remove(worktree, true)}>{tr('Remove anyway')}</Btn><Btn size="sm" disabled={!!busy} onClick={() => setConfirmId('')}>{tr('Cancel')}</Btn></>

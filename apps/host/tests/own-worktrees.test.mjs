@@ -79,6 +79,25 @@ test('helper worktrees: two helpers get separate folders and branches and the ma
     } finally { rmSync(r.dir, { recursive: true, force: true }); }
 });
 
+test('helper worktrees: a chat folder inside a repository applies changes at the repository root', { skip: !hasGit && 'no git here' }, () => {
+    const r = rig();
+    try {
+        mkdirSync(join(r.ws, 'sub'), { recursive: true });
+        writeFileSync(join(r.ws, 'sub', 'note.txt'), 'inside\n');
+        git(r.ws, ['add', '-A']);
+        git(r.ws, ['commit', '-q', '-m', 'Subfolder']);
+        const made = createHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-sub', workspace: join(r.ws, 'sub') });
+        assert.equal(made.ok, true);
+        assert.equal(made.worktree.workspace, resolve(r.ws), 'the main tree is the repository root');
+        writeFileSync(join(made.worktree.path, 'sub', 'note.txt'), 'changed in worktree\n');
+        const applied = applyHelperDiff({
+            dataDir: r.dataDir, chatId: r.chatId, sessionsFile: r.sessionsFile, checkpointsDir: r.checkpointsDir, helperId: 'helper-sub',
+        });
+        assert.equal(applied.restored, 1);
+        assert.equal(readFileSync(join(r.ws, 'sub', 'note.txt'), 'utf8'), 'changed in worktree\n', 'the change lands in the repository file');
+    } finally { rmSync(r.dir, { recursive: true, force: true }); }
+});
+
 test('helper worktrees: the side-by-side diffs show each helper and applying the chosen one keeps exactly that diff', { skip: !hasGit && 'no git here' }, () => {
     const r = rig();
     try {

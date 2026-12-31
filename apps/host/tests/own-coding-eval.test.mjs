@@ -1182,6 +1182,32 @@ test('coding eval CLI: --visual-check records the switch in the report', async t
   assert.equal(report.models[0].visualCaptures, 0);
 });
 
+test('coding eval CLI: --helper-worktrees records the switch in the report', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-worktree-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '1',
+    '--max-output-tokens', '512',
+    '--suite', 'roadmap',
+    '--task', 'worktree',
+    '--helper-worktrees',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.configuration.helperWorktrees, true);
+  assert.equal(report.configuration.tools.helperWorktrees, true);
+  assert.match(report.command, /--helper-worktrees/);
+  const task = report.models[0].tasks[0];
+  assert.equal(task.id, 'worktree');
+});
+
 test('coding eval CLI: --suite roadmap labels the report and counts malformed tool calls', async t => {
   const worker = await startScriptedWorker({ chunkDelayMs: 2 });
   t.after(() => worker.close());

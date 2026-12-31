@@ -65,6 +65,7 @@ Options:
   --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
   --lsp-diagnostics       Turn on editor diagnostics after edits (TypeScript, off by default)
   --visual-check          Turn on the automatic visual check after UI edits (before and after picture with the browser, off by default)
+  --helper-worktrees      Turn on helper worktrees: each own helper gets its own git worktree and branch (off by default)
   --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (9 tasks for the roadmap improvements, including a Python task that checks real pyright in AppContainer; one turn each, no automatic follow-up)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
@@ -98,6 +99,7 @@ function parseArgs(argv) {
     checksAfterEdit: DEFAULT_CHECKS_AFTER_EDIT,
     lspDiagnostics: false,
     visualCheck: false,
+    helperWorktrees: false,
     tasks: [],
     report: null,
   };
@@ -187,6 +189,9 @@ function parseArgs(argv) {
         break;
       case '--visual-check':
         options.visualCheck = true;
+        break;
+      case '--helper-worktrees':
+        options.helperWorktrees = true;
         break;
       case '--suite': {
         const value = String(need(i, arg)).trim().toLowerCase();
@@ -393,6 +398,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
     checksAfterEdit: checksAfterEdit === true,
     lspDiagnostics: false,
     visualCheck: false,
+    helperWorktrees: false,
     reviewTurn: false,
     browserEnabled: false,
     browserPath: null,
@@ -406,7 +412,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true, lspDiagnostics = false, visualCheck = false }) {
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true, lspDiagnostics = false, visualCheck = false, helperWorktrees = false }) {
   const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
   const visualBrowser = visualCheck === true ? findBrowser() : null;
   const visualBrowserCli = visualCheck === true ? resolveBrowserMcp() : null;
@@ -451,7 +457,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
         tools: () => ({
           off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true,
           checksAfterEdit: checksAfterEdit !== false, lspDiagnostics: lspDiagnostics === true,
-          visualCheck: visualCheck === true,
+          visualCheck: visualCheck === true, helperWorktrees: helperWorktrees === true,
           browserPath: visualBrowser?.found ? visualBrowser.path : null,
           browserCli: visualBrowserCli ?? null,
         }),
@@ -542,7 +548,7 @@ async function main() {
   console.log(`hardware: ${formatHardware(hardware)}`);
   console.log(`runtime: ${options.runtime}`);
   console.log(`suite: ${options.suite}`);
-  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s; lsp diagnostics: ${options.lspDiagnostics ? 'on' : 'off'}; visual check: ${options.visualCheck ? 'on' : 'off'}`);
+  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s; lsp diagnostics: ${options.lspDiagnostics ? 'on' : 'off'}; visual check: ${options.visualCheck ? 'on' : 'off'}; helper worktrees: ${options.helperWorktrees ? 'on' : 'off'}`);
   if (options.runtime === 'harness') console.log(`note: ${HARNESS_NOTE}`);
   console.log(`command: ${command}`);
 
@@ -577,6 +583,7 @@ async function main() {
         checksAfterEdit: options.checksAfterEdit === true,
         lspDiagnostics: options.lspDiagnostics === true,
         visualCheck: options.visualCheck === true,
+        helperWorktrees: options.helperWorktrees === true,
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
@@ -622,13 +629,14 @@ async function main() {
       checksAfterEdit: options.checksAfterEdit === true,
       lspDiagnostics: options.lspDiagnostics === true,
       visualCheck: options.visualCheck === true,
+      helperWorktrees: options.helperWorktrees === true,
       runtime: options.runtime,
       followUp: ['extended', 'roadmap'].includes(options.suite) ? 'none' : 'check-output',
       promptHints: options.suite === 'extended' ? 'none' : options.suite === 'roadmap' ? 'task-defined' : 'suite-defined',
       turnTimeoutSec: options.turnTimeoutSec,
       ...(options.runtime === 'harness' ? { runtimeNote: HARNESS_NOTE } : {}),
       mode: 'bypass',
-      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true, lspDiagnostics: options.lspDiagnostics === true, visualCheck: options.visualCheck === true },
+      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true, lspDiagnostics: options.lspDiagnostics === true, visualCheck: options.visualCheck === true, helperWorktrees: options.helperWorktrees === true },
       temperature: 0,
       thinking: 'Off',
       checkTimeoutMs: CHECK_TIMEOUT_MS,

@@ -27,7 +27,7 @@ import { countTokens } from './context-fit.mjs';
 import { SUBAGENT_GUIDANCE } from './plugins/nostroma-models.mjs';
 
 /** At least 4 helpers per chat; more only when the local engine has more request slots. */
-import { createHelperWorktree } from './own-worktrees.mjs';
+import { createHelperWorktree, isGitRepo } from './own-worktrees.mjs';
 export const HELPER_MIN_LOCAL = 4;
 /** Helpers when no local instance is configured (API models only). */
 export const HELPER_API_LIMIT = 8;
@@ -607,7 +607,7 @@ export function createOwnHelpers({
 
     const id = randomUUID();
     let worktree = null;
-    if (worktrees && typeof worktrees.enabled === 'function' && worktrees.enabled()) {
+    if (worktrees && typeof worktrees.enabled === 'function' && worktrees.enabled() && isGitRepo(toolContext.workspace)) {
       const made = createHelperWorktree({ dataDir: worktrees.dataDir, chatId, helperId: id, name: desc, workspace: toolContext.workspace });
       if (!made.ok) return `The helper was not started: ${made.reason}`;
       worktree = made.worktree;
