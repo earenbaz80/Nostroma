@@ -1,6 +1,6 @@
 # Roadmap: seven improvements for the own agent
 
-**Status:** plan, 29 December 2026, updated 31 December 2026, against Nostroma 0.2.17 (engine 0.1.62). Steps 0–5 are closed and merged in `main` (steps 1–2: PR #41, #43, #47, #42, #48; steps 3–5: PR #55, #52, #53); step 5's eval run with the model is not done; step 6 is not started because the step 0 baseline does not show malformed tool calls as a real cost; step 7 is pending.
+**Status:** plan, 29 December 2026, updated 31 December 2026, against Nostroma 0.2.17 (engine 0.1.62). Steps 0–5 are closed and merged in `main` (steps 1–2: PR #41, #43, #47, #42, #48; steps 3–5: PR #55, #52, #53); the `roadmap` eval run of 31 December 2026 with `--lsp-diagnostics --helper-worktrees` is 7/9 with 143 tool calls, 0 malformed and 0 repaired; step 6 is not started because the step 0 baseline does not show malformed tool calls as a real cost; step 7 is pending.
 **Area:** app host agent (`apps/host/server/agent`) and the coding eval (`apps/host/scripts/own-coding-eval.mjs`).
 **Relation to other plans:** the living plan of the own loop is [AGENT_ROADMAP.md](AGENT_ROADMAP.md); its last numbers are in [AGENT_AUDIT.md](AGENT_AUDIT.md).
 
@@ -140,6 +140,8 @@ Read from the code on 31 December 2026. These are facts of the repository, not a
 **Done when:** zero malformed tool calls in the eval runs; the routes that support it are listed.
 
 **Condition to start:** Step 0 shows that malformed tool calls are a real cost after the current repair. This is the most expensive step and the only one that touches the engine.
+
+**Progress (31 December 2026):** the `roadmap` suite with `qwen3.8-flash-next-iq3_s` (IQ3_S, context 65536, engine 0.1.62, app 0.2.17; `--max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees`) is `docs/coding-eval-own-roadmap-qwen38-20261231-lsp-worktrees.json`: 7/9 PASS (exit 1), 9 turns, 133 model requests, 143 tool calls, 7 tool errors, **0 malformed and 0 repaired tool calls** (0 per run), 9 editor checks with 1 error and 15,148 ms total (average 1,683.1 ms), 6 project checks (4 pass, 2 fail), context peak 15,356/65,536, no cost. PASS: `type-error`, `silent-type-error`, `python-type-error`, `malformed-tool-calls`, `pr-contributing`, `half-diff`, `github-cycle`. FAIL: `visual-capture` (check exit 1; the run had no `--visual-check`, so no capture was taken) and `worktree` (stopped after 68 tool calls with "The assistant kept calling tools after the turn limit, so the turn was stopped."). The step 6 condition is still not met: this run (143 tool calls) and the earlier runs (288 tool calls) counted no malformed call and no repair, so the step 0 baseline does not show that malformed tool calls cost after the current repair. Step 6 does not start.
 
 ### Step 7: VS Code extension (last, or not)
 

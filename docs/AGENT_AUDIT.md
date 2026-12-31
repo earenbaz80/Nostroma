@@ -1,5 +1,14 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Corrida del eval `roadmap` con LSP y worktrees — 2026-12-31
+
+Medido en Windows x64 (Node v26.13.0), modelo `qwen3.8-flash-next-iq3_s` IQ3_S (contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`, con `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees`. Reporte: `docs/coding-eval-own-roadmap-qwen38-20261231-lsp-worktrees.json`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Resultado de la suite `roadmap` (9 tareas) | **7/9 PASS** (exit 1), 9 turnos, 133 peticiones, **143 tool calls**, 7 errores de herramienta, **0 llamadas mal formadas y 0 reparadas** (0 por corrida), 35 reads, 0 reads equivocadas, 9 comprobaciones del editor con 1 error y 15 148 ms en total (promedio 1 683,1 ms), 6 comprobaciones de proyecto (4 pass, 2 fail), pico de contexto 15 356/65 536, 398 936 tokens de entrada, 5 511 de salida, 336 339 cacheados (0,8431), coste 0. PASS: `type-error`, `silent-type-error`, `python-type-error`, `malformed-tool-calls`, `pr-contributing`, `half-diff`, `github-cycle`. FAIL: `visual-capture` (`check failed with exit 1`; la corrida no usó `--visual-check`, así que no hubo captura) y `worktree` («The assistant kept calling tools after the turn limit, so the turn was stopped.» tras 68 tool calls). | Una corrida con un solo modelo y esta máquina; no es una garantía general ni una medición de velocidad. La tarea `worktree` falló por límite de llamadas, no por el check. |
+| Condición para arrancar el paso 6 (gramática en las llamadas a herramientas) | **Sigue sin cumplirse.** En esta corrida (143 tool calls) y en las anteriores (288 tool calls) hubo 0 llamadas mal formadas y 0 reparadas; el paso 0 no muestra que las llamadas mal formadas cuesten después del arreglo actual. El paso 6 no se arranca. | La ausencia de llamadas mal formadas con este modelo y estas tareas no prueba que no existan con otros modelos o esquemas; el eval no obliga a emitir llamadas mal formadas fuera de la tarea `malformed-tool-calls`. |
+
 ## Paso 5 de la hoja: helpers en worktrees — 2026-12-31
 
 Integrado en `main` con el PR #53 (`96700ccf`). Medido en Windows x64 (Node v26.13.0), con Chrome `C:\Program Files (x86)\Google\Chrome\Application\chrome.exe` para el test de interfaz.
