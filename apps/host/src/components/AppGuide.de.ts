@@ -551,6 +551,9 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Automatische visuelle Prüfung',
         text: 'Nachdem der Assistent eine Stil- oder Seitendatei geändert hat, öffnet Nostroma die Projektseite im Browser und hängt dem Zug ein Vorher-Bild und ein Nachher-Bild an. Es öffnet die index.html im Projektstamm. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Fehlt der Browser oder die Seite, läuft der Turn weiter und sagt es.',
       },
+      'Helper worktrees': {
+        name: "Helper-Worktrees",
+      },
       'Structured plans': {
         name: "Strukturierte Pläne",
         text: "Erlaubt dem Assistenten, während der Arbeit einen Plan im gemeinsamen Planbereich zu schreiben und zu aktualisieren. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Manual fragt vor Änderungen am Plan, und der Plan-Modus lehnt es ab.",

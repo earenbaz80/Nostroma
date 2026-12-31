@@ -7,7 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
@@ -15,6 +16,7 @@ import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createHelperTools, createOwnHelpers, helperRoutes, helperLimit } from '../server/agent/own-helpers.mjs';
 import { modelProblem, resolveModel } from '../server/agent/model-routes.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
+import { applyHelperDiff, listHelperDiffs } from '../server/agent/own-worktrees.mjs';
 
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } };
 const fwd = p => p.replaceAll('\\', '/');
@@ -78,7 +80,7 @@ test('own helpers: tools carry the subagent guidance, the model list and the hel
   assert.deepEqual(off.openAiSchemas().map(s => s.function.name), [], 'switching helpers off removes both tools');
 });
 
-async function rig(t, { slots = 4, serial = false, remote = true } = {}) {
+async function rig(t, { slots = 4, serial = false, remote = true, tools = null } = {}) {
   const local = await startScriptedWorker({ serial });
   const remoteWorker = remote ? await startScriptedWorker({ model: 'deepseek/deepseek-v3.2' }) : null;
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-own-helpers-'));
@@ -95,6 +97,7 @@ async function rig(t, { slots = 4, serial = false, remote = true } = {}) {
     dataDir: dir,
     localInstances: () => localList,
     connections: () => connections,
+    ...(tools ? { tools: () => tools } : {}),
   });
   t.after(async () => { await runtime.close(); await local.close(); if (remoteWorker) await remoteWorker.close(); cleanup(dir); });
   const run = async (chatId, message, { mode = 'bypass', answer = null, onFrame = null } = {}) => {
@@ -440,4 +443,55 @@ test('own helpers: old tool outputs are pruned for room and a failed restore poi
   assert.ok(deniedTool);
   assert.equal(deniedTool.name, 'write');
   assert.equal(events.some(event => event.kind === 'turn' && event.status === 'completed'), true);
+});
+test('own helpers: the worktree switch off keeps the chat folder, and on gives each helper its own copy', async t => {
+  const git = (cwd, args) => {
+    const done = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });
+    assert.equal(done.status, 0, `git ${args.join(' ')}: ${done.stderr || done.stdout}`);
+  };
+  const hasGit = spawnSync('git', ['--version'], { windowsHide: true }).status === 0;
+
+  // Switch off (default): the helper writes in the chat folder, as before.
+  const off = await rig(t);
+  writeFileSync(join(off.ws, 'app.txt'), 'one\ntwo\n');
+  if (hasGit) { git(off.ws, ['init', '-q']); git(off.ws, ['config', 'user.email', 'test@example.com']); git(off.ws, ['config', 'user.name', 'Test']); git(off.ws, ['add', '-A']); git(off.ws, ['commit', '-q', '-m', 'Base']); }
+  const plain = await off.run('plain', 'SCRIPT:spawn 1 call write {"file_path":"from-helper.txt","content":"changed in chat folder\\n"}');
+  assert.equal(plain.result.error, undefined);
+  assert.equal(readFileSync(join(off.ws, 'from-helper.txt'), 'utf8'), 'changed in chat folder\n', 'with the switch off the helper writes in the project folder');
+  assert.equal(listHelperDiffs({ dataDir: off.dir, chatId: 'plain' }).worktrees.length, 0, 'no worktree is made with the switch off');
+
+  if (!hasGit) return;
+
+  // Switch on: the helper gets a worktree and branch; the main tree stays untouched until the diff is kept.
+  const on = await rig(t, { tools: { helperWorktrees: true } });
+  git(on.ws, ['init', '-q']);
+  git(on.ws, ['config', 'user.email', 'test@example.com']);
+  git(on.ws, ['config', 'user.name', 'Test']);
+  writeFileSync(join(on.ws, 'app.txt'), 'one\ntwo\n');
+  git(on.ws, ['add', '-A']);
+  git(on.ws, ['commit', '-q', '-m', 'Base']);
+  const started = await on.run('wt', 'SCRIPT:spawn 1 call write {"file_path":"from-helper.txt","content":"from helper worktree\\n"}');
+  assert.equal(started.result.error, undefined);
+  assert.equal(rows(started.frames).size, 1);
+  assert.equal(existsSync(join(on.ws, 'from-helper.txt')), false, 'the main tree is untouched while the helper works');
+  assert.match(readFileSync(join(on.ws, 'app.txt'), 'utf8'), /^one\ntwo/);
+  const listed = listHelperDiffs({ dataDir: on.dir, chatId: 'wt' }).worktrees;
+  assert.equal(listed.length, 1, 'the helper has a worktree of its own');
+  assert.match(listed[0].branch, /^nostroma\/helper-/);
+  assert.equal(readFileSync(join(listed[0].path, 'from-helper.txt'), 'utf8'), 'from helper worktree\n', 'the helper wrote in its own copy');
+  assert.deepEqual(listed[0].files.map(file => [file.rel, file.status]), [['from-helper.txt', 'added']]);
+
+  const applied = applyHelperDiff({
+    dataDir: on.dir, chatId: 'wt', sessionsFile: join(on.dir, 'agent', 'own', 'sessions.json'),
+    checkpointsDir: join(on.dir, 'checkpoints'), helperId: listed[0].helperId,
+  });
+  assert.ok(applied.backupId);
+  assert.equal(readFileSync(join(on.ws, 'from-helper.txt'), 'utf8'), 'from helper worktree\n', 'keeping the helper change copies it into the main tree');
+  assert.equal(applied.worktreeRemoved, true);
+
+  // A dirty main tree refuses a new helper instead of starting it in the project folder.
+  writeFileSync(join(on.ws, 'dirty.txt'), 'not committed\n');
+  const refused = await on.run('wt-dirty', 'SCRIPT:spawn 1 call write {"file_path":"app.txt","content":"x"}');
+  assert.equal(rows(refused.frames).size, 0, 'no helper row starts when the main tree has uncommitted changes');
+  assert.equal(listHelperDiffs({ dataDir: on.dir, chatId: 'wt-dirty' }).worktrees.length, 0);
 });

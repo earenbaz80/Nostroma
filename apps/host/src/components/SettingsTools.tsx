@@ -63,6 +63,8 @@ export interface ToolsState {
   lspDiagnostics: boolean;
   /** Take a before and an after picture of UI changes in the browser. Off unless the person turns it on. */
   visualCheck: boolean;
+  /** Give each helper its own git worktree and branch. Off unless the person turns it on. */
+  helperWorktrees: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
   /** Let the assistant create and update a structured plan with a tool. Off unless the person turned it on. */
@@ -453,6 +455,17 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <Collapse id="visual-check" title="Automatic visual check" summary={tr(state.visualCheck ? 'On' : 'Off')}>
         <Field label={tr('Take a before and after picture of UI changes')} hint={tr('After the assistant changes a style or a page file, Nostroma takes a before and after picture of the project page in the browser and adds both to the turn. Off unless you turn it on. It needs Chrome or Edge on this computer.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.visualCheck} aria-label={tr('Take a before and after picture of UI changes')} disabled={busy} onClick={() => void save({ visualCheck: !state.visualCheck })} />
+        </Field>
+      </Collapse>
+    </section>
+
+    <section className="settings-section">
+    </section>
+
+    <section className="settings-section">
+      <Collapse id="helper-worktrees" title="Helper worktrees" summary={tr(state.helperWorktrees ? 'On' : 'Off')}>
+        <Field label={tr('Give each helper its own worktree')} hint={tr('When a turn starts helpers, each helper works in its own git worktree and branch, so their changes stay apart from the project and from each other. You then choose which helper’s changes to keep. Off unless you turn it on. It needs git and a clean project folder.')}>
+          <button className="ns-toggle" role="switch" aria-checked={state.helperWorktrees} aria-label={tr('Give each helper its own worktree')} disabled={busy} onClick={() => void save({ helperWorktrees: !state.helperWorktrees })} />
         </Field>
       </Collapse>
     </section>
