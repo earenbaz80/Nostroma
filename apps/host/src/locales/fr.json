@@ -4066,7 +4066,7 @@
   "s9974": "{0} blocs sur {1} conservés",
   "s9975": "Gardez les modifications que vous voulez. Les fichiers actuels sont enregistrés d’abord, pour que vous puissiez annuler.",
   "s9976": "Ce tour est incomplet, ses modifications ne peuvent donc pas être réparties. Utilisez Restaurer des fichiers.",
-  "s9977": "Ce fichier ne peut pas être réparti : {0}",
+  "s9977": "Ce fichier ne peut pas être réparti : {0}",
   "s9978": "La copie d’avant le tour manque.",
   "s9979": "Ce n’est pas un fichier ordinaire.",
   "s9980": "Il dépasse la limite de 8 Mo par fichier.",
