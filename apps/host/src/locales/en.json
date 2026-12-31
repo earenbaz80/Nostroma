@@ -4075,5 +4075,20 @@
   "s9983": "No changes to review",
   "s9984": "The assistant made no changes in this turn that can be split line by line.",
   "s9985": "The file changed after the changes were shown. Load the changes again.",
-  "s9986": "Block {0}"
+  "s9986": "Block {0}",
+  "s9987": "Helper worktrees",
+  "s9988": "Give each helper its own worktree",
+  "s9989": "When a turn starts helpers, each helper works in its own git worktree and branch, so their changes stay apart from the project and from each other. You then choose which helper’s changes to keep. Off unless you turn it on. It needs git and a clean project folder.",
+  "s9990": "Helper changes",
+  "s9991": "Compare what each helper changed and keep one",
+  "s9992": "Each helper works in its own copy of the project. Compare what each one changed and keep the one you want. The files that are there now are saved first, so you can undo.",
+  "s9993": "Keep this helper’s changes",
+  "s9994": "Remove worktree",
+  "s9995": "Remove anyway",
+  "s9996": "This helper still has unmerged changes. Remove its worktree anyway? A branch with commits is kept.",
+  "s9997": "No helpers work in their own worktree in this chat.",
+  "s9998": "No changes from this helper",
+  "s9999": "Worktree removed",
+  "s10000": "This helper has commits of its own, so its worktree and branch stay.",
+  "s10001": "The helper change cannot be applied: {0}"
 }

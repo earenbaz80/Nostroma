@@ -4075,5 +4075,20 @@
   "s9983": "Keine Änderungen zum Ansehen",
   "s9984": "Der Assistent hat in dieser Runde keine Änderungen gemacht, die sich Zeile für Zeile aufteilen lassen.",
   "s9985": "Die Datei hat sich geändert, nachdem die Änderungen angezeigt wurden. Lade die Änderungen erneut.",
-  "s9986": "Block {0}"
+  "s9986": "Block {0}",
+  "s9987": "Helper-Worktrees",
+  "s9988": "Jedem Helper einen eigenen Worktree geben",
+  "s9989": "Wenn ein Zug Helper startet, arbeitet jeder Helper in seinem eigenen Git-Worktree und Branch, damit seine Änderungen getrennt vom Projekt und voneinander bleiben. Danach wählst du, welche Änderungen eines Helpers du behältst. Aus, solange du es nicht einschaltest. Es braucht git und einen sauberen Projektordner.",
+  "s9990": "Helper-Änderungen",
+  "s9991": "Vergleiche, was jeder Helper geändert hat, und behalte eines",
+  "s9992": "Jeder Helper arbeitet in seiner eigenen Kopie des Projekts. Vergleiche, was jeder geändert hat, und behalte das, was du willst. Die jetzigen Dateien werden zuerst gespeichert, damit du rückgängig machen kannst.",
+  "s9993": "Änderungen dieses Helpers behalten",
+  "s9994": "Worktree entfernen",
+  "s9995": "Trotzdem entfernen",
+  "s9996": "Dieser Helper hat noch nicht zusammengeführte Änderungen. Seinen Worktree trotzdem entfernen? Ein Branch mit Commits bleibt erhalten.",
+  "s9997": "In diesem Chat arbeitet kein Helper in einem eigenen Worktree.",
+  "s9998": "Dieser Helper hat nichts geändert",
+  "s9999": "Worktree entfernt",
+  "s10000": "Dieser Helper hat eigene Commits, daher bleiben sein Worktree und Branch erhalten.",
+  "s10001": "Die Änderung des Helpers kann nicht angewendet werden: {0}"
 }

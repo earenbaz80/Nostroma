@@ -27,6 +27,7 @@ import { countTokens } from './context-fit.mjs';
 import { SUBAGENT_GUIDANCE } from './plugins/nostroma-models.mjs';
 
 /** At least 4 helpers per chat; more only when the local engine has more request slots. */
+import { createHelperWorktree, isGitRepo } from './own-worktrees.mjs';
 export const HELPER_MIN_LOCAL = 4;
 /** Helpers when no local instance is configured (API models only). */
 export const HELPER_API_LIMIT = 8;
@@ -115,7 +116,7 @@ export function createOwnHelpers({
   askApproval,
   gateFor,
   hooks = null,
-  checkpoint = null,
+  checkpoint = null, worktrees = null,
   allowWeb = () => {},
   onEdit = null,
   canAskNow = () => true,
@@ -256,9 +257,9 @@ export function createOwnHelpers({
   async function runHelper(child, { target, prompt }) {
     const signal = child.controller.signal;
     const provider = providerFor(target);
-    const helperContext = { ...toolContext, signal, helper: true, helperId: child.id };
+    const helperContext = { ...toolContext, signal, helper: true, helperId: child.id, ...(child.worktree ? { workspace: child.worktree.path } : {}) };
     const messages = [
-      { role: 'system', content: `${systemPrompt}${systemPrompt ? '\n\n' : ''}You are a helper agent working on one task for this chat. Do the task with the available tools and reply with the result.` },
+      { role: 'system', content: `${systemPrompt}${systemPrompt ? '\n\n' : ''}You are a helper agent working on one task for this chat. Do the task with the available tools and reply with the result.${child.worktree ? ` Your own copy of the project is at ${child.worktree.path}. Read and change files only inside that folder, never in another folder.` : ''}` },
       { role: 'user', content: prompt },
     ];
     const guard = new LoopGuard();
@@ -460,6 +461,7 @@ export function createOwnHelpers({
             arguments: prepared.args,
             callId: call.id,
             canAsk: canAskNow({ id: call.id, name: call.name, prepared: { ok: true, args: prepared.args } }),
+            workspace: helperContext.workspace,
           });
 
           if (decision.action === 'deny') {
@@ -521,7 +523,7 @@ export function createOwnHelpers({
           }
           if (checkpoint) {
             let point;
-            try { point = checkpoint({ name: call.name, args: hookArgs }); }
+            try { point = checkpoint({ name: call.name, args: hookArgs }, helperContext.workspace); }
             catch (error) { point = { ok: false, reason: error?.message ?? String(error) }; }
             if (point === false || (point && typeof point === 'object' && point.ok === false)) {
               const reason = point?.reason ?? 'No restore point could be made.';
@@ -604,10 +606,16 @@ export function createOwnHelpers({
     if (!target) return 'No model is ready to start a helper. Nothing was started.';
 
     const id = randomUUID();
+    let worktree = null;
+    if (worktrees && typeof worktrees.enabled === 'function' && worktrees.enabled() && isGitRepo(toolContext.workspace)) {
+      const made = createHelperWorktree({ dataDir: worktrees.dataDir, chatId, helperId: id, name: desc, workspace: toolContext.workspace });
+      if (!made.ok) return `The helper was not started: ${made.reason}`;
+      worktree = made.worktree;
+    }
     const projector = new ChildProjector({ id, name: desc, task: prompt, now });
     const child = {
       id, name: projector.name, task: prompt, projector,
-      controller: new AbortController(), done: false, runner: null,
+      controller: new AbortController(), done: false, runner: null, worktree,
       startedAt: now(), totals: { tokensIn: 0, tokensOut: 0, costUsd: 0, costKnown: true, retries: 0 },
     };
     children.set(id, child);

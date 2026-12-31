@@ -4075,5 +4075,20 @@
   "s9983": "Aucune modification à relire",
   "s9984": "L’assistant n’a fait dans ce tour aucune modification qui puisse être répartie ligne par ligne.",
   "s9985": "Le fichier a changé après l’affichage des modifications. Rechargez les modifications.",
-  "s9986": "Bloc {0}"
+  "s9986": "Bloc {0}",
+  "s9987": "Arbres de travail des helpers",
+  "s9988": "Donner à chaque helper son propre arbre de travail",
+  "s9989": "Quand un tour lance des helpers, chaque helper travaille dans son propre arbre de travail git et sa propre branche, pour que leurs changements restent séparés du projet et entre eux. Tu choisis ensuite les changements du helper à garder. Désactivé tant que tu ne l’actives pas. Il faut git et un dossier de projet propre.",
+  "s9990": "Changements des helpers",
+  "s9991": "Comparer ce que chaque helper a changé et en garder un",
+  "s9992": "Chaque helper travaille dans sa propre copie du projet. Compare ce que chacun a changé et garde celui que tu veux. Les fichiers actuels sont d’abord enregistrés, pour que tu puisses annuler.",
+  "s9993": "Garder les changements de ce helper",
+  "s9994": "Supprimer l’arbre de travail",
+  "s9995": "Supprimer quand même",
+  "s9996": "Ce helper a encore des changements non fusionnés. Supprimer quand même son arbre de travail ? Une branche avec des commits est conservée.",
+  "s9997": "Aucun helper ne travaille dans son propre arbre de travail dans ce chat.",
+  "s9998": "Ce helper n’a rien changé",
+  "s9999": "Arbre de travail supprimé",
+  "s10000": "Ce helper a ses propres commits, donc son arbre de travail et sa branche restent.",
+  "s10001": "Le changement du helper ne peut pas être appliqué : {0}"
 }

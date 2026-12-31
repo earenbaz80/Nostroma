@@ -18,7 +18,8 @@ import { materializeSkills, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
 import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
 import { CHECKPOINT_KEEP, UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
-import { applyHunksReply, partialRestoreDetails, restoreReply, sendRestoreReply, turnHunksReply } from './checkpoint-route.mjs';
+import { applyHunksReply, applyHelperDiffReply, helperDiffsReply, partialRestoreDetails, removeHelperWorktreeReply, restoreReply, sendRestoreReply, turnHunksReply } from './checkpoint-route.mjs';
+import { cleanupChatWorktrees } from './agent/own-worktrees.mjs';
 import { systemFonts } from './fonts.mjs';
 import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
@@ -1334,7 +1335,7 @@ async function api(req, res, path, method, url) {
   }
   // --- chats: one file each in the data folder -----------------------------
   const chatsRoute = matchChats(path);
-  if (chatsRoute) return handleChats({ req, res, method, rawId: chatsRoute[1], chatStore, hub });
+  if (chatsRoute) return handleChats({ req, res, method, rawId: chatsRoute[1], chatStore, hub, onDeleted: id => { try { cleanupChatWorktrees({ dataDir: store.DATA_DIR, chatId: id, force: false }); } catch { /* keep chat delete simple */ } } });
   if (storageChanging && !['GET', 'OPTIONS'].includes(method)) return error(res, 409, 'Wait for the model folder check to finish.');
   // --- events -------------------------------------------------------------
   if (path === '/api/events') return hub.add(res);
@@ -2247,6 +2248,29 @@ async function api(req, res, path, method, url) {
       const chatId = url.searchParams.get('chatId') ?? '';
       const checkpointIds = url.searchParams.getAll('checkpointIds').flatMap(value => value.split(',')).filter(Boolean);
       const reply = turnHunksReply({ chatId, checkpointIds, dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS });
+      if (reply.status === 200) return json(res, reply.status, reply.body);
+      return error(res, reply.status, reply.body.error);
+    } catch (e) { return error(res, 400, e.message); }
+  }
+  // Helper worktrees (step 5): each helper's diff and keeping the chosen one.
+  if (path === '/api/checkpoints/helper-diffs' && method === 'GET') {
+    const reply = helperDiffsReply({ chatId: url.searchParams.get('chatId') ?? '', dataDir: store.DATA_DIR });
+    if (reply.status === 200) return json(res, reply.status, reply.body);
+    return error(res, reply.status, reply.body.error);
+  }
+  if (path === '/api/checkpoints/apply-helper-diff' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const reply = applyHelperDiffReply({ body, dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, dataDir: store.DATA_DIR });
+      if (reply.status === 200) return json(res, reply.status, reply.body);
+      const { error: message, ...extra } = reply.body;
+      return error(res, reply.status, message, extra);
+    } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
+  }
+  if (path === '/api/checkpoints/remove-helper-worktree' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const reply = removeHelperWorktreeReply({ body, dataDir: store.DATA_DIR });
       if (reply.status === 200) return json(res, reply.status, reply.body);
       return error(res, reply.status, reply.body.error);
     } catch (e) { return error(res, 400, e.message); }
