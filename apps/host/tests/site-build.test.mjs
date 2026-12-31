@@ -173,7 +173,8 @@ test('download bar, download cards and pending counts follow release.json', asyn
     );
     assert.ok(html.includes(`Local inference <span class="slash">/</span> Public ${release.version}`));
     assert.ok(html.includes('<span class="hero-file__note">Linux AppImage also available.</span>'));
-    assert.ok(html.includes(`<dd>${release.version} <span class="badge-inline">Public</span></dd>`));
+    assert.ok(html.includes('<span class="release-tag release-tag--public">Public</span>'));
+    assert.ok(html.includes(`<p class="release-number">${release.version}</p>`));
     assert.ok(
       html.includes(
         `<p class="mobile-menu__meta">Nostroma ${release.version} · engine 0.1.62 · Windows x64 and Linux x86_64</p>`,
