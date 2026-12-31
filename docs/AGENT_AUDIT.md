@@ -1,5 +1,15 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Corridas del eval `roadmap` con Qwen3.8 IQ3_XXS — 2026-12-31
+
+Medido en Windows x64 (Node v26.13.0), modelo `qwen3.8-flash-next-iq3_xxs` (Qwen3.8 IQ3_XXS, contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`, con `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check` y, en una segunda corrida, `--max-output-tokens 256`. Reportes: `docs/coding-eval-own-roadmap-qwen38-iq3_xxs-20261231.json` y `docs/coding-eval-own-roadmap-qwen38-iq3_xxs-t256-20261231.json`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Corrida con `--max-output-tokens 2048` | **7/9 PASS**, 9 turnos, 181 peticiones, **189 tool calls**, 6 errores de herramienta, **0 llamadas mal formadas y 0 reparadas**, 36 reads (0 equivocadas), 8 comprobaciones del editor con 2 errores y 8 245 ms en total, 6 comprobaciones de proyecto (5 pass, 1 fail), 2 capturas visuales, pico de contexto 15 850/65 536, 1 679 997 tokens de entrada, 13 358 de salida, 1 579 387 cacheados (0,9401), coste 0. PASS: `type-error`, `silent-type-error`, `python-type-error`, `malformed-tool-calls`, `pr-contributing`, `half-diff`, `github-cycle`. FAIL: `visual-capture` y `worktree` (`check failed with exit 1`). | Una corrida con la cuantización más baja de Qwen3.8 y esta máquina; no es una garantía general ni una medición de velocidad. |
+| Corrida con `--max-output-tokens 256` | **6/9 PASS**, 9 turnos, 153 peticiones, **151 tool calls**, 8 errores de herramienta, **0 llamadas mal formadas y 0 reparadas**, 36 reads (0 equivocadas), 8 comprobaciones del editor con 2 errores y 14 379 ms en total, 6 comprobaciones de proyecto (5 pass, 1 fail), 2 capturas visuales, pico de contexto 15 042/65 536, 1 157 026 tokens cacheados (0,9327), coste 0. FAIL: `pr-contributing`, `worktree`, `github-cycle`. | El límite corto de salida corta las respuestas largas a mitad de JSON; con este modelo y estas tareas aun así no quedó ninguna llamada mal formada ni se activó la reparación. |
+| Condición para arrancar el paso 6 (gramática en las llamadas a herramientas) | **Sigue sin cumplirse.** En estas dos corridas (189 y 151 tool calls) hubo 0 llamadas mal formadas y 0 reparadas; con las corridas anteriores de hoy (IQ3_S 143, Qwen4 Q8_0 82) suman 565 llamadas con 0 mal formadas sin reparar y 5 reparadas solo con Qwen4. El paso 0 no muestra que las llamadas mal formadas cuesten después del arreglo actual. El paso 6 no se arranca. | No se probaron esquemas de herramientas hechos a mano más complejos: las corridas usan las herramientas del bucle propio y las tareas de `roadmap`. La condición para arrancar es decisión del dueño. |
+
 ## Paso 7 cerrado con el sustituto barato (guía de VS Code) — 2026-12-31
 
 Se eligió el sustituto barato que la hoja nombra para el paso 7: una guía que conecta VS Code con Nostroma por el servidor MCP y por el servidor local, sin extensión ni código nuevo.
