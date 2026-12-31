@@ -551,6 +551,9 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Vérification visuelle automatique',
         text: 'Après que l’assistant a modifié un fichier de style ou de page, Nostroma ouvre la page du projet dans le navigateur et ajoute au tour une image avant et une image après. Il ouvre le fichier index.html à la racine du projet. Désactivé par défaut ; activez-le dans Paramètres → Outils. Si le navigateur ou la page manque, le tour continue et le signale.',
       },
+      'Helper worktrees': {
+        name: "Arbres de travail des helpers",
+      },
       'Structured plans': {
         name: "Plans structurés",
         text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",

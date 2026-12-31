@@ -11,7 +11,7 @@ import { error, json, readRaw } from './util.mjs';
 /** The path this module answers, or the match whose first group is the raw id. */
 export const matchChats = path => /^\/api\/chats(?:\/([^/]+))?$/.exec(path);
 
-export async function handleChats({ req, res, method, rawId, chatStore, hub }) {
+export async function handleChats({ req, res, method, rawId, chatStore, hub, onDeleted = null }) {
   if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
   let id = null;
   try { id = rawId ? decodeURIComponent(rawId) : null; } catch { return error(res, 400, 'That is not a chat id.', { code: 'bad-id' }); }
@@ -40,6 +40,7 @@ export async function handleChats({ req, res, method, rawId, chatStore, hub }) {
     }
     if (id && method === 'DELETE') {
       const removed = await chatStore.remove(id);
+      try { await onDeleted?.(id); } catch { /* chat cleanup never blocks the delete */ }
       hub.send('chats', { id, deleted: true, from });
       return json(res, 200, removed);
     }

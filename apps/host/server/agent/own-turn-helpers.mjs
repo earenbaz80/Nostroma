@@ -20,10 +20,11 @@ export function createTurnHelpers({
   chatId, turn, target, routeOptions, registry, stream, emit, askApproval, canAskNow,
   preToolHook, postToolHook, prompt, toolContext, thinking, now, log, secrets,
   currentToolsView, webAllowed, modelTouched, workspace, noteTouchedPath, onCodeEdit,
-  checkpointsDir, record, turnCheckpoints, changed, verifyEvidence,
+  checkpointsDir, dataDir = null, record, turnCheckpoints, changed, verifyEvidence,
   traces = null, sessionId = null, requestId = null, prices = null, sleep = null, summaryTimeoutMs = 30_000,
 }) {
-  const gateFor = call => {
+  const gateFor = (call, callWorkspace = null) => {
+    const activeWorkspace = callWorkspace ?? toolContext.workspace;
     const view = currentToolsView();
     const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
       ? view.search.provider : 'builtin';
@@ -31,21 +32,22 @@ export function createTurnHelpers({
       mode: turn.mode,
       exec: { name: call.name, arguments: call.prepared.args },
       scope: view?.scope,
-      workspace: toolContext.workspace,
+      workspace: activeWorkspace,
       provider: SEARCH_SERVICE_NAMES[keyed],
       canAsk: canAskNow(call),
       skipAsk: view?.webWithoutAsking === true,
       webAllowed: webAllowed.has(chatId),
     });
     if (decision.action === 'deny') return decision;
-    const shellBlock = workspaceShellPolicy(call, toolContext.workspace, { touchedPaths: modelTouched });
+    const shellBlock = workspaceShellPolicy(call, activeWorkspace, { touchedPaths: modelTouched });
     if (shellBlock) return { action: 'deny', reason: shellBlock.reason };
     return decision;
   };
 
   // Edits need a real restore point: if any file is skipped, too large, unreadable or cannot be
   // copied, the tool call is denied with checkpoint_failed and the workspace stays as it was.
-  const checkpointCall = ({ name, args }) => {
+  const checkpointCall = ({ name, args }, callWorkspace = null) => {
+    const activeWorkspace = callWorkspace ?? workspace;
     try {
       if (name === 'write' || name === 'edit') {
         if (!record?.sessionId) {
@@ -53,7 +55,7 @@ export function createTurnHelpers({
           log(`own · checkpoint failed: ${redact(reason, secrets)}`);
           return { ok: false, reason };
         }
-        const result = prepareCheckpoint({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
+        const result = prepareCheckpoint({ dir: checkpointsDir, sessionId: record.sessionId, workspace: activeWorkspace, name, args });
         if (!result.ok) {
           const reason = String(result.reason ?? 'No restore point could be made.');
           log(`own · checkpoint failed: ${redact(reason, secrets)}`);
@@ -62,7 +64,7 @@ export function createTurnHelpers({
         turnCheckpoints.push(result.id);
         return { ok: true, id: result.id };
       }
-      const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
+      const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace: activeWorkspace, name, args });
       if (id) turnCheckpoints.push(id);
       return { ok: true, id: id ?? null };
     } catch (e) {
@@ -98,7 +100,9 @@ export function createTurnHelpers({
     askApproval, canAskNow,
     hooks: { preToolUse: preToolHook, postToolUse: postToolHook },
     checkpoint: checkpointCall,
-    gateFor: ({ name, arguments: args, callId }) => {
+    worktrees: dataDir ? { dataDir, enabled: () => currentToolsView()?.helperWorktrees === true } : null,
+    gateFor: ({ name, arguments: args, callId, workspace: callWorkspace }) => {
+      const activeWorkspace = callWorkspace ?? toolContext.workspace;
       const view = currentToolsView();
       const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
         ? view.search.provider : 'builtin';
@@ -106,14 +110,14 @@ export function createTurnHelpers({
         mode: turn.mode,
         exec: { name, arguments: args },
         scope: view?.scope,
-        workspace: toolContext.workspace,
+        workspace: activeWorkspace,
         provider: SEARCH_SERVICE_NAMES[keyed],
         canAsk: canAskNow({ id: callId, name, prepared: { ok: true, args } }),
         skipAsk: view?.webWithoutAsking === true,
         webAllowed: webAllowed.has(chatId),
       });
       if (decision.action === 'deny') return decision;
-      const shellBlock = workspaceShellPolicy({ name, args }, toolContext.workspace, { touchedPaths: modelTouched });
+      const shellBlock = workspaceShellPolicy({ name, args }, activeWorkspace, { touchedPaths: modelTouched });
       return shellBlock ? { action: 'deny', reason: shellBlock.reason } : decision;
     },
     allowWeb: () => webAllowed.add(chatId),

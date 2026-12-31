@@ -551,6 +551,9 @@ export const GUIDE_ZH: GuideTranslation = {
         name: '自动视觉检查',
         text: '助手修改样式或页面文件后，Nostroma 会在浏览器中打开项目页面，并把更改前的图片和更改后的图片加入本轮。它会打开项目根目录下的 index.html。默认关闭；可在设置 → 工具中开启。找不到浏览器或页面时，本轮继续并会说明。',
       },
+      'Helper worktrees': {
+        name: "助手工作树",
+      },
       'Structured plans': {
         name: "结构化计划",
         text: "允许助手在工作时在共享计划面板中编写和更新计划。默认关闭；请在设置 → 工具中开启。手动模式会在更改计划前询问，计划模式会拒绝。",

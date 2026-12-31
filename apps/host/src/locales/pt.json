@@ -4075,5 +4075,20 @@
   "s9983": "Nenhuma mudança para revisar",
   "s9984": "O assistente não fez neste turno mudanças que possam ser separadas linha a linha.",
   "s9985": "O arquivo mudou depois que as mudanças foram mostradas. Carregue as mudanças de novo.",
-  "s9986": "Bloco {0}"
+  "s9986": "Bloco {0}",
+  "s9987": "Worktrees dos helpers",
+  "s9988": "Dar a cada helper seu próprio worktree",
+  "s9989": "Quando um turno inicia helpers, cada helper trabalha em seu próprio worktree e branch do git, para que suas mudanças fiquem separadas do projeto e entre si. Depois você escolhe quais mudanças do helper manter. Desligado a menos que você ligue. Precisa de git e uma pasta de projeto limpa.",
+  "s9990": "Mudanças dos helpers",
+  "s9991": "Comparar o que cada helper mudou e manter um",
+  "s9992": "Cada helper trabalha em sua própria cópia do projeto. Compare o que cada um mudou e mantenha o que você quiser. Os arquivos atuais são salvos primeiro, para você poder desfazer.",
+  "s9993": "Manter as mudanças deste helper",
+  "s9994": "Remover worktree",
+  "s9995": "Remover mesmo assim",
+  "s9996": "Este helper ainda tem mudanças não mescladas. Remover o worktree mesmo assim? Um branch com commits é mantido.",
+  "s9997": "Nenhum helper trabalha em seu próprio worktree neste chat.",
+  "s9998": "Este helper não fez mudanças",
+  "s9999": "Worktree removido",
+  "s10000": "Este helper tem commits próprios, então seu worktree e branch ficam.",
+  "s10001": "A mudança do helper não pode ser aplicada: {0}"
 }

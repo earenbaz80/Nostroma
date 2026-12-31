@@ -653,6 +653,56 @@ export function listTurnHunks({ dir, sessionsFile = null, sessionId: explicitSes
 }
 
 /**
+ * Write or remove a set of files as one change, with one undo copy made first. Used by the helper worktree diff
+ * (step 5): the chosen helper's files are copied into the main tree and an Undo copy keeps what was there.
+ * @param {{dir:string, sessionsFile?:string|null, sessionId?:string|null, chatId?:string|null,
+ *   entries:{path:string, content?:string|Buffer, remove?:boolean}[], undoLimitBytes?:number}} input
+ * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
+ */
+export function applyFileChanges({
+  dir, sessionsFile = null, sessionId: explicitSessionId = null, chatId = null, entries = [],
+  undoLimitBytes = CHECKPOINT_MAX_TOTAL_BYTES,
+}) {
+  const sessionId = explicitSessionId || sessionForChat(sessionsFile, chatId);
+  if (!sessionId) throw new Error('This chat has no restore points.');
+  const list = (Array.isArray(entries) ? entries : []).filter(entry => entry && typeof entry.path === 'string' && isAbsolute(entry.path));
+  if (!list.length) throw new Error('Nothing to apply.');
+  const backupId = createUndoCopy({
+    dir, sessionId, paths: list.map(entry => entry.path), at: new Date().toISOString(), maxTotalBytes: undoLimitBytes,
+  });
+  let restored = 0, removed = 0;
+  const touched = [];
+  for (const entry of list) {
+    try {
+      if (entry.remove) {
+        rmSync(entry.path, { force: true });
+        removed++;
+        touched.push(entry.path);
+        continue;
+      }
+      const folder = dirname(entry.path);
+      mkdirSync(folder, { recursive: true });
+      const temp = join(folder, `.${baseName(entry.path)}.${randomUUID()}.tmp`);
+      try {
+        writeFileSync(temp, entry.content ?? '');
+        renameSync(temp, entry.path);
+      } catch (error) {
+        try { rmSync(temp, { force: true }); } catch { /* already gone */ }
+        throw error;
+      }
+      restored++;
+      touched.push(entry.path);
+    } catch (error) {
+      const failure = new Error(`“${baseName(entry.path)}” could not be written: ${error?.message ?? error}`);
+      failure.backupId = backupId;
+      failure.files = touched;
+      throw failure;
+    }
+  }
+  return { restored, removed, files: touched, backupId };
+}
+
+/**
  * Keep the accepted hunks of a turn and reject the rest. The server recomputes the diff and the earlier bytes from the
  * points; the client only sends paths, hashes and accepted hunk ids. The final file is the earlier text plus the
  * accepted hunks; a rejected hunk of a new file removes the file. One undo copy is made first, like a restore.
