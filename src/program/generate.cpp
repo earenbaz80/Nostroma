@@ -8072,6 +8072,79 @@ int main(int argc, char** argv) {
             env_headroom = (uint64_t) (std::atof(v) * 1073741824.0);
         return nostroma::core::fallback_headroom(env_headroom, o.ram_keep, nostroma::core::fallback_safety_headroom(kWindowsHost));
     }();
+    // The RAM lend warnings (#669/#1389) are printed after the prompt plan has priced the read (serve), so they quote the
+    // same numbers as the plan line: the GiB of the lend region and the GB a prompt reads from the drive.  A generate run
+    // (no serve) prints the plan model's numbers for the same region.  Both name NOSTROMA_RAM_KEEP_GIB.
+    namespace pp = nostroma::program::prefill_plan;
+    struct RamLendWarning {
+        bool pending = false, second = false, priced = false;
+        int64_t chunk = 0, slots = 0, kept_slots = 0, tokens = 0, chunks = 0;
+        double read_gb = 0.0, file_set_gib = 0.0, page_cache_gib = 0.0;
+        uint64_t region_bytes = 0, kept_bytes = 0;
+    } ram_lend_warning;
+    pp::Host plan_pick_host;
+    pp::Pick plan_pick;
+    int64_t plan_pick_tokens = 0;
+    bool have_plan_pick = false;
+    auto flush_ram_lend_warning = [&]() {
+        if (!ram_lend_warning.pending) return;
+        ram_lend_warning.pending = false;
+        const RamLendWarning& w = ram_lend_warning;
+        int64_t tokens = w.tokens, chunks = w.chunks;
+        double read_gb = w.read_gb, file_set_gib = w.file_set_gib, page_cache_gib = w.page_cache_gib;
+        uint64_t region_bytes = w.region_bytes, kept_region = w.kept_bytes;
+        bool priced = w.priced;
+        if (have_plan_pick && plan_pick.best.opt.chunk > 0) {   // the plan's own Cost, as printed on its line above
+            const pp::Cost& c = plan_pick.best;
+            tokens = plan_pick_tokens;
+            chunks = c.chunks;
+            read_gb = c.read_bytes / 1e9;
+            file_set_gib = c.file_set / pp::kGiB;
+            page_cache_gib = (double) plan_pick_host.page_cache / pp::kGiB;
+            region_bytes = c.opt.lend_bytes;
+            kept_region = std::min(c.opt.lend_bytes, c.opt.lend_kept);
+            priced = true;
+        }
+        char cost_note[320];
+        if (priced)
+            std::snprintf(cost_note, sizeof cost_note,
+                          "A %lld-token prompt reads about %.1f GB from the drive (%lld chunks of %lld tokens, file set %.1f GiB, "
+                          "page cache %.1f GiB%s).",
+                          (long long) tokens, read_gb, (long long) chunks, (long long) w.chunk, file_set_gib, page_cache_gib,
+                          src.unbuffered() ? ", unbuffered" : "");
+        else
+            std::snprintf(cost_note, sizeof cost_note, "The prompt read could not be priced here.");
+        char keep_now[96];
+        if (o.ram_keep > 0)
+            std::snprintf(keep_now, sizeof keep_now, " (now %.1f GiB)", (double) o.ram_keep / 1073741824.0);
+        else
+            std::snprintf(keep_now, sizeof keep_now, " (not set; the copy leaves %.0f GiB free)",
+                          (double) ram_fallback_headroom / 1073741824.0);
+        char advice[480];
+        if (o.resident_budget > 0)
+            std::snprintf(advice, sizeof advice,
+                          "%s keeps them all in RAM: free RAM or lower NOSTROMA_RAM_KEEP_GIB%s so the RAM copy reaches the "
+                          "lend region (it comes after the ranked experts), or use a smaller --prefill.",
+                          ram_fallback_resident ? "A larger automatic RAM copy" : "A larger --resident-budget-gib", keep_now);
+        else
+            std::snprintf(advice, sizeof advice,
+                          "Free RAM or lower NOSTROMA_RAM_KEEP_GIB%s so the RAM copy keeps the whole lend region, or use a smaller "
+                          "--prefill.",
+                          keep_now);
+        std::fprintf(stderr,
+                     "FileExpertSource: WARNING: %lld of %lld lendable slots keep their experts in RAM (%.1f of %.1f GiB of the "
+                     "prompt's lend region); the rest are read from the pack during a prompt. %s %s (the line above should read "
+                     "%lld of %lld)\n",
+                     (long long) w.kept_slots, (long long) w.slots, (double) kept_region / 1073741824.0,
+                     (double) region_bytes / 1073741824.0, cost_note, advice, (long long) w.slots, (long long) w.slots);
+        if (w.second)
+            std::fprintf(stderr,
+                         "nostroma generate: WARNING: a prompt chunk of %lld tokens lends %lld cache slots to the prompt path, but "
+                         "only %lld of their experts fit in RAM (%.1f of %.1f GiB of the lend region): the others are read from "
+                         "the pack on every chunk (#669). %s %s\n",
+                         (long long) w.chunk, (long long) w.slots, (long long) w.kept_slots,
+                         (double) kept_region / 1073741824.0, (double) region_bytes / 1073741824.0, cost_note, advice);
+    };
     for (bool again = true; again;) {
     again = false;
     if (o.mmap_experts) {
@@ -10707,27 +10780,23 @@ int main(int argc, char** argv) {
     //   ring_full(c)       the largest ring slot count on offer for chunk c
     //   restore()          puts the ring state back as the VRAM pick left it
     // Returns the chunk to use (== `chunk` when nothing changes); the ring state is set for it.
-    auto host_plan_chunk = [&](int64_t chunk, uint64_t gpu_cache_bytes, int64_t cache_slots,
-                               const std::function<bool(int64_t)>& fits_vram,
-                               const std::function<void(int64_t, uint64_t&, int64_t&)>& lend_of,
-                               const std::function<int64_t(int64_t)>& ring_full,
-                               const std::function<void()>& restore, int64_t tokens_hint = 0) -> int64_t {
-        namespace pp = nostroma::program::prefill_plan;
-        const char* off = nostroma::env("NOSTROMA_PREFILL_HOST_PLAN");
-        if (!o.prefill_auto || chunk <= 0 || srcp != &src || (off != nullptr && off[0] == '0') ||
-            !nostroma::prefill::Prefill::ring_bytes_enabled())
-            return chunk;
+    // The prompt plan's host and expert tiers (#2824).  host_plan_chunk and the RAM warnings below share them, so the
+    // warnings quote the plan's own numbers: the GiB of the lend region and the GB a prompt reads from the drive.
+    auto plan_tokens_for = [&](int64_t chunk) -> int64_t {
+        return std::max<int64_t>(chunk, std::min<int64_t>(std::max<int64_t>(o.max_context, 4096), 32768));
+    };
+    auto plan_host_tier = [&](uint64_t gpu_cache_bytes, int64_t cache_slots, pp::Host& host, pp::Tier& tier,
+                              std::string& why) -> bool {
         const auto& lay = nostroma::kernels::cpu::expert_layout();
         uint64_t total = 0;
         for (int64_t l = 0; l < g.n_layers; ++l) total += (uint64_t) lay.blob_bytes(l) * (uint64_t) g.n_expert;
-        if (total == 0 || gpu_cache_bytes >= total) return chunk;   // the GPU holds every expert: no file tier
+        if (total == 0 || gpu_cache_bytes >= total) return false;   // the GPU holds every expert: no file tier
         const auto hm = nostroma::core::sample_host_memory();
-        if (!hm) return chunk;
+        if (!hm) return false;
         const uint64_t slack = 1200ull << 20;   // MemAvailable overstates what the cache can hold (~1 GiB on the #2824 box)
-        pp::Host host;
+        host = pp::Host{};
         host.page_cache = src.unbuffered() ? 0 : (hm->available > slack ? hm->available - slack : 0);
         host.h2d_gbps = g_last_h2d_gbps > 0.0 ? g_last_h2d_gbps : 12.0;
-        std::string why;
         host.ssd_gbps = drive_read_gbps(o.native_preset.empty() ? o.pack : o.native_preset, why);   // where the experts live
         if (const char* e = nostroma::env("NOSTROMA_PREFILL_PLAN_TOKS"); e != nullptr && std::atof(e) > 0.0)
             host.compute_tok_s = std::atof(e);
@@ -10735,14 +10804,33 @@ int main(int argc, char** argv) {
         const int64_t kept_slots = src.complement_ready() ? src.resident_lent_slots() : 0;
         const uint64_t slot_avg = cache_slots > 0 ? gpu_cache_bytes / (uint64_t) cache_slots : 0;
         const uint64_t kept_bytes = (uint64_t) std::max<int64_t>(0, kept_slots) * slot_avg;   // the copy's lend region
-        pp::Tier tier;
+        tier = pp::Tier{};
         tier.experts_total = total;
         tier.gpu_cache = gpu_cache_bytes;
         const uint64_t ram_outside_gpu = ram_copy > kept_bytes ? ram_copy - kept_bytes : 0;
         tier.file_tier = total > gpu_cache_bytes + ram_outside_gpu ? total - gpu_cache_bytes - ram_outside_gpu : 0;
         tier.extra_file = o.ple_gguf.empty() ? 0 : (350ull << 20);   // PLE rows the prompt touches (#2824: ~0.35 GiB)
-        const int64_t tokens = tokens_hint > 0 ? tokens_hint
-                                               : std::max<int64_t>(chunk, std::min<int64_t>(std::max<int64_t>(o.max_context, 4096), 32768));
+        return true;
+    };
+    auto host_plan_chunk = [&](int64_t chunk, uint64_t gpu_cache_bytes, int64_t cache_slots,
+                               const std::function<bool(int64_t)>& fits_vram,
+                               const std::function<void(int64_t, uint64_t&, int64_t&)>& lend_of,
+                               const std::function<int64_t(int64_t)>& ring_full,
+                               const std::function<void()>& restore, int64_t tokens_hint = 0) -> int64_t {
+        const char* off = nostroma::env("NOSTROMA_PREFILL_HOST_PLAN");
+        if (!o.prefill_auto || chunk <= 0 || srcp != &src || (off != nullptr && off[0] == '0') ||
+            !nostroma::prefill::Prefill::ring_bytes_enabled())
+            return chunk;
+        pp::Host host;
+        pp::Tier tier;
+        std::string why;
+        if (!plan_host_tier(gpu_cache_bytes, cache_slots, host, tier, why)) return chunk;
+        const uint64_t total = tier.experts_total;
+        const uint64_t ram_copy = src.complement_ready() ? src.resident_bytes() : 0;
+        const int64_t kept_slots = src.complement_ready() ? src.resident_lent_slots() : 0;
+        const uint64_t slot_avg = cache_slots > 0 ? gpu_cache_bytes / (uint64_t) cache_slots : 0;
+        const uint64_t kept_bytes = (uint64_t) std::max<int64_t>(0, kept_slots) * slot_avg;   // the copy's lend region
+        const int64_t tokens = tokens_hint > 0 ? tokens_hint : plan_tokens_for(chunk);
         std::vector<pp::Option> opts;
         auto add = [&](int64_t c, int64_t ring_req) {
             nostroma::prefill::Prefill::set_ring_budget((int) ring_req, 0);
@@ -10780,6 +10868,10 @@ int main(int argc, char** argv) {
             if (full > 16) add(c, 16);
         }
         pp::Pick pick = pp::choose(host, tier, tokens, opts, 0);
+        plan_pick_host = host;
+        plan_pick = pick;
+        plan_pick_tokens = tokens;
+        have_plan_pick = true;
         std::fprintf(stderr, "%s\n", pp::describe(pick, host, tokens).c_str());
         std::fprintf(stderr, "nostroma: prefill plan inputs: %.1f GiB experts, %.1f GiB in the GPU caches, %.1f GiB RAM copy "
                              "(%lld lend slots kept), file tier %.1f GiB; %.1f GiB available for the page cache%s; PCIe %.1f GB/s; "
@@ -11295,11 +11387,10 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "nostroma generate: the startup reads are done: experts.bin mapped again (%.0f ms)\n",
                              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - end_t0).count());
         }
-        // #669 / #765: a big chunk lends many cache slots to the prompt path, and each lent slot's expert is read back
-        // from the SSD whenever the RAM could not keep its copy (31 GB: auto:32768 read prompts ~3x slower than auto).
-        // Said, never capped: --prefill is the user's, and with the RAM for them it is the faster one (+21-35%).
-        // #1683: with a RAM budget the lend region is kept after the ranked experts, as far as the budget reaches, so
-        // the advice there is a larger budget, not a smaller chunk (the budget used to keep none of it whatever the chunk)
+        // #669 / #765 / #1389: a big chunk lends many cache slots to the prompt path, and each lent slot's expert is read
+        // back from the pack whenever the RAM copy could not keep it.  Both warnings quote the prompt plan's numbers (#2824):
+        // the GiB of the lend region, and the GB a prompt of the context reads from the drive, with the setting that fixes it
+        // (NOSTROMA_RAM_KEEP_GIB, the RAM the automatic copy leaves free) and never a fixed "50K+" prompt length.
 #if defined(NOSTROMA_PREFILL_FUSED) && !defined(NOSTROMA_PREFILL_MMQ)
         // the loan the prompt path will really take: the region's chunk, or today's when the RAM keeps less than the region
         // of a tail-0 chunk (the serve scan's guard then keeps today's chunk; fit_out_rule.hpp region_holds)
@@ -11308,19 +11399,39 @@ int main(int argc, char** argv) {
 #else
         const int64_t warn_chunk = o.prefill_chunk, warn_k = xcache.slots() - lend_from;
 #endif
-        if (resident_ok && lend_from >= 0 && (o.prefill_chunk > 8192 || o.resident_budget > 0) && warn_k > 0 &&
-            src.resident_lent_slots() < warn_k)
-            std::fprintf(stderr, "nostroma generate: WARNING: a prompt chunk of %lld tokens lends %lld cache slots to the "
-                                 "prompt path, but only %lld of their experts fit in RAM: the others are read from the "
-                                 "SSD on every chunk, and prompts can read ~3x slower than with --prefill auto (#669). "
-                                 "%s keeps them all in RAM\n",
-                         (long long) warn_chunk, (long long) warn_k,
-                         (long long) src.resident_lent_slots(),
-                         o.resident_budget > 0
-                             ? (ram_fallback_resident
-                                    ? "A larger automatic RAM copy (the lend region comes after the ranked experts), or a smaller --prefill,"
-                                    : "A larger --resident-budget-gib (the lend region comes after the ranked experts), or a smaller --prefill,")
-                             : "A smaller --prefill, or auto,");
+        const int64_t lent_kept = src.resident_lent_slots();
+        if (resident_ok && lend_from >= 0 && warn_k > 0 && lent_kept < warn_k) {
+            const int64_t slots_all = std::max<int64_t>(1, xcache.slots());
+            const uint64_t region_bytes =
+                xcache.slot_offsets() && warn_k <= slots_all
+                    ? (uint64_t) (xcache.bytes() - (int64_t) xcache.slot_offsets()[slots_all - warn_k])
+                    : (uint64_t) warn_k * (uint64_t) nostroma::kernels::cpu::expert_layout().max_blob;
+            const uint64_t slot_avg = (uint64_t) std::max<int64_t>(0, xcache.bytes()) / (uint64_t) slots_all;
+            const uint64_t kept_region = std::min<uint64_t>(region_bytes, (uint64_t) std::max<int64_t>(0, lent_kept) * slot_avg);
+            pp::Host host;
+            pp::Tier tier;
+            std::string why;
+            const bool priced = plan_host_tier((uint64_t) std::max<int64_t>(0, xcache.bytes()), xcache.slots(), host, tier, why);
+            const int64_t tokens = plan_tokens_for(warn_chunk);
+            pp::Option opt;
+            opt.chunk = warn_chunk;
+            opt.lend_bytes = region_bytes;
+            opt.lend_kept = kept_region;
+            const pp::Cost cost = priced ? pp::price(host, tier, tokens, opt) : pp::Cost{};
+            ram_lend_warning.pending = true;
+            ram_lend_warning.second = o.prefill_chunk > 8192 || o.resident_budget > 0;
+            ram_lend_warning.chunk = warn_chunk;
+            ram_lend_warning.slots = warn_k;
+            ram_lend_warning.kept_slots = lent_kept;
+            ram_lend_warning.tokens = tokens;
+            ram_lend_warning.chunks = cost.chunks;
+            ram_lend_warning.read_gb = cost.read_bytes / 1e9;
+            ram_lend_warning.file_set_gib = cost.file_set / pp::kGiB;
+            ram_lend_warning.page_cache_gib = (double) host.page_cache / pp::kGiB;
+            ram_lend_warning.priced = priced;
+            ram_lend_warning.region_bytes = region_bytes;
+            ram_lend_warning.kept_bytes = kept_region;
+        }
         if (resident_ok) {
             // --adapt-async: twice the exchange buffers - the second half bounces the copies in whose source is not
             // page-locked (an asynchronous copy instead of the driver's staged, synchronous one)
@@ -11403,6 +11514,7 @@ int main(int argc, char** argv) {
         }
 #endif
     }
+    if (!o.serve) flush_ram_lend_warning();
     // (the arena mode has no RAM copy to exchange with: its experts are always in RAM, the tier only copies them in)
     if (o.adapt_async && !src.complement_ready() && srcp != &arena_src) adapt_async_off("the resident RAM mode is not running");
     // pp-opt: with the file tier unbuffered, the mapped view of experts.bin is only a fallback from here on - and while
@@ -11954,6 +12066,7 @@ int main(int argc, char** argv) {
         } else if (o.prefill_auto && d_res == nullptr) {
             o.prefill_chunk = 1024;       // #85: no expert cache at all (a full 8 GB card): small buffers of its own
         }
+        flush_ram_lend_warning();
         if (o.prefill_head_alias) {
             for (PfPart& p : pf_parts) {
                 p.first = p.cache->slots() > 1 ? 1 : -1;

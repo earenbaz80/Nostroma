@@ -4252,20 +4252,9 @@ bool FileExpertSource::pin_cache_complement(
                              "too%s\n", (long long) (lend ? n_slots - keep_from : budget_lent), (long long) lendable_all,
                      (lend ? n_slots - keep_from : budget_lent) < lendable_all
                          ? " (the others are read from the file when lent: not enough RAM for them)" : "");
-    if (lendable_all > 0 && (lend ? n_slots - keep_from : budget_lent) < lendable_all) {
-        // #1389: below full coverage the uncovered experts are read from the pack during a long prompt (a 74K prompt
-        // routes through nearly all experts, so the misses repeat). The reporter measured 18% uncovered = -26% prompt
-        // speed on a gfx1100; short prompts barely touch them. A warning, not a refusal.
-        const long long lendable = (long long) lendable_all;
-        const long long missing = lendable - (long long) (lend ? n_slots - keep_from : budget_lent);
-        std::fprintf(stderr, "FileExpertSource: WARNING: %lld of %lld lendable slots (%.0f%%) will read their experts from the pack "
-                             "during a long prompt; expect a slower prompt read on 50K+ token prompts (one measurement: 18%% uncovered "
-                             "cost 26%%). %s and restart; the line above should read N of N.\n", missing, lendable,
-                     100.0 * (double) missing / (double) std::max<long long>(1, lendable),
-                     lend ? "Free RAM or lower NOSTROMA_RESIDENT_HEADROOM_GIB (now the RAM left free at start)"
-                          : budget_automatic_ ? "Free more RAM for the automatic RAM copy (the lend region comes after the ranked experts)"
-                                              : "Raise --resident-budget-gib (the lend region comes after the ranked experts)");
-    }
+    // #1389: below full coverage the uncovered experts are read from the pack during a prompt.  The WARNING for it is
+    // printed by the program (generate.cpp) once the prompt plan has priced the read: it quotes the GiB of the region, the
+    // GB the prompt reads from the drive and the setting that fixes it (NOSTROMA_RAM_KEEP_GIB), in the plan's own numbers.
     if (!stage_lend_regions_.empty()) {
         int64_t offered = 0;
         for (const auto& region : stage_lend_regions_) offered += (int64_t) region.size();
