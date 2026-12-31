@@ -83,11 +83,14 @@ export function TurnDiffDialog({ open, chatId, checkpointIds, title, onClose, on
         void load();
     }, [open, chatId, key]);
 
-    function toggle(path: string, hunkId: string) {
+    /** Keep and Reject are separate actions: clicking Keep on a kept block must not reject it. */
+    function setRejectedState(path: string, hunkId: string, reject: boolean) {
         setError('');
         setRejected(current => {
             const list = current[path] ?? [];
-            const next = list.includes(hunkId) ? list.filter(id => id !== hunkId) : [...list, hunkId];
+            if (list.includes(hunkId) === reject)
+                return current;
+            const next = reject ? [...list, hunkId] : list.filter(id => id !== hunkId);
             const copy = { ...current };
             if (next.length)
                 copy[path] = next;
@@ -176,9 +179,9 @@ export function TurnDiffDialog({ open, chatId, checkpointIds, title, onClose, on
                     <span className="small muted">{tr('Block {0}', [index + 1])}</span>
                     <span className="row">
                       <Btn size="sm" variant={rejecting ? 'secondary' : 'primary'} active={!rejecting} disabled={busy}
-                        aria-pressed={!rejecting} onClick={() => toggle(file.path, hunk.id)}>{tr('Keep')}</Btn>
+                        aria-pressed={!rejecting} onClick={() => setRejectedState(file.path, hunk.id, false)}>{tr('Keep')}</Btn>
                       <Btn size="sm" variant={rejecting ? 'danger' : 'secondary'} active={rejecting} disabled={busy}
-                        aria-pressed={rejecting} onClick={() => toggle(file.path, hunk.id)}>{tr('Reject')}</Btn>
+                        aria-pressed={rejecting} onClick={() => setRejectedState(file.path, hunk.id, true)}>{tr('Reject')}</Btn>
                     </span>
                   </div>
                   <div className="turn-diff__lines">{hunk.lines.map((line, lineIndex) => <div className={`turn-diff__line turn-diff__line--${line.kind}`} key={lineIndex}>
