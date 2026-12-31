@@ -15,9 +15,11 @@
  * files can still be put back. One turn can make several points; restoring a turn uses the oldest record of every file,
  * so a file made and then edited in the same turn is removed as one.
  */
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { shellDeleteTargets } from './shell-deletes.mjs';
+import { HUNK_MAX_POINTS, applyAccepted, diffFile, isBinary, parseText } from './turn-hunks.mjs';
 
 export const CHECKPOINT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 /** The gate's target. It may keep more when it cannot mark a cut safely. */
@@ -531,24 +533,7 @@ export function restoreTurn({ dir, sessionsFile = null, sessionId: explicitSessi
   if (ids.length > 200) throw new Error('That turn has too many restore points.');
   const wanted = Array.isArray(files) ? new Set(files.map(String)) : null;
   if (wanted && !wanted.size) throw new Error('Choose at least one file.');
-  const root = join(dir, sessionId);
-  const points = [];
-  for (const id of ids) {
-    if (!CHECKPOINT_ID.test(id)) throw new Error('That restore point is no longer there.');
-    const meta = readMeta(root, id);
-    if (!meta || id.startsWith(UNDO_PREFIX)) throw new Error('That restore point is no longer there.');
-    points.push({ id, meta });
-  }
-  // Oldest first: the first record of a file is the state the turn started from.
-  points.sort((a, b) => String(a.meta.at ?? '').localeCompare(String(b.meta.at ?? '')) || a.id.localeCompare(b.id));
-  const oldest = new Map();
-  for (const { id, meta } of points) {
-    for (const file of meta.files) {
-      if (!file || typeof file.path !== 'string' || !isAbsolute(file.path)) continue;
-      // A skipped file is still the oldest record: a later copy is not the state before the turn.
-      if (!oldest.has(file.path)) oldest.set(file.path, { file, sourceId: id });
-    }
-  }
+  const { root, oldest } = readTurnPoints({ dir, sessionId, checkpointIds: ids });
   const entries = [];
   for (const { file, sourceId } of oldest.values()) {
     if (wanted && !wanted.has(file.path)) continue;
@@ -561,4 +546,183 @@ export function restoreTurn({ dir, sessionsFile = null, sessionId: explicitSessi
   }
   if (!entries.length) throw new Error('Nothing in that turn could be put back.');
   return applyEntries({ dir, sessionId, entries, backup: true });
+}
+
+/** The points of one turn, oldest first, with the oldest record of each file: the state the turn started from. */
+function readTurnPoints({ dir, sessionId, checkpointIds }) {
+  const ids = [...new Set((Array.isArray(checkpointIds) ? checkpointIds : []).map(String))];
+  if (!ids.length) throw new Error('Choose at least one restore point.');
+  if (ids.length > HUNK_MAX_POINTS) throw new Error('That turn has too many restore points.');
+  const root = join(dir, sessionId);
+  const points = [];
+  for (const id of ids) {
+    if (!CHECKPOINT_ID.test(id)) throw new Error('That restore point is no longer there.');
+    const meta = readMeta(root, id);
+    if (!meta || id.startsWith(UNDO_PREFIX)) throw new Error('That restore point is no longer there.');
+    points.push({ id, meta });
+  }
+  points.sort((a, b) => String(a.meta.at ?? '').localeCompare(String(b.meta.at ?? '')) || a.id.localeCompare(b.id));
+  const oldest = new Map();
+  for (const { id, meta } of points) {
+    for (const file of meta.files) {
+      if (!file || typeof file.path !== 'string' || !isAbsolute(file.path)) continue;
+      // A skipped file is still the oldest record: a later copy is not the state before the turn.
+      if (!oldest.has(file.path)) oldest.set(file.path, { file, sourceId: id });
+    }
+  }
+  return { root, points, oldest };
+}
+
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const FILE_CHANGED = 'The file changed after the changes were shown. Load the changes again.';
+const fileChanged = () => Object.assign(new Error(FILE_CHANGED), { status: 409, code: 'file-changed' });
+
+/** One file of a turn: the bytes before the turn (from its oldest point) and the bytes on disk now. */
+function readTurnFiles({ root, points, oldest }) {
+  let incomplete = false;
+  for (const { id, meta } of points) {
+    for (const file of meta.files) {
+      if (file && typeof file.path === 'string' && file.existed !== false && !storedCopy(root, id, file)) {
+        incomplete = true;
+        break;
+      }
+    }
+    if (incomplete) break;
+  }
+
+  const files = [];
+  const states = new Map();
+  let total = 0;
+  for (const [path, { file, sourceId }] of oldest) {
+    const name = baseName(path);
+    const beforeExisted = file.existed !== false;
+    let before = null;
+    if (beforeExisted) {
+      const copy = storedCopy(root, sourceId, file);
+      if (copy) { try { before = readFileSync(copy.blob); } catch { before = null; } }
+    }
+    let after = null, afterExisted = false, notRegular = false;
+    try {
+      const stat = lstatSync(path);
+      if (stat.isFile()) { afterExisted = true; after = readFileSync(path); }
+      else notRegular = true;
+    } catch { afterExisted = false; }
+    if (!beforeExisted && !afterExisted && !notRegular) continue;
+    if (beforeExisted && afterExisted && before && before.equals(after)) continue;
+    const status = !beforeExisted ? 'added' : !afterExisted ? 'removed' : 'changed';
+    let reason = null;
+    if (beforeExisted && !before) reason = 'The copy from before the turn is missing.';
+    else if (notRegular) reason = 'It is not a regular file.';
+    else if ((before?.length ?? 0) > CHECKPOINT_MAX_BYTES || (after?.length ?? 0) > CHECKPOINT_MAX_BYTES)
+      reason = `It is larger than the ${CHECKPOINT_MAX_BYTES / (1024 * 1024)} MB file limit.`;
+    else if (total + (before?.length ?? 0) + (after?.length ?? 0) > CHECKPOINT_MAX_TOTAL_BYTES)
+      reason = `The files in this turn are larger than the ${CHECKPOINT_MAX_TOTAL_BYTES / (1024 * 1024)} MB limit.`;
+    else if ((before && isBinary(before)) || (after && isBinary(after)))
+      reason = 'It is a binary file.';
+    if (reason) {
+      files.push({ path, name, status, baseHash: null, currentHash: null, hunks: [], reason });
+      continue;
+    }
+    total += (before?.length ?? 0) + (after?.length ?? 0);
+    const beforeBuffer = before ?? Buffer.alloc(0);
+    const afterBuffer = afterExisted ? after : Buffer.alloc(0);
+    const { hunks } = diffFile({ before: beforeBuffer, after: afterBuffer, beforeExisted, afterExisted });
+    if (!hunks.length) continue;
+    files.push({
+      path, name, status,
+      baseHash: sha256(beforeBuffer),
+      currentHash: afterExisted ? sha256(afterBuffer) : null,
+      hunks,
+    });
+    states.set(path, { before: beforeBuffer, after: afterBuffer, beforeExisted, afterExisted });
+  }
+  return { incomplete, files, states };
+}
+
+/**
+ * The change blocks of one turn, per file: the state before the turn comes from the oldest point of the file and the
+ * state after it from the file on disk. Files that cannot be split (binary, too large, missing copy) keep their
+ * reason and no hunks. `incomplete` means a point lost a copy, so nothing can be applied.
+ */
+export function listTurnHunks({ dir, sessionsFile = null, sessionId: explicitSessionId = null, chatId = null, checkpointIds }) {
+  const sessionId = explicitSessionId || sessionForChat(sessionsFile, chatId);
+  if (!sessionId) throw new Error('This chat has no restore points.');
+  const { root, points, oldest } = readTurnPoints({ dir, sessionId, checkpointIds });
+  const { incomplete, files } = readTurnFiles({ root, points, oldest });
+  return { incomplete, files };
+}
+
+/**
+ * Keep the accepted hunks of a turn and reject the rest. The server recomputes the diff and the earlier bytes from the
+ * points; the client only sends paths, hashes and accepted hunk ids. The final file is the earlier text plus the
+ * accepted hunks; a rejected hunk of a new file removes the file. One undo copy is made first, like a restore.
+ * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
+ */
+export function applyTurnHunks({
+  dir, sessionsFile = null, sessionId: explicitSessionId = null, chatId = null, checkpointIds, selection,
+  undoLimitBytes = CHECKPOINT_MAX_TOTAL_BYTES,
+}) {
+  const sessionId = explicitSessionId || sessionForChat(sessionsFile, chatId);
+  if (!sessionId) throw new Error('This chat has no restore points.');
+  const { root, points, oldest } = readTurnPoints({ dir, sessionId, checkpointIds });
+  const { incomplete, files, states } = readTurnFiles({ root, points, oldest });
+  if (incomplete) throw new Error('That turn is incomplete, so its changes cannot be split.');
+  const picks = Array.isArray(selection) ? selection : [];
+  if (!picks.length) throw new Error('Choose at least one file.');
+  const seen = new Set();
+  const changes = [];
+  for (const pick of picks) {
+    const path = String(pick?.path ?? '');
+    if (seen.has(path)) throw new Error('That file is listed more than once.');
+    seen.add(path);
+    const file = files.find(entry => entry.path === path);
+    if (!file) throw new Error('That file is not part of this turn.');
+    if (file.reason) throw new Error(`“${file.name}” cannot be split: ${file.reason}`);
+    if (String(pick.baseHash ?? '') !== file.baseHash) throw fileChanged();
+    if ((pick.currentHash ?? null) !== file.currentHash) throw fileChanged();
+    const state = states.get(path);
+    const known = new Set(file.hunks.map(hunk => hunk.id));
+    const accepted = Array.isArray(pick.accepted) ? [...new Set(pick.accepted.map(String))] : [];
+    if (accepted.some(id => !known.has(id))) throw new Error('That change block is not part of this file.');
+    const format = state.afterExisted ? parseText(state.after) : parseText(state.before);
+    const finalBuffer = Buffer.from(applyAccepted(state.before, file.hunks, accepted, format), 'utf8');
+    if (state.afterExisted && finalBuffer.equals(state.after)) continue;
+    if (!state.afterExisted && !finalBuffer.length) continue;
+    const remove = !state.beforeExisted && !finalBuffer.length;
+    changes.push({ path, file, remove, buffer: finalBuffer });
+  }
+  if (!changes.length) return { restored: 0, removed: 0, files: [], backupId: null };
+  const backupId = createUndoCopy({
+    dir, sessionId, paths: changes.map(change => change.path), at: new Date().toISOString(), maxTotalBytes: undoLimitBytes,
+  });
+  let restored = 0, removed = 0;
+  const touched = [];
+  for (const change of changes) {
+    try {
+      if (change.remove) {
+        rmSync(change.path, { force: true });
+        removed++;
+        touched.push(change.path);
+        continue;
+      }
+      const folder = dirname(change.path);
+      mkdirSync(folder, { recursive: true });
+      const temp = join(folder, `.${baseName(change.path)}.${randomUUID()}.tmp`);
+      try {
+        writeFileSync(temp, change.buffer);
+        renameSync(temp, change.path);
+      } catch (error) {
+        try { rmSync(temp, { force: true }); } catch { /* already gone */ }
+        throw error;
+      }
+      restored++;
+      touched.push(change.path);
+    } catch (error) {
+      const failure = new Error(`“${baseName(change.path)}” could not be written: ${error?.message ?? error}`);
+      failure.backupId = backupId;
+      failure.files = touched;
+      throw failure;
+    }
+  }
+  return { restored, removed, files: touched, backupId };
 }

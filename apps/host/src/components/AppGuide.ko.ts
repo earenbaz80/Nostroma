@@ -145,7 +145,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Restore files': {
         name: '파일 복원',
-        text: '어시스턴트가 바꾼 파일을 되돌립니다.',
+        text: '어시스턴트가 바꾼 파일을 되돌리거나, 턴의 변경 사항 검토를 열어 diff의 각 블록을 유지하거나 거부합니다.',
       },
       'Not copied for undo': {
         name: '되돌리기용으로 복사되지 않음',

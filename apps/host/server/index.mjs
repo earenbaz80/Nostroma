@@ -18,7 +18,7 @@ import { materializeSkills, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
 import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
 import { CHECKPOINT_KEEP, UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
-import { partialRestoreDetails, restoreReply, sendRestoreReply } from './checkpoint-route.mjs';
+import { applyHunksReply, partialRestoreDetails, restoreReply, sendRestoreReply, turnHunksReply } from './checkpoint-route.mjs';
 import { systemFonts } from './fonts.mjs';
 import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
@@ -2239,6 +2239,25 @@ async function api(req, res, path, method, url) {
       const body = await readBody(req);
       const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
       return json(res, 200, result);
+    } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
+  }
+  // The turn's change blocks: the client sends the points and, to apply, only hunk ids and hashes.
+  if (path === '/api/checkpoints/turn-hunks' && method === 'GET') {
+    try {
+      const chatId = url.searchParams.get('chatId') ?? '';
+      const checkpointIds = url.searchParams.getAll('checkpointIds').flatMap(value => value.split(',')).filter(Boolean);
+      const reply = turnHunksReply({ chatId, checkpointIds, dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS });
+      if (reply.status === 200) return json(res, reply.status, reply.body);
+      return error(res, reply.status, reply.body.error);
+    } catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/checkpoints/apply-hunks' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const reply = applyHunksReply({ body, dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS });
+      if (reply.status === 200) return json(res, reply.status, reply.body);
+      const { error: message, ...extra } = reply.body;
+      return error(res, reply.status, message, extra);
     } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }
 

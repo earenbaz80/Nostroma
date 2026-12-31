@@ -145,7 +145,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       "Restore files": {
         name: "恢复文件",
-        text: "恢复助手更改过的文件",
+        text: "恢复助手更改过的文件，或在某一轮打开查看更改，保留或拒绝其 diff 的每个块",
       },
       "Not copied for undo": {
         name: "未复制以供撤销",

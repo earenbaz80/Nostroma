@@ -70,7 +70,7 @@ export const GUIDE: GuideSection[] = [
       { name: 'Theme switch', text: 'Switches between light and dark for the whole window. The full set of themes, including Matrix, Solarized and E-ink, is in Settings under Appearance.' },
       { name: 'Chat options', text: 'The ⋯ at the right of the bar opens Response settings, the same sampling drawer as the model’s temperature and friends, and Download session log, which saves the whole conversation as a text file.' },
       { name: 'Learn a skill', text: 'Turn this conversation into a saved skill' },
-      { name: 'Restore files', text: 'Put back a file the assistant changed' },
+      { name: 'Restore files', text: 'Put back a file the assistant changed, or open Review changes on a turn to keep or reject each block of its diff' },
       { name: 'Not copied for undo', text: 'An undo copy can use up to 64 MB. A single file over 8 MB is listed in the undo copy, but it is not copied, so that file cannot be undone.' },
       { name: 'Some files were not saved.', text: 'A restore point can list a file it did not save. The dialog names the files that cannot be put back; the other files still go back. The point is marked incomplete.' },
       { name: 'Jump to latest', text: 'When you scroll up through a long answer a small button appears at the bottom; it returns to the newest message. It also signals when a reply finished while you were reading further up.' },

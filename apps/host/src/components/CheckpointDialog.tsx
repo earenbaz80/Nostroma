@@ -3,6 +3,7 @@ import { localeTag, tr } from '../lib/i18n';
 import { ApiError, api } from '../lib/client';
 import { pushToast } from '../lib/store';
 import { Btn, Dialog, Empty, ErrorNotice, Icon } from './ui';
+import { TurnDiffDialog } from './TurnDiffDialog';
 
 interface Turn {
     id: string;
@@ -190,6 +191,7 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
     const [error, setError] = useState('');
     const [partialUndo, setPartialUndo] = useState<string | null>(null);
     const [partialFiles, setPartialFiles] = useState<string[]>([]);
+    const [diffTurn, setDiffTurn] = useState<{ checkpointIds: string[]; title: string } | null>(null);
 
     const load = (quiet = false) => {
         if (!quiet)
@@ -224,6 +226,7 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
         setError('');
         setPartialUndo(null);
         setPartialFiles([]);
+        setDiffTurn(null);
         void load();
     }, [open, chatId]);
 
@@ -331,7 +334,8 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
         ? tr('An undo copy can use up to {0}. A single file over {1} is not copied.', [sizeText(undoLimit), sizeText(undoFileLimit)])
         : '';
 
-    return <Dialog
+    return <>
+    <Dialog
       open={open}
       title={tr(preview ? target.title : 'Restore files')}
       onClose={close}
@@ -370,7 +374,10 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
                 <p className="restore-turn__title" title={group.turn?.title}>{group.turn?.title || tr('Earlier changes')}</p>
                 <p className="small muted">{when(group.at)} · {group.points.length === 1 ? tr('1 restore point') : tr('{0} restore points', [group.points.length])}{group.incomplete ? <> · <span className="restore-turn__partial">{tr('Incomplete turn')}</span></> : null}</p>
               </div>
-              {group.turn && !group.incomplete ? <Btn size="sm" disabled={busy} onClick={() => undoTurn(group)}>{tr('Undo turn')}</Btn> : null}
+              {group.turn && !group.incomplete ? <div className="row">
+                <Btn size="sm" disabled={busy} onClick={() => { setError(''); setDiffTurn({ checkpointIds: group.points.map(point => point.id), title: group.turn?.title || tr('Earlier changes') }); }}>{tr('Review changes')}</Btn>
+                <Btn size="sm" disabled={busy} onClick={() => undoTurn(group)}>{tr('Undo turn')}</Btn>
+              </div> : null}
             </div>
             {group.incomplete ? <p className="small muted restore-turn__note">{tr('Some restore points from this turn were deleted. Undo the remaining points one by one.')}</p> : null}
             <div className="stack">{group.points.map(point => <div className="restore-point" key={point.id}>
@@ -398,5 +405,14 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
           </div>;
         })}</div>
       </>}
-    </Dialog>;
+    </Dialog>
+    <TurnDiffDialog
+      open={!!diffTurn}
+      chatId={chatId}
+      checkpointIds={diffTurn?.checkpointIds ?? []}
+      title={diffTurn?.title ?? ''}
+      onClose={() => setDiffTurn(null)}
+      onApplied={() => { setDiffTurn(null); onClose(); }}
+    />
+    </>;
 }
