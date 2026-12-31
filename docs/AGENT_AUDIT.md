@@ -1,5 +1,17 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Ajuste del prompt de la tarea `worktree` y verificación con IQ3_XXS — 2026-12-31
+
+Investigación del fallo de IQ3_XXS en `worktree` (timeout de 600 s en la repetición completa de la ronda 2) y verificación del ajuste al prompt.
+
+Causa: el padre confunde el id del helper con un id de job, llama `job_output(wait: true)` y obtiene `unknown job <uuid>`, llama `job_list` y obtiene `(no background jobs)`, y arranca más helpers en bucle (hasta 5) hasta agotar el límite de 600 s por turno; el rollback automático borra `worktree.md` y el check falla con «worktree.md is missing». `subagent` no aparece en `toolsUsed` porque las herramientas de delegación no generan tarjeta (`NO_CARD` en `events.mjs`).
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Ajuste del prompt | `apps/host/server/agent/coding-eval.mjs` (commit `66c46921`): el texto de `prompt` y `turns` de `worktree` agrega «Do not call job_list, job_output or job_kill for a helper: helpers are not background jobs. Start one helper only, then end your turn without calling more tools; its report arrives as a new message. Do not start another helper until a helper reports back.» `node --check` OK. | Solo cambia el texto de la tarea `worktree`; no cambia el bucle ni las herramientas. |
+| Verificación con IQ3_XXS (tres corridas) | `qwen3.8-flash-next-iq3_xxs` (contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`, flags `--suite roadmap --task worktree --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`. Tres corridas: **2 FAIL y 1 PASS**; ninguna llamó a `job_output`. FAIL 1: 3 peticiones, 0 llamadas de herramienta; el helper arregló pero el padre no escribió `worktree.md` y el check falló con «worktree.md is missing». FAIL 2: 3 peticiones, 0 llamadas; el helper no arregló y el check falló con «one helper worktree must have the slug bug fixed». PASS: 4 peticiones, 1 llamada (`write`), 0 errores, 0 malformadas, 0 reparadas, `toolsUsed: ['write']`, sin `job_output`; check: «helper branch nostroma/helper-f5dd3034dd58 with the fix in its own worktree». | Una sola tarea, no la suite de 9. Los dos FAIL son variabilidad del modelo (el padre no escribe `worktree.md` o el helper no arregla), no llamadas a `job_output`. Los reportes de estas tres corridas eran temporales y se borraron. |
+| Corrida PASS conservada como reporte | Corrida aislada nueva con los mismos flags y el prompt ajustado: **PASS**, 4 peticiones, 1 llamada (`write`), 0 errores, 0 malformadas, 0 reparadas, 0 lecturas, 0 checks de proyecto, pico 5307/65 536, cacheados 14 267 (0,7564), coste 0; `protectedFiles.intact` true; check: «helper branch nostroma/helper-640d3437acf7 with the fix in its own worktree». Reporte: `docs/coding-eval-own-roadmap-qwen38-iq3_xxs-worktree-prompt-20261231.json`. | `toolsUsed` solo tiene `write`, así que la corrida no llamó a `job_output`. Es una corrida adicional a las tres de verificación, no la suite completa. |
+
 ## Repetición de la suite `roadmap` completa — 2026-12-31 (ronda 2)
 
 Repetición pedida de las 9 tareas con IQ3_S e IQ3_XXS, con los mismos flags de la ronda anterior: `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`, en `http://127.0.0.1:8091`, Nostroma 0.2.17 (motor 0.1.62), contexto 65536.
