@@ -6927,6 +6927,7 @@ int main(int argc, char **argv) try {
         const std::vector<std::pair<int32_t, int32_t>>& rank_all = profile_all.empty() ? profile : profile_all;
         bool resident_ok = src.pin_cache_complement(xcache, err, o.resident_pin, stage_pairs, lend_from,
                                                     o.resident_headroom, o.resident_budget, &rank_all);
+        const bool lend_taken = resident_ok;   // the soft fallback below lends no slots, so it has no lend region
         std::string whole_err;
         if (!resident_ok && o.resident_soft) {
             // #467: the whole complement does not fit - keep what does, the hottest by the profile, through the #403
@@ -6993,6 +6994,31 @@ int main(int argc, char **argv) try {
                          ub ? "unbuffered" : "through the file cache", ub == was ? "" : " (changed)", why.c_str());
         }
 #endif
+        // #1389: a chunk lends cache slots to the prompt path; the expert of a lent slot is read back from the pack on
+        // every chunk when the RAM copy did not keep it (the reporter measured 18% uncovered = -26% prompt speed on a
+        // gfx1100).  The SYCL port has no prompt plan and does not read NOSTROMA_RAM_KEEP_GIB, so this quotes the
+        // numbers the copy and the loan have: the slots kept, the GiB of the region, the chunk and the context.
+        if (resident_ok && lend_taken && lend_from >= 0 && stage_pairs.empty() && o.prefill_chunk > 0) {
+            const int64_t warn_k = xcache.slots() - lend_from;
+            const int64_t lent_kept = src.resident_lent_slots();
+            if (warn_k > 0 && lent_kept < warn_k) {
+                const uint64_t region_bytes = bytes_from_slots(warn_k);
+                const uint64_t kept_region = std::min<uint64_t>(region_bytes, bytes_from_slots(lent_kept));
+                const int64_t tokens = std::max<int64_t>(
+                    o.prefill_chunk, std::min<int64_t>(std::max<int64_t>(o.max_context, 4096), 32768));
+                const int64_t chunks = (tokens + o.prefill_chunk - 1) / o.prefill_chunk;
+                std::fprintf(stderr,
+                             "FileExpertSource: WARNING: %lld of %lld lendable slots keep their experts in RAM (%.1f of "
+                             "%.1f GiB of the prompt's lend region); the rest are read from the pack during a prompt. A "
+                             "%lld-token prompt runs in %lld chunks of %lld tokens. Free RAM or lower "
+                             "NOSTROMA_RESIDENT_HEADROOM_GIB (now %.1f GiB left free) so the RAM copy keeps the whole "
+                             "lend region, or use a smaller --prefill. (the line above should read %lld of %lld)\n",
+                             (long long) lent_kept, (long long) warn_k, (double) kept_region / 1073741824.0,
+                             (double) region_bytes / 1073741824.0, (long long) tokens, (long long) chunks,
+                             (long long) o.prefill_chunk, (double) o.resident_headroom / 1073741824.0,
+                             (long long) warn_k, (long long) warn_k);
+            }
+        }
     }
     if (o.adapt_async && !src.complement_ready()) adapt_async_off("the resident RAM mode is not running");
     if (o.serve) {
