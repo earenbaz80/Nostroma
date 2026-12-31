@@ -1,0 +1,235 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, Python behavior bug with real pyright diagnostics in AppContainer, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-31T16:34:32.889Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_xxs --suite roadmap --task worktree --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check --report G:/Temp/wt-xxs-fix.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "worktree"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": true,
+    "visualCheck": true,
+    "helperWorktrees": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 600,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": true,
+      "visualCheck": true,
+      "helperWorktrees": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by repairToolArguments before the call) editor diagnostics (count, errors and total duration) and automatic visual captures (count, before and after, total duration) are counted per task and per run"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_xxs",
+      "path": "G:\\Nostroma Models\\models\\IQ3_XXS\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_XXS",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 1,
+        "percent": 100
+      },
+      "turns": {
+        "total": 1,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 8,
+        "average": 8
+      },
+      "toolCalls": 5,
+      "toolErrors": 0,
+      "readCalls": 2,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 0,
+      "projectChecksPassed": 0,
+      "projectChecksFailed": 0,
+      "lspChecks": 0,
+      "lspErrors": 0,
+      "lspWarnings": 0,
+      "lspDurationMs": 0,
+      "lspAverageDurationMs": null,
+      "visualCaptures": 0,
+      "visualBefore": 0,
+      "visualAfter": 0,
+      "visualDurationMs": 0,
+      "visualAverageDurationMs": null,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 5981,
+        "averagePeakContextTokens": 5981,
+        "averageInitialContextTokens": 4224,
+        "averageFinalContextTokens": 5981
+      },
+      "usage": {
+        "tokensIn": 39285,
+        "tokensOut": 991,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 34288,
+          "cacheHitRate": 0.8728
+        }
+      },
+      "tasks": [
+        {
+          "id": "worktree",
+          "title": "Leave a fix on its own branch and worktree",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "worktree check passed: helper branch nostroma/helper-b163b0bddfd0 with the fix in its own worktree"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 8,
+          "toolCalls": 5,
+          "toolErrors": 0,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "glob",
+            "present",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5981,
+            "initialContextTokens": 4224,
+            "finalContextTokens": 5981,
+            "averageContextTokens": 5034.5
+          },
+          "usage": {
+            "tokensIn": 39285,
+            "tokensOut": 991,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 34288,
+              "cacheHitRate": 0.8728
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 5,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 5981,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2356
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

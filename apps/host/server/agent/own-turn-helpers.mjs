@@ -121,8 +121,10 @@ export function createTurnHelpers({
       return shellBlock ? { action: 'deny', reason: shellBlock.reason } : decision;
     },
     allowWeb: () => webAllowed.add(chatId),
-    onEdit: ({ path: editedPath }) => {
-      if (!editedPath) return;
+    onEdit: ({ path: editedPath, worktree = false }) => {
+      // A helper with its own worktree edits a separate copy, not this workspace: its change
+      // must not mark this turn as having an unverified code edit to check and roll back.
+      if (!editedPath || worktree) return;
       noteTouchedPath(editedPath);
       if (!isCodePath(editedPath)) return;
       onCodeEdit(editedPath);

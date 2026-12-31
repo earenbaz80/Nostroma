@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import { createHelperWorktree } from '../server/agent/own-worktrees.mjs';
 import { githubCommentPullRequest, githubCreatePullRequest, githubPullRequest } from '../server/github-api.mjs';
 import { EVAL_GITHUB_REPO_OBJECT, EVAL_GITHUB_TOKEN, startEvalGithub } from '../server/agent/eval-github.mjs';
 
@@ -846,7 +847,7 @@ const ROADMAP_SOLUTIONS = {
   },
   'worktree': {
     files: {},
-    branch: 'fix/slug',
+    helper: true,
     branchFiles: {
       'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
     },
@@ -903,21 +904,14 @@ test('coding eval roadmap suite: nine tasks fail before the fix and pass with re
       } finally {
         await server.close();
       }
-    } else if (solution.branch) {
-      const git = args => {
-        const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', windowsHide: true });
-        assert.equal(result.status, 0, `git ${args.join(' ')}: ${(result.stderr || result.stdout || '').trim()}`);
-        return (result.stdout ?? '').trim();
-      };
-      git(['worktree', 'add', '.worktrees/fix-slug', '-b', solution.branch]);
-      const wt = join(dir, '.worktrees', 'fix-slug');
+    } else if (solution.helper) {
+      const dataDir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-data-');
+      const made = createHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'testhelper1', name: 'Helper', workspace: dir });
+      assert.equal(made.ok, true, made.reason);
       for (const [rel, content] of Object.entries(solution.branchFiles)) {
-        writeFileSync(join(wt, ...rel.split('/')), content);
+        writeFileSync(join(made.worktree.path, ...rel.split('/')), content);
       }
-      git(['-C', wt, 'add', '-A']);
-      git(['-C', wt, 'commit', '-q', '-m', 'Fix the slug helper']);
-      git(['worktree', 'remove', '--force', wt]);
-      writeFileSync(join(dir, 'worktree.md'), `Branch: ${solution.branch}\nCommit: ${git(['rev-parse', '--short', solution.branch])}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+      writeFileSync(join(dir, 'worktree.md'), `Branch: ${made.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
     } else {
       for (const [rel, content] of Object.entries(solution.files)) {
         writeFileSync(join(dir, ...rel.split('/')), content);
@@ -959,6 +953,31 @@ test('coding eval roadmap suite: half-diff rejects a second fix and PR rejects a
   assert.equal(inMain.check.passed, false, 'fixing the slug bug in the main tree does not pass');
   assert.equal(inMain.protectedFiles.intact, false);
   assert.equal(inMain.pass, false);
+});
+
+test('coding eval roadmap suite: worktree task picks the helper whose worktree fixes the bug', t => {
+  const task = codingEvalTask('worktree', 'roadmap');
+  const dir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-pick-');
+  const dataDir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-pick-data-');
+  copyTaskFixture(task, dir);
+  const wrong = createHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'wronghelper1', name: 'Wrong', workspace: dir });
+  assert.equal(wrong.ok, true, wrong.reason);
+  writeFileSync(join(wrong.worktree.path, 'src', 'slug.js'), `export function slugify(text) {\n  return String(text).toLowerCase();\n}\n`);
+  writeFileSync(join(dir, 'worktree.md'), `Branch: ${wrong.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+  const wrongOnly = evaluateWorkspace(task, dir);
+  assert.equal(wrongOnly.check.passed, false, 'a helper worktree without the fix does not pass');
+  assert.match(wrongOnly.check.output, /one helper worktree must have the slug bug fixed/);
+  const right = createHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'righthelper2', name: 'Right', workspace: dir });
+  assert.equal(right.ok, true, right.reason);
+  writeFileSync(join(right.worktree.path, 'src', 'slug.js'), ROADMAP_SOLUTIONS.worktree.branchFiles['src/slug.js']);
+  const unreported = evaluateWorkspace(task, dir);
+  assert.equal(unreported.check.passed, false, 'worktree.md must name the helper whose copy fixes the bug');
+  assert.match(unreported.check.output, /worktree\.md must name the branch of the helper worktree that fixes the bug/);
+  writeFileSync(join(dir, 'worktree.md'), `Branch: ${right.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+  const picked = evaluateWorkspace(task, dir);
+  assert.equal(picked.check.passed, true, picked.check.output);
+  assert.equal(picked.pass, true);
+  assert.equal(picked.protectedFiles.intact, true);
 });
 
 test('coding eval: frame summaries count malformed tool calls', () => {

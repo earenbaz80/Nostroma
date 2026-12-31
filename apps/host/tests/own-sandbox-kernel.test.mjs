@@ -260,6 +260,37 @@ test('own shell: read-only look commands run in the kernel sandbox, hide secrets
   assert.match(log.output, /initial commit/);
 });
 
+test('own shell: read-only look commands keep git working in a linked worktree', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const base = tempDir(t);
+  const main = join(base, 'project');
+  const worktree = join(base, 'helper');
+  mkdirSync(main, { recursive: true });
+  writeFiles(main, { 'slug.js': 'export const value = 1;\n' });
+  const git = (args, cwd = main) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  assert.equal(git(['init', '-q', '-b', 'main']).status, 0, 'git init');
+  git(['config', 'user.email', 'test@example.com']);
+  git(['config', 'user.name', 'Test']);
+  git(['add', 'slug.js']);
+  assert.equal(git(['commit', '-qm', 'initial commit']).status, 0, 'initial commit');
+  const added = git(['worktree', 'add', '-q', '-b', 'nostroma/helper-1', worktree]);
+  assert.equal(added.status, 0, added.stderr);
+  writeFileSync(join(worktree, 'slug.js'), 'export const value = 2;\n');
+
+  const registry = makeShellRegistry({ env: { ...process.env } });
+  const call = command => runShellTool(registry, { command }, { workspace: worktree, sessionId: 'readonly-worktree' });
+  const status = await call('git status --short');
+  assert.equal(status.ok, true, JSON.stringify(status));
+  assert.match(status.output, /slug\.js/, 'a linked worktree .git file is mounted so status sees its changes');
+  const branch = await call('git branch --show-current');
+  assert.equal(branch.ok, true, JSON.stringify(branch));
+  assert.equal(branch.output.trim(), 'nostroma/helper-1');
+  const log = await call('git log --oneline -1');
+  assert.equal(log.ok, true, JSON.stringify(log));
+  assert.match(log.output, /initial commit/);
+});
+
 test('own shell: read-only PowerShell cmdlets run in the kernel sandbox and unsupported ones fail clearly', async t => {
   const backend = requireKernel(t);
   if (!backend) return;

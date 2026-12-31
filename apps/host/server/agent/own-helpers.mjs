@@ -554,7 +554,7 @@ export function createOwnHelpers({
             try {
               const parsed = JSON.parse(String(toolRaw ?? ''));
               const editedPath = String(prepared.args?.file_path ?? prepared.args?.path ?? '');
-              if (parsed?.ok === true && editedPath) onEdit({ name: call.name, path: editedPath });
+              if (parsed?.ok === true && editedPath) onEdit({ name: call.name, path: editedPath, worktree: Boolean(child.worktree) });
             } catch { /* keep the tool result */ }
           }
           const exitCode = exitCodeOf(toolRaw);

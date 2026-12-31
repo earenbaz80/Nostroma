@@ -331,7 +331,6 @@ export function createTurnTools({
     loopGuard.commitRound();
     appendRound();
     incrementRound();
-    const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
     let lspErrors = 0;
     if (lspDiagnosticsOn) {
       const lspFiles = calls
@@ -345,7 +344,7 @@ export function createTurnTools({
         if (diagnostics?.message) getMessages().push({ role: 'user', content: diagnostics.message });
       }
     }
-    if (checksAfterEditOn && changedByTool) {
+    if (checksAfterEditOn && editedCodePaths.length > 0) {
       // A helper or background job still running could change files after the check, so
       // stop and wait for both and run the check only on a stable tree.
       const quiesced = await quiesceForVerification();

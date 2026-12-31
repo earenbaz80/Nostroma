@@ -131,7 +131,7 @@ Settings opens as a full page with an index on the left:
 | --- | --- |
 | Appearance | Language, theme, reading and interface sizes, background, motion, transparency, CRT effect, focus reading, Nono settings, keyboard shortcuts and the sounds. |
 | Models provider | API connections and their keys. |
-| Tools | Local programs, HTTP tool servers, web search, **Project checks** (run the project's checks after an edit, off by default) and **Review after each turn**. |
+| Tools | Local programs, HTTP tool servers, web search, **Project checks** (run the project's checks after a code edit, off by default) and **Review after each turn**. |
 | GitHub | The GitHub account for issues, pull requests and publishing; one per profile. |
 | Storage | Where models, chats and downloaded files live, how much room they take, and how to move them: **Change directory**, **Choose folder**, and the exact model ID under each downloaded model. |
 | Engine | Installed engines, backends, engine updates, tuning and saved engine settings. Engine update checks ask the signed feed only when you press the button; opening the panel shows the last result. |
