@@ -74,7 +74,9 @@ Claude Desktop's:
 
 ### VS Code (GitHub Copilot agent mode)
 
-Use `.vscode/mcp.json` in a workspace, or run "MCP: Open User Configuration" from the command palette:
+VS Code needs no Nostroma extension. The MCP server lets the VS Code assistant manage Nostroma, and the running Nostroma server is an OpenAI-compatible local host any VS Code assistant can chat with.
+
+**Let the VS Code assistant manage Nostroma (MCP).** Use `.vscode/mcp.json` in a workspace, or run "MCP: Open User Configuration" from the command palette:
 
 ```json
 {
@@ -88,7 +90,19 @@ Use `.vscode/mcp.json` in a workspace, or run "MCP: Open User Configuration" fro
 }
 ```
 
-On Linux, use `"command": "python3"` and `"args": ["/home/you/Nostroma/tools/nostroma_mcp.py"]`.
+On Linux, use `"command": "python3"` and `"args": ["/home/you/Nostroma/tools/nostroma_mcp.py"]`. On Windows, use `"command": "py"` if `python` is not on your PATH.
+
+Save the file, open the MCP view in VS Code and start the `nostroma` server. In Copilot agent mode, ask "Is Nostroma running?" or "Start Nostroma."
+
+**Talk to the model in VS Code (the local host).** Start a model (`nostroma launch` or the desktop app), then point any VS Code assistant that takes an OpenAI-compatible base URL at the running server:
+
+- Base URL: the address `nostroma launch --status` shows plus `/v1` (for example `http://127.0.0.1:8091/v1`).
+- Model: the id `GET /v1/models` reports (for example `qwen3.8-flash-next-iq3_s`).
+- API key: any value when the server has no key; otherwise the key from `nostroma launch --show-key`.
+
+The MCP tool `nostroma_connect_info` returns the same values, with ready settings for other OpenAI-compatible apps.
+
+Limits: there is no Nostroma extension, so VS Code does not send the path, line numbers or language of the selected code by itself; copy the selected code into the question. These steps follow VS Code's documented MCP configuration and the addresses the server reports; the Nostroma project did not test them with a VS Code installation.
 
 ### Codex CLI
 

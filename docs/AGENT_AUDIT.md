@@ -1,5 +1,14 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Paso 7 cerrado con el sustituto barato (guía de VS Code) — 2026-12-31
+
+Se eligió el sustituto barato que la hoja nombra para el paso 7: una guía que conecta VS Code con Nostroma por el servidor MCP y por el servidor local, sin extensión ni código nuevo.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Guía de VS Code en `docs/MCP_SERVER.md` | La sección «VS Code (GitHub Copilot agent mode)» ahora da los dos caminos: el servidor MCP (`tools/nostroma_mcp.py`) para que el asistente de VS Code instale, arranque, pare y revise Nostroma (config `.vscode/mcp.json` o «MCP: Open User Configuration», con `py` si `python` no está en PATH), y el servidor local OpenAI-compatible (`http://127.0.0.1:<puerto>/v1`, id de modelo de `GET /v1/models`, clave de `nostroma launch --show-key`) para cualquier asistente de VS Code que acepte una URL base compatible con OpenAI; `nostroma_connect_info` devuelve los mismos valores. | La guía no se probó con una instalación real de VS Code. No hay extensión: VS Code no envía por sí solo la ruta, las líneas ni el lenguaje del código seleccionado. |
+| Demanda de la extensión | Búsqueda en GitHub (`repo:earenbaz80/Nostroma vscode`): 0 issues y 0 PRs. Búsqueda `grammar tool call`: 0 resultados. | La búsqueda es solo en el repo de GitHub; no mide pedidos por otros canales. |
+
 ## Corrida del eval `roadmap` con Qwen4-35B-A3B Q8_0 — 2026-12-31
 
 Medido en Windows x64 (Node v26.13.0), modelo `qwen4-q8_0` Qwen4-35B-A3B Q8_0 (pack `qwen4-q8_0`, contexto 65536, motor 0.1.62, app 0.2.17) en `http://127.0.0.1:8091`, con `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`. Reporte: `docs/coding-eval-own-roadmap-qwen4-q8_0-20261231.json`.

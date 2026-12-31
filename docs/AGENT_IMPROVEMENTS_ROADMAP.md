@@ -1,6 +1,6 @@
 # Roadmap: seven improvements for the own agent
 
-**Status:** plan, 29 December 2026, updated 31 December 2026, against Nostroma 0.2.17 (engine 0.1.62). Steps 0–5 are closed and merged in `main` (steps 1–2: PR #41, #43, #47, #42, #48; steps 3–5: PR #55, #52, #53); the `roadmap` eval run of 31 December 2026 with `--lsp-diagnostics --helper-worktrees` is 7/9 with 143 tool calls, 0 malformed and 0 repaired; the same suite with Qwen4-35B-A3B Q8_0 (`qwen4-q8_0`) and `--visual-check` is 1/9 with 82 tool calls, 0 malformed and 5 repaired; step 6 is not started because the step 0 baseline does not show malformed tool calls as a real cost after the current repair; step 7 is pending.
+**Status:** plan, 29 December 2026, updated 31 December 2026, against Nostroma 0.2.17 (engine 0.1.62). Steps 0–5 are closed and merged in `main` (steps 1–2: PR #41, #43, #47, #42, #48; steps 3–5: PR #55, #52, #53); the `roadmap` eval run of 31 December 2026 with `--lsp-diagnostics --helper-worktrees` is 7/9 with 143 tool calls, 0 malformed and 0 repaired; the same suite with Qwen4-35B-A3B Q8_0 (`qwen4-q8_0`) and `--visual-check` is 1/9 with 82 tool calls, 0 malformed and 5 repaired; step 6 is not started because the step 0 baseline does not show malformed tool calls as a real cost after the current repair; step 7 is closed with the cheaper substitute (the VS Code guide in `docs/MCP_SERVER.md`, no extension).
 **Area:** app host agent (`apps/host/server/agent`) and the coding eval (`apps/host/scripts/own-coding-eval.mjs`).
 **Relation to other plans:** the living plan of the own loop is [AGENT_ROADMAP.md](AGENT_ROADMAP.md); its last numbers are in [AGENT_AUDIT.md](AGENT_AUDIT.md).
 
@@ -19,7 +19,7 @@ Read from the code on 31 December 2026. These are facts of the repository, not a
 | Helpers | Own helpers (`own-helpers.mjs`) get one `git worktree` and branch each (`nostroma/helper-…`, `own-worktrees.mjs`) when `helperWorktrees` is on and the chat folder is a git repository; diffs are kept or removed from Chat options → Helper changes. Outside git or with the switch off, own helpers work in the chat folder. Harness helpers work in the chat's workspace. |
 | Accept or reject a hunk | Restore points (`server/checkpoints.mjs`) and Restore files undo a turn, or some chosen files of it. A turn with points also offers Review changes (`TurnDiffDialog.tsx`, `server/turn-hunks.mjs`) to keep or reject each block of its diff. |
 | Visual check | The Playwright browser is a tool (screenshot, snapshot, console; looking does not ask, acting asks in Manual), in Settings -> Tools. With `visualCheck` on (Settings -> Tools, off by default), a turn that edits UI files takes a before and an after picture and shows them as `visual` cards (`own-visual.mjs`). `deliverables.mjs` lists the turn's files, PNG included. |
-| VS Code | No extension. The host is local and Nostroma has an MCP server (`docs/MCP_SERVER.md`) any editor can call. |
+| VS Code | No extension. The host is local and Nostroma has an MCP server (`docs/MCP_SERVER.md`) any editor can call; the VS Code guide there connects VS Code to the MCP server and to the local server (step 7, cheaper substitute). |
 | Coding eval | `own-coding-eval.mjs` has four suites: `fixed` (5 single-file tasks), `hard` (5 multi-file tasks), `extended` (2 larger tasks) and `roadmap` (9 tasks, one turn each, no automatic follow-up: three for step 1 — `type-error`, `silent-type-error`, `python-type-error` (AppContainer, real `pyright`); two for step 2 — `pr-contributing`, `github-cycle` (local fake GitHub REST server, `eval-github.mjs`); and one for each of steps 3–6 — `visual-capture`, `half-diff`, `worktree`, `malformed-tool-calls`). The report counts malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by `repairToolArguments` before the call) with `--lsp-diagnostics`, editor checks (`lspChecks`, `lspErrors`, `lspDurationMs`) per task and per run, and with `--visual-check`, automatic visual captures (`visualCaptures`, `visualBefore`, `visualAfter`, `visualDurationMs`) per task and per run, and `--helper-worktrees` turns on helper worktrees for the run. |
 
 ## Rules for every step
@@ -43,7 +43,7 @@ Read from the code on 31 December 2026. These are facts of the repository, not a
 | 4 | Accept or reject a hunk | Medium | Comfort in the app | Half a change kept without editing by hand, with a test. **Merged 31 Dec 2026 (PR #52)** |
 | 5 | Helpers in worktrees | Medium-high | Parallel work | Two helpers on the same issue do not collide; the better diff is chosen. **Merged 31 Dec 2026 (PR #53)** |
 | 6 | Grammar-constrained tool calls | High | Reliability at the source | Zero malformed tool calls in the eval runs; the routes that support it are named, no silent fallback |
-| 7 | VS Code extension (or its cheaper substitute) | High (new surface) | Ecosystem | Select code, ask, the answer arrives with the right context |
+| 7 | VS Code extension (or its cheaper substitute) | High (new surface) | Ecosystem | Select code, ask, the answer arrives with the right context. **Closed 31 Dec 2026 with the cheaper substitute (VS Code guide, no extension)** |
 
 ## Steps
 
@@ -154,6 +154,8 @@ Read from the code on 31 December 2026. These are facts of the repository, not a
 **Done when (if built):** selecting code and asking returns the answer with the right context.
 
 **Condition to start:** people ask for it. It adds a surface to maintain and does not close the reliability gap.
+
+**Closed 31 December 2026 with the cheaper substitute (no extension):** the VS Code section of `docs/MCP_SERVER.md` now connects VS Code to Nostroma in two ways: the MCP server (`tools/nostroma_mcp.py`) so the VS Code assistant installs, starts, stops and checks Nostroma, and the local server (`http://127.0.0.1:<port>/v1`, model id from `GET /v1/models`, key from `nostroma launch --show-key`) for any VS Code assistant that takes an OpenAI-compatible base URL; `nostroma_connect_info` returns the same values. The extension was not built: no issue or pull request asked for VS Code (GitHub search, 0 results), and no new code surface was added. Limits: the guide was not tested with a VS Code installation; VS Code does not send the selection's path, lines or language by itself.
 
 ## What must not change
 
