@@ -1967,6 +1967,85 @@ button {
     flex-wrap: wrap;
   }
 }
+/* The change blocks of one turn, reviewed before applying: one block per card, with Keep and Reject. */
+.turn-diff {
+  display: grid;
+  gap: 14px;
+}
+.turn-diff__file {
+  display: grid;
+  gap: 8px;
+}
+.turn-diff__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.turn-diff__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.turn-diff__path {
+  font-size: var(--ns-fs-xs);
+  color: var(--ns-ink-muted);
+  overflow-wrap: anywhere;
+}
+.turn-diff__status {
+  font-size: var(--ns-fs-xs);
+  color: var(--ns-ink-muted);
+  white-space: nowrap;
+}
+.turn-diff__hunk {
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-r-sm);
+  background: var(--ns-surface-2);
+  overflow: hidden;
+}
+.turn-diff__hunk[data-rejected] {
+  opacity: 0.65;
+}
+.turn-diff__hunk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ns-line-soft);
+}
+.turn-diff__lines {
+  display: grid;
+  font-family: var(--ns-font-mono);
+  font-size: var(--ns-fs-xs);
+  overflow-x: auto;
+}
+.turn-diff__line {
+  display: grid;
+  grid-template-columns: 2.5rem 2.5rem 1rem minmax(0, 1fr);
+  gap: 6px;
+  padding: 1px 10px;
+  white-space: pre;
+}
+.turn-diff__line--add {
+  background: var(--ns-accent-tint);
+  color: var(--ns-accent-text);
+}
+.turn-diff__line--del {
+  background: var(--ns-danger-tint);
+  color: var(--ns-danger-text);
+}
+.turn-diff__num {
+  color: var(--ns-ink-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.turn-diff__sign {
+  user-select: none;
+}
+.turn-diff__text {
+  overflow-wrap: anywhere;
+}
 .col {
   display: flex;
   flex-direction: column;

@@ -150,7 +150,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Restore files': {
         name: 'Restaurar arquivos',
-        text: 'Recoloque um arquivo que o assistente alterou',
+        text: 'Recoloque um arquivo que o assistente alterou, ou abra Revisar mudanças em um turno para manter ou rejeitar cada bloco do diff',
       },
       'Not copied for undo': {
         name: 'Não copiado para desfazer',

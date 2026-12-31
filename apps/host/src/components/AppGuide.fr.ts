@@ -145,7 +145,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Restore files': {
         name: "Restaurer des fichiers",
-        text: "Remet en place un fichier modifié par l’assistant",
+        text: "Remet en place un fichier modifié par l’assistant, ou ouvre Relire les modifications sur un tour pour garder ou rejeter chaque bloc de son diff",
       },
       'Not copied for undo': {
         name: "Non copié pour l’annulation",

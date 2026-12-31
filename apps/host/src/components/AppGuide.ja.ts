@@ -146,7 +146,7 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Restore files': {
         name: 'ファイルを復元',
-        text: 'アシスタントが変更したファイルを元に戻す',
+        text: 'アシスタントが変更したファイルを元に戻すか、ターンの「変更を確認」を開いて差分の各ブロックを保持または拒否します',
       },
       'Not copied for undo': {
         name: '元に戻すためにコピーされない',

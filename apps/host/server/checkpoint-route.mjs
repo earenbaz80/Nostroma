@@ -3,7 +3,7 @@
  * function is a parameter, so a test can make a partial failure without
  * touching a real file.
  */
-import { restoreCheckpoint } from './checkpoints.mjs';
+import { applyTurnHunks, listTurnHunks, restoreCheckpoint } from './checkpoints.mjs';
 import { error, json } from './util.mjs';
 
 /** What a failed restore says besides its message: its undo copy and the files it changed first. */
@@ -36,4 +36,33 @@ export function sendRestoreReply(res, reply) {
     return json(res, reply.status, reply.body);
   const { error: message, ...extra } = reply.body;
   return error(res, reply.status, message, extra);
+}
+
+/** GET /api/checkpoints/turn-hunks: the turn's change blocks, or the reason it cannot list them. */
+export function turnHunksReply({ chatId, checkpointIds, list = listTurnHunks, dir, sessionsFile }) {
+  try {
+    return {
+      status: 200,
+      body: list({ dir, sessionsFile, chatId: String(chatId ?? ''), checkpointIds: Array.isArray(checkpointIds) ? checkpointIds : [] }),
+    };
+  } catch (e) {
+    return { status: 400, body: { error: e.message } };
+  }
+}
+
+/** POST /api/checkpoints/apply-hunks: keeps the accepted hunks; 409 when a file changed after the view. */
+export function applyHunksReply({ body, apply = applyTurnHunks, dir, sessionsFile }) {
+  const input = {
+    dir,
+    sessionsFile,
+    chatId: String(body?.chatId ?? ''),
+    checkpointIds: Array.isArray(body?.checkpointIds) ? body.checkpointIds : [],
+    selection: Array.isArray(body?.files) ? body.files : [],
+  };
+  try {
+    return { status: 200, body: apply(input) };
+  } catch (e) {
+    const status = Number.isInteger(e?.status) && e.status >= 400 && e.status < 500 ? e.status : 400;
+    return { status, body: { error: e.message, ...partialRestoreDetails(e) } };
+  }
 }
