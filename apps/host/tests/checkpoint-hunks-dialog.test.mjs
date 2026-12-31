@@ -126,6 +126,90 @@ async function startHostTest() {
     return { ...started, seeded, vitePort };
 }
 
+/** Open the chat, open Restore files and open Review changes on the turn. */
+async function openTurnDiff(page, base) {
+    await page.addInitScript(() => {
+        localStorage.setItem('nostroma.prefs.v2', JSON.stringify({ language: 'en', onboardingSeen: true }));
+        localStorage.setItem('nostroma.chats.host.v1', '1');
+        localStorage.setItem('nostroma.app-tour.v1', 'done');
+    });
+    await page.goto(base + `/#/chat/${CHAT}`, { waitUntil: 'domcontentloaded' });
+    await booted(page);
+    const options = page.getByRole('button', { name: 'Chat options', exact: true });
+    await options.waitFor({ timeout: 30000 });
+    await options.click();
+    await page.getByRole('menuitem').filter({ hasText: 'Restore files' }).click();
+    const restoreDialog = page.locator('.dialog-surface[role="dialog"]').filter({ hasText: 'Undo turn' });
+    await restoreDialog.getByRole('button', { name: 'Review changes', exact: true }).waitFor({ timeout: 15000 });
+    await restoreDialog.getByRole('button', { name: 'Review changes', exact: true }).click();
+    const diffDialog = page.locator('.dialog-surface[role="dialog"]').filter({ hasText: 'Apply changes' });
+    await diffDialog.getByText('2 of 2 blocks kept').waitFor({ timeout: 15000 });
+    return diffDialog;
+}
+
+test('Keep on a kept block leaves it kept, and Keep brings a rejected block back', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
+    const started = await startHostTest();
+    const { seeded, vitePort } = started;
+    const base = `http://127.0.0.1:${vitePort}`;
+    let vite;
+    let browser;
+    const previousHost = process.env.NOSTROMA_HOST;
+    try {
+        process.env.NOSTROMA_HOST = started.base;
+        vite = await createViteServer({
+            root,
+            configFile: join(root, 'vite.config.ts'),
+            logLevel: 'error',
+            server: { host: '127.0.0.1', port: vitePort, strictPort: true, hmr: false },
+        });
+        await new Promise((done, fail) => {
+            vite.httpServer.once('error', fail);
+            vite.httpServer.listen(vitePort, '127.0.0.1', done);
+        });
+        assert.ok(await waitFor(async () => (await fetch(base + '/')).ok), 'the app page is served');
+        browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox', '--disable-gpu'] });
+        const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        const page = await context.newPage();
+        const diffDialog = await openTurnDiff(page, base);
+        const apply = diffDialog.getByRole('button', { name: 'Apply changes', exact: true });
+        const hunks = diffDialog.locator('.turn-diff__hunk');
+        assert.equal(await hunks.count(), 2, 'the turn shows two blocks');
+
+        // Keep on a block that is already kept must not reject it.
+        await hunks.nth(0).getByRole('button', { name: 'Keep', exact: true }).click();
+        await delay(250);
+        assert.equal(await diffDialog.getByText('2 of 2 blocks kept').count(), 1, 'Keep on a kept block leaves it kept');
+        assert.equal(await apply.isDisabled(), true, 'no block was rejected, so applying stays disabled');
+        assert.equal(await hunks.nth(0).getByRole('button', { name: 'Keep', exact: true }).getAttribute('aria-pressed'), 'true', 'the block is still marked as kept');
+
+        // Reject then Keep makes the block kept again.
+        await hunks.nth(1).getByRole('button', { name: 'Reject', exact: true }).click();
+        await diffDialog.getByText('1 of 2 blocks kept').waitFor({ timeout: 5000 });
+        assert.equal(await apply.isDisabled(), false, 'one rejected block enables applying');
+        await hunks.nth(1).getByRole('button', { name: 'Keep', exact: true }).click();
+        await diffDialog.getByText('2 of 2 blocks kept').waitFor({ timeout: 5000 });
+        assert.equal(await apply.isDisabled(), true, 'bringing the block back leaves nothing rejected');
+        assert.equal(await hunks.nth(1).getByRole('button', { name: 'Reject', exact: true }).getAttribute('aria-pressed'), 'false', 'Reject is released after Keep');
+
+        // Reject it again and apply, to confirm only the kept block stays in the file.
+        await hunks.nth(1).getByRole('button', { name: 'Reject', exact: true }).click();
+        await diffDialog.getByText('1 of 2 blocks kept').waitFor({ timeout: 5000 });
+        const appliedAnswer = page.waitForResponse(response => response.request().method() === 'POST'
+            && response.url().endsWith('/api/checkpoints/apply-hunks'));
+        await apply.click();
+        assert.equal((await appliedAnswer).status(), 200);
+        const expected = [...BASE_LINES];
+        expected[1] = 'top change';
+        assert.equal(await readFile(seeded.changed, 'utf8'), expected.join('\n') + '\n', 'the kept block stayed and the rejected one went back');
+    } finally {
+        await browser?.close().catch(() => {});
+        await vite?.close().catch(() => {});
+        await started.stop();
+        if (previousHost === undefined) delete process.env.NOSTROMA_HOST;
+        else process.env.NOSTROMA_HOST = previousHost;
+    }
+});
+
 test('reject one hunk of a turn in the dialog, apply the rest, and undo the apply from the notice', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
     const started = await startHostTest();
     const { seeded, vitePort } = started;
