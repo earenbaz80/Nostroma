@@ -145,7 +145,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Restore files': {
         name: 'Dateien wiederherstellen',
-        text: 'Stelle eine Datei wieder her, die der Assistent geändert hat',
+        text: 'Stelle eine Datei wieder her, die der Assistent geändert hat, oder öffne bei einer Runde Änderungen ansehen, um jeden Block ihres Diffs zu behalten oder abzulehnen',
       },
       'Not copied for undo': {
         name: 'Nicht für Rückgängig kopiert',
