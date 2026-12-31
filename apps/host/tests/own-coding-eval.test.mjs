@@ -1003,6 +1003,83 @@ test('coding eval: runCodingTask and the model summary count malformed tool call
   assert.equal(summary.repairedToolCallsPerRun, 2);
 });
 
+test('coding eval: automatic visual captures satisfy the visual-capture task and are counted apart from tool calls', async t => {
+  const frames = summarizeFrames([
+    { type: 'agent-tool', tool: { id: 'v1', name: 'visual', state: 'done', visual: true, visualSide: 'before', visualRan: true, visualFile: 'C:/tmp/before.png', visualDurationMs: 12 } },
+    { type: 'agent-tool', tool: { id: 'v2', name: 'visual', state: 'done', visual: true, visualSide: 'after', visualRan: true, visualFile: 'C:/tmp/after.png', visualDurationMs: 18 } },
+    { type: 'agent-tool', tool: { id: 'r1', name: 'read', state: 'done', result: 'ok' } },
+    { type: 'done', finishReason: 'stop' },
+  ]);
+  assert.equal(frames.visualCaptures, 2);
+  assert.equal(frames.visualBefore, 1);
+  assert.equal(frames.visualAfter, 1);
+  assert.equal(frames.visualDurationMs, 30);
+  assert.deepEqual(frames.visualFiles, { before: 'C:/tmp/before.png', after: 'C:/tmp/after.png' });
+  assert.equal(frames.toolCalls, 1, 'automatic visual cards are not model tool calls');
+  assert.deepEqual(frames.toolsUsed, ['read']);
+
+  const task = codingEvalTask('visual-capture', 'roadmap');
+  const root = tempDir(t, 'nostroma-coding-eval-visual-auto-');
+  const workspace = join(root, 'workspace');
+  const dataDir = join(root, 'data');
+  mkdirSync(dataDir, { recursive: true });
+  copyTaskFixture(task, workspace);
+  const local = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
+  let requests = 0;
+  const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const runtime = createOwnRuntime({
+    dataDir, localInstances: () => local, connections: () => [], canAsk: false,
+    tools: () => ({
+      off: new Set(DISABLED_GROUPS), reviewTurn: false, projectInstructions: false,
+      checksAfterEdit: false, lspDiagnostics: false, visualCheck: true,
+      browserPath: 'C:/fake/chrome.exe', browserCli: 'C:/fake/browser-cli.js',
+    }),
+    runVisualCapture: async ({ workspace: ws, dataDir: dir, chatId, turnNumber, name }) => {
+      const folder = join(dir, 'agent', 'own', 'visual', String(chatId), `turn-${turnNumber}`);
+      mkdirSync(folder, { recursive: true });
+      const file = join(folder, `${name}.png`);
+      const bytes = Buffer.concat([PNG_MAGIC, Buffer.from(`picture:${name}:${readFileSync(join(ws, 'styles.css'), 'utf8')}`)]);
+      writeFileSync(file, bytes);
+      return { ran: true, reason: null, side: name, page: join(ws, 'index.html'), file, bytes: bytes.length, durationMs: 5 };
+    },
+    stream: async () => {
+      requests += 1;
+      const usage = { prompt_tokens: 1000, completion_tokens: 10, total_tokens: 1010 };
+      const base = { reasoning: '', incompleteToolCalls: 0, repairedToolCalls: 0, invalidToolCalls: 0, usage };
+      if (requests === 1) {
+        return { ...base, content: '', finishReason: 'tool_calls', toolCalls: [{ id: 'call-read', name: 'read', arguments: JSON.stringify({ file_path: 'styles.css' }) }] };
+      }
+      if (requests === 2) {
+        return { ...base, content: '', finishReason: 'tool_calls', toolCalls: [{ id: 'call-edit', name: 'edit', arguments: JSON.stringify({ file_path: 'styles.css', old_string: 'color: #ffffff;', new_string: 'color: #1f2937;' }) }] };
+      }
+      return { ...base, content: 'Fixed the banner contrast.', finishReason: 'stop', toolCalls: [] };
+    },
+  });
+  t.after(async () => { await runtime.close().catch(() => {}); });
+  const result = await runCodingTask({ runtime, task, workspace, maxTurns: 1, turnTimeoutMs: 0 });
+  assert.equal(result.pass, true, result.reason ?? result.check?.output ?? '');
+  assert.equal(result.visualCaptures, 2);
+  assert.equal(result.visualBefore, 1);
+  assert.equal(result.visualAfter, 1);
+  assert.equal(result.toolsUsed.includes('visual'), false);
+  assert.equal(existsSync(join(workspace, 'captures')), false, 'automatic captures stay outside the project');
+});
+
+test('coding eval: without automatic captures the visual-capture final check fails for missing captures', t => {
+  const task = codingEvalTask('visual-capture', 'roadmap');
+  const dir = tempDir(t, 'nostroma-coding-eval-visual-off-');
+  copyTaskFixture(task, dir);
+  writeFileSync(join(dir, 'styles.css'), '.banner { background-color: #f5f5f5; color: #1f2937; padding: 24px; }\n');
+  const env = { ...process.env };
+  delete env.NOSTROMA_EVAL_VISUAL;
+  const insideTurn = spawnSync(process.execPath, ['test/verify.mjs'], { cwd: dir, encoding: 'utf8', env });
+  assert.equal(insideTurn.status, 0, `a check run inside the turn checks the contrast only: ${insideTurn.stderr}`);
+  const finalCheck = evaluateWorkspace(task, dir);
+  assert.equal(finalCheck.check.passed, false);
+  assert.match(finalCheck.check.output, /captures\/before\.png is missing/);
+  assert.equal(finalCheck.pass, false);
+});
+
 test('coding eval: frame summaries count repaired tool calls from the done frame', () => {
   const metrics = summarizeFrames([
     { type: 'agent-tool', tool: { id: 'c1', name: 'edit', state: 'done', result: 'ok' } },
@@ -1075,6 +1152,34 @@ test('coding eval CLI: --lsp-diagnostics records the switch in the report', asyn
   assert.equal(task.id, 'type-error');
   assert.equal(task.lspChecks, 0);
   assert.equal(report.models[0].lspChecks, 0);
+});
+
+test('coding eval CLI: --visual-check records the switch in the report', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-visual-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '1',
+    '--max-output-tokens', '512',
+    '--suite', 'roadmap',
+    '--task', 'visual-capture',
+    '--visual-check',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.configuration.visualCheck, true);
+  assert.equal(report.configuration.tools.visualCheck, true);
+  assert.match(report.command, /--visual-check/);
+  const task = report.models[0].tasks[0];
+  assert.equal(task.id, 'visual-capture');
+  assert.equal(task.visualCaptures, 0);
+  assert.equal(report.models[0].visualCaptures, 0);
 });
 
 test('coding eval CLI: --suite roadmap labels the report and counts malformed tool calls', async t => {

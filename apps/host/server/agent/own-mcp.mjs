@@ -55,7 +55,7 @@ export function customToolServers(view, { nodePath = process.execPath, scriptPat
  * in a separate empty profile. The arguments match `profile.mjs` for the Harness. Returns null
  * when the switch is off or either the browser or the tool server is missing.
  */
-export function browserToolServer(view, { nodePath = process.execPath, headless = envVar('BROWSER_HEADLESS') === '1' } = {}) {
+export function browserToolServer(view, { nodePath = process.execPath, headless = envVar('BROWSER_HEADLESS') === '1', allowFileAccess = false, outputDir = '' } = {}) {
   const browserPath = typeof view?.browserPath === 'string' ? view.browserPath.trim() : '';
   const browserCli = typeof view?.browserCli === 'string' ? view.browserCli.trim() : '';
   if (view?.browserEnabled !== true || !browserPath || !browserCli) return null;
@@ -63,7 +63,15 @@ export function browserToolServer(view, { nodePath = process.execPath, headless 
     name: BROWSER_SERVER_NAME,
     transport: 'stdio',
     command: nodePath,
-    args: [browserCli, '--browser', 'chromium', '--isolated', ...(headless ? ['--headless'] : []), '--executable-path', browserPath],
+    // Playwright MCP blocks file:// URLs unless this flag is passed. Only the automatic capture
+    // server asks for it, so it can open the project's own local index.html; the browser tool
+    // keeps Playwright's default restriction.
+    args: [
+      browserCli, '--browser', 'chromium', '--isolated', ...(headless ? ['--headless'] : []),
+      ...(allowFileAccess ? ['--allow-unrestricted-file-access'] : []),
+      ...(outputDir ? ['--output-dir', outputDir] : []),
+      '--executable-path', browserPath,
+    ],
   };
 }
 

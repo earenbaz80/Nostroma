@@ -61,6 +61,8 @@ export interface ToolsState {
   checksAfterEdit: boolean;
   /** Ask the project's TypeScript language service or Python server for errors after an edit. Off unless the person turns it on. */
   lspDiagnostics: boolean;
+  /** Take a before and an after picture of UI changes in the browser. Off unless the person turns it on. */
+  visualCheck: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
   /** Let the assistant create and update a structured plan with a tool. Off unless the person turned it on. */
@@ -443,6 +445,14 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <Collapse id="editor-diagnostics" title="Editor diagnostics" summary={tr(state.lspDiagnostics ? 'On' : 'Off')}>
         <Field label={tr('Show editor errors after an edit')} hint={tr('After the assistant changes a TypeScript, JavaScript or Python file, the editor checks it and shows the errors. For Python it uses pylsp or pyright when one is installed. Off unless you turn it on.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.lspDiagnostics} aria-label={tr('Show editor errors after an edit')} disabled={busy} onClick={() => void save({ lspDiagnostics: !state.lspDiagnostics })} />
+        </Field>
+      </Collapse>
+    </section>
+
+    <section className="settings-section">
+      <Collapse id="visual-check" title="Automatic visual check" summary={tr(state.visualCheck ? 'On' : 'Off')}>
+        <Field label={tr('Take a before and after picture of UI changes')} hint={tr('After the assistant changes a style or a page file, Nostroma takes a before and after picture of the project page in the browser and adds both to the turn. Off unless you turn it on. It needs Chrome or Edge on this computer.')}>
+          <button className="ns-toggle" role="switch" aria-checked={state.visualCheck} aria-label={tr('Take a before and after picture of UI changes')} disabled={busy} onClick={() => void save({ visualCheck: !state.visualCheck })} />
         </Field>
       </Collapse>
     </section>

@@ -4053,5 +4053,8 @@
   "SalamandraTA 7B Instruct: a chat model from BSC tuned for Spanish and other Iberian languages.": "SalamandraTA 7B Instruct：由 BSC 调优、面向西班牙语及其他伊比利亚语言的聊天模型。",
   "s9964": "编辑后显示编辑器错误",
   "s9963": "助手更改 TypeScript、JavaScript 或 Python 文件后，编辑器会检查该文件并显示错误。对于 Python，如果安装了 pylsp 或 pyright，就会使用它。关闭状态下不会运行，直到你打开它。",
-  "Editor diagnostics": "编辑器诊断"
+  "Editor diagnostics": "编辑器诊断",
+  "s9965": "自动视觉检查",
+  "s9966": "为界面更改拍摄更改前和更改后的图片",
+  "s9967": "助手更改样式或页面文件后，Nostroma 会在浏览器中对项目页面拍摄更改前和更改后的图片，并把两张都加入本轮。除非你打开，否则关闭。需要这台电脑上的 Chrome 或 Edge。"
 }
