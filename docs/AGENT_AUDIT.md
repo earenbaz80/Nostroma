@@ -1,5 +1,15 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Guarda de escrituras idénticas confirmada con modelo real (Qwen4): sonda de escritura repetida — 2027-01-01
+
+Sonda temporal con `qwen4-q8_0` cargado en `http://127.0.0.1:8091`, sobre una copia del evaluador con una tarea propia y el fixture `half-diff`: el prompt pide dos llamadas `write` idénticas en respuestas separadas (`{"file_path":"note.txt","content":"hello guard test"}`), sin otras herramientas. La sonda y sus archivos se borraron al terminar; el motor quedó parado. La guarda nueva es la del commit `6f94e71e`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Corrida que ejerció la regla | 3 peticiones de modelo, 2 llamadas `write`, 0 errores, 0 mal formadas, 0 reparadas, 1 turno (`finishReason: stop`), pico 4 190/65 536, cacheados 11 504 (0,9544), coste 0. Ronda 0: `write` de `note.txt` ejecutada y `ok: true`. Ronda 1: la misma `write` con los mismos argumentos devolvió `{"ok":true,"steered":true,"message":"You already ran this exact tool call in the previous round. ..."}` y la traza la registra con `durationMs: 0`; el archivo quedó con una sola escritura (`hello guard test`). El modelo leyó el aviso y terminó el turno sin repetir; no hizo falta el corte tras `MAX_GUARD_STEERS=2`. | Una corrida de una tarea con un prompt que pide la repetición a propósito; no mide el comportamiento espontáneo del modelo. |
+| Intentos previos del mismo modelo | Con otros dos prompts la repetición no se dio: uno terminó con dos `write` sin `content` (error de argumentos) después de una escrita correcta, y otro hizo una sola `write` y respondió. | El modelo no repite por sí solo salvo con el pedido explícito; el comportamiento varía con el prompt. |
+| Resultado | **La regla nueva sí frena una escritura idéntica exitosa repetida en la ronda siguiente con modelo real**: la segunda llamada no se ejecuta y devuelve el aviso de repetición en lugar del resultado. Se suma a la evidencia del test con modelo simulado. | La confirmación cubre el primer aviso; el corte al segundo aviso queda cubierto por el test. |
+
 ## `roadmap` con IQ3_S e IQ3_XXS tras la guarda de escrituras idénticas: 1 corrida cada uno — 2027-01-01
 
 Una corrida de la suite `roadmap` completa con cada modelo en `http://127.0.0.1:8091`, con los mismos flags que las tandas de estabilidad: `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --helper-commits --visual-check`. Cada motor se cargó con `nostroma.py launch` y se detuvo al terminar. La guarda nueva es la del commit `6f94e71e`.
