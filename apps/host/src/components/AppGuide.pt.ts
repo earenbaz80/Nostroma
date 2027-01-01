@@ -108,6 +108,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Nono',
         text: 'O assistente ao lado da caixa de mensagem: os olhos seguem o que o chat está fazendo, ele gira enquanto uma resposta chega e acena em verde quando a resposta termina. Clique nele para ver a próxima dica; arraste para movê-lo; clique com o botão direito para escondê-lo. O halo e a lâmpada indicam que ele tem algo a dizer. Cada dica pode ser escondida com Desfazer, e as configurações ficam em Aparência → Leitura e foco → Configurações do Nono.',
       },
+      'End-of-turn summary': {
+        name: 'Resumo no fim da resposta',
+        text: 'Quando uma resposta termina, um cartão pequeno no fim da resposta resume o que foi feito: as ações, os arquivos tocados e cada verificação do projeto como aprovada ou reprovada. Ele fica no chat com a resposta; os cartões de arquivos e verificações continuam abrindo seus detalhes.',
+      },
       'Send and Stop': {
         name: 'Enviar e Parar',
         text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',
