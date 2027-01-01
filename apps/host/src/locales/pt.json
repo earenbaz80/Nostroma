@@ -4094,5 +4094,11 @@
   "s10002": "Commits dos helpers",
   "s10003": "Guardar o trabalho de cada helper na sua branch",
   "s10004": "Quando as worktrees dos helpers estão ligadas, o Nostroma guarda as alterações do helper num commit na sua própria branch ao terminar. Desativado por padrão. Um helper sem alterações não faz commit, e um commit que falha deixa os arquivos sem confirmar.",
-  "s10005": "Ferramentas recomendadas para programação",  "s10006": "Liga o diagnóstico do editor, a verificação visual automática, as worktrees dos helpers e os commits dos helpers, e mantém as verificações do projeto ligadas. Nada é desligado, e cada interruptor pode ser alterado mais tarde.",  "s10007": "Ligar"
+  "s10005": "Ferramentas recomendadas para programação",  "s10006": "Liga o diagnóstico do editor, a verificação visual automática, as worktrees dos helpers e os commits dos helpers, e mantém as verificações do projeto ligadas. Nada é desligado, e cada interruptor pode ser alterado mais tarde.",  "s10007": "Ligar",
+  "s10110": "Uma verificação aprovada",
+  "s10111": "{0} verificações aprovadas",
+  "s10112": "Uma verificação falhou",
+  "s10113": "{0} verificações falharam",
+  "s10114": "Um ajudante terminou",
+  "s10115": "{0} ajudantes terminaram"
 }

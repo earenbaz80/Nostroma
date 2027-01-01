@@ -4094,5 +4094,11 @@
   "s10002": "Helper commits",
   "s10003": "Commit each helper’s work on its branch",
   "s10004": "When helper worktrees are on, Nostroma commits the helper’s changes on its own branch when the helper finishes. Off unless you turn it on. A helper with no changes makes no commit, and a commit that fails leaves the files uncommitted.",
-  "s10005": "Recommended coding tools",  "s10006": "Turns on editor diagnostics, automatic visual check, helper worktrees and helper commits, and keeps the project checks on. Nothing is turned off, and you can switch each one off later.",  "s10007": "Turn on"
+  "s10005": "Recommended coding tools",  "s10006": "Turns on editor diagnostics, automatic visual check, helper worktrees and helper commits, and keeps the project checks on. Nothing is turned off, and you can switch each one off later.",  "s10007": "Turn on",
+  "s10110": "one check passed",
+  "s10111": "{0} checks passed",
+  "s10112": "one check failed",
+  "s10113": "{0} checks failed",
+  "s10114": "one helper finished",
+  "s10115": "{0} helpers finished"
 }

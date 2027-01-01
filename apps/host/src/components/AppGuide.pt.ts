@@ -108,6 +108,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Nono',
         text: 'O assistente ao lado da caixa de mensagem: os olhos seguem o que o chat está fazendo, ele gira enquanto uma resposta chega e acena em verde quando a resposta termina. Clique nele para ver a próxima dica; arraste para movê-lo; clique com o botão direito para escondê-lo. O halo e a lâmpada indicam que ele tem algo a dizer. Cada dica pode ser escondida com Desfazer, e as configurações ficam em Aparência → Leitura e foco → Configurações do Nono.',
       },
+      'While you were away': {
+        name: 'Enquanto você não olhava',
+        text: 'Ao voltar a um chat depois que a janela ficou oculta, Nono diz em uma linha o que a resposta concluída nesse meio-tempo deixou: arquivos alterados, verificações do projeto aprovadas ou reprovadas, etapas que falharam e ajudantes concluídos. Nunca resume as palavras da resposta. Chats concluídos fora de vista também são contados.',
+      },
       'Send and Stop': {
         name: 'Enviar e Parar',
         text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',

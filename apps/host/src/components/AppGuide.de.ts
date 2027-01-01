@@ -103,6 +103,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Nono',
         text: 'Der Assistent neben dem Eingabefeld: Seine Augen folgen dem, was der Chat gerade tut, er dreht sich, während eine Antwort eintrifft, und nickt grün, wenn die Antwort endet. Klicke ihn für den nächsten Tipp an; ziehe ihn, um ihn zu verschieben; klicke mit der rechten Maustaste, um ihn zu verstecken. Halo und Glühbirne zeigen, dass er etwas zu sagen hat. Jeder Tipp lässt sich mit Rückgängig ausblenden, und seine Einstellungen sind unter Darstellung → Lesen & Fokus → Nono-Einstellungen.',
       },
+      'While you were away': {
+        name: 'Während du weg warst',
+        text: 'Wenn du in einen Chat zurückkehrst, nachdem sein Fenster ausgeblendet war, sagt Nono in einer Zeile, was die inzwischen fertige Antwort hinterlassen hat: geänderte Dateien, bestandene oder fehlgeschlagene Projektprüfungen, fehlgeschlagene Schritte und fertig gewordene Helfer. Die Worte der Antwort fasst es nicht zusammen. Auch Chats, die außer Sicht fertig wurden, werden gezählt.',
+      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
         text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',

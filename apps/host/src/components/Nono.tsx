@@ -177,16 +177,34 @@ export function lastFault(messages: { id: string; role: string; tools?: { state:
   return null;
 }
 
-/** What a finished answer left behind: the files it changed and the steps that
- *  failed. The words of the reply are not in it — a summary of them is a second
- *  answer, and the person can read the first one. */
-export type Digest = { files: number; failed: number };
+/** What a finished answer left behind: the files it changed, the checks it
+ *  passed or failed, the steps that failed and the helpers that finished. The
+ *  words of the reply are not in it — a summary of them is a second answer, and
+ *  the person can read the first one. */
+export type Digest = { files: number; failed: number; checksPassed?: number; checksFailed?: number; helpers?: number };
 
-export function digestOf(message: { id: string; at: string; role: string; streaming?: boolean; deliverables?: unknown[]; tools?: { state: string }[] } | undefined | null): Digest | null {
+type DigestTool = { state: string; projectCheck?: boolean; projectCheckRan?: boolean; projectCheckPassed?: boolean | null; projectCheckExitCode?: number | null };
+type DigestAgent = { status?: string; updatedAt?: number; startedAt?: number };
+
+const checkPassed = (tool: DigestTool) => tool.projectCheckRan === true && tool.projectCheckPassed === true && tool.projectCheckExitCode === 0;
+
+export function digestOf(
+  message: { id: string; at: string; role: string; streaming?: boolean; deliverables?: unknown[]; tools?: DigestTool[] } | undefined | null,
+  agents?: DigestAgent[],
+  since?: number,
+): Digest | null {
   if (!message || message.role !== 'assistant' || message.streaming) return null;
   const files = message.deliverables?.length ?? 0;
-  const failed = message.tools?.filter((tool) => tool.state === 'error' || tool.state === 'denied').length ?? 0;
-  return files || failed ? { files, failed } : null;
+  const tools = message.tools ?? [];
+  const failed = tools.filter((tool) => (tool.state === 'error' || tool.state === 'denied') && tool.projectCheck !== true).length;
+  const checksPassed = tools.filter((tool) => tool.projectCheck === true && checkPassed(tool)).length;
+  const checksFailed = tools.filter((tool) => tool.projectCheck === true && tool.projectCheckRan === true && !checkPassed(tool)).length;
+  const helpers = since === undefined ? 0 : (agents ?? []).filter((a) => (a.status === 'completed' || a.status === 'failed') && (a.updatedAt ?? a.startedAt ?? 0) >= since).length;
+  const digest: Digest = { files, failed };
+  if (checksPassed) digest.checksPassed = checksPassed;
+  if (checksFailed) digest.checksFailed = checksFailed;
+  if (helpers) digest.helpers = helpers;
+  return files || failed || checksPassed || checksFailed || helpers ? digest : null;
 }
 
 /**
@@ -197,7 +215,10 @@ export function digestLine(digest: Digest | null): string | null {
   if (!digest) return null;
   const parts: string[] = [];
   if (digest.files) parts.push(digest.files === 1 ? tr('one file changed') : tr('{0} files changed', [digest.files]));
+  if (digest.checksPassed) parts.push(digest.checksPassed === 1 ? tr('one check passed') : tr('{0} checks passed', [digest.checksPassed]));
+  if (digest.checksFailed) parts.push(digest.checksFailed === 1 ? tr('one check failed') : tr('{0} checks failed', [digest.checksFailed]));
   if (digest.failed) parts.push(digest.failed === 1 ? tr('one step failed') : tr('{0} steps failed', [digest.failed]));
+  if (digest.helpers) parts.push(digest.helpers === 1 ? tr('one helper finished') : tr('{0} helpers finished', [digest.helpers]));
   return parts.length ? tr('While you were away: {0}', [parts.join(' · ')]) : null;
 }
 
@@ -1522,13 +1543,16 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       hiddenSince.current = 0;
       if (!since) return;
       const state = getState();
-      const last = state.sessions.find((x) => x.id === state.activeSession)?.messages.at(-1);
-      /* What the chat on screen left, and what the others finished: coming back
-         to one chat is the usual case, and the rest would stay invisible. */
-      const line = digestLine(digestOf(last));
+      const currentSession = state.sessions.find((x) => x.id === state.activeSession);
+      const last = currentSession?.messages.at(-1);
+      /* What the chat on screen left (files, checks, failed steps, finished
+         helpers), and what the others finished: coming back to one chat is the
+         usual case, and the rest would stay invisible. */
+      const digest = digestOf(last, currentSession?.agents, since);
+      const line = digestLine(digest);
       const fresh = !!last && Date.parse(last.at) >= since;
       const away = finishedElsewhere(state.sessions, state.activeSession, since);
-      const text = [fresh ? line : null, elsewhereDigestLine(away)].filter(Boolean).join(' ');
+      const text = [fresh || digest?.helpers ? line : null, elsewhereDigestLine(away)].filter(Boolean).join(' ');
       const key = `${fresh ? last?.id ?? '' : ''}:${away}`;
       if (!text || key === saidDigest.current) return;
       saidDigest.current = key;

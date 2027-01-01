@@ -103,6 +103,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Nono',
         text: 'L’assistant à côté de la zone de message : ses yeux suivent ce que fait le chat, il se tord pendant qu’une réponse arrive et hoche la tête en vert quand la réponse se termine. Cliquez dessus pour le conseil suivant ; faites-le glisser pour le déplacer ; cliquez avec le bouton droit pour le masquer. Le halo et l’ampoule indiquent qu’il a quelque chose à dire. Chaque conseil peut être masqué avec Annuler, et ses réglages sont sous Apparence → Lecture et concentration → Réglages de Nono.',
       },
+      'While you were away': {
+        name: 'Pendant votre absence',
+        text: "Quand vous revenez dans un chat après que sa fenêtre a été masquée, Nono dit en une ligne ce que la réponse terminée entre-temps a laissé : fichiers modifiés, vérifications de projet réussies ou en échec, étapes en échec et assistants terminés. Il ne résume jamais le texte de la réponse. Les chats terminés hors de vue sont aussi comptés.",
+      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
         text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",
