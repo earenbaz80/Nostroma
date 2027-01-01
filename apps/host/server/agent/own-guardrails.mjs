@@ -4,8 +4,9 @@
  * Calls are compared by a canonical signature (name plus sorted JSON arguments) and by a hash of
  * the raw result. Immediate repeats are steered before they run; a call that returns to an older
  * signature (A, B, A) runs once, and only becomes stale when its result hash matches the earlier
- * run. A successful mutation resets the guard, polls are exempt, and a stale repeated read-only
- * result over the stub threshold becomes a short reference instead of a second large payload.
+ * run. A successful mutation resets the guard, successful polls are exempt, a failed poll counts
+ * like any other call, and a stale repeated read-only result over the stub threshold becomes a
+ * short reference instead of a second large payload.
  */
 import { createHash } from 'node:crypto';
 
@@ -19,6 +20,17 @@ export const FAILED_EDIT_STEER_PREFIX = 'This exact edit already failed';
 export const REFERENCE_STUB_MIN_CHARS = 2_000;
 
 const POLL_TOOLS = new Set(['job_output', 'job_list', 'get_goal']);
+
+/** True when a poll call was rejected before running or its tool reported an error. */
+function pollFailed(call) {
+  if (call.prepared?.ok === false) return true;
+  try {
+    const parsed = JSON.parse(String(call.result ?? ''));
+    return parsed?.ok === false || Boolean(parsed?.error);
+  } catch {
+    return true;
+  }
+}
 const SHELL_NAMES = new Set(['pwsh', 'bash', 'sh', 'shell', 'powershell', 'terminal']);
 const MUTATING_TOOLS = new Set(['write', 'edit', 'create_goal', 'update_goal', 'job_kill', 'todo_write']);
 const READ_ONLY_TOOLS = new Set([
@@ -174,8 +186,8 @@ export class LoopGuard {
     const entries = [];
     for (const call of list) {
       const args = call.prepared?.ok ? call.prepared.args : {};
-      if (isPollCall(call.name)) continue;
       const signature = callSignature(call.name, args);
+      if (isPollCall(call.name) && !this.prior(signature)?.failed) continue;
       const failedMutation = MUTATION_FILE_TOOLS.has(call.name) ? this.failedMutations.get(signature) ?? null : null;
       if (isPotentialMutationCall(call.name, args) && !failedMutation) continue;
       entries.push({ call, args, signature, record: this.prior(signature), immediate: this.lastSignatures.has(signature), failedMutation });
@@ -219,7 +231,8 @@ export class LoopGuard {
   /** Review one executed call before its card is shown; returns an override for stale results. */
   afterCall(call) {
     const args = call.prepared?.ok ? call.prepared.args : {};
-    if (isPollCall(call.name)) return { exempt: true };
+    const failedPoll = isPollCall(call.name) && pollFailed(call);
+    if (isPollCall(call.name) && !failedPoll) return { exempt: true };
     if (isMutatingCall(call.name, args, call.result, call.rawExitCode)) {
       this.reset();
       this.mutationReset = true;
@@ -259,7 +272,7 @@ export class LoopGuard {
     if (prior && !allowReread) {
       this.steers += 1;
       this.roundStale = true;
-      this.pending.push({ signature, hash, readOnly, chars, callId: call.id, steered: true });
+      this.pending.push({ signature, hash, readOnly, chars, callId: call.id, steered: true, ...(failedPoll ? { failed: true } : {}) });
       const stub = readOnly && chars >= this.stubMinChars;
       const override = stub
         ? referenceStub({ tool: call.name, chars, callId: prior.callId })
@@ -268,6 +281,7 @@ export class LoopGuard {
     }
     this.pending.push({
       signature, hash, readOnly, chars, callId: call.id, steered: false,
+      ...(failedPoll ? { failed: true } : {}),
       ...(this.replayReads && readOnly && chars < this.stubMinChars ? { text: String(call.result ?? '') } : {}),
     });
     return { stale: false };

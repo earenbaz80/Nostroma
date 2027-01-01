@@ -648,3 +648,54 @@ test('own guard: a failed edit is steered when repeated and grants only one free
   assert.ok(steeredEdit.length >= 1, 'a repeated failed edit gets a clear steer instead of running');
   assert.match(steeredEdit[0].tool.result, /shorter old_string/);
 });
+
+const jobOutputDefinition = execute => ({
+  name: 'job_output', group: 'jobs', description: 'Read one test job.',
+  parameters: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'] },
+  execute,
+});
+
+test('own guard: a repeated valid poll stays exempt from the repeat guard', async t => {
+  let polls = 0;
+  const definitions = [jobOutputDefinition(async () => {
+    polls += 1;
+    return { ok: true, text: '(no new output)', job: { id: 'job-1', status: 'running' } };
+  })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length <= 4) {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: `poll${requests.length}`, name: 'job_output', arguments: '{"job_id":"job-1"}' }] };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-valid-poll', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(polls, 4, 'every repeated valid poll runs');
+  assert.equal(requests.length, 5, 'the turn runs all four calls and ends on the reply');
+  const cards = frames.filter(frame => frame.type === 'agent-tool').map(frame => frame.tool);
+  assert.equal(cards.some(card => card.result === REPEAT_STEER_TEXT), false, 'a valid poll is never steered as a repeat');
+  assert.equal(frames.some(frame => frame.type === 'delta' && frame.text.includes(REPEAT_STOP_TEXT.slice(0, 40))), false);
+});
+
+test('own guard: a repeated failed poll gets a steer, then the turn ends', async t => {
+  let polls = 0;
+  const definitions = [jobOutputDefinition(async () => {
+    polls += 1;
+    return { ok: false, error: { code: 'job-not-found', message: 'unknown job helper-1' } };
+  })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: `badpoll${requests.length}`, name: 'job_output', arguments: '{"job_id":"helper-1"}' }] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-failed-poll', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(polls, 1, 'only the first failed poll runs; repeats are steered');
+  assert.equal(MAX_GUARD_STEERS, 2);
+  assert.equal(requests.length, MAX_GUARD_STEERS + 2, 'the turn stops after the bounded steers');
+  const cards = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done').map(frame => frame.tool);
+  assert.equal(cards.filter(card => card.result === REPEAT_STEER_TEXT).length, MAX_GUARD_STEERS, 'each repeated failed poll gets the repeat steer');
+  assert.match(frames.filter(frame => frame.type === 'delta').map(frame => frame.text).join(''), new RegExp(REPEAT_STOP_TEXT.slice(0, 40)));
+  assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
+});
