@@ -444,6 +444,27 @@ test('own helpers: old tool outputs are pruned for room and a failed restore poi
   assert.equal(deniedTool.name, 'write');
   assert.equal(events.some(event => event.kind === 'turn' && event.status === 'completed'), true);
 });
+test('own helpers: with helper worktrees on, a second helper is refused while the first is still running', { skip: spawnSync('git', ['--version'], { windowsHide: true }).status !== 0 && 'no git here' }, async t => {
+  const git = (cwd, args) => {
+    const done = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });
+    assert.equal(done.status, 0, `git ${args.join(' ')}: ${done.stderr || done.stdout}`);
+  };
+  const r = await rig(t, { tools: { helperWorktrees: true } });
+  writeFileSync(join(r.ws, 'app.txt'), 'one\ntwo\n');
+  git(r.ws, ['init', '-q']);
+  git(r.ws, ['config', 'user.email', 'test@example.com']);
+  git(r.ws, ['config', 'user.name', 'Test']);
+  git(r.ws, ['add', '-A']);
+  git(r.ws, ['commit', '-q', '-m', 'Base']);
+  const { frames, result } = await r.run('wt-one', 'SCRIPT:spawn 2 slow 30');
+  assert.equal(result.error, undefined);
+  assert.equal(rows(frames).size, 1, 'only the first helper starts');
+  assert.equal(r.local.requests.filter(q => q.directive === 'slow').length, 1, 'only one helper ran');
+  assert.ok(r.local.requests.some(q => /only one helper can run at a time/.test(q.raw ?? '')), 'the parent reads why the second helper did not start');
+  assert.match(text(frames), /Noted/, 'the parent answered after the first helper reported back');
+  assert.equal(listHelperDiffs({ dataDir: r.dir, chatId: 'wt-one' }).worktrees.length, 1, 'only one worktree was made');
+});
+
 test('own helpers: the worktree switch off keeps the chat folder, and on gives each helper its own copy', async t => {
   const git = (cwd, args) => {
     const done = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });

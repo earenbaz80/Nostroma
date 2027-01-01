@@ -589,7 +589,14 @@ export function createOwnHelpers({
     const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
     if (!prompt) return 'A helper needs a prompt. Nothing was started.';
 
-    const active = [...children.values()].filter(child => !child.done).length;
+    const activeChildren = [...children.values()].filter(child => !child.done);
+    // With helper worktrees on, each helper gets its own copy and branch: keep one helper at a time so a
+    // parent that keeps starting helpers cannot pile up worktrees and run out of time before they report.
+    const worktreesOn = Boolean(worktrees && typeof worktrees.enabled === 'function' && worktrees.enabled() && isGitRepo(toolContext.workspace));
+    if (worktreesOn && activeChildren.length >= 1) {
+      return 'A helper is already running in this chat, and helper worktrees are on: only one helper can run at a time. Nothing was started. End your turn without calling more tools and wait for its report before you start another helper.';
+    }
+    const active = activeChildren.length;
     const limit = helperLimit(routeOptions());
     if (active >= limit) {
       return `No more helpers can start: ${limit} helpers are already running in this chat. Nothing was started. Wait for one to finish, or ask the person to continue.`;
