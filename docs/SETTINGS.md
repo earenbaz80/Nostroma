@@ -236,7 +236,7 @@ Off unless you set them. The last column says where each one is described.
 | `NOSTROMA_QSA_CLUSTER` | number | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
 | `NOSTROMA_QSA_SPLIT_ATTN` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
 | `NOSTROMA_RAM_ADAPT` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md), [release-notes-0.2.7.md](release-notes-0.2.7.md) |
-| `NOSTROMA_RAM_KEEP_GIB` | number | NVIDIA and AMD | [DETAILS.md](DETAILS.md) |
+| `NOSTROMA_RAM_KEEP_GIB` | number | NVIDIA and AMD, Intel Arc | [DETAILS.md](DETAILS.md) |
 | `NOSTROMA_RDNA2_SGEMM` | number | AMD | [AMD_HIP.md](AMD_HIP.md) |
 | `NOSTROMA_RESIDENT_HEADROOM_GIB` | number | NVIDIA and AMD, Intel Arc | [AMD_HIP.md](AMD_HIP.md), [DETAILS.md](DETAILS.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | `NOSTROMA_ROCBLAS_TUNING` | on / off | AMD | [AMD_HIP.md](AMD_HIP.md) |

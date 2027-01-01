@@ -43,6 +43,7 @@
 #include "nostroma/core/conversation_memory.hpp"
 #include "nostroma/core/coupled_draft.hpp"
 #include "nostroma/core/expert_source.hpp"
+#include "nostroma/core/ple_residency.hpp"
 #include "nostroma/core/gguf_expert_source.hpp"
 namespace nostroma::prefill { void set_nonresident_share(double share); }   // SYCL port: prefill.cpp
 #include "nostroma/kernels/resident_plan_mirror.hpp"
@@ -548,6 +549,10 @@ struct Options {
     /// (with a warning) when even the experts no slot holds do not fit.
     bool resident_pin = false;
     uint64_t resident_headroom = 8ull << 30;
+    /// `--ram-keep-gib W` (or NOSTROMA_RAM_KEEP_GIB): the RAM, in bytes, the person wants left free for their own work
+    /// (0: none).  The RAM copy of the experts leaves max(this, its own headroom) free; NOSTROMA_RESIDENT_HEADROOM_GIB,
+    /// when set, still decides the headroom.  The SYCL port has no expert arena, so only the RAM copy reads it.
+    uint64_t ram_keep = 0;
     bool resident_soft = false;
     bool resident_cpu_explicit = false;   ///< #384: --resident-cpu-experts given by itself (not only implied)
     /// CS-T `--resident-budget-gib N`: the resident mode with a RAM budget - the N GiB of experts the GPU cache does
@@ -1000,6 +1005,10 @@ void usage() {
                  "  --resident-experts   the low-RAM PC's resident mode (setup): --mmap-experts --resident-cpu-experts\n"
                  "                       with the copy page-locked when possible, 4 GiB headroom, plain mmap if it\n"
                  "                       does not fit.  Same answers as --mmap-experts for the same placement.\n"
+                 "  --ram-keep-gib W     RAM to leave free for your own work, in GiB (default 0; NOSTROMA_RAM_KEEP_GIB is the\n"
+                 "                       same).  The RAM copy of the experts leaves max(W, its headroom) free and the rest\n"
+                 "                       are read from the files.  NOSTROMA_RESIDENT_HEADROOM_GIB, when set, decides the\n"
+                 "                       headroom instead.\n"
                  "  --adapt-async 1      --serve with the resident RAM mode (opt-in): the adaptive tier's swaps\n"
                  "                       advance between verify windows instead of a window waiting for a whole\n"
                  "                       round.  Not bit-exact run to run.  0 (default) = the blocking tier.\n");
@@ -1825,6 +1834,7 @@ int main(int argc, char **argv) try {
     nostroma::uc_probe("start");   // test only: NOSTROMA_UC_PROBE=1 times four kernels (uc_probe.hpp)
     Options o;
     bool borrow_explicit = false;   // SYCL port: --prefill-borrow / --no-prefill-borrow given (else chosen by context)
+    bool ram_keep_by_flag = false;
     bool have_tokens = false;
     bool have_logits_stride = false;
     for (int i = 1; i < argc; ++i) {
@@ -2129,6 +2139,12 @@ int main(int argc, char **argv) try {
             if (const char* v = nostroma::env("NOSTROMA_RESIDENT_HEADROOM_GIB"); v != nullptr && std::atof(v) >= 0.0)
                 o.resident_headroom = (uint64_t) (std::atof(v) * 1073741824.0);
         }
+        else if (a == "--ram-keep-gib") {
+            const double gib = std::atof(next("--ram-keep-gib"));
+            if (!(gib >= 0.0)) { std::fprintf(stderr, "nostroma generate: --ram-keep-gib needs N >= 0\n"); return 2; }
+            o.ram_keep = nostroma::core::ram_keep_from_gib(gib);
+            ram_keep_by_flag = true;
+        }
         else if (a == "--resident-budget-gib") {
             const double gib = std::atof(next("--resident-budget-gib"));
             if (!(gib > 0.0)) { std::fprintf(stderr, "nostroma generate: --resident-budget-gib needs N > 0\n"); return 2; }
@@ -2166,6 +2182,16 @@ int main(int argc, char **argv) try {
         else (void) cudaGetLastError();
     }
 #endif
+    {   // --ram-keep-gib W (or NOSTROMA_RAM_KEEP_GIB, for a program that cannot pass the flag; the flag wins): the RAM to
+        // leave free.  It also raises the headroom of the explicit RAM modes (--resident-budget-gib, --resident-experts)
+        // to at least W, unless NOSTROMA_RESIDENT_HEADROOM_GIB is set (that value wins).
+        if (!ram_keep_by_flag)
+            if (const char* v = nostroma::env("NOSTROMA_RAM_KEEP_GIB"); v != nullptr && v[0] != '\0' && std::atof(v) > 0.0)
+                o.ram_keep = nostroma::core::ram_keep_from_gib(std::atof(v));
+        const char* hv = nostroma::env("NOSTROMA_RESIDENT_HEADROOM_GIB");
+        if (o.ram_keep > 0 && !(hv != nullptr && std::atof(hv) >= 0.0) && o.resident_headroom < o.ram_keep)
+            o.resident_headroom = o.ram_keep;
+    }
     nostroma::core::set_coupled_draft(o.coupled_draft);
     {   // --host-core / NOSTROMA_HOST_CORE, before the pool and the session pin any thread
         std::string hc = o.host_core;
@@ -6911,11 +6937,14 @@ int main(int argc, char **argv) try {
         if (why != nullptr) adapt_async_off(why);
     }
     if (o.resident_cpu_experts) {
-        int64_t lend_from = -1;
+        int64_t lend_from = -1, lend_chunk = 0;
         if (o.prefill_chunk > 0 && !o.no_prefill_borrow && d_res != nullptr && xcache.slots() > 0) {
             int64_t chunk = o.prefill_chunk;
             const int64_t k = plan_lend(chunk);
-            if (k > 0) lend_from = xcache.slots() - k;
+            if (k > 0) {
+                lend_from = xcache.slots() - k;
+                lend_chunk = chunk;   // the chunk plan_lend settled on (auto or halved), the one the loan was sized for
+            }
         }
         // a layer split: the experts every later stage's cache holds are left out of the RAM copy, as CUDA0's are
         // (with them the copy keeps no lend region: pin_cache_complement turns the loan off)
@@ -6996,27 +7025,34 @@ int main(int argc, char **argv) try {
 #endif
         // #1389: a chunk lends cache slots to the prompt path; the expert of a lent slot is read back from the pack on
         // every chunk when the RAM copy did not keep it (the reporter measured 18% uncovered = -26% prompt speed on a
-        // gfx1100).  The SYCL port has no prompt plan and does not read NOSTROMA_RAM_KEEP_GIB, so this quotes the
-        // numbers the copy and the loan have: the slots kept, the GiB of the region, the chunk and the context.
-        if (resident_ok && lend_taken && lend_from >= 0 && stage_pairs.empty() && o.prefill_chunk > 0) {
+        // gfx1100).  The SYCL port has no prompt plan (no drive GB, file set or page cache), so this quotes the numbers
+        // the copy and the loan have: the slots kept, the GiB of the lend region, the planned chunk and the context,
+        // and names NOSTROMA_RAM_KEEP_GIB like CUDA's warning does.  No lend region exists with --resident-budget-gib
+        // (pin_cache_complement turns it off there), so that mode is left out.
+        if (resident_ok && lend_taken && lend_from >= 0 && lend_chunk > 0 && stage_pairs.empty() && o.resident_budget == 0) {
             const int64_t warn_k = xcache.slots() - lend_from;
             const int64_t lent_kept = src.resident_lent_slots();
             if (warn_k > 0 && lent_kept < warn_k) {
                 const uint64_t region_bytes = bytes_from_slots(warn_k);
                 const uint64_t kept_region = std::min<uint64_t>(region_bytes, bytes_from_slots(lent_kept));
                 const int64_t tokens = std::max<int64_t>(
-                    o.prefill_chunk, std::min<int64_t>(std::max<int64_t>(o.max_context, 4096), 32768));
-                const int64_t chunks = (tokens + o.prefill_chunk - 1) / o.prefill_chunk;
+                    lend_chunk, std::min<int64_t>(std::max<int64_t>(o.max_context, 4096), 32768));
+                const int64_t chunks = (tokens + lend_chunk - 1) / lend_chunk;
+                char keep_now[96];
+                if (o.ram_keep > 0)
+                    std::snprintf(keep_now, sizeof keep_now, " (now %.1f GiB)", (double) o.ram_keep / 1073741824.0);
+                else
+                    std::snprintf(keep_now, sizeof keep_now, " (not set; the copy leaves %.1f GiB free)",
+                                  (double) o.resident_headroom / 1073741824.0);
                 std::fprintf(stderr,
                              "FileExpertSource: WARNING: %lld of %lld lendable slots keep their experts in RAM (%.1f of "
                              "%.1f GiB of the prompt's lend region); the rest are read from the pack during a prompt. A "
                              "%lld-token prompt runs in %lld chunks of %lld tokens. Free RAM or lower "
-                             "NOSTROMA_RESIDENT_HEADROOM_GIB (now %.1f GiB left free) so the RAM copy keeps the whole "
-                             "lend region, or use a smaller --prefill. (the line above should read %lld of %lld)\n",
+                             "NOSTROMA_RAM_KEEP_GIB%s so the RAM copy keeps the whole lend region, or use a smaller "
+                             "--prefill.\n",
                              (long long) lent_kept, (long long) warn_k, (double) kept_region / 1073741824.0,
                              (double) region_bytes / 1073741824.0, (long long) tokens, (long long) chunks,
-                             (long long) o.prefill_chunk, (double) o.resident_headroom / 1073741824.0,
-                             (long long) warn_k, (long long) warn_k);
+                             (long long) lend_chunk, keep_now);
             }
         }
     }

@@ -2152,8 +2152,8 @@ bool FileExpertSource::pin_cache_complement(
                          ? " (the others are read from the file when lent: not enough RAM for them)" : "");
     // #1389: below full coverage the uncovered experts are read from the pack during a prompt (a 74K prompt routes
     // through nearly all experts, so the misses repeat).  The WARNING for it is printed by the program (generate.cpp)
-    // once the RAM copy is built: it quotes the slots kept, the GiB of the lend region, the prompt chunk and the
-    // setting that fixes it (NOSTROMA_RESIDENT_HEADROOM_GIB), and never a fixed prompt length.
+    // once the RAM copy is built: it quotes the slots kept, the GiB of the lend region, the planned chunk and the
+    // context, and names the setting that fixes it (NOSTROMA_RAM_KEEP_GIB, or the headroom the copy leaves free).
     if (!additional_gpu_pairs.empty()) {
         std::fprintf(stderr, "FileExpertSource: %zu verified additional-GPU experts remain on the mmap fallback\n",
                      additional_gpu_pairs.size());
