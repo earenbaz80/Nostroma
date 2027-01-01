@@ -1,5 +1,17 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Sonda `worktree-commit` con Qwen4 tras la guarda de escrituras idénticas: segunda corrida — 2027-01-01
+
+Otra corrida de la sonda con `qwen4-q8_0` en `http://127.0.0.1:8091`, con los mismos flags y el mismo log del padre; la carpeta temporal se borró al terminar y el motor quedó parado. La guarda nueva es la del commit `6f94e71e`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Padre | 5 peticiones de modelo, 1 llamada de herramienta con tarjeta (`read` de `src/slug.js`; `subagent` no cuenta como tarjeta), 0 errores, 1 lectura correcta, 0 mal formadas, 0 reparadas, 1 turno de 41 473 ms, pico 5 405/65 536, cacheados 19 197 (0,8029), coste 0. Check exit 1: «one helper worktree must have the slug bug fixed in its src/slug.js». | Una corrida. |
+| Escrituras idénticas | **La regla nueva tampoco se ejecutó**: otra vez no hubo ninguna llamada `write` ni `edit` en el padre y `worktree.md` no se creó (en la carpeta del workspace solo quedaron `package.json`, `src` y `test`). Con 2 corridas seguidas sin escrituras tras la guarda, la regla de escrituras idénticas sigue sin confirmarse con modelo real; la única evidencia es el test con modelo simulado. | El modelo no repite el patrón de 9 `write` de la primera sonda. |
+| Guarda en otras repeticiones | El segundo `subagent` con los mismos argumentos devolvió `steered: true` y no arrancó otro helper. Esa llamada repetida de `subagent` la frenó la guarda existente; la regla nueva de escrituras no participó. | Comportamiento de la guarda para llamadas idénticas repetidas; no es la regla nueva. |
+| Helper | Arrancó una vez en su worktree; hizo 6 rounds de modelo en 25 740 ms y cerró `failed` con `helper_error`: «The helper repeated the same tool calls too many times and was stopped.» Intentó `pwsh` (denegado en el worktree del helper), `glob` y `read`, y no editó `src/slug.js`. | El helper repitió lecturas y se cortó; el modelo sigue sin editar dentro del helper. |
+| Comparación con la corrida anterior | Corrida anterior tras la guarda: 11 peticiones, 0 `write`, 3 `glob` y 3 `read`, helper 1 round y `completed`. Corrida nueva: 5 peticiones, 0 `write`, 1 `read`, segundo `subagent` frenado, helper 6 rounds y `failed`. En ambas el check falla por `slug.js`. | Dos corridas del mismo modelo; el comportamiento varía entre corridas y no se atribuye a la guarda nueva, que no tocó ninguna escritura. |
+
 ## Sonda `worktree-commit` con Qwen4 tras la guarda de escrituras idénticas: 1 corrida — 2027-01-01
 
 Repetición de la sonda con `qwen4-q8_0` cargado en `http://127.0.0.1:8091`, con los mismos flags de la suite `roadmap` que las corridas de estabilidad y el log de las llamadas del padre; la carpeta temporal se borró al terminar y el motor quedó parado. La guarda nueva es la del commit `6f94e71e`.
