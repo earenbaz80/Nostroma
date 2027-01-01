@@ -69,7 +69,7 @@ import { openTerminal, runInTerminal } from '../lib/workbench-bridge';
 import { useLocation } from '../lib/router';
 import { composerSends } from '../lib/shortcut-bindings';
 import { playRetroSound } from '../lib/retro-sound';
-import type { ChatMessage, Session, ToolCall } from '../lib/types';
+import type { ChatMessage, Session, SessionAgent, ToolCall } from '../lib/types';
 // The Time-skip panel and its progress card are only drawn in a chat that has a Time-skip run: their code loads then (and a few seconds after start, see main.tsx).
 const TimeSkipPanel = lazyScreen(() => import('../components/TimeSkipPanel'), (m) => m.TimeSkipPanel);
 const TimeSkipWorking = lazyScreen(() => import('../components/TimeSkipWorking'), (m) => m.TimeSkipWorking);
@@ -831,7 +831,7 @@ export function ChatScreen() {
 
             <div className="chat__inner">
               {tr(session.messages.length === 0 ? (session.statsAvailable === false ? <p className="small muted">{tr("Editing from an earlier message. Update the prompt below.")}</p> :
-            <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>) : (session.messages.map((m, i) => (<Fragment key={m.id}><Message message={m} modelLabel={activeModelLabel} isLast={i === session.messages.length - 1} onEditPrompt={messageHandlers.onEditPrompt} onPreview={messageHandlers.onPreview} onClosePreview={messageHandlers.onClosePreview} onOpenTimeSkip={messageHandlers.onOpenTimeSkip} timeSkipDone={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.completedAt} timeSkipReal={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.job} timeSkipRun={allTimeSkipRuns.find(r => r.id === m.timeSkipId)} onOpenLink={messageHandlers.onOpenLink}/>{tr(threadHelpers[i]?.map(a => <HelperThreadRow key={a.id} agent={a}/>))}</Fragment>))))}
+            <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>) : (session.messages.map((m, i) => (<Fragment key={m.id}><Message message={m} helpers={threadHelpers[i]} modelLabel={activeModelLabel} isLast={i === session.messages.length - 1} onEditPrompt={messageHandlers.onEditPrompt} onPreview={messageHandlers.onPreview} onClosePreview={messageHandlers.onClosePreview} onOpenTimeSkip={messageHandlers.onOpenTimeSkip} timeSkipDone={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.completedAt} timeSkipReal={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.job} timeSkipRun={allTimeSkipRuns.find(r => r.id === m.timeSkipId)} onOpenLink={messageHandlers.onOpenLink}/>{tr(threadHelpers[i]?.map(a => <HelperThreadRow key={a.id} agent={a}/>))}</Fragment>))))}
               <QueuedMessages chatId={session.id}/>
             </div>
           </div>
@@ -1059,8 +1059,9 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
     </div>);
 }
 const Message = memo(MessageView);
-function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, onClosePreview, onOpenLink, onOpenTimeSkip, timeSkipDone, timeSkipReal, timeSkipRun, }: {
+function MessageView({ message: m, helpers, modelLabel, isLast, onEditPrompt, onPreview, onClosePreview, onOpenLink, onOpenTimeSkip, timeSkipDone, timeSkipReal, timeSkipRun, }: {
     message: ChatMessage;
+    helpers?: SessionAgent[];
     modelLabel: string;
     isLast: boolean;
     onEditPrompt: (text: string) => void;
@@ -1125,7 +1126,7 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
       {/* The end-of-turn review asks here, after the answer: its tool call saved nothing. */}
       {tr(visibleProposals(m).map(t => <ReviewProposalCard key={t.id} sessionId={activeSession ?? ''} messageId={m.id} tool={t}/>))}
       {tr(m.deliverables?.length && !m.streaming ? <div className="deliverables">{m.deliverables.length >= COMPACT_FILES_FROM ? <FilesSummary files={m.deliverables} answer={m.content} sessionId={activeSession ?? ''} onPreview={onPreview}/> : <>{m.deliverables.map(f => <FileCard key={f.path} file={f} sessionId={activeSession ?? ''} onPreview={onPreview}/>)}<EditedFiles files={m.deliverables} sessionId={activeSession ?? ''} onPreview={onPreview}/></>}</div> : null)}
-      {tr(!m.streaming && !m.error && !planCard && !m.timeSkipId ? <TurnSummary message={m}/> : null)}
+      {tr(!m.streaming && !m.error && !planCard && !m.timeSkipId ? <TurnSummary message={m} helpers={helpers}/> : null)}
       {tr(m.streaming && isLast && !m.timeSkipId ? <StatusLine sessionId={activeSession} startedAt={Date.parse(m.at) || Date.now()} tokens={m.tokens}/> : null)}
 
       {tr(m.timeSkipId && timeSkipReal && !timeSkipDone && timeSkipRun ? <Suspense fallback={null}><TimeSkipWorking run={timeSkipRun} sessionId={activeSession ?? ''}/></Suspense> : m.timeSkipId && (!timeSkipReal || (timeSkipRun?.job?.files?.length ?? 0) > 0) ? <button className="timeskip-chat-card" onClick={() => onOpenTimeSkip(m.timeSkipId!)}><Icon name="branch" size={20}/><span><strong>{tr("Time-skip")}</strong><span>{tr(timeSkipDone ? 'Result ready · compare versions' : 'Revising · follow progress')}</span></span><Icon name="chevron" size={16} className="timeskip-card-arrow"/></button> : null)}

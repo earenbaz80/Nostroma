@@ -44,22 +44,52 @@ test('a check passes only with exit code 0 and passed true; empty replies have n
   assert.equal(s.checks[0].passed, false);
   assert.equal(T.turnSummary(null), null);
   assert.equal(T.turnSummary({}), null);
+  assert.equal(T.turnSummary({}, []), null);
   assert.equal(T.turnSummary({ tools: [{ id: 'x', name: 'read', state: 'done', projectCheck: true, projectCheckRan: false }] }).checks.length, 1, 'a check that did not run is still shown');
+});
+
+test('helpers started under the reply appear in the summary, and a helper-only turn still gets one', () => {
+  const helpers = [
+    { id: 'h1', name: 'Fixer', status: 'completed' },
+    { id: 'h2', name: 'Reader', status: 'failed' },
+    { id: '', name: 'No id', status: 'working' },
+  ];
+  const s = T.turnSummary({ tools: [] }, helpers);
+  assert.deepEqual(s.actions, []);
+  assert.deepEqual(s.files, []);
+  assert.deepEqual(s.checks, []);
+  assert.deepEqual(s.helpers, [
+    { id: 'h1', name: 'Fixer', status: 'completed' },
+    { id: 'h2', name: 'Reader', status: 'failed' },
+  ]);
+  const named = T.turnSummary({}, [{ id: 'h3', status: 'working' }]);
+  assert.equal(named.helpers[0].name, 'Helper', 'a helper with no name still shows a label');
+  const full = T.turnSummary({ tools: [{ id: 't1', name: 'read', verb: 'Read a file', target: 'a.ts', state: 'done' }] }, helpers);
+  assert.equal(full.actions.length, 1, 'actions and helpers sit together in one summary');
+  assert.equal(full.helpers.length, 2);
 });
 
 test('the chat renders the summary at the end of a finished reply only', async () => {
   const chat = await src('screens/Chat.tsx');
   const files = chat.indexOf('<div className="deliverables">');
-  const summary = chat.indexOf('<TurnSummary message={m}/>');
+  const summary = chat.indexOf('<TurnSummary message={m} helpers={helpers}/>');
   const status = chat.indexOf('<StatusLine sessionId={activeSession}');
   assert.ok(files >= 0 && summary > files && status > summary, 'summary sits after the file cards and before the live status');
-  assert.match(chat, /!m\.streaming && !m\.error && !planCard && !m\.timeSkipId \? <TurnSummary message=\{m\}\/>/);
+  assert.match(chat, /!m\.streaming && !m\.error && !planCard && !m\.timeSkipId \? <TurnSummary message=\{m\} helpers=\{helpers\}\/>/);
+  assert.match(chat, /helpersByMessage\(session\?\.agents, session\?\.messages \?\? \[\]\)/, 'each reply gets the helpers it started');
+  assert.match(chat, /<Message message=\{m\} helpers=\{threadHelpers\[i\]\}/);
   const component = await src('components/TurnSummary.tsx');
   assert.match(component, /tr\('What it did'\)/);
   assert.match(component, /tr\('Files'\)/);
   assert.match(component, /tr\('Checks'\)/);
   assert.match(component, /tr\('Passed'\)/);
   assert.match(component, /tr\('Check failed'\)/);
+  assert.match(component, /tr\('Subagents'\)/);
+  assert.match(component, /data-status=\{a\.status\}/);
+  assert.match(component, /const failed = checks\.some\([^)]*\) \|\| agents\.some\(a => a\.status === 'failed'\)/, 'a failed helper turns the header icon into an error');
+  assert.match(component, /data-failed=\{failed \|\| undefined\}/);
+  const css = await src('styles/app.css');
+  assert.match(css, /\.turnsummary\[data-failed\] \.turnsummary__head > svg \{ color: var\(--ns-danger-text\); \}/);
   const guide = await src('components/AppGuide.tsx');
   assert.match(guide, /name: 'End-of-turn summary'/);
 });

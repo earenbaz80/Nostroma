@@ -1,19 +1,24 @@
 import { tr } from '../lib/i18n';
 import { turnSummary } from '../lib/turn-summary';
-import type { ChatMessage } from '../lib/types';
-import { Icon } from './ui';
+import type { ChatMessage, SessionAgent } from '../lib/types';
+import { Icon, type IconName } from './ui';
+
+const helperStates: Record<SessionAgent['status'], { label: string; icon: IconName }> = {
+  working: { label: 'In progress', icon: 'clock' }, completed: { label: 'Completed', icon: 'check' },
+  failed: { label: 'Failed', icon: 'error' }, queued: { label: 'Queued', icon: 'clock' }, cancelled: { label: 'Cancelled', icon: 'x' },
+};
 
 /**
  * The summary at the end of a finished reply: what it did, the files it
- * touched, and each project check with its outcome. The file cards and check
- * cards above keep their own details.
+ * touched, each project check with its outcome, and the helpers it started.
+ * The file cards, check cards and helper rows above keep their own details.
  */
-export function TurnSummary({ message }: { message: ChatMessage }) {
-  const data = turnSummary(message);
+export function TurnSummary({ message, helpers }: { message: ChatMessage; helpers?: SessionAgent[] }) {
+  const data = turnSummary(message, helpers);
   if (!data) return null;
-  const { actions, files, checks } = data;
-  const failed = checks.some(c => !c.passed && !c.denied);
-  return <section className="turnsummary" aria-label={tr('Result')} data-checks={checks.length ? failed ? 'failed' : 'passed' : undefined}>
+  const { actions, files, checks, helpers: agents } = data;
+  const failed = checks.some(c => !c.passed && !c.denied) || agents.some(a => a.status === 'failed');
+  return <section className="turnsummary" aria-label={tr('Result')} data-checks={checks.length ? checks.some(c => !c.passed && !c.denied) ? 'failed' : 'passed' : undefined} data-failed={failed || undefined}>
     <div className="turnsummary__head"><Icon name={failed ? 'error' : 'check'} size={15}/><strong>{tr('Result')}</strong></div>
     <div className="turnsummary__grid">
       {actions.length ? <div className="turnsummary__block">
@@ -36,6 +41,19 @@ export function TurnSummary({ message }: { message: ChatMessage }) {
             <code title={tr(c.label)}>{tr(c.label)}</code>
             <span>{c.passed ? tr('Passed') : c.denied ? tr('Denied') : tr('Check failed')}{!c.passed && !c.denied && c.exitCode != null ? ` (${c.exitCode})` : ''}</span>
           </li>)}
+        </ul>
+      </div> : null}
+      {agents.length ? <div className="turnsummary__block">
+        <span className="turnsummary__label">{tr('Subagents')}</span>
+        <ul className="turnsummary__helpers">
+          {agents.map(a => {
+            const state = helperStates[a.status] ?? helperStates.queued;
+            return <li key={a.id} data-status={a.status}>
+              <Icon name={state.icon} size={13}/>
+              <span>{a.name}</span>
+              <span className="turnsummary__helper-state">{tr(state.label)}</span>
+            </li>;
+          })}
         </ul>
       </div> : null}
     </div>

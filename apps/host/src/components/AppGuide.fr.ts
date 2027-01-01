@@ -105,7 +105,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'End-of-turn summary': {
         name: 'Résumé de fin de réponse',
-        text: "Quand une réponse se termine, une petite carte à la fin de la réponse résume ce qu’elle a fait : les actions, les fichiers touchés et chaque vérification du projet comme réussie ou en échec. Elle reste dans le fil avec la réponse ; les cartes de fichiers et de vérifications ouvrent toujours leurs détails.",
+        text: "Quand une réponse se termine, une petite carte à la fin de la réponse résume ce qu’elle a fait : les actions, les fichiers touchés, chaque vérification du projet comme réussie ou en échec et les assistants qu’elle a lancés, avec la fin de chacun. Elle reste dans le fil avec la réponse ; les cartes de fichiers et de vérifications ouvrent toujours leurs détails.",
       },
       'While you were away': {
         name: 'Pendant votre absence',

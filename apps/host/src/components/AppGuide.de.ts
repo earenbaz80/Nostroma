@@ -105,7 +105,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'End-of-turn summary': {
         name: 'Zusammenfassung am Antwortende',
-        text: 'Wenn eine Antwort endet, fasst eine kleine Karte am Ende der Antwort zusammen, was sie getan hat: die Aktionen, die berührten Dateien und jede Projektprüfung als bestanden oder fehlgeschlagen. Sie bleibt mit der Antwort im Chat; die Dateikarten und Prüfkarten öffnen weiterhin ihre Details.',
+        text: 'Wenn eine Antwort endet, fasst eine kleine Karte am Ende der Antwort zusammen, was sie getan hat: die Aktionen, die berührten Dateien, jede Projektprüfung als bestanden oder fehlgeschlagen und die Helfer, die sie gestartet hat, mit dem Ende jedes Helfers. Sie bleibt mit der Antwort im Chat; die Dateikarten und Prüfkarten öffnen weiterhin ihre Details.',
       },
       'While you were away': {
         name: 'Während du weg warst',

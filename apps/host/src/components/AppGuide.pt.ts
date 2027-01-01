@@ -110,7 +110,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'End-of-turn summary': {
         name: 'Resumo no fim da resposta',
-        text: 'Quando uma resposta termina, um cartão pequeno no fim da resposta resume o que foi feito: as ações, os arquivos tocados e cada verificação do projeto como aprovada ou reprovada. Ele fica no chat com a resposta; os cartões de arquivos e verificações continuam abrindo seus detalhes.',
+        text: 'Quando uma resposta termina, um cartão pequeno no fim da resposta resume o que foi feito: as ações, os arquivos tocados, cada verificação do projeto como aprovada ou reprovada e os ajudantes que iniciou, com como cada um terminou. Ele fica no chat com a resposta; os cartões de arquivos e verificações continuam abrindo seus detalhes.',
       },
       'While you were away': {
         name: 'Enquanto você não olhava',

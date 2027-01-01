@@ -110,7 +110,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'End-of-turn summary': {
         name: 'Resumen al terminar',
-        text: 'Cuando una respuesta termina, una tarjeta pequeña al final de la respuesta resume qué hizo: las acciones, los archivos tocados y cada comprobación del proyecto como superada o fallida. Se queda en el hilo con la respuesta; las tarjetas de archivo y de comprobaciones siguen abriendo su detalle.',
+        text: 'Cuando una respuesta termina, una tarjeta pequeña al final de la respuesta resume qué hizo: las acciones, los archivos tocados, cada comprobación del proyecto como superada o fallida y los ayudantes que inició, con cómo terminó cada uno. Se queda en el hilo con la respuesta; las tarjetas de archivo y de comprobaciones siguen abriendo su detalle.',
       },
       'While you were away': {
         name: 'Mientras no mirabas',
