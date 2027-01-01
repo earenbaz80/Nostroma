@@ -21,6 +21,11 @@ export function goalStatusText(goal: Goal): string {
  */
 export function GoalBar({ chatId }: { chatId: string | null | undefined }) {
   const goal = useGoal(chatId);
+  return <GoalBarView chatId={chatId} goal={goal}/>;
+}
+
+/** The goal bar itself, for a caller that already holds the goal (the mission bar at the top of the chat). */
+export function GoalBarView({ chatId, goal }: { chatId: string | null | undefined; goal: Goal | null }) {
   const streaming = useStore(s => s.streaming);
   const [editing, setEditing] = useState(false), [removing, setRemoving] = useState(false), [text, setText] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { setEditing(false); setRemoving(false); }, [chatId]);

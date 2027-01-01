@@ -172,6 +172,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Subagentes',
         text: 'O botão ao lado das leituras lista os ajudantes que esta conversa iniciou e o estado de cada um. Ao abrir, mostra uma linha por ajudante; um que falhou abre os detalhes registrados pelo host.',
       },
+      'Mission bar at the top': {
+        name: 'Barra da missão no topo',
+        text: 'Enquanto um objetivo ou um plano está em andamento, uma barra fina fica no topo do chat, acima das mensagens e fora da área de rolagem: o objetivo e seu estado, o plano e seu progresso e a etapa em andamento. Pressione a linha do plano para abri-lo. Os controles do objetivo (Pausar, Retomar, Editar e Remover) vão para lá enquanto ele corre; ao concluir o objetivo, a barra volta acima da caixa de mensagem.',
+      },
       'Project actions': {
         name: 'Ações do projeto',
         text: 'O botão ao lado das leituras abre as ações do projeto em que este chat está. Auditoria geral pede ao assistente que revise o projeto, execute seus testes, verificações de tipos, linter e build, corrija erros reais e informe o que encontrou e mudou; não faz commit nem push. Guardar alterações lista os arquivos pendentes, mostra suas alterações e guarda os escolhidos em um commit com a mensagem que você escrever. Enviar alterações envia os commits guardados da branch atual para o origin depois que você confirmar. Nada roda até você pressionar o botão correspondente.',

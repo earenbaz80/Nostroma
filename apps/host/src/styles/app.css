@@ -6405,6 +6405,20 @@ textarea {
 .goalbar[data-phase='blocked'] .goalbar__state { color: var(--ns-warn-text); }
 .goalbar[data-phase="complete"] > svg { color: var(--ns-accent-text); }
 .goalbar .ns-btn--icon { width: 28px; height: 28px; }
+/* ---- the mission bar: goal and plan, fixed above the scrolling chat ---- */
+.missionbar { flex: none; background: var(--ns-bg); border-bottom: 1px solid var(--ns-line-soft); }
+.missionbar__inner { max-width: 920px; margin: 0 auto; padding: 8px 28px; display: flex; flex-direction: column; gap: 3px; }
+.missionbar .goalbar { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.missionbar .goalbar .ns-btn--icon { width: 26px; height: 26px; }
+.missionbar__plan { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 0; border: 0; border-radius: var(--ns-r-sm); background: none; color: var(--ns-ink-soft); font: inherit; font-size: var(--ns-fs-sm); text-align: left; cursor: pointer; }
+.missionbar__plan:hover { background: var(--ns-surface-2); }
+.missionbar__plan > svg { flex: none; color: var(--ns-icon); }
+.missionbar__plan-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.missionbar__plan-text > span { color: var(--ns-ink-muted); }
+.missionbar__count { font-variant-numeric: tabular-nums; }
+.missionbar__step { margin: 0 0 2px 21px; font-size: var(--ns-fs-xs); color: var(--ns-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .missionbar__inner { padding: 8px 24px; } }
+@media (max-width: 640px) { .missionbar__inner { padding: 7px 14px; } .missionbar__step { margin-left: 0; } }
 
 /* ---- Time-skip: working in the chat ---- */
 .tsw { border: 1px solid var(--ns-line); border-radius: var(--ns-r-lg); background: var(--ns-surface); overflow: hidden; margin: 6px 0; }

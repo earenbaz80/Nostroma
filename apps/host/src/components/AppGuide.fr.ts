@@ -167,6 +167,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Sous-agents",
         text: "Le bouton à côté des mesures liste les assistants lancés par cette conversation et leur état. L’ouvrir affiche une ligne par assistant ; un assistant en échec ouvre les détails enregistrés par l’hôte.",
       },
+      'Mission bar at the top': {
+        name: 'Barre de mission en haut',
+        text: "Tant qu’un objectif ou un plan est en cours, une barre fine reste en haut du chat, au-dessus des messages et hors de la zone de défilement : l’objectif et son état, le plan et sa progression, ainsi que l’étape en cours. Appuyez sur la ligne du plan pour l’ouvrir. Les commandes de l’objectif (Pause, Reprendre, Modifier et Supprimer) s’y déplacent pendant l’exécution ; une fois l’objectif terminé, sa barre revient au-dessus de la zone de saisie.",
+      },
       'Project actions': {
         name: "Actions du projet",
         text: "Le bouton à côté des mesures ouvre les actions du projet dans lequel se trouve cette conversation. Audit général demande à l’assistant de vérifier le projet, d’exécuter ses tests, la vérification des types, le linter et la compilation, de corriger les erreurs réelles et d’indiquer ce qu’il a trouvé et modifié ; il ne fait ni commit ni push. Enregistrer les modifications liste les fichiers en attente, montre leurs changements et enregistre ceux que vous choisissez dans un commit avec le message que vous écrivez. Envoyer les modifications envoie les commits enregistrés de la branche actuelle vers origin après votre confirmation. Rien ne s’exécute tant que vous n’appuyez pas sur son bouton.",
