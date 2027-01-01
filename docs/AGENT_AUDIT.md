@@ -1,5 +1,16 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Ciclo de vida de la rama del helper y preset de herramientas recomendadas — 2027-01-01
+
+Dos cambios pequeños sobre la feature de helper commits, sin tocar el modelo ni el motor.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Quitar worktree y rama tras Keep | `applyHelperDiff` en `server/agent/own-worktrees.mjs` pasó a llamar `removeHelperWorktree({ …, force: true, deleteBranch: true })` después de aplicar el diff con su copia de deshacer; `removeHelperWorktree` acepta `deleteBranch` y borra la rama con `git branch -D` aunque tenga commits. Sin Keep, quitar con `force` sigue conservando la rama con commits, y borrar el chat sigue conservando los worktrees con cambios. `HelperDiffDialog.tsx` avisa que los cambios están en el proyecto si el worktree no se pudo quitar (texto `s10000` actualizado en los nueve idiomas). | No se hace push de la rama: necesita remoto y credenciales y no se pidió. Los commits del helper se pierden al borrar la rama tras Keep, porque el cambio queda en el árbol principal con su copia de deshacer. |
+| Preset de herramientas recomendadas | Botón `Recommended coding tools` al comienzo de Ajustes → Herramientas (`RECOMMENDED_CODING` en `SettingsTools.tsx`): un solo `PUT /api/agent/tools` guarda `checksAfterEdit`, `lspDiagnostics`, `visualCheck`, `helperWorktrees` y `helperCommits` en `true`; no apaga nada y no guarda estado propio. Muestra «On» cuando los cinco están encendidos. Textos nuevos `s10005`–`s10007` en los nueve idiomas y fila en la guía de la app traducida a las ocho lenguas. | Comprobado con tests de servidor y de navegador; no lo miré a mano en la interfaz real. |
+| Tests | `tests/own-worktrees.test.mjs`: 8/8 pass; `tests/helper-diffs-route.test.mjs`: 1/1; `tests/settings-tools-preset.test.mjs`: 2/2; `tests/settings-tools-locales.test.mjs`, `tests/app-guide-translations.test.mjs`, `tests/locale-gaps.test.mjs`: 13/13; `tests/settings-tools-switches.test.mjs` (Chromium: los interruptores arrancan apagados, un clic se guarda en el host, el preset los enciende, apagar uno se guarda y todo persiste tras recargar): PASS; `tests/helper-diff-dialog.test.mjs`: PASS; `tsc --noEmit` exit 0; `git diff --check` exit 0. | El test de navegador usa el host y Vite en puertos libres y un `NOSTROMA_HOME` temporal; no toca el perfil real. |
+| Documentación | `apps/host/server/agent/README.md`, esta auditoría, `docs/AGENT_IMPROVEMENTS_ROADMAP.md` (fila de herramientas recomendadas y progreso tras el paso 5) y `docs/APP.md` (fila Tools). | — |
+
 ## Helper commits: commit desde el host al terminar el helper — 2027-01-01
 
 Implementación de la feature propuesta en `docs/AGENT_IMPROVEMENTS_ROADMAP.md` (paso 5), con `helperCommits` apagado por defecto y separado de `helperWorktrees`.

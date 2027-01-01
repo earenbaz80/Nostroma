@@ -557,6 +557,10 @@ export const GUIDE_FR: GuideTranslation = {
       'Helper commits': {
         name: "Commits des helpers",
       },
+      'Recommended coding tools': {
+        name: "Outils de programmation recommandés",
+        text: "Un bouton dans les réglages des outils active les diagnostics de l’éditeur, la vérification visuelle automatique, les arbres de travail des helpers et les commits des helpers, et garde les vérifications du projet activées. Rien n’est désactivé. Chaque interrupteur reste modifiable séparément.",
+      },
       'Structured plans': {
         name: "Plans structurés",
         text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",

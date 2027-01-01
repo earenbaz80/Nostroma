@@ -562,6 +562,10 @@ export const GUIDE_PT: GuideTranslation = {
       'Helper commits': {
         name: "Commits dos helpers",
       },
+      'Recommended coding tools': {
+        name: "Ferramentas recomendadas para programação",
+        text: "Um botão nas configurações de ferramentas liga o diagnóstico do editor, a verificação visual automática, as worktrees dos helpers e os commits dos helpers, e mantém as verificações do projeto ligadas. Nada é desligado. Cada interruptor continua podendo ser alterado separadamente.",
+      },
       'Structured plans': {
         name: "Planos estruturados",
         text: "Permite ao assistente escrever e atualizar um plano no painel de planos compartilhado enquanto trabalha. Desativado por padrão; ative em Configurações → Ferramentas. Manual pergunta antes de alterar o plano e o modo Plano recusa.",

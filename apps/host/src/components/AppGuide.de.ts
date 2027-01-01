@@ -557,6 +557,10 @@ export const GUIDE_DE: GuideTranslation = {
       'Helper commits': {
         name: "Helper-Commits",
       },
+      'Recommended coding tools': {
+        name: "Empfohlene Programmierwerkzeuge",
+        text: "Ein Knopf in den Werkzeugeinstellungen schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet. Jeder Schalter lässt sich weiterhin einzeln ändern.",
+      },
       'Structured plans': {
         name: "Strukturierte Pläne",
         text: "Erlaubt dem Assistenten, während der Arbeit einen Plan im gemeinsamen Planbereich zu schreiben und zu aktualisieren. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Manual fragt vor Änderungen am Plan, und der Plan-Modus lehnt es ab.",

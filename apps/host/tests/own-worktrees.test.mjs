@@ -257,23 +257,34 @@ test('helper commits: the host commits one helper worktree on its branch and kee
         assert.equal(git(made.worktree.path, ['log', '-1', '--format=%an <%ae>']), 'Nostroma <nostroma@local>');
         assert.equal(readFileSync(join(r.ws, 'app.txt'), 'utf8'), BASE, 'the main tree is untouched');
         assert.equal(existsSync(join(r.ws, 'new.txt')), false);
-        // Keeping the diff applies the same change and leaves the committed worktree in place.
+        // Keeping the diff applies the same change and removes the worktree and its branch, commits included.
         const applied = applyHelperDiff({
             dataDir: r.dataDir, chatId: r.chatId, sessionsFile: r.sessionsFile, checkpointsDir: r.checkpointsDir, helperId: 'helper-commit',
         });
         assert.equal(applied.restored, 2);
-        assert.equal(applied.worktreeRemoved, false, 'a worktree with commits stays after Keep');
+        assert.equal(applied.worktreeRemoved, true, 'the kept worktree is removed after Keep');
+        assert.equal(existsSync(made.worktree.path), false, 'the worktree folder is gone after Keep');
+        assert.equal(git(r.ws, ['branch', '--list', made.worktree.branch]), '', 'the branch with its commit is gone after Keep');
         assert.equal(readFileSync(join(r.ws, 'new.txt'), 'utf8'), 'new from helper\n');
-        // Cleanup without force keeps the committed worktree; forcing it away keeps the branch.
-        const cleaned = cleanupChatWorktrees({ dataDir: r.dataDir, chatId: r.chatId });
-        assert.deepEqual(cleaned.kept, ['helper-commit']);
-        assert.equal(existsSync(made.worktree.path), true);
-        const forced = removeHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit', force: true });
-        assert.equal(forced.ok, true);
-        assert.equal(forced.branchKept, true, 'the branch with its commit stays');
-        assert.ok(git(r.ws, ['branch', '--list', made.worktree.branch]), 'the branch is still there');
         const gone = commitHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit' });
         assert.equal(gone.ok, false, 'a removed worktree reports a failure instead of throwing');
+
+        // Cleanup without force keeps a committed worktree; forcing it away keeps the branch.
+        const second = rig();
+        try {
+            const keptBranch = createHelperWorktree({ dataDir: second.dataDir, chatId: second.chatId, helperId: 'helper-keep', name: 'Keep branch', workspace: second.ws });
+            assert.equal(keptBranch.ok, true, keptBranch.reason);
+            writeFileSync(join(keptBranch.worktree.path, 'app.txt'), BASE.replace('three', 'three kept'));
+            const committedKeep = commitHelperWorktree({ dataDir: second.dataDir, chatId: second.chatId, helperId: 'helper-keep', message: 'Helper: Keep branch' });
+            assert.equal(committedKeep.committed, true, committedKeep.reason);
+            const cleaned = cleanupChatWorktrees({ dataDir: second.dataDir, chatId: second.chatId });
+            assert.deepEqual(cleaned.kept, ['helper-keep']);
+            assert.equal(existsSync(keptBranch.worktree.path), true);
+            const forced = removeHelperWorktree({ dataDir: second.dataDir, chatId: second.chatId, helperId: 'helper-keep', force: true });
+            assert.equal(forced.ok, true);
+            assert.equal(forced.branchKept, true, 'the branch with its commit stays');
+            assert.ok(git(second.ws, ['branch', '--list', keptBranch.worktree.branch]), 'the branch is still there');
+        } finally { rmSync(second.dir, { recursive: true, force: true }); }
     } finally { rmSync(r.dir, { recursive: true, force: true }); }
 });
 

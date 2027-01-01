@@ -108,7 +108,7 @@ export function HelperDiffDialog({ open, chatId, onClose }: { open: boolean; cha
         try {
             const result = await api.post<ApplyResult>('/api/checkpoints/apply-helper-diff', { chatId, helperId: worktree.helperId });
             const backupId = result.backupId;
-            const keptNote = result.worktreeRemoved === false ? ` ${tr('This helper has commits of its own, so its worktree and branch stay.')}` : '';
+            const keptNote = result.worktreeRemoved === false ? ` ${tr('The helper changes are in the project, but its worktree could not be removed.')}` : '';
             let toastId = '';
             toastId = pushToast('success', tr('Changes applied'), tr('{0} put back, {1} removed.', [result.restored, result.removed]) + keptNote, backupId
                 ? { label: tr('Undo'), run: () => { dismissToast(toastId); void undo(backupId); } }

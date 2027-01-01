@@ -119,8 +119,12 @@ function stateOf(record, run = spawnSync) {
   return { exists: true, dirty, commits, hasChanges: dirty || commits > 0 };
 }
 
-/** Remove one worktree. A worktree with unmerged changes needs `force: true`; without it nothing is removed. */
-export function removeHelperWorktree({ dataDir, chatId, helperId, force = false, run = spawnSync } = {}) {
+/**
+ * Remove one worktree. A worktree with unmerged changes needs `force: true`; without it nothing is removed.
+ * A branch with commits of its own is kept unless `deleteBranch` is true: Keep uses it after the diff is applied
+ * to the main tree with its undo copy, so no branch is left behind.
+ */
+export function removeHelperWorktree({ dataDir, chatId, helperId, force = false, deleteBranch = false, run = spawnSync } = {}) {
   const records = readRecords(dataDir, chatId);
   const record = records.find(item => item.helperId === String(helperId));
   if (!record) throw new Error('That helper worktree is no longer there.');
@@ -138,9 +142,9 @@ export function removeHelperWorktree({ dataDir, chatId, helperId, force = false,
     removed = !existsSync(record.path);
   }
   let branchKept = state.commits > 0;
-  if (!branchKept) {
-    const goneBranch = gitText(record.workspace, ['branch', '-D', record.branch], run);
-    branchKept = !goneBranch.ok;
+  if (state.commits === 0 || deleteBranch) {
+    gitText(record.workspace, ['branch', '-D', record.branch], run);
+    branchKept = gitText(record.workspace, ['rev-parse', '--verify', '--quiet', `refs/heads/${record.branch}`], run).ok;
   }
   writeRecords(dataDir, chatId, records.filter(item => item.helperId !== record.helperId));
   return { ok: true, removed, helperId: record.helperId, branchKept };
@@ -250,8 +254,8 @@ export function listHelperDiffs({ dataDir, chatId, run = spawnSync } = {}) {
 
 /**
  * Apply the chosen helper's diff to the main tree with one undo copy first. Refuses with 409 when the main tree
- * changed since the helper started. After a successful apply, the chosen worktree is removed when its branch has no
- * commits of its own; a worktree with commits stays until the person confirms.
+ * changed since the helper started. After a successful apply, the chosen worktree and its branch are removed,
+ * commits included, because the diff is now in the main tree and Undo puts it back. Other worktrees stay.
  * @returns {{restored:number, removed:number, files:string[], backupId:string|null, worktreeRemoved:boolean}}
  */
 export function applyHelperDiff({
@@ -283,13 +287,10 @@ export function applyHelperDiff({
   const result = applyFileChanges({
     dir: checkpointsDir, sessionsFile, sessionId: session, chatId, entries, undoLimitBytes,
   });
-  const state = stateOf(record, run);
   let worktreeRemoved = false;
-  if (state.commits === 0) {
-    try {
-      const cleanup = removeHelperWorktree({ dataDir, chatId, helperId: record.helperId, force: true, run });
-      worktreeRemoved = cleanup.removed === true;
-    } catch { /* the diff was applied; cleanup can wait */ }
-  }
+  try {
+    const cleanup = removeHelperWorktree({ dataDir, chatId, helperId: record.helperId, force: true, deleteBranch: true, run });
+    worktreeRemoved = cleanup.removed === true;
+  } catch { /* the diff was applied; cleanup can wait */ }
   return { ...result, worktreeRemoved };
 }

@@ -121,6 +121,9 @@ interface Draft {
 }
 const blank = (): Draft => ({ name: '', about: '', kind: 'instructions', instructions: '', command: '', address: '', args: '', onlyIn: null });
 
+/* One opt-in preset: the switches the coding eval showed to help, all off unless the person turns them on. */
+const RECOMMENDED_CODING = { checksAfterEdit: true, lspDiagnostics: true, visualCheck: true, helperWorktrees: true, helperCommits: true };
+
 const FOLDED_KEY = 'nostroma.settings-tools.folded.';
 
 /** Whether the segment was left folded in this window's storage. */
@@ -325,6 +328,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
 
   if (!state) return <div className="stack stack--lg settings-models">{error ? <ErrorNotice message={tr(error)} onRetry={() => void load()} /> : <p className="small muted">{tr('Loading the tool list…')}</p>}</div>;
   const keyed = state.search.provider !== 'builtin';
+  const recommendedCoding = state.checksAfterEdit && state.lspDiagnostics && state.visualCheck && state.helperWorktrees && state.helperCommits;
   const active = [
     ...state.groups.filter(g => g.enabled && usableHere(g.onlyIn)).map(g => ({ id: g.id, label: tr(g.name), about: tr(g.about) + (g.onlyIn ? ` · ${tr('Only in {0}', [workspaceName(g.onlyIn)])}` : '') })),
     ...(state.browser.enabled && usableHere(state.browser.onlyIn) ? [{ id: 'browser', label: tr('Web browser'), about: tr('Open pages, click and type in your browser.') + (state.browser.onlyIn ? ` · ${tr('Only in {0}', [workspaceName(state.browser.onlyIn)])}` : '') }] : []),
@@ -398,6 +402,15 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     </section>
     <div><h2 className="h3">{tr('Tools')}</h2><p className="small muted settings-models__intro">{tr('Choose what the assistant may use in your chats. A change applies from your next message. In Manual mode, anything that changes your computer still asks you first.')}</p></div>
     {error ? <ErrorNotice message={tr(error)} onRetry={() => void load()} /> : null}
+    <section className="settings-section">
+      <div className="ns-card">
+        <Field label={tr('Recommended coding tools')} hint={tr('Turns on editor diagnostics, automatic visual check, helper worktrees and helper commits, and keeps the project checks on. Nothing is turned off, and you can switch each one off later.')}>
+          {recommendedCoding
+            ? <span className="small muted">{tr('On')}</span>
+            : <Btn size="sm" disabled={busy || !!preview} onClick={() => void save(RECOMMENDED_CODING)}>{tr('Turn on')}</Btn>}
+        </Field>
+      </div>
+    </section>
     {AREAS.map(area => {
       const groups = state.groups.filter(g => g.area === area.id);
       return <section className="settings-section" key={area.id}>
