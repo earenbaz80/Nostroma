@@ -1,0 +1,353 @@
+{
+  "schema": 1,
+  "task": "P5.2-extended",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2027-01-01T13:45:51.869Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_xxs --suite extended --max-turns 2 --max-output-tokens 2048 --turn-timeout 300 --checks-after-edit --report ../../docs/coding-eval-own-extended-iq3_xxs-stability-1-20270101.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "extended",
+    "tasks": [
+      "ledger-suite",
+      "expense-split"
+    ],
+    "maxTurns": 2,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": false,
+    "visualCheck": false,
+    "helperWorktrees": false,
+    "helperCommits": false,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "none",
+    "turnTimeoutSec": 300,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": false,
+      "visualCheck": false,
+      "helperWorktrees": false,
+      "helperCommits": false
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_xxs",
+      "path": "G:\\Nostroma Models\\models\\IQ3_XXS\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_XXS",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 2,
+        "total": 2,
+        "percent": 100
+      },
+      "turns": {
+        "total": 3,
+        "average": 1.5
+      },
+      "modelRequests": {
+        "total": 37,
+        "average": 18.5
+      },
+      "toolCalls": 44,
+      "toolErrors": 1,
+      "readCalls": 19,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 10,
+      "projectChecksPassed": 2,
+      "projectChecksFailed": 8,
+      "lspChecks": 0,
+      "lspErrors": 0,
+      "lspWarnings": 0,
+      "lspDurationMs": 0,
+      "lspAverageDurationMs": null,
+      "visualCaptures": 0,
+      "visualBefore": 0,
+      "visualAfter": 0,
+      "visualDurationMs": 0,
+      "visualAverageDurationMs": null,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 9623,
+        "averagePeakContextTokens": 8245,
+        "averageInitialContextTokens": 4053.5,
+        "averageFinalContextTokens": 5552
+      },
+      "usage": {
+        "tokensIn": 204679,
+        "tokensOut": 2342,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 179513,
+          "cacheHitRate": 0.877
+        }
+      },
+      "tasks": [
+        {
+          "id": "ledger-suite",
+          "title": "Fix a six-module ledger pipeline across four steps",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "ledger step 1 passed\nledger step 2 passed\nledger step 3 passed\nledger step 4 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 22,
+          "toolCalls": 28,
+          "toolErrors": 0,
+          "readCalls": 12,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 7,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 6,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 9623,
+            "initialContextTokens": 4050,
+            "finalContextTokens": 6691,
+            "averageContextTokens": 6044.4
+          },
+          "usage": {
+            "tokensIn": 131636,
+            "tokensOut": 1341,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 116643,
+              "cacheHitRate": 0.8861
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 22,
+              "toolCalls": 28,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 6691,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2360
+        },
+        {
+          "id": "expense-split",
+          "title": "Split an expense across participants over two turns",
+          "pass": true,
+          "reason": null,
+          "turns": 2,
+          "maxTurns": 2,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 2,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "expense step 1 passed\nexpense step 2 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 15,
+          "toolCalls": 16,
+          "toolErrors": 1,
+          "readCalls": 7,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6867,
+            "initialContextTokens": 4057,
+            "finalContextTokens": 4413,
+            "averageContextTokens": 4936.3
+          },
+          "usage": {
+            "tokensIn": 73043,
+            "tokensOut": 1001,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 62870,
+              "cacheHitRate": 0.8607
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 14,
+              "toolCalls": 16,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 3870,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 4413,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2361
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

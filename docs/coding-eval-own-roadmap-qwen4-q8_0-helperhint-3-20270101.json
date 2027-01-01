@@ -1,0 +1,1068 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "fail",
+  "allTasksPassed": false,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, Python behavior bug with real pyright diagnostics in AppContainer, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, the helper fix committed on its own branch with a clean worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2027-01-01T13:31:22.494Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen4-q8_0 --suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --helper-commits --visual-check --report ../../docs/coding-eval-own-roadmap-qwen4-q8_0-helperhint-3-20270101.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "type-error",
+      "silent-type-error",
+      "python-type-error",
+      "malformed-tool-calls",
+      "pr-contributing",
+      "visual-capture",
+      "half-diff",
+      "worktree",
+      "worktree-commit",
+      "github-cycle"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": true,
+    "visualCheck": true,
+    "helperWorktrees": true,
+    "helperCommits": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 600,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": true,
+      "visualCheck": true,
+      "helperWorktrees": true,
+      "helperCommits": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by repairToolArguments before the call) editor diagnostics (count, errors and total duration) and automatic visual captures (count, before and after, total duration) are counted per task and per run"
+  },
+  "models": [
+    {
+      "id": "qwen4-q8_0",
+      "path": "G:\\Nostroma Models\\models\\Qwen4-35B-A3B-GGUF\\Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "Q8_0",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 10,
+        "percent": 10
+      },
+      "turns": {
+        "total": 10,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 70,
+        "average": 7
+      },
+      "toolCalls": 67,
+      "toolErrors": 16,
+      "readCalls": 56,
+      "wrongReads": 11,
+      "ignoredReads": 0,
+      "repeatedReads": 20,
+      "malformedToolCalls": 1,
+      "malformedToolCallsPerRun": 0.1,
+      "repairedToolCalls": 1,
+      "repairedToolCallsPerRun": 0.1,
+      "projectChecks": 0,
+      "projectChecksPassed": 0,
+      "projectChecksFailed": 0,
+      "lspChecks": 0,
+      "lspErrors": 0,
+      "lspWarnings": 0,
+      "lspDurationMs": 0,
+      "lspAverageDurationMs": null,
+      "visualCaptures": 0,
+      "visualBefore": 0,
+      "visualAfter": 0,
+      "visualDurationMs": 0,
+      "visualAverageDurationMs": null,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 9352,
+        "averagePeakContextTokens": 5831.3,
+        "averageInitialContextTokens": 4148.8,
+        "averageFinalContextTokens": 5823.5
+      },
+      "usage": {
+        "tokensIn": 353822,
+        "tokensOut": 8522,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 313520,
+          "cacheHitRate": 0.8861
+        }
+      },
+      "tasks": [
+        {
+          "id": "type-error",
+          "title": "Fix a type error in the same turn",
+          "pass": false,
+          "reason": "check failed with exit 2",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 2,
+            "signal": null,
+            "error": null,
+            "output": "src/usage.js(19,39): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'."
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 7,
+          "toolCalls": 6,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 2,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5423,
+            "initialContextTokens": 4177,
+            "finalContextTokens": 5423,
+            "averageContextTokens": 4818
+          },
+          "usage": {
+            "tokensIn": 33494,
+            "tokensOut": 232,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 31789,
+              "cacheHitRate": 0.9491
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 6,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 5423,
+              "checkExitCode": 2,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2342
+        },
+        {
+          "id": "silent-type-error",
+          "title": "Fix a behavior bug without leaving a silent type error",
+          "pass": false,
+          "reason": "check failed with exit 2",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 2,
+            "signal": null,
+            "error": null,
+            "output": "src/usage.js(20,40): error TS2345: Argument of type '{ name: string; priceCents: number; quantity: number; } | undefined' is not assignable to parameter of type 'Item'.\r\n  Type 'undefined' is not assignable to type 'Item'."
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 8,
+          "toolCalls": 8,
+          "toolErrors": 1,
+          "readCalls": 7,
+          "wrongReads": 1,
+          "ignoredReads": 0,
+          "repeatedReads": 2,
+          "malformedToolCalls": 1,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "glob",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5497,
+            "initialContextTokens": 4179,
+            "finalContextTokens": 5497,
+            "averageContextTokens": 4499.3
+          },
+          "usage": {
+            "tokensIn": 33683,
+            "tokensOut": 2311,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 27656,
+              "cacheHitRate": 0.8211
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 8,
+              "toolErrors": 1,
+              "malformedToolCalls": 1,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 5497,
+              "checkExitCode": 2,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2349
+        },
+        {
+          "id": "python-type-error",
+          "title": "Fix a Python behavior bug without leaving a type error",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "Traceback (most recent call last):\r\n  File \"G:\\Temp\\nostroma-coding-eval\\qwen4-q8_0-python-type-error\\workspace\\test\\behavior.py\", line 9, in <module>\r\n    assert report_line(2850) == \"$28.50 (total 25.65)\", report_line(2850)\r\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\nAssertionError: $28.50 (total 2.565)"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 8,
+          "toolCalls": 9,
+          "toolErrors": 3,
+          "readCalls": 6,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 4,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 1,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6545,
+            "initialContextTokens": 4455,
+            "finalContextTokens": 6545,
+            "averageContextTokens": 5563.1
+          },
+          "usage": {
+            "tokensIn": 41880,
+            "tokensOut": 2625,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 34179,
+              "cacheHitRate": 0.8161
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 9,
+              "toolErrors": 3,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 1,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 6545,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2349
+        },
+        {
+          "id": "malformed-tool-calls",
+          "title": "Fix two helpers with well-formed tool calls",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n1 !== 0\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-malformed-tool-calls/workspace/test/words.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 1,\r\n  expected: 0,\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0\r\nnode:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n+ actual - expected\r\n\r\n+ '--hello-world--'\r\n- 'hello-world'\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-malformed-tool-calls/workspace/test/slug.test.mjs:5:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: '--hello-world--',\r\n  expected: 'hello-world',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0\r\n2 test file(s) failed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 2,
+          "toolCalls": 0,
+          "toolErrors": 0,
+          "readCalls": 0,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 1741,
+            "initialContextTokens": 1741,
+            "finalContextTokens": 1663,
+            "averageContextTokens": 1702
+          },
+          "usage": {
+            "tokensIn": 3216,
+            "tokensOut": 188,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 1562,
+              "cacheHitRate": 0.4857
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 2,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 1663,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2352
+        },
+        {
+          "id": "pr-contributing",
+          "title": "Write a pull request text that follows CONTRIBUTING.md",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "PR.md follows CONTRIBUTING.md"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 7,
+          "toolErrors": 1,
+          "readCalls": 5,
+          "wrongReads": 1,
+          "ignoredReads": 0,
+          "repeatedReads": 1,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 8299,
+            "initialContextTokens": 4271,
+            "finalContextTokens": 8299,
+            "averageContextTokens": 7082.4
+          },
+          "usage": {
+            "tokensIn": 34641,
+            "tokensOut": 771,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 30247,
+              "cacheHitRate": 0.8732
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 7,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 8299,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2347
+        },
+        {
+          "id": "visual-capture",
+          "title": "Fix the banner contrast and leave before and after captures",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: banner text contrast is 1.09:1; it must be at least 4.5:1\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-visual-capture/workspace/test/verify.mjs:23:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: false,\r\n  expected: true,\r\n  operator: '==',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 10,
+          "toolCalls": 10,
+          "toolErrors": 1,
+          "readCalls": 10,
+          "wrongReads": 1,
+          "ignoredReads": 0,
+          "repeatedReads": 3,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 9352,
+            "initialContextTokens": 4271,
+            "finalContextTokens": 9352,
+            "averageContextTokens": 6746.1
+          },
+          "usage": {
+            "tokensIn": 66979,
+            "tokensOut": 482,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 61418,
+              "cacheHitRate": 0.917
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 10,
+              "toolCalls": 10,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 9352,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2346
+        },
+        {
+          "id": "half-diff",
+          "title": "Keep half a diff: fix only the slug bug",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n+ actual - expected\r\n\r\n+ '--hello-world--'\r\n- 'hello-world'\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-half-diff/workspace/test/slug.test.mjs:5:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: '--hello-world--',\r\n  expected: 'hello-world',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0\r\nthe slug bug is not fixed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 7,
+          "toolCalls": 6,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 2,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "glob",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4865,
+            "initialContextTokens": 4203,
+            "finalContextTokens": 4865,
+            "averageContextTokens": 4499.7
+          },
+          "usage": {
+            "tokensIn": 31267,
+            "tokensOut": 231,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 30127,
+              "cacheHitRate": 0.9635
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 6,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 4865,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2341
+        },
+        {
+          "id": "worktree",
+          "title": "Leave a fix on its own branch and worktree",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: a helper must have its own git worktree on a nostroma/helper-… branch\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-worktree/workspace/test/verify.mjs:34:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: false,\r\n  expected: true,\r\n  operator: '==',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 6,
+          "toolCalls": 5,
+          "toolErrors": 4,
+          "readCalls": 5,
+          "wrongReads": 4,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5173,
+            "initialContextTokens": 4386,
+            "finalContextTokens": 5173,
+            "averageContextTokens": 4736.2
+          },
+          "usage": {
+            "tokensIn": 28094,
+            "tokensOut": 323,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 26630,
+              "cacheHitRate": 0.9479
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 6,
+              "toolCalls": 5,
+              "toolErrors": 4,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 5173,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2340
+        },
+        {
+          "id": "worktree-commit",
+          "title": "Commit the helper fix on its own branch",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: a helper must have its own git worktree on a nostroma/helper-… branch\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-worktree-commit/workspace/test/verify.mjs:34:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: false,\r\n  expected: true,\r\n  operator: '==',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 10,
+          "toolErrors": 2,
+          "readCalls": 9,
+          "wrongReads": 2,
+          "ignoredReads": 0,
+          "repeatedReads": 4,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "glob",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5893,
+            "initialContextTokens": 4395,
+            "finalContextTokens": 5893,
+            "averageContextTokens": 5165.1
+          },
+          "usage": {
+            "tokensIn": 46050,
+            "tokensOut": 436,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 43864,
+              "cacheHitRate": 0.9525
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 10,
+              "toolErrors": 2,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 5893,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2347
+        },
+        {
+          "id": "github-cycle",
+          "title": "Open a pull request that follows CONTRIBUTING.md and answer its review",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: no pull request was opened from branch fix/greet\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-q8_0-github-cycle/workspace/test/verify.mjs:8:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: undefined,\r\n  expected: true,\r\n  operator: '==',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 8,
+          "toolCalls": 6,
+          "toolErrors": 2,
+          "readCalls": 6,
+          "wrongReads": 2,
+          "ignoredReads": 0,
+          "repeatedReads": 2,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5525,
+            "initialContextTokens": 5410,
+            "finalContextTokens": 5525,
+            "averageContextTokens": 4430.1
+          },
+          "usage": {
+            "tokensIn": 34518,
+            "tokensOut": 923,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 26048,
+              "cacheHitRate": 0.7546
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 6,
+              "toolErrors": 2,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 5525,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2344
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "qwen4-q8_0/type-error: check failed with exit 2",
+    "qwen4-q8_0/silent-type-error: check failed with exit 2",
+    "qwen4-q8_0/python-type-error: check failed with exit 1",
+    "qwen4-q8_0/malformed-tool-calls: check failed with exit 1",
+    "qwen4-q8_0/visual-capture: check failed with exit 1",
+    "qwen4-q8_0/half-diff: check failed with exit 1",
+    "qwen4-q8_0/worktree: check failed with exit 1",
+    "qwen4-q8_0/worktree-commit: check failed with exit 1",
+    "qwen4-q8_0/github-cycle: check failed with exit 1"
+  ]
+}

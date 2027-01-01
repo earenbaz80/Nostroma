@@ -1,0 +1,608 @@
+{
+  "schema": 1,
+  "task": "P5.2-hard",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2027-01-01T13:57:48.764Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_s --suite hard --max-output-tokens 2048 --turn-timeout 300 --checks-after-edit --report ../../docs/coding-eval-own-hard-iq3_s-stability-2-20270101.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "hard",
+    "tasks": [
+      "invoice-pipeline",
+      "csv-report",
+      "router-match",
+      "inventory-stock",
+      "log-report"
+    ],
+    "maxTurns": 10,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": false,
+    "visualCheck": false,
+    "helperWorktrees": false,
+    "helperCommits": false,
+    "runtime": "own",
+    "followUp": "check-output",
+    "promptHints": "suite-defined",
+    "turnTimeoutSec": 300,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": false,
+      "visualCheck": false,
+      "helperWorktrees": false,
+      "helperCommits": false
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 5,
+        "total": 5,
+        "percent": 100
+      },
+      "turns": {
+        "total": 5,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 48,
+        "average": 9.6
+      },
+      "toolCalls": 60,
+      "toolErrors": 5,
+      "readCalls": 21,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 17,
+      "projectChecksPassed": 5,
+      "projectChecksFailed": 12,
+      "lspChecks": 0,
+      "lspErrors": 0,
+      "lspWarnings": 0,
+      "lspDurationMs": 0,
+      "lspAverageDurationMs": null,
+      "visualCaptures": 0,
+      "visualBefore": 0,
+      "visualAfter": 0,
+      "visualDurationMs": 0,
+      "visualAverageDurationMs": null,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 7145,
+        "averagePeakContextTokens": 6566,
+        "averageInitialContextTokens": 4160.8,
+        "averageFinalContextTokens": 3517.8
+      },
+      "usage": {
+        "tokensIn": 241215,
+        "tokensOut": 3915,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 194673,
+          "cacheHitRate": 0.8071
+        }
+      },
+      "tasks": [
+        {
+          "id": "invoice-pipeline",
+          "title": "Fix the invoice pipeline across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "followUp": "check-output",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "invoice step 1 passed\ninvoice step 2 passed\ninvoice step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 11,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6153,
+            "initialContextTokens": 4153,
+            "finalContextTokens": 3096,
+            "averageContextTokens": 4867.4
+          },
+          "usage": {
+            "tokensIn": 43257,
+            "tokensOut": 550,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 34551,
+              "cacheHitRate": 0.7987
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 11,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 3096,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2362
+        },
+        {
+          "id": "csv-report",
+          "title": "Fix the CSV report across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "followUp": "check-output",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "csv step 1 passed\ncsv step 2 passed\ncsv step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 11,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6663,
+            "initialContextTokens": 4167,
+            "finalContextTokens": 3635,
+            "averageContextTokens": 5183.2
+          },
+          "usage": {
+            "tokensIn": 45616,
+            "tokensOut": 1033,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 36344,
+              "cacheHitRate": 0.7967
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 11,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 3635,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2356
+        },
+        {
+          "id": "router-match",
+          "title": "Fix the router across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "followUp": "check-output",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "router step 1 passed\nrouter step 2 passed\nrouter step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 11,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6366,
+            "initialContextTokens": 4166,
+            "finalContextTokens": 3300,
+            "averageContextTokens": 4983.3
+          },
+          "usage": {
+            "tokensIn": 44097,
+            "tokensOut": 753,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 35177,
+              "cacheHitRate": 0.7977
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 11,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 3300,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2358
+        },
+        {
+          "id": "inventory-stock",
+          "title": "Fix the inventory stock modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "followUp": "check-output",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "inventory step 1 passed\ninventory step 2 passed\ninventory step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 10,
+          "toolCalls": 13,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 4,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 3,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6503,
+            "initialContextTokens": 4152,
+            "finalContextTokens": 3438,
+            "averageContextTokens": 5020.7
+          },
+          "usage": {
+            "tokensIn": 49598,
+            "tokensOut": 609,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 40258,
+              "cacheHitRate": 0.8117
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 10,
+              "toolCalls": 13,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 3438,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2361
+        },
+        {
+          "id": "log-report",
+          "title": "Fix the log report across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 10,
+          "baselineCheckFailed": true,
+          "followUp": "check-output",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "log step 1 passed\nlog step 2 passed\nlog step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 11,
+          "toolCalls": 14,
+          "toolErrors": 1,
+          "readCalls": 5,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 4,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 3,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 7145,
+            "initialContextTokens": 4166,
+            "finalContextTokens": 4120,
+            "averageContextTokens": 5419.7
+          },
+          "usage": {
+            "tokensIn": 58647,
+            "tokensOut": 970,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 48343,
+              "cacheHitRate": 0.8243
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 11,
+              "toolCalls": 14,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 4120,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2356
+        }
+      ]
+    }
+  ],
+  "failures": []
+}
