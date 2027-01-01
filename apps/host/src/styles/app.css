@@ -5611,6 +5611,35 @@ html[data-nono-cue] .nono-switch::after {
 .subagent-row__status { flex: none; font-size: 11px; color: var(--ns-ink-muted); }
 .subagent-row__copy p { font-size: var(--ns-fs-xs); color: var(--ns-ink-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 4px 0 0; }
 .subagent-row__metrics { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 11px; color: var(--ns-ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Helper work in the thread: one collapsed row under the reply that started it, opened to its task, steps and result. */
+.helper-row { margin: 6px 0 10px; border: 1px solid var(--ns-line-soft); border-radius: var(--ns-r-md); background: var(--ns-surface); }
+.helper-row__line { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; border: 0; background: none; color: var(--ns-ink); font: inherit; text-align: left; cursor: pointer; }
+.helper-row__line:hover { background: var(--ns-surface-2); }
+.helper-row__dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--ns-ink-muted); }
+.helper-row[data-status='working'] .helper-row__dot { background: var(--ns-accent-text); }
+.helper-row[data-status='working'] .helper-row__status { color: var(--ns-info-text); }
+.helper-row[data-status='completed'] .helper-row__dot { background: color-mix(in srgb, var(--ns-accent-text) 60%, var(--ns-ink-muted)); }
+.helper-row[data-status='failed'] .helper-row__dot { background: var(--ns-danger-text); }
+.helper-row[data-status='failed'] .helper-row__status { color: var(--ns-danger-text); }
+.helper-row__name { display: flex; align-items: baseline; gap: 7px; min-width: 0; flex: 0 1 auto; }
+.helper-row__name strong { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ns-fs-sm); font-weight: 600; }
+.helper-row__status { flex: none; font-size: 10px; color: var(--ns-ink-muted); }
+.helper-row__desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ns-fs-xs); color: var(--ns-ink-muted); }
+.helper-row__metrics { display: flex; gap: 6px; flex: none; font-size: 11px; color: var(--ns-ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.helper-row__line > svg { flex: none; color: var(--ns-icon); transition: transform 160ms var(--ns-ease); }
+.helper-row__line > svg.is-open { transform: rotate(180deg); }
+.helper-row__detail { display: flex; flex-direction: column; gap: 7px; padding: 9px 12px 11px 30px; border-top: 1px solid var(--ns-line-soft); font-size: var(--ns-fs-xs); color: var(--ns-ink-soft); }
+.helper-row__detail p { margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.helper-row__detail b { flex: none; min-width: 74px; font-weight: 600; color: var(--ns-ink-muted); }
+.helper-row__detail code { font-family: var(--ns-font-mono); font-size: 11px; overflow-wrap: anywhere; }
+.helper-row__steps ul { margin: 4px 0 0; padding: 0 0 0 16px; display: flex; flex-direction: column; gap: 3px; }
+.helper-row__steps li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.helper-row__steps code { color: var(--ns-ink-muted); }
+.helper-row__statusline { align-items: center; gap: 5px; color: var(--ns-ink-muted); }
+.helper-row__statusline b { display: none; }
+@media (prefers-reduced-motion: reduce) { .helper-row__line > svg { transition: none; } }
+html[data-motion='reduced'] .helper-row__line > svg { transition: none; }
+@media (max-width: 640px) { .helper-row__desc { display: none; } .helper-row__name strong { max-width: 130px; } }
  .subagent-row[data-status='working'] .subagent-row__status { color: var(--ns-info-text); }
  .subagent-row[data-status='failed'] .subagent-row__status { color: var(--ns-danger-text); }
 .context-ring { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; }

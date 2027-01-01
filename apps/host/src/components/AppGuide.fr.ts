@@ -167,6 +167,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Sous-agents",
         text: "Le bouton à côté des mesures liste les assistants lancés par cette conversation et leur état. L’ouvrir affiche une ligne par assistant ; un assistant en échec ouvre les détails enregistrés par l’hôte.",
       },
+      'Helper work in the chat': {
+        name: "Travail des assistants dans le chat",
+        text: "Chaque assistant lancé dans cette conversation apparaît sur sa propre ligne sous la réponse qui l’a lancé. La ligne fermée montre son nom, son état, ce qu’il fait et ses mesures ; ouverte, elle montre la tâche reçue, ce qu’il a fait, sa branche et comment il s’est terminé. Le bouton Sous-agents à côté des mesures les liste toujours tous au même endroit.",
+      },
       'Project actions': {
         name: "Actions du projet",
         text: "Le bouton à côté des mesures ouvre les actions du projet dans lequel se trouve cette conversation. Audit général demande à l’assistant de vérifier le projet, d’exécuter ses tests, la vérification des types, le linter et la compilation, de corriger les erreurs réelles et d’indiquer ce qu’il a trouvé et modifié ; il ne fait ni commit ni push. Enregistrer les modifications liste les fichiers en attente, montre leurs changements et enregistre ceux que vous choisissez dans un commit avec le message que vous écrivez. Envoyer les modifications envoie les commits enregistrés de la branche actuelle vers origin après votre confirmation. Rien ne s’exécute tant que vous n’appuyez pas sur son bouton.",

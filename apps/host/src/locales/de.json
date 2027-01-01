@@ -4094,5 +4094,7 @@
   "s10002": "Helper-Commits",
   "s10003": "Änderungen jedes Helpers im Branch festschreiben",
   "s10004": "Wenn Helper-Worktrees aktiv sind, schreibt Nostroma die Änderungen des Helpers beim Beenden in einem Commit auf seinem eigenen Branch fest. Standardmäßig aus. Ein Helper ohne Änderungen erstellt keinen Commit, und ein fehlgeschlagener Commit lässt die Dateien uncommittet.",
-  "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten"
+  "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten",
+  "s10100": "Aufgabe",
+  "s10101": "Zweig"
 }

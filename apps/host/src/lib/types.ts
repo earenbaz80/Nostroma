@@ -477,6 +477,8 @@ export interface ToolCall {
   live?: boolean;
   /** The person approved this call. A finished card without it was never asked about. */
   approved?: boolean;
+  /** The helper that asked for this call, when a helper made it. */
+  agentName?: string;
   /** What the end-of-turn review suggested. Nothing was saved when the call ran; this card asks the person. */
   proposal?: ToolProposal;
   /** What the person did with that suggestion; kept with the chat so the card does not ask again. */
@@ -517,6 +519,18 @@ export interface SessionAgent {
   tokens: number;
   /** Time the latest duration measurement was received. */
   updatedAt?: number;
+  /** When the helper started, so its row can sit in the reply it belongs to. */
+  startedAt?: number;
+  /** The task the chat gave the helper, for the row detail. */
+  task?: string;
+  /** The helper's last words when it finished. */
+  closing?: string;
+  /** Why it failed, in plain words. */
+  failure?: string;
+  /** What it did, in order: plain tool verbs and what each acted on. */
+  steps?: { verb?: string; target?: string }[];
+  /** The git branch of its own worktree, when helper worktrees are on. */
+  branch?: string;
 }
 
 export type ChatMode = 'auto' | 'manual' | 'accept-edits' | 'plan' | 'bypass';

@@ -167,6 +167,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Subagenten',
         text: 'Die Schaltfläche neben den Messwerten listet die Helfer, die diese Unterhaltung gestartet hat, und ihren jeweiligen Zustand. Beim Öffnen erscheint eine Zeile pro Helfer; ein fehlgeschlagener öffnet die Details, die der Host aufgezeichnet hat.',
       },
+      'Helper work in the chat': {
+        name: 'Helferarbeit im Chat',
+        text: 'Jeder Helfer, der in dieser Unterhaltung gestartet wurde, erscheint als eigene Zeile unter der Antwort, die ihn gestartet hat. Die geschlossene Zeile zeigt Name, Zustand, aktuelle Tätigkeit und Messwerte; geöffnet zeigt sie die Aufgabe, was er getan hat, seinen Zweig und wie er endete. Die Schaltfläche Subagenten neben den Messwerten listet weiterhin alle an einem Ort auf.',
+      },
       'Project actions': {
         name: 'Projektaktionen',
         text: 'Die Schaltfläche neben den Messwerten öffnet die Aktionen für das Projekt, in dem dieser Chat ist. Allgemeine Prüfung fordert den Assistenten auf, das Projekt zu prüfen, seine Tests, Typprüfungen, den Linter und den Build auszuführen, echte Fehler zu beheben und zu berichten, was er gefunden und geändert hat; er erstellt keinen Commit und pusht nicht. Änderungen speichern listet die ausstehenden Dateien auf, zeigt ihre Änderungen und speichert die ausgewählten in einem Commit mit deiner Nachricht. Änderungen pushen sendet die gespeicherten Commits des aktuellen Branches nach deiner Bestätigung an Origin. Nichts läuft, bis du die jeweilige Schaltfläche drückst.',
