@@ -1,5 +1,15 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Suite `roadmap` completa tras la guarda de un helper a la vez — 2027-01-01 (ronda 4)
+
+Repetición pedida de las 9 tareas con IQ3_S e IQ3_XXS después de la guarda de un helper a la vez (commits `e39f2373` y `a4f6854d`), con los mismos flags: `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`, en `http://127.0.0.1:8091`, Nostroma 0.2.17 (motor 0.1.62), contexto 65536.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| IQ3_S, cuarta corrida completa | `qwen3.8-flash-next-iq3_s`: **9/9 PASS**, 9 turnos, 73 peticiones, 80 llamadas de herramienta, 8 errores de herramienta, 0 malformadas, 0 reparadas, 33 lecturas (1 incorrecta, 0 ignoradas, 0 repetidas), 7 checks de proyecto (5 pass, 2 fail), 9 checks de editor (1 error, 10 531 ms en total, 1 170,1 ms de promedio), 2 capturas visuales (1 antes, 1 después; 3 038 ms en total, 1 519 ms de promedio), pico 12 376/65 536, cacheados 337 080 (0,8347), coste 0. `worktree`: **PASS**, 14 peticiones, 11 llamadas (`ask_user_question`, `glob`, `pwsh`, `read`, `write`), 2 errores, `protectedFiles.intact` true, check «helper branch nostroma/helper-49a14e7c6d5d with the fix in its own worktree». Reporte: `docs/coding-eval-own-roadmap-qwen38-iq3_s-rerun3-20270101.json`. | Una corrida completa por modelo tras la guarda. Los números valen para estas tareas, este modelo y este hardware. |
+| IQ3_XXS, cuarta corrida completa | `qwen3.8-flash-next-iq3_xxs`: **9/9 PASS**, 9 turnos, 56 peticiones, 63 llamadas de herramienta, 5 errores de herramienta, 0 malformadas, 0 reparadas, 26 lecturas (0 incorrectas, 0 ignoradas, 0 repetidas), 7 checks de proyecto (6 pass, 1 fail), 9 checks de editor (2 errores, 10 431 ms en total, 1 159 ms de promedio), 2 capturas visuales (1 antes, 1 después; 2 956 ms en total, 1 478 ms de promedio), pico 11 978/65 536, cacheados 249 819 (0,8001), coste 0. `worktree`: **PASS**, 4 peticiones, 1 llamada (`write`), 0 errores, `toolsUsed: ['write']`, sin `job_output`, `protectedFiles.intact` true, check «helper branch nostroma/helper-4c255297dea8 with the fix in its own worktree». Reporte: `docs/coding-eval-own-roadmap-qwen38-iq3_xxs-rerun3-20270101.json`. | `worktree` pasó con IQ3_XXS en las dos últimas corridas, pero la tarea sigue siendo variable. En esta corrida el padre no intentó un segundo helper; la guarda se probó con el test, no con el modelo. |
+| Condición para arrancar el paso 6 | **Sigue sin cumplirse.** En estas dos corridas (80 y 63 llamadas de herramienta) hubo 0 llamadas mal formadas y 0 reparadas; el paso 6 no se arranca. | La condición es decisión del dueño. |
+
 ## Un helper a la vez con worktrees de helpers — 2026-12-31
 
 Guarda en el bucle propio para que `worktree` con IQ3_XXS no dependa solo del prompt: con `helperWorktrees` encendido y la carpeta del chat en un repositorio git, no se puede arrancar un segundo helper mientras el primero siga en curso.
