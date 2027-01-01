@@ -4,9 +4,10 @@
  * Calls are compared by a canonical signature (name plus sorted JSON arguments) and by a hash of
  * the raw result. Immediate repeats are steered before they run; a call that returns to an older
  * signature (A, B, A) runs once, and only becomes stale when its result hash matches the earlier
- * run. A successful mutation resets the guard, successful polls are exempt, a failed poll counts
- * like any other call, and a stale repeated read-only result over the stub threshold becomes a
- * short reference instead of a second large payload.
+ * run. A successful mutation resets the guard, but a repeated identical successful write or edit
+ * to the same file is steered like any other repeat; successful polls are exempt, a failed poll
+ * counts like any other call, and a stale repeated read-only result over the stub threshold
+ * becomes a short reference instead of a second large payload.
  */
 import { createHash } from 'node:crypto';
 
@@ -140,6 +141,7 @@ export class LoopGuard {
     this.rereadPaths = new Set();
     this.rereadUsed = new Set();
     this.failedMutations = new Map();
+    this.lastMutationSignature = null;
     this.replayed = new Set();
   }
 
@@ -154,6 +156,7 @@ export class LoopGuard {
     this.rereadPaths = new Set();
     this.rereadUsed = new Set();
     this.failedMutations = new Map();
+    this.lastMutationSignature = null;
     this.replayed = new Set();
   }
 
@@ -189,7 +192,12 @@ export class LoopGuard {
       const signature = callSignature(call.name, args);
       if (isPollCall(call.name) && !this.prior(signature)?.failed) continue;
       const failedMutation = MUTATION_FILE_TOOLS.has(call.name) ? this.failedMutations.get(signature) ?? null : null;
-      if (isPotentialMutationCall(call.name, args) && !failedMutation) continue;
+      if (isPotentialMutationCall(call.name, args) && !failedMutation) {
+        // A write or edit with the exact same arguments as the one that just succeeded changes nothing.
+        const repeatedWrite = MUTATION_FILE_TOOLS.has(call.name)
+          && this.lastMutationSignature === signature && this.lastSignatures.has(signature);
+        if (!repeatedWrite) continue;
+      }
       entries.push({ call, args, signature, record: this.prior(signature), immediate: this.lastSignatures.has(signature), failedMutation });
     }
     if (!entries.length) return { action: 'run' };
@@ -236,6 +244,7 @@ export class LoopGuard {
     if (isMutatingCall(call.name, args, call.result, call.rawExitCode)) {
       this.reset();
       this.mutationReset = true;
+      if (MUTATION_FILE_TOOLS.has(call.name)) this.lastMutationSignature = callSignature(call.name, args);
       return { mutation: true };
     }
     // A failed write or edit asks the model to check the file again; let the next read of that
@@ -296,7 +305,7 @@ export class LoopGuard {
     if (this.roundStale) this.roundStale = false;
     else if (this.roundSignatures.size) this.steers = 0;
     if (this.mutationReset) {
-      this.lastSignatures = new Set();
+      this.lastSignatures = this.lastMutationSignature ? new Set([this.lastMutationSignature]) : new Set();
       this.mutationReset = false;
     } else if (this.roundSignatures.size) {
       this.lastSignatures = new Set(this.roundSignatures);

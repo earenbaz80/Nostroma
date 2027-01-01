@@ -1,5 +1,13 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Guarda de repetición: escrituras idénticas exitosas repetidas — 2027-01-01
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Regla nueva | `server/agent/own-guardrails.mjs`: si un `write` o `edit` a archivo tiene éxito, la guarda recuerda su firma (herramienta y argumentos) y la deja en el conjunto de la última ronda. Si la ronda siguiente repite la misma llamada (mismo archivo y mismo contenido, o mismo cambio), ya no queda exenta: recibe el aviso de repetición y cuenta como repetición. Tras `MAX_GUARD_STEERS=2` avisos, el turno se corta con la explicación de repetición. Un `write` u `edit` con otro contenido, otro archivo u otros argumentos sigue exento y corre. Solo se avisa la repetición inmediata, igual que en el resto de la guarda. | Cambia solo el caso de escrituras idénticas repetidas; el primer `write` o `edit` corre igual. El default sigue byte-idéntico. No se volvió a correr con modelo: el efecto en Qwen4 (9 escrituras iguales en la sonda de `worktree-commit`) no está medido. |
+| Test | Test nuevo `own guard: a repeated identical successful write gets a steer, then the turn ends` en `tests/own-budget-guard.test.mjs`: una `write` idéntica por turno se ejecuta 1 sola vez, recibe 2 avisos de repetición y el turno se corta a las 2+2 peticiones con `stop`, sin errores. `node --test tests/own-budget-guard.test.mjs`: 19/19 pass. | El test usa un modelo simulado que siempre pide la misma `write`. |
+| Regresión | `tests/own-loop.test.mjs`, `tests/own-verify.test.mjs`, `tests/own-file-tools.test.mjs`, `tests/own-tool-rounds.test.mjs`, `tests/own-checkpoints.test.mjs`, `tests/own-jobs.test.mjs`: 77/77 pass. `git diff --check`: exit 0. | No se corrió `npm test` ni el eval con modelo. |
+
 ## Aclarado de `job_output` para un id de helper — 2027-01-01
 
 | Medición | Evidencia observada | Límites |

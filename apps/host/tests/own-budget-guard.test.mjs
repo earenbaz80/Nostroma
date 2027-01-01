@@ -699,3 +699,22 @@ test('own guard: a repeated failed poll gets a steer, then the turn ends', async
   assert.match(frames.filter(frame => frame.type === 'delta').map(frame => frame.text).join(''), new RegExp(REPEAT_STOP_TEXT.slice(0, 40)));
   assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
 });
+
+test('own guard: a repeated identical successful write gets a steer, then the turn ends', async t => {
+  let writes = 0;
+  const definitions = [writeDefinition(async args => { writes += 1; return { ok: true, path: args.file_path }; })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: `w${requests.length}`, name: 'write', arguments: '{"file_path":"note.md","content":"same"}' }] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-repeat-write', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(writes, 1, 'only the first identical write runs; repeats are steered');
+  assert.equal(MAX_GUARD_STEERS, 2);
+  assert.equal(requests.length, MAX_GUARD_STEERS + 2, 'the turn stops after the bounded steers');
+  const doneCards = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done').map(frame => frame.tool);
+  assert.equal(doneCards.filter(card => card.name === 'write' && card.result === REPEAT_STEER_TEXT).length, MAX_GUARD_STEERS, 'each repeated write gets the repeat steer');
+  assert.match(frames.filter(frame => frame.type === 'delta').map(frame => frame.text).join(''), new RegExp(REPEAT_STOP_TEXT.slice(0, 40)));
+  assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
+});
