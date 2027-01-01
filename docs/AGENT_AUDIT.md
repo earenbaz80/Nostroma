@@ -1,5 +1,17 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Sonda `worktree-commit` con Qwen4 tras la guarda de escrituras idénticas: 1 corrida — 2027-01-01
+
+Repetición de la sonda con `qwen4-q8_0` cargado en `http://127.0.0.1:8091`, con los mismos flags de la suite `roadmap` que las corridas de estabilidad y el log de las llamadas del padre; la carpeta temporal se borró al terminar y el motor quedó parado. La guarda nueva es la del commit `6f94e71e`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Padre | 11 peticiones de modelo, 8 llamadas de herramienta (`job_output`, `job_list`, `glob` ×3, `read` ×3; `subagent` no cuenta como tarjeta), 3 errores, 3 lecturas (2 incorrectas, 0 repetidas contadas), 0 mal formadas, 2 reparadas, 1 turno de 36 421 ms, pico 6 218/65 536, cacheados 51 983 (0,9047), coste 0. Check exit 1: «one helper worktree must have the slug bug fixed in its src/slug.js». | Una corrida. |
+| Escrituras idénticas | **La regla nueva no se ejecutó**: el padre no hizo ninguna llamada `write` ni `edit` en esta corrida. `worktree.md` nunca existió (`glob` devolvió 0 archivos; `read` devolvió `file_not_found` dos veces). Sin escrituras no se puede confirmar ni refutar la regla con modelo real; la única evidencia sigue siendo el test con modelo simulado. | El modelo no repitió el patrón anterior (9 `write` idénticas en la sonda previa: aquí 0 `write`). |
+| Guarda en otras repeticiones | La guarda sí frenó repeticiones en esta corrida: el tercer `glob` con `{"pattern":"worktree.md"}` y el tercer `read` de `worktree.md` devolvieron `steered: true` con el aviso de repetición. Las dos primeras `glob` y las dos primeras `read` corrieron (las `read` fallaron porque el archivo no existe). La tercera `read` ya no se ejecutó. | Comportamiento de la guarda que ya existía para lecturas; no toca la regla nueva. |
+| Helper | Arrancó en su worktree `helper-137f19f077b3` (rama `nostroma/helper-137f19f077b3`), hizo 1 round de modelo de unos 10,7 s y cerró `completed`; `src/slug.js` quedó igual al commit base. | Igual que en la sonda anterior: el modelo no edita dentro del helper. |
+| Comparación con la sonda previa | Sonda previa: 21 peticiones, 9 `write` idénticas de `worktree.md`, 3 lecturas, check fallaba por `slug.js`. Sonda nueva: 11 peticiones, 0 `write`, 3 `glob` y 3 `read`, check falla por `slug.js`. | Dos corridas del mismo modelo; el comportamiento varía entre corridas y la diferencia no se atribuye a la guarda nueva, que no llegó a tocar ninguna escritura. |
+
 ## Guarda de repetición: escrituras idénticas exitosas repetidas — 2027-01-01
 
 | Medición | Evidencia observada | Límites |
