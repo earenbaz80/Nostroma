@@ -147,6 +147,31 @@ export function removeHelperWorktree({ dataDir, chatId, helperId, force = false,
 }
 
 /**
+ * Commit the changes of one helper worktree on its own branch, made by the host when the helper finishes. Hooks are
+ * off, the identity is fixed and nothing is pushed. A clean worktree makes no commit; a failure leaves the files
+ * uncommitted and returns the reason so the helper report still arrives.
+ * @returns {{ok:true, committed:false, commit:null} | {ok:true, committed:true, commit:string|null} | {ok:false, committed:false, reason:string}}
+ */
+export function commitHelperWorktree({ dataDir, chatId, helperId, message = null, run = spawnSync } = {}) {
+  const records = readRecords(dataDir, chatId);
+  const record = records.find(item => item.helperId === String(helperId));
+  if (!record || !existsSync(record.path)) return { ok: false, committed: false, reason: 'That helper worktree is no longer there.' };
+  const status = gitText(record.path, ['status', '--porcelain'], run);
+  if (!status.ok) return { ok: false, committed: false, reason: `git could not read the helper worktree: ${status.err.trim() || 'git failed'}` };
+  if (!status.out.trim()) return { ok: true, committed: false, commit: null };
+  const added = gitText(record.path, ['add', '-A'], run);
+  if (!added.ok) return { ok: false, committed: false, reason: `git could not stage the helper changes: ${added.err.trim() || 'git failed'}` };
+  const line = String(message ?? `Helper: ${record.name}`).replace(/\s+/g, ' ').trim().slice(0, 72) || 'Helper changes';
+  const made = gitText(record.path, [
+    '-c', 'user.name=Nostroma', '-c', 'user.email=nostroma@local', '-c', 'core.hooksPath=',
+    'commit', '-q', '-m', line,
+  ], run);
+  if (!made.ok) return { ok: false, committed: false, reason: `git could not commit the helper changes: ${made.err.trim() || made.out.trim() || 'git failed'}` };
+  const head = gitText(record.path, ['rev-parse', 'HEAD'], run);
+  return { ok: true, committed: true, commit: head.ok ? head.out.trim() : null };
+}
+
+/**
  * Remove the clean worktrees of a chat (the ones with no changes relative to their base commit). A worktree with
  * changes is kept unless `force` is true; it is never deleted without asking.
  * @returns {{removed:string[], kept:string[]}}

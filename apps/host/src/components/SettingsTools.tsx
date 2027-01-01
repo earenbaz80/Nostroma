@@ -65,6 +65,8 @@ export interface ToolsState {
   visualCheck: boolean;
   /** Give each helper its own git worktree and branch. Off unless the person turns it on. */
   helperWorktrees: boolean;
+  /** Commit a completed helper's work on its own branch when helper worktrees are on. Off unless the person turns it on. */
+  helperCommits: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
   /** Let the assistant create and update a structured plan with a tool. Off unless the person turned it on. */
@@ -463,6 +465,11 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <Collapse id="helper-worktrees" title="Helper worktrees" summary={tr(state.helperWorktrees ? 'On' : 'Off')}>
         <Field label={tr('Give each helper its own worktree')} hint={tr('When a turn starts helpers, each helper works in its own git worktree and branch, so their changes stay apart from the project and from each other. You then choose which helper’s changes to keep. Off unless you turn it on. It needs git and a clean project folder.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.helperWorktrees} aria-label={tr('Give each helper its own worktree')} disabled={busy} onClick={() => void save({ helperWorktrees: !state.helperWorktrees })} />
+        </Field>
+      </Collapse>
+      <Collapse id="helper-commits" title="Helper commits" summary={tr(state.helperCommits ? 'On' : 'Off')}>
+        <Field label={tr('Commit each helper’s work on its branch')} hint={tr('When helper worktrees are on, Nostroma commits the helper’s changes on its own branch when the helper finishes. Off unless you turn it on. A helper with no changes makes no commit, and a commit that fails leaves the files uncommitted.')}>
+          <button className="ns-toggle" role="switch" aria-checked={state.helperCommits} aria-label={tr('Commit each helper’s work on its branch')} disabled={busy} onClick={() => void save({ helperCommits: !state.helperCommits })} />
         </Field>
       </Collapse>
     </section>

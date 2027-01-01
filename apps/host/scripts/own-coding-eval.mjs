@@ -66,7 +66,8 @@ Options:
   --lsp-diagnostics       Turn on editor diagnostics after edits (TypeScript, off by default)
   --visual-check          Turn on the automatic visual check after UI edits (before and after picture with the browser, off by default)
   --helper-worktrees      Turn on helper worktrees: each own helper gets its own git worktree and branch (off by default)
-  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (9 tasks for the roadmap improvements, including a Python task that checks real pyright in AppContainer; one turn each, no automatic follow-up)
+  --helper-commits        Turn on helper commits: the host commits a helper's changes on its own branch when it finishes (off by default)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks), hard (5 multi-file, 3-step tasks), extended (larger multi-module task and task-defined multi-turn task; no automatic follow-up) or roadmap (10 tasks for the roadmap improvements, including a Python task that checks real pyright in AppContainer; one turn each, no automatic follow-up)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -100,6 +101,7 @@ function parseArgs(argv) {
     lspDiagnostics: false,
     visualCheck: false,
     helperWorktrees: false,
+    helperCommits: false,
     tasks: [],
     report: null,
   };
@@ -192,6 +194,9 @@ function parseArgs(argv) {
         break;
       case '--helper-worktrees':
         options.helperWorktrees = true;
+        break;
+      case '--helper-commits':
+        options.helperCommits = true;
         break;
       case '--suite': {
         const value = String(need(i, arg)).trim().toLowerCase();
@@ -399,6 +404,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
     lspDiagnostics: false,
     visualCheck: false,
     helperWorktrees: false,
+    helperCommits: false,
     reviewTurn: false,
     browserEnabled: false,
     browserPath: null,
@@ -412,7 +418,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true, lspDiagnostics = false, visualCheck = false, helperWorktrees = false }) {
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true, lspDiagnostics = false, visualCheck = false, helperWorktrees = false, helperCommits = false }) {
   const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
   const visualBrowser = visualCheck === true ? findBrowser() : null;
   const visualBrowserCli = visualCheck === true ? resolveBrowserMcp() : null;
@@ -458,6 +464,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
           off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true,
           checksAfterEdit: checksAfterEdit !== false, lspDiagnostics: lspDiagnostics === true,
           visualCheck: visualCheck === true, helperWorktrees: helperWorktrees === true,
+          helperCommits: helperCommits === true,
           browserPath: visualBrowser?.found ? visualBrowser.path : null,
           browserCli: visualBrowserCli ?? null,
         }),
@@ -548,7 +555,7 @@ async function main() {
   console.log(`hardware: ${formatHardware(hardware)}`);
   console.log(`runtime: ${options.runtime}`);
   console.log(`suite: ${options.suite}`);
-  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s; lsp diagnostics: ${options.lspDiagnostics ? 'on' : 'off'}; visual check: ${options.visualCheck ? 'on' : 'off'}; helper worktrees: ${options.helperWorktrees ? 'on' : 'off'}`);
+  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s; lsp diagnostics: ${options.lspDiagnostics ? 'on' : 'off'}; visual check: ${options.visualCheck ? 'on' : 'off'}; helper worktrees: ${options.helperWorktrees ? 'on' : 'off'}; helper commits: ${options.helperCommits ? 'on' : 'off'}`);
   if (options.runtime === 'harness') console.log(`note: ${HARNESS_NOTE}`);
   console.log(`command: ${command}`);
 
@@ -584,6 +591,7 @@ async function main() {
         lspDiagnostics: options.lspDiagnostics === true,
         visualCheck: options.visualCheck === true,
         helperWorktrees: options.helperWorktrees === true,
+        helperCommits: options.helperCommits === true,
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
@@ -612,7 +620,7 @@ async function main() {
       : options.suite === 'extended'
         ? 'Extended coding evaluation suite with a larger multi-module task and a task-defined multi-turn task. Turns are fixed by the task; no automatic check-output follow-up and no fixture-specific prompt hint is sent. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
         : options.suite === 'roadmap'
-          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, Python behavior bug with real pyright diagnostics in AppContainer, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+          ? 'Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, Python behavior bug with real pyright diagnostics in AppContainer, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, the helper fix committed on its own branch with a clean worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
           : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,
@@ -630,13 +638,14 @@ async function main() {
       lspDiagnostics: options.lspDiagnostics === true,
       visualCheck: options.visualCheck === true,
       helperWorktrees: options.helperWorktrees === true,
+      helperCommits: options.helperCommits === true,
       runtime: options.runtime,
       followUp: ['extended', 'roadmap'].includes(options.suite) ? 'none' : 'check-output',
       promptHints: options.suite === 'extended' ? 'none' : options.suite === 'roadmap' ? 'task-defined' : 'suite-defined',
       turnTimeoutSec: options.turnTimeoutSec,
       ...(options.runtime === 'harness' ? { runtimeNote: HARNESS_NOTE } : {}),
       mode: 'bypass',
-      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true, lspDiagnostics: options.lspDiagnostics === true, visualCheck: options.visualCheck === true, helperWorktrees: options.helperWorktrees === true },
+      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true, lspDiagnostics: options.lspDiagnostics === true, visualCheck: options.visualCheck === true, helperWorktrees: options.helperWorktrees === true, helperCommits: options.helperCommits === true },
       temperature: 0,
       thinking: 'Off',
       checkTimeoutMs: CHECK_TIMEOUT_MS,

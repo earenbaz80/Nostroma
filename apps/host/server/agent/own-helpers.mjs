@@ -27,7 +27,7 @@ import { countTokens } from './context-fit.mjs';
 import { SUBAGENT_GUIDANCE } from './plugins/nostroma-models.mjs';
 
 /** At least 4 helpers per chat; more only when the local engine has more request slots. */
-import { createHelperWorktree, isGitRepo } from './own-worktrees.mjs';
+import { commitHelperWorktree, createHelperWorktree, isGitRepo } from './own-worktrees.mjs';
 export const HELPER_MIN_LOCAL = 4;
 /** Helpers when no local instance is configured (API models only). */
 export const HELPER_API_LIMIT = 8;
@@ -230,6 +230,18 @@ export function createOwnHelpers({
         : { kind: 'completed' };
     feed(child, event('turn/end', { reason }));
     child.done = true;
+    // With helper commits on, the host commits a completed helper's work on its own branch. The model never
+    // runs git commit itself, and a failed commit keeps the report and leaves the files uncommitted.
+    if (kind === 'completed' && child.worktree && worktrees && typeof worktrees.commitEnabled === 'function' && worktrees.commitEnabled()) {
+      try {
+        const made = commitHelperWorktree({
+          dataDir: worktrees.dataDir, chatId, helperId: child.id, message: `Helper: ${child.description ?? child.name}`,
+        });
+        if (!made.ok) log(`own helper "${child.name}" · commit failed: ${redactText(made.reason ?? 'git failed')}`);
+      } catch (error) {
+        log(`own helper "${child.name}" · commit failed: ${redactText(error?.message ?? error)}`);
+      }
+    }
     if (kind === 'completed') {
       queueReport(child, `Background subagent "${child.name}" completed.\nResult:\n${closing || 'Finished.'}`);
     } else if (kind === 'failed') {
@@ -621,7 +633,7 @@ export function createOwnHelpers({
     }
     const projector = new ChildProjector({ id, name: desc, task: prompt, now });
     const child = {
-      id, name: projector.name, task: prompt, projector,
+      id, name: projector.name, description: desc, task: prompt, projector,
       controller: new AbortController(), done: false, runner: null, worktree,
       startedAt: now(), totals: { tokensIn: 0, tokensOut: 0, costUsd: 0, costKnown: true, retries: 0 },
     };

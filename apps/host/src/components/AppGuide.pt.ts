@@ -559,6 +559,9 @@ export const GUIDE_PT: GuideTranslation = {
       'Helper worktrees': {
         name: "Worktrees dos helpers",
       },
+      'Helper commits': {
+        name: "Commits dos helpers",
+      },
       'Structured plans': {
         name: "Planos estruturados",
         text: "Permite ao assistente escrever e atualizar um plano no painel de planos compartilhado enquanto trabalha. Desativado por padrão; ative em Configurações → Ferramentas. Manual pergunta antes de alterar o plano e o modo Plano recusa.",

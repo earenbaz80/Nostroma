@@ -4090,5 +4090,8 @@
   "s9998": "Este helper no hizo cambios",
   "s9999": "Worktree quitado",
   "s10000": "Este helper tiene commits propios, así que su worktree y su rama se conservan.",
-  "s10001": "El cambio del helper no se puede aplicar: {0}"
+  "s10001": "El cambio del helper no se puede aplicar: {0}",
+  "s10002": "Commits de helpers",
+  "s10003": "Confirmar el trabajo de cada helper en su rama",
+  "s10004": "Cuando los worktrees de helpers están encendidos, Nostroma hace un commit con los cambios del helper en su propia rama al terminar. Apagado salvo que lo actives. Un helper sin cambios no hace commit, y un commit que falla deja los archivos sin confirmar."
 }

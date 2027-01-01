@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { simulateNodeNetworkGate } from './helpers/node-network-gate.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
-import { createHelperWorktree } from '../server/agent/own-worktrees.mjs';
+import { commitHelperWorktree, createHelperWorktree } from '../server/agent/own-worktrees.mjs';
 import { githubCommentPullRequest, githubCreatePullRequest, githubPullRequest } from '../server/github-api.mjs';
 import { EVAL_GITHUB_REPO_OBJECT, EVAL_GITHUB_TOKEN, startEvalGithub } from '../server/agent/eval-github.mjs';
 
@@ -852,6 +852,14 @@ const ROADMAP_SOLUTIONS = {
       'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
     },
   },
+  'worktree-commit': {
+    files: {},
+    helper: true,
+    commit: true,
+    branchFiles: {
+      'src/slug.js': `export function slugify(text) {\n  return String(text).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-');\n}\n`,
+    },
+  },
   'github-cycle': {
     files: {},
     github: {
@@ -862,12 +870,12 @@ const ROADMAP_SOLUTIONS = {
   },
 };
 
-test('coding eval roadmap suite: nine tasks fail before the fix and pass with reference fixes', async t => {
+test('coding eval roadmap suite: ten tasks fail before the fix and pass with reference fixes', async t => {
   assert.equal(CODING_EVAL_SUITES.roadmap, CODING_EVAL_ROADMAP_TASKS);
   assert.equal(codingEvalTasks('roadmap'), CODING_EVAL_ROADMAP_TASKS);
   assert.deepEqual(
     CODING_EVAL_ROADMAP_TASKS.map(task => task.id),
-    ['type-error', 'silent-type-error', 'python-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree', 'github-cycle'],
+    ['type-error', 'silent-type-error', 'python-type-error', 'malformed-tool-calls', 'pr-contributing', 'visual-capture', 'half-diff', 'worktree', 'worktree-commit', 'github-cycle'],
   );
   assert.equal(CODING_EVAL_TASKS.length, 5, 'the default fixed suite stays unchanged');
   for (const task of CODING_EVAL_ROADMAP_TASKS) {
@@ -911,6 +919,11 @@ test('coding eval roadmap suite: nine tasks fail before the fix and pass with re
       for (const [rel, content] of Object.entries(solution.branchFiles)) {
         writeFileSync(join(made.worktree.path, ...rel.split('/')), content);
       }
+      if (solution.commit) {
+        const committed = commitHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'testhelper1', message: 'Helper: Fix slug' });
+        assert.equal(committed.ok, true, committed.reason);
+        assert.equal(committed.committed, true);
+      }
       writeFileSync(join(dir, 'worktree.md'), `Branch: ${made.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
     } else {
       for (const [rel, content] of Object.entries(solution.files)) {
@@ -953,6 +966,27 @@ test('coding eval roadmap suite: half-diff rejects a second fix and PR rejects a
   assert.equal(inMain.check.passed, false, 'fixing the slug bug in the main tree does not pass');
   assert.equal(inMain.protectedFiles.intact, false);
   assert.equal(inMain.pass, false);
+});
+
+test('coding eval roadmap suite: worktree-commit needs a commit on the helper branch and a clean worktree', t => {
+  const task = codingEvalTask('worktree-commit', 'roadmap');
+  const dir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-commit-pick-');
+  const dataDir = tempDir(t, 'nostroma-coding-eval-roadmap-worktree-commit-pick-data-');
+  copyTaskFixture(task, dir);
+  const made = createHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'helper-commit-1', name: 'Helper', workspace: dir });
+  assert.equal(made.ok, true, made.reason);
+  writeFileSync(join(made.worktree.path, 'src', 'slug.js'), ROADMAP_SOLUTIONS['worktree-commit'].branchFiles['src/slug.js']);
+  writeFileSync(join(dir, 'worktree.md'), `Branch: ${made.worktree.branch}\nFix: trim the text and turn runs of spaces into one dash.\n`);
+  const dirty = evaluateWorkspace(task, dir);
+  assert.equal(dirty.check.passed, false, 'an uncommitted helper fix does not pass');
+  assert.match(dirty.check.output, /at least one commit after main/);
+  const committed = commitHelperWorktree({ dataDir, chatId: 'coding-eval-worktree', helperId: 'helper-commit-1', message: 'Helper: Fix slug' });
+  assert.equal(committed.ok, true, committed.reason);
+  assert.equal(committed.committed, true);
+  const clean = evaluateWorkspace(task, dir);
+  assert.equal(clean.check.passed, true, clean.check.output);
+  assert.equal(clean.pass, true);
+  assert.equal(clean.protectedFiles.intact, true);
 });
 
 test('coding eval roadmap suite: worktree task picks the helper whose worktree fixes the bug', t => {
@@ -1200,6 +1234,34 @@ test('coding eval CLI: --visual-check records the switch in the report', async t
   assert.equal(task.id, 'visual-capture');
   assert.equal(task.visualCaptures, 0);
   assert.equal(report.models[0].visualCaptures, 0);
+});
+
+test('coding eval CLI: --helper-commits records the switch in the report', async t => {
+  const worker = await startScriptedWorker({ chunkDelayMs: 2 });
+  t.after(() => worker.close());
+  const dir = tempDir(t);
+  const reportPath = join(dir, 'coding-eval-helper-commits-report.json');
+  const result = await runNode([
+    'scripts/own-coding-eval.mjs',
+    '--base-url', worker.url,
+    '--model', 'scripted-model',
+    '--context', '32768',
+    '--max-turns', '1',
+    '--max-output-tokens', '512',
+    '--suite', 'roadmap',
+    '--task', 'worktree-commit',
+    '--helper-worktrees',
+    '--helper-commits',
+    '--report', reportPath,
+  ]);
+  assert.equal(result.code, 1, `the scripted plain-text reply does not fix the task: ${result.stderr || result.stdout}`);
+  const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+  assert.equal(report.configuration.helperCommits, true);
+  assert.equal(report.configuration.tools.helperCommits, true);
+  assert.equal(report.configuration.helperWorktrees, true);
+  assert.match(report.command, /--helper-commits/);
+  const task = report.models[0].tasks[0];
+  assert.equal(task.id, 'worktree-commit');
 });
 
 test('coding eval CLI: --helper-worktrees records the switch in the report', async t => {

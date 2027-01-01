@@ -554,6 +554,9 @@ export const GUIDE_KO: GuideTranslation = {
       'Helper worktrees': {
         name: "헬퍼 작업 트리",
       },
+      'Helper commits': {
+        name: "헬퍼 커밋",
+      },
       'Structured plans': {
         name: "구조화된 계획",
         text: "어시스턴트가 작업 중에 공유 계획 패널에서 계획을 작성하고 업데이트할 수 있게 합니다. 기본적으로 꺼져 있으며 설정 → 도구에서 켭니다. 수동 모드에서는 계획을 변경하기 전에 묻고, 계획 모드에서는 거부합니다.",

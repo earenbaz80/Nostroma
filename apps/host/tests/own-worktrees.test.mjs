@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
-    applyHelperDiff, cleanupChatWorktrees, createHelperWorktree, helperWorktreeDiff, isGitRepo,
+    applyHelperDiff, cleanupChatWorktrees, commitHelperWorktree, createHelperWorktree, helperWorktreeDiff, isGitRepo,
     listHelperDiffs, listHelperWorktrees, removeHelperWorktree,
 } from '../server/agent/own-worktrees.mjs';
 import { restoreCheckpoint } from '../server/checkpoints.mjs';
@@ -205,12 +205,76 @@ test('helper worktree switch: off by default, saved only as a boolean, and shown
     assert.equal(saved.helperWorktrees, true, 'only a real boolean changes the switch');
     tools.update({ helperWorktrees: false });
     assert.equal(tools.view().helperWorktrees, false);
+
+    // Helper commits is a separate switch, off by default and saved only as a boolean.
+    assert.equal(tools.view().helperCommits, false, 'helper commits are off unless turned on');
+    assert.equal(tools.profileView().helperCommits, false);
+    tools.update({ helperCommits: true });
+    assert.equal(saved.helperCommits, true);
+    assert.equal(saved.helperWorktrees, false, 'the commit switch does not turn helper worktrees on');
+    assert.equal(tools.view().helperCommits, true);
+    assert.equal(tools.profileView().helperCommits, true);
+    tools.update({ helperCommits: 'yes' });
+    assert.equal(saved.helperCommits, true, 'only a real boolean changes the commit switch');
+    tools.update({ helperCommits: false });
+    assert.equal(tools.view().helperCommits, false);
     const panel = readFileSync(join(root, 'src', 'components', 'SettingsTools.tsx'), 'utf8');
     assert.match(panel, /helperWorktrees: boolean;/, 'the panel knows the switch');
     assert.match(panel, /<Collapse id="helper-worktrees" title="Helper worktrees"/);
     assert.match(panel, /save\(\{ helperWorktrees: !state\.helperWorktrees \}\)/);
+    assert.match(panel, /helperCommits: boolean;/, 'the panel knows the commit switch');
+    assert.match(panel, /<Collapse id="helper-commits" title="Helper commits"/);
+    assert.match(panel, /save\(\{ helperCommits: !state\.helperCommits \}\)/);
     const guide = readFileSync(join(root, 'src', 'components', 'AppGuide.tsx'), 'utf8');
     assert.match(guide, /name: 'Helper worktrees'/);
+    assert.match(guide, /name: 'Helper commits'/);
+});
+
+test('helper commits: the host commits one helper worktree on its branch and keeps the main tree untouched', { skip: !hasGit && 'no git here' }, () => {
+    const r = rig();
+    try {
+        const base = git(r.ws, ['rev-parse', 'HEAD']);
+        const made = createHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit', name: 'Fix slug', workspace: r.ws });
+        assert.equal(made.ok, true, made.reason);
+        // A clean worktree makes no commit.
+        const clean = commitHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit', message: 'Helper: Fix slug' });
+        assert.equal(clean.ok, true);
+        assert.equal(clean.committed, false);
+        assert.equal(clean.commit, null);
+        assert.equal(git(r.ws, ['rev-list', '--count', `${base}..${made.worktree.branch}`]), '0');
+        // With changes, one commit lands on the helper branch with the fixed message and identity.
+        writeFileSync(join(made.worktree.path, 'app.txt'), BASE.replace('two', 'two from helper'));
+        writeFileSync(join(made.worktree.path, 'new.txt'), 'new from helper\n');
+        const committed = commitHelperWorktree({
+            dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit', message: 'Helper: Fix slug\nsecond line',
+        });
+        assert.equal(committed.ok, true, committed.reason);
+        assert.equal(committed.committed, true);
+        assert.ok(committed.commit, 'the new commit hash is reported');
+        assert.equal(git(made.worktree.path, ['rev-list', '--count', `${base}..HEAD`]), '1');
+        assert.equal(git(made.worktree.path, ['status', '--porcelain']), '', 'the worktree is clean after the commit');
+        assert.equal(git(made.worktree.path, ['log', '-1', '--format=%s']), 'Helper: Fix slug second line', 'the message stays on one line');
+        assert.equal(git(made.worktree.path, ['log', '-1', '--format=%an <%ae>']), 'Nostroma <nostroma@local>');
+        assert.equal(readFileSync(join(r.ws, 'app.txt'), 'utf8'), BASE, 'the main tree is untouched');
+        assert.equal(existsSync(join(r.ws, 'new.txt')), false);
+        // Keeping the diff applies the same change and leaves the committed worktree in place.
+        const applied = applyHelperDiff({
+            dataDir: r.dataDir, chatId: r.chatId, sessionsFile: r.sessionsFile, checkpointsDir: r.checkpointsDir, helperId: 'helper-commit',
+        });
+        assert.equal(applied.restored, 2);
+        assert.equal(applied.worktreeRemoved, false, 'a worktree with commits stays after Keep');
+        assert.equal(readFileSync(join(r.ws, 'new.txt'), 'utf8'), 'new from helper\n');
+        // Cleanup without force keeps the committed worktree; forcing it away keeps the branch.
+        const cleaned = cleanupChatWorktrees({ dataDir: r.dataDir, chatId: r.chatId });
+        assert.deepEqual(cleaned.kept, ['helper-commit']);
+        assert.equal(existsSync(made.worktree.path), true);
+        const forced = removeHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit', force: true });
+        assert.equal(forced.ok, true);
+        assert.equal(forced.branchKept, true, 'the branch with its commit stays');
+        assert.ok(git(r.ws, ['branch', '--list', made.worktree.branch]), 'the branch is still there');
+        const gone = commitHelperWorktree({ dataDir: r.dataDir, chatId: r.chatId, helperId: 'helper-commit' });
+        assert.equal(gone.ok, false, 'a removed worktree reports a failure instead of throwing');
+    } finally { rmSync(r.dir, { recursive: true, force: true }); }
 });
 
 test('helper worktrees: cleanup removes clean worktrees and never deletes unmerged work without asking', { skip: !hasGit && 'no git here' }, () => {

@@ -554,6 +554,9 @@ export const GUIDE_DE: GuideTranslation = {
       'Helper worktrees': {
         name: "Helper-Worktrees",
       },
+      'Helper commits': {
+        name: "Helper-Commits",
+      },
       'Structured plans': {
         name: "Strukturierte Pläne",
         text: "Erlaubt dem Assistenten, während der Arbeit einen Plan im gemeinsamen Planbereich zu schreiben und zu aktualisieren. Standardmäßig aus; schalte es in Einstellungen → Tools ein. Manual fragt vor Änderungen am Plan, und der Plan-Modus lehnt es ab.",

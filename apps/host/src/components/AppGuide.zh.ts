@@ -554,6 +554,9 @@ export const GUIDE_ZH: GuideTranslation = {
       'Helper worktrees': {
         name: "助手工作树",
       },
+      'Helper commits': {
+        name: "助手提交",
+      },
       'Structured plans': {
         name: "结构化计划",
         text: "允许助手在工作时在共享计划面板中编写和更新计划。默认关闭；请在设置 → 工具中开启。手动模式会在更改计划前询问，计划模式会拒绝。",

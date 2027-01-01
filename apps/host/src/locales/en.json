@@ -4090,5 +4090,8 @@
   "s9998": "No changes from this helper",
   "s9999": "Worktree removed",
   "s10000": "This helper has commits of its own, so its worktree and branch stay.",
-  "s10001": "The helper change cannot be applied: {0}"
+  "s10001": "The helper change cannot be applied: {0}",
+  "s10002": "Helper commits",
+  "s10003": "Commit each helper’s work on its branch",
+  "s10004": "When helper worktrees are on, Nostroma commits the helper’s changes on its own branch when the helper finishes. Off unless you turn it on. A helper with no changes makes no commit, and a commit that fails leaves the files uncommitted."
 }

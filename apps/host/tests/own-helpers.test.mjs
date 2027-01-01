@@ -278,16 +278,16 @@ test('own helpers: changing Manual to Bypass settles the helper approval and run
   assert.equal(r.runtime.pendingFor('mid').length, 0);
 });
 
-function directHelperRig({ target, stream, registry, checkpoint = null, traces = null, sessionId = 'sess-helper-traces' }) {
+function directHelperRig({ target, stream, registry, checkpoint = null, traces = null, sessionId = 'sess-helper-traces', worktrees = null, workspace = tmpdir() }) {
   const sleeps = [];
   const frames = [];
   const turn = { mode: 'bypass', controller: new AbortController(), stopping: false };
   const helpers = createOwnHelpers({
     chatId: 'helper-direct', turn, parentTarget: target, routeOptions: () => ({}), registry, stream,
     emit: frame => frames.push(frame), askApproval: async () => 'rejected', gateFor: () => ({ action: 'allow' }),
-    hooks: null, checkpoint, allowWeb: () => {}, onEdit: null, canAskNow: () => true,
+    hooks: null, checkpoint, worktrees, allowWeb: () => {}, onEdit: null, canAskNow: () => true,
     redactText: value => String(value ?? ''), redactCard: card => card, systemPrompt: 'Helper system.',
-    toolContext: { workspace: tmpdir() }, now: Date.now, log: () => {},
+    toolContext: { workspace }, now: Date.now, log: () => {},
     traces, sessionId, requestId: 'req-helper', prices: null,
     sleep: async ms => { sleeps.push(ms); }, summaryTimeoutMs: 500,
   });
@@ -463,6 +463,177 @@ test('own helpers: with helper worktrees on, a second helper is refused while th
   assert.ok(r.local.requests.some(q => /only one helper can run at a time/.test(q.raw ?? '')), 'the parent reads why the second helper did not start');
   assert.match(text(frames), /Noted/, 'the parent answered after the first helper reported back');
   assert.equal(listHelperDiffs({ dataDir: r.dir, chatId: 'wt-one' }).worktrees.length, 1, 'only one worktree was made');
+});
+
+test('own helpers: with helper commits on, a helper that changes files leaves one commit and a clean worktree', { skip: spawnSync('git', ['--version'], { windowsHide: true }).status !== 0 && 'no git here' }, async t => {
+  const git = (cwd, args) => {
+    const done = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });
+    assert.equal(done.status, 0, `git ${args.join(' ')}: ${done.stderr || done.stdout}`);
+    return String(done.stdout ?? '').trim();
+  };
+  const initRepo = ws => {
+    git(ws, ['init', '-q']);
+    git(ws, ['config', 'user.email', 'test@example.com']);
+    git(ws, ['config', 'user.name', 'Test']);
+    writeFileSync(join(ws, 'app.txt'), 'one\ntwo\n');
+    git(ws, ['add', '-A']);
+    git(ws, ['commit', '-q', '-m', 'Base']);
+    return git(ws, ['rev-parse', 'HEAD']);
+  };
+
+  // Both switches on: the helper edits its own copy and the host commits it on its branch.
+  const both = await rig(t, { tools: { helperWorktrees: true, helperCommits: true } });
+  const base = initRepo(both.ws);
+  const worked = await both.run('wt-commit', 'SCRIPT:spawn 1 call write {"file_path":"from-helper.txt","content":"committed from helper\\n"}');
+  assert.equal(worked.result.error, undefined);
+  const listed = listHelperDiffs({ dataDir: both.dir, chatId: 'wt-commit' }).worktrees;
+  assert.equal(listed.length, 1, 'the helper has a worktree of its own');
+  assert.equal(git(both.ws, ['rev-list', '--count', `${base}..${listed[0].branch}`]), '1', 'one commit lands on the helper branch');
+  assert.equal(git(listed[0].path, ['status', '--porcelain']), '', 'the helper worktree is clean after the commit');
+  assert.match(git(listed[0].path, ['log', '-1', '--format=%s']), /^Helper: /, 'the commit message names the helper task');
+  assert.equal(existsSync(join(both.ws, 'from-helper.txt')), false, 'the main tree stays untouched');
+  // A helper with no changes makes no commit.
+  const idle = await both.run('wt-idle', 'SCRIPT:spawn 1 slow 5');
+  assert.equal(idle.result.error, undefined);
+  const idleListed = listHelperDiffs({ dataDir: both.dir, chatId: 'wt-idle' }).worktrees;
+  assert.equal(idleListed.length, 1);
+  assert.equal(git(both.ws, ['rev-list', '--count', `${base}..${idleListed[0].branch}`]), '0', 'a helper with no changes makes no commit');
+  assert.equal(git(idleListed[0].path, ['status', '--porcelain']), '');
+
+  // Helper worktrees on and helper commits off: the worktree stays uncommitted, as before.
+  const noCommit = await rig(t, { tools: { helperWorktrees: true } });
+  const noCommitBase = initRepo(noCommit.ws);
+  const plain = await noCommit.run('wt-off', 'SCRIPT:spawn 1 call write {"file_path":"from-helper.txt","content":"uncommitted\\n"}');
+  assert.equal(plain.result.error, undefined);
+  const plainListed = listHelperDiffs({ dataDir: noCommit.dir, chatId: 'wt-off' }).worktrees;
+  assert.equal(plainListed.length, 1);
+  assert.equal(git(noCommit.ws, ['rev-list', '--count', `${noCommitBase}..${plainListed[0].branch}`]), '0', 'with the commit switch off no commit is made');
+  assert.notEqual(git(plainListed[0].path, ['status', '--porcelain']), '', 'the helper files stay uncommitted');
+
+  // Helper commits on and helper worktrees off: the helper writes in the chat folder and makes no commit.
+  const noTree = await rig(t, { tools: { helperWorktrees: false, helperCommits: true } });
+  const noTreeBase = initRepo(noTree.ws);
+  const direct = await noTree.run('wt-plain', 'SCRIPT:spawn 1 call write {"file_path":"from-helper.txt","content":"in chat folder\\n"}');
+  assert.equal(direct.result.error, undefined);
+  assert.equal(readFileSync(join(noTree.ws, 'from-helper.txt'), 'utf8'), 'in chat folder\n', 'without worktrees the helper writes in the chat folder');
+  assert.equal(listHelperDiffs({ dataDir: noTree.dir, chatId: 'wt-plain' }).worktrees.length, 0, 'no worktree is made');
+  assert.equal(git(noTree.ws, ['rev-parse', 'HEAD']), noTreeBase, 'no commit is made without a worktree');
+  assert.notEqual(git(noTree.ws, ['status', '--porcelain']), '', 'the file stays uncommitted');
+});
+
+test('own helpers: a failed, aborted or locked helper commit keeps the report and leaves no commit', { skip: spawnSync('git', ['--version'], { windowsHide: true }).status !== 0 && 'no git here' }, async t => {
+  const git = (cwd, args) => {
+    const done = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });
+    assert.equal(done.status, 0, `git ${args.join(' ')}: ${done.stderr || done.stdout}`);
+    return String(done.stdout ?? '').trim();
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-own-helper-commit-'));
+  const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
+  const dataDir = join(dir, 'data');
+  const chatId = 'helper-direct'; // the chat id directHelperRig gives createOwnHelpers
+  git(ws, ['init', '-q']);
+  git(ws, ['config', 'user.email', 'test@example.com']);
+  git(ws, ['config', 'user.name', 'Test']);
+  writeFileSync(join(ws, 'app.txt'), 'one\n');
+  git(ws, ['add', '-A']);
+  git(ws, ['commit', '-q', '-m', 'Base']);
+  const base = git(ws, ['rev-parse', 'HEAD']);
+  const target = { kind: 'local', provider: 'nostroma-local', modelId: 'helper-model', baseUrl: 'http://127.0.0.1:1/v1', contextMax: 32768 };
+  let mode = 'commit';
+  let helperWorkspace = null;
+  let toolRuns = 0;
+  const stream = async payload => {
+    const toolCount = (payload.messages ?? []).filter(message => message?.role === 'tool').length;
+    if (toolCount === 0) {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'w1', name: 'write', arguments: JSON.stringify({ file_path: 'made.txt', content: 'made by helper\n' }) }],
+        usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } };
+    }
+    if (mode === 'failed') {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 1, toolCalls: [],
+        usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } };
+    }
+    if (mode === 'aborted') {
+      await new Promise((_, reject) => {
+        const stop = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        if (payload.signal?.aborted) stop();
+        else payload.signal?.addEventListener('abort', stop, { once: true });
+      });
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [],
+      usage: { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 } };
+  };
+  const registry = {
+    openAiSchemas: () => [{ type: 'function', function: { name: 'write', parameters: { type: 'object' } } }],
+    prepare: (name, argsText) => {
+      if (name !== 'write') return { ok: false, code: 'unknown_tool', message: 'unknown tool' };
+      const args = JSON.parse(argsText);
+      return { ok: true, args, key: `write:${args.file_path}` };
+    },
+    runTool: async (name, argsText, context) => {
+      const args = JSON.parse(argsText);
+      toolRuns += 1;
+      helperWorkspace = context.workspace;
+      assert.notEqual(helperWorkspace, ws, 'the helper writes in its own worktree');
+      writeFileSync(join(helperWorkspace, args.file_path), args.content);
+      if (mode === 'locked') {
+        const gitDir = git(helperWorkspace, ['rev-parse', '--absolute-git-dir']);
+        writeFileSync(join(gitDir, 'index.lock'), 'locked');
+      }
+      return JSON.stringify({ ok: true, output: 'written', exitCode: 0 });
+    },
+  };
+  const worktrees = { dataDir, enabled: () => true, commitEnabled: () => true };
+  t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } });
+  const startAndWait = async (description) => {
+    const rig = directHelperRig({ target, stream, registry, worktrees, workspace: ws, sessionId: 'sess-helper-commit' });
+    t.after(() => { rig.helpers.dispose(); });
+    const started = await rig.helpers.spawn({ description, prompt: 'Do the task.' });
+    assert.match(started, /^started subagent /);
+    const helperId = started.slice('started subagent '.length).trim();
+    return { rig, helperId };
+  };
+  const recordOf = helperId => listHelperDiffs({ dataDir, chatId }).worktrees.find(item => item.helperId === helperId);
+
+  // Completed helper with changes: one commit on its branch and the report arrives.
+  mode = 'commit';
+  const worked = await startAndWait('Commit me');
+  assert.equal(await waitFor(() => worked.rig.helpers.activeCount() === 0), true);
+  const workedRecord = recordOf(worked.helperId);
+  assert.ok(workedRecord);
+  assert.equal(git(ws, ['rev-list', '--count', `${base}..${workedRecord.branch}`]), '1');
+  assert.equal(git(workedRecord.path, ['status', '--porcelain']), '');
+  assert.equal(git(workedRecord.path, ['log', '-1', '--format=%s']), 'Helper: Commit me');
+  assert.match(worked.rig.helpers.takeReports(), /Done\./);
+
+  // Failed helper: no commit and the failure report still arrives.
+  mode = 'failed';
+  const failed = await startAndWait('Will fail');
+  assert.equal(await waitFor(() => failed.rig.helpers.activeCount() === 0), true);
+  const failedRecord = recordOf(failed.helperId);
+  assert.equal(git(ws, ['rev-list', '--count', `${base}..${failedRecord.branch}`]), '0', 'a failed helper makes no commit');
+  assert.notEqual(git(failedRecord.path, ['status', '--porcelain']), '', 'its files stay uncommitted');
+  assert.match(failed.rig.helpers.takeReports(), /failed/);
+
+  // Commit failure (a lock in the git folder): the report arrives and the files stay uncommitted.
+  mode = 'locked';
+  const locked = await startAndWait('Commit fails');
+  assert.equal(await waitFor(() => locked.rig.helpers.activeCount() === 0), true);
+  const lockedRecord = recordOf(locked.helperId);
+  assert.equal(git(ws, ['rev-list', '--count', `${base}..${lockedRecord.branch}`]), '0', 'a failed commit makes no commit');
+  assert.notEqual(git(lockedRecord.path, ['status', '--porcelain']), '', 'the helper files stay uncommitted');
+  assert.match(locked.rig.helpers.takeReports(), /Done\./, 'the helper report still arrives');
+
+  // Aborted helper: no commit.
+  mode = 'aborted';
+  const beforeAbortRuns = toolRuns;
+  const aborted = await startAndWait('Will abort');
+  assert.equal(await waitFor(() => toolRuns > beforeAbortRuns), true, 'the helper wrote its file before the abort');
+  await aborted.rig.helpers.stopAll();
+  const abortedRecord = recordOf(aborted.helperId);
+  assert.equal(git(ws, ['rev-list', '--count', `${base}..${abortedRecord.branch}`]), '0', 'an aborted helper makes no commit');
+  assert.notEqual(git(abortedRecord.path, ['status', '--porcelain']), '', 'its files stay uncommitted');
+  assert.equal(aborted.rig.helpers.takeReports(), '', 'an aborted helper sends no report');
 });
 
 test('own helpers: the worktree switch off keeps the chat folder, and on gives each helper its own copy', async t => {

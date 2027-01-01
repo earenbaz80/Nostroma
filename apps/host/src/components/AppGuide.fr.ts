@@ -554,6 +554,9 @@ export const GUIDE_FR: GuideTranslation = {
       'Helper worktrees': {
         name: "Arbres de travail des helpers",
       },
+      'Helper commits': {
+        name: "Commits des helpers",
+      },
       'Structured plans': {
         name: "Plans structurés",
         text: "Permet à l’assistant de rédiger et de mettre à jour un plan dans le panneau de plans partagé pendant qu’il travaille. Désactivé par défaut ; activez-le dans Paramètres → Outils. Manuel demande avant de modifier le plan et le mode Plan le refuse.",

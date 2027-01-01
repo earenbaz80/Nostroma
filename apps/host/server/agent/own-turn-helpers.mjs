@@ -113,7 +113,11 @@ export function createTurnHelpers({
     askApproval, canAskNow,
     hooks: { preToolUse: preToolHook, postToolUse: postToolHook },
     checkpoint: checkpointCall,
-    worktrees: dataDir ? { dataDir, enabled: () => currentToolsView()?.helperWorktrees === true } : null,
+    worktrees: dataDir ? {
+      dataDir,
+      enabled: () => currentToolsView()?.helperWorktrees === true,
+      commitEnabled: () => currentToolsView()?.helperCommits === true,
+    } : null,
     gateFor: ({ name, arguments: args, callId, workspace: callWorkspace }) => {
       const activeWorkspace = callWorkspace ?? toolContext.workspace;
       const view = currentToolsView();

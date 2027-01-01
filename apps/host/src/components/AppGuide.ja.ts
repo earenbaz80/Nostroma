@@ -555,6 +555,9 @@ export const GUIDE_JA: GuideTranslation = {
       'Helper worktrees': {
         name: "ヘルパーのワークツリー",
       },
+      'Helper commits': {
+        name: "ヘルパーのコミット",
+      },
       'Structured plans': {
         name: "構造化プラン",
         text: "アシスタントが作業中に共有プランパネルでプランを作成・更新できるようにします。既定ではオフです。設定 → ツールでオンにします。手動モードではプランを変更する前に確認し、プランモードでは拒否します。",
