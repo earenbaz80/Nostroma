@@ -1,5 +1,15 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Base nueva de las suites `hard` y `extended` con IQ3_S — 2027-01-01
+
+Corrida pedida de las suites `hard` y `extended` con el bucle propio actual (HEAD `03f199f7`) para tener una base nueva de trabajo multi-archivo y multiturno. Medido en Windows x64, Nostroma 0.2.17 (motor 0.1.62), contexto 65536, RTX 5060 Ti, modelo `qwen3.8-flash-next-iq3_s` (IQ3_S, cuantización leída de `props.model_path`) en `http://127.0.0.1:8091`, temperatura 0, modo bypass. Flags comunes: `--checks-after-edit --max-output-tokens 2048 --turn-timeout 300`; sin `--lsp-diagnostics`, `--visual-check`, `--helper-worktrees` ni `--helper-commits`.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Suite `hard` (5 tareas multi-archivo) | **5/5 PASS** (exit 0), 5 turnos (1 por tarea), 49 peticiones, 60 llamadas de herramienta, 5 errores de herramienta, 0 llamadas mal formadas, 0 reparadas, 23 lecturas (0 incorrectas), 16 comprobaciones de proyecto (5 pass, 11 fail), pico 7154/65 536, cacheados 200 089 (0,8129), coste 0. Tareas: `invoice-pipeline` (9 peticiones, 11 llamadas, 1 error, pico 6154), `csv-report` (11, 13, 1, 6777), `router-match` (9, 11, 1, 6287), `inventory-stock` (9, 11, 1, 6037), `log-report` (11, 14, 1, 7154). Los archivos protegidos quedaron intactos en las 5. Reporte: `docs/coding-eval-own-hard-iq3_s-20270101.json`. | Una corrida por suite, un modelo y esta máquina; los números valen para estas tareas, este modelo y este hardware. La suite corrió con los turnos por defecto (10 por tarea). |
+| Suite `extended` (2 tareas multiturno) | **2/2 PASS** (exit 0), 3 turnos (promedio 1,5), 46 peticiones, 55 llamadas de herramienta, 2 errores de herramienta, 0 llamadas mal formadas, 0 reparadas, 26 lecturas (0 incorrectas), 10 comprobaciones de proyecto (3 pass, 7 fail), pico 9088/65 536, cacheados 213 416 (0,8663), coste 0. Tareas: `ledger-suite` **PASS** en 1 turno (21 peticiones, 26 llamadas, 0 errores, 12 lecturas, 6 comprobaciones: 1 pass y 5 fail, pico 9088); `expense-split` **PASS** en 2 turnos (25 peticiones, 29 llamadas, 2 errores, 14 lecturas, 4 comprobaciones: 2 pass y 2 fail, pico 6889). Los archivos protegidos quedaron intactos en las 2. Reporte: `docs/coding-eval-own-extended-iq3_s-20270101.json`. | Una corrida por suite, un modelo y esta máquina. Se usó `--max-turns 2` en lugar de los 10 por defecto. |
+| Condición para arrancar el paso 6 | **Sigue sin cumplirse.** En estas dos corridas (60 y 55 llamadas de herramienta) hubo 0 llamadas mal formadas y 0 reparadas; el paso 6 no se arranca. | La condición para arrancar es decisión del dueño. |
+
 ## Ciclo de vida de la rama del helper y preset de herramientas recomendadas — 2027-01-01
 
 Dos cambios pequeños sobre la feature de helper commits, sin tocar el modelo ni el motor.
