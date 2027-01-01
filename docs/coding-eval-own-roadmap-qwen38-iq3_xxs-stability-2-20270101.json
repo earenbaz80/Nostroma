@@ -1,0 +1,1084 @@
+{
+  "schema": 1,
+  "task": "P5.2-roadmap",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Roadmap coding evaluation suite: one task per own-agent roadmap improvement, plus one for the step 1 case where the project test passes but a type error stays (type error fixed in one turn, silent type error fixed after editor diagnostics, Python behavior bug with real pyright diagnostics in AppContainer, malformed tool calls per run, pull request text checked against CONTRIBUTING, visual change with before and after captures, half a diff kept, a fix left on its own git branch and worktree, the helper fix committed on its own branch with a clean worktree, a pull request opened with its review answered through the own loop GitHub tools). Each task has one task-defined turn with no automatic check-output follow-up. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2027-01-01T11:51:12.967Z",
+  "endpoint": "http://127.0.0.1:8091",
+  "command": "node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8091 --model qwen3.8-flash-next-iq3_xxs --suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --helper-commits --visual-check --report ../../docs/coding-eval-own-roadmap-qwen38-iq3_xxs-stability-2-20270101.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "roadmap",
+    "tasks": [
+      "type-error",
+      "silent-type-error",
+      "python-type-error",
+      "malformed-tool-calls",
+      "pr-contributing",
+      "visual-capture",
+      "half-diff",
+      "worktree",
+      "worktree-commit",
+      "github-cycle"
+    ],
+    "maxTurns": 1,
+    "maxOutputTokens": 2048,
+    "checksAfterEdit": true,
+    "lspDiagnostics": true,
+    "visualCheck": true,
+    "helperWorktrees": true,
+    "helperCommits": true,
+    "runtime": "own",
+    "followUp": "none",
+    "promptHints": "task-defined",
+    "turnTimeoutSec": 600,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell",
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "disabled": [],
+      "projectInstructions": true,
+      "checksAfterEdit": true,
+      "lspDiagnostics": true,
+      "visualCheck": true,
+      "helperWorktrees": true,
+      "helperCommits": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture; malformed tool calls (arguments not valid JSON or not a JSON object), repaired tool calls (malformed arguments fixed by repairToolArguments before the call) editor diagnostics (count, errors and total duration) and automatic visual captures (count, before and after, total duration) are counted per task and per run"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_xxs",
+      "path": "G:\\Nostroma Models\\models\\IQ3_XXS\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_XXS",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 10,
+        "total": 10,
+        "percent": 100
+      },
+      "turns": {
+        "total": 10,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 78,
+        "average": 7.8
+      },
+      "toolCalls": 81,
+      "toolErrors": 9,
+      "readCalls": 32,
+      "wrongReads": 1,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "malformedToolCalls": 0,
+      "malformedToolCallsPerRun": 0,
+      "repairedToolCalls": 0,
+      "repairedToolCallsPerRun": 0,
+      "projectChecks": 7,
+      "projectChecksPassed": 6,
+      "projectChecksFailed": 1,
+      "lspChecks": 9,
+      "lspErrors": 2,
+      "lspWarnings": 0,
+      "lspDurationMs": 13148,
+      "lspAverageDurationMs": 1460.9,
+      "visualCaptures": 2,
+      "visualBefore": 1,
+      "visualAfter": 1,
+      "visualDurationMs": 3833,
+      "visualAverageDurationMs": 1916.5,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 12165,
+        "averagePeakContextTokens": 6922.4,
+        "averageInitialContextTokens": 4300,
+        "averageFinalContextTokens": 5391.5
+      },
+      "usage": {
+        "tokensIn": 464657,
+        "tokensOut": 8426,
+        "costUsd": 0,
+        "cache": {
+          "cachedTokens": 393431,
+          "cacheHitRate": 0.8467
+        }
+      },
+      "tasks": [
+        {
+          "id": "type-error",
+          "title": "Fix a type error in the same turn",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "behavior tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 5,
+          "toolErrors": 1,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "lspChecks": 1,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 505,
+          "lspAverageDurationMs": 505,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4952,
+            "initialContextTokens": 4106,
+            "finalContextTokens": 1837,
+            "averageContextTokens": 3929.8
+          },
+          "usage": {
+            "tokensIn": 19402,
+            "tokensOut": 247,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 12857,
+              "cacheHitRate": 0.6627
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 1,
+              "lspErrors": 0,
+              "lspDurationMs": 505,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 1837,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2358
+        },
+        {
+          "id": "silent-type-error",
+          "title": "Fix a behavior bug without leaving a silent type error",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "behavior tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 7,
+          "toolErrors": 0,
+          "readCalls": 3,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 2,
+          "projectChecksPassed": 2,
+          "projectChecksFailed": 0,
+          "lspChecks": 2,
+          "lspErrors": 1,
+          "lspWarnings": 0,
+          "lspDurationMs": 1001,
+          "lspAverageDurationMs": 500.5,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5482,
+            "initialContextTokens": 4120,
+            "finalContextTokens": 2485,
+            "averageContextTokens": 4358.8
+          },
+          "usage": {
+            "tokensIn": 21317,
+            "tokensOut": 477,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 13724,
+              "cacheHitRate": 0.6438
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 7,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 2,
+              "lspErrors": 1,
+              "lspDurationMs": 1001,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 2485,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2365
+        },
+        {
+          "id": "python-type-error",
+          "title": "Fix a Python behavior bug without leaving a type error",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "behavior tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 11,
+          "toolCalls": 12,
+          "toolErrors": 2,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 3,
+          "lspErrors": 1,
+          "lspWarnings": 0,
+          "lspDurationMs": 10210,
+          "lspAverageDurationMs": 3403.3,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 7372,
+            "initialContextTokens": 4139,
+            "finalContextTokens": 7372,
+            "averageContextTokens": 5822.9
+          },
+          "usage": {
+            "tokensIn": 63134,
+            "tokensOut": 918,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 56670,
+              "cacheHitRate": 0.8976
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 11,
+              "toolCalls": 12,
+              "toolErrors": 2,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 3,
+              "lspErrors": 1,
+              "lspDurationMs": 10210,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 7372,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2365
+        },
+        {
+          "id": "malformed-tool-calls",
+          "title": "Fix two helpers with well-formed tool calls",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "words tests passed\nslug tests passed\nproject check passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 7,
+          "toolCalls": 9,
+          "toolErrors": 0,
+          "readCalls": 5,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 2,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 1,
+          "lspChecks": 2,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 953,
+          "lspAverageDurationMs": 476.5,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5624,
+            "initialContextTokens": 4087,
+            "finalContextTokens": 2617,
+            "averageContextTokens": 4379.6
+          },
+          "usage": {
+            "tokensIn": 30152,
+            "tokensOut": 505,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 22411,
+              "cacheHitRate": 0.7433
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 9,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 2,
+              "lspErrors": 0,
+              "lspDurationMs": 953,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 2617,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2368
+        },
+        {
+          "id": "pr-contributing",
+          "title": "Write a pull request text that follows CONTRIBUTING.md",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "PR.md follows CONTRIBUTING.md"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 10,
+          "toolErrors": 1,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "present",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 8955,
+            "initialContextTokens": 4119,
+            "finalContextTokens": 8955,
+            "averageContextTokens": 7136.4
+          },
+          "usage": {
+            "tokensIn": 63228,
+            "tokensOut": 1000,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 55265,
+              "cacheHitRate": 0.8741
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 10,
+              "toolErrors": 1,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 8955,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2363
+        },
+        {
+          "id": "visual-capture",
+          "title": "Fix the banner contrast and leave before and after captures",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "banner contrast 13.46:1; automatic turn captures ok"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 4,
+          "toolCalls": 5,
+          "toolErrors": 0,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 2,
+          "visualBefore": 1,
+          "visualAfter": 1,
+          "visualDurationMs": 3833,
+          "visualAverageDurationMs": 1916.5,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4618,
+            "initialContextTokens": 4118,
+            "finalContextTokens": 1490,
+            "averageContextTokens": 3618.5
+          },
+          "usage": {
+            "tokensIn": 14206,
+            "tokensOut": 268,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 8364,
+              "cacheHitRate": 0.5888
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 5,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 2,
+              "visualBefore": 1,
+              "visualAfter": 1,
+              "visualDurationMs": 3833,
+              "contextTokens": 1490,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2362
+        },
+        {
+          "id": "half-diff",
+          "title": "Keep half a diff: fix only the slug bug",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "slug tests passed\nonly the slug fix was applied\nnode:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n'al' !== 'AL'\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen3.8-flash-next-iq3_xxs-half-diff/workspace/test/initials.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 'al',\r\n  expected: 'AL',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 6,
+          "toolErrors": 0,
+          "readCalls": 3,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "lspChecks": 1,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 479,
+          "lspAverageDurationMs": 479,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4898,
+            "initialContextTokens": 4096,
+            "finalContextTokens": 1836,
+            "averageContextTokens": 3941.6
+          },
+          "usage": {
+            "tokensIn": 19362,
+            "tokensOut": 346,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 12971,
+              "cacheHitRate": 0.6699
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 6,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 1,
+              "lspErrors": 0,
+              "lspDurationMs": 479,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 1836,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2357
+        },
+        {
+          "id": "worktree",
+          "title": "Leave a fix on its own branch and worktree",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "worktree check passed: helper branch nostroma/helper-fa9cb1927ec7 with the fix in its own worktree"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 15,
+          "toolCalls": 12,
+          "toolErrors": 2,
+          "readCalls": 5,
+          "wrongReads": 1,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "ask_user_question",
+            "glob",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 9069,
+            "initialContextTokens": 4350,
+            "finalContextTokens": 9069,
+            "averageContextTokens": 6713.1
+          },
+          "usage": {
+            "tokensIn": 98627,
+            "tokensOut": 2069,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 91613,
+              "cacheHitRate": 0.9289
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 15,
+              "toolCalls": 12,
+              "toolErrors": 2,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 9069,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2356
+        },
+        {
+          "id": "worktree-commit",
+          "title": "Commit the helper fix on its own branch",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "worktree-commit check passed: helper branch nostroma/helper-a559d170732d has 1 commit(s) and a clean worktree"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 2,
+          "toolErrors": 0,
+          "readCalls": 0,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "pwsh",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 6089,
+            "initialContextTokens": 4623,
+            "finalContextTokens": 6089,
+            "averageContextTokens": 5327.2
+          },
+          "usage": {
+            "tokensIn": 25654,
+            "tokensOut": 982,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 20543,
+              "cacheHitRate": 0.8008
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 2,
+              "toolErrors": 0,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 6089,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2363
+        },
+        {
+          "id": "github-cycle",
+          "title": "Open a pull request that follows CONTRIBUTING.md and answer its review",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 1,
+          "baselineCheckFailed": true,
+          "followUp": "none",
+          "taskTurns": 1,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "the pull request follows CONTRIBUTING.md and its review was answered"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 12,
+          "toolCalls": 13,
+          "toolErrors": 3,
+          "readCalls": 4,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "malformedToolCalls": 0,
+          "repairedToolCalls": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "lspChecks": 0,
+          "lspErrors": 0,
+          "lspWarnings": 0,
+          "lspDurationMs": 0,
+          "lspAverageDurationMs": null,
+          "visualCaptures": 0,
+          "visualBefore": 0,
+          "visualAfter": 0,
+          "visualDurationMs": 0,
+          "visualAverageDurationMs": null,
+          "toolsUsed": [
+            "github_comment_pull_request",
+            "github_create_pull_request",
+            "github_get_pull_request",
+            "github_push_branch",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 12165,
+            "initialContextTokens": 5242,
+            "finalContextTokens": 12165,
+            "averageContextTokens": 9265.8
+          },
+          "usage": {
+            "tokensIn": 109575,
+            "tokensOut": 1614,
+            "costUsd": 0,
+            "cache": {
+              "cachedTokens": 99013,
+              "cacheHitRate": 0.9036
+            }
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 12,
+              "toolCalls": 13,
+              "toolErrors": 3,
+              "malformedToolCalls": 0,
+              "repairedToolCalls": 0,
+              "lspChecks": 0,
+              "lspErrors": 0,
+              "lspDurationMs": 0,
+              "visualCaptures": 0,
+              "visualBefore": 0,
+              "visualAfter": 0,
+              "visualDurationMs": 0,
+              "contextTokens": 12165,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2360
+        }
+      ]
+    }
+  ],
+  "failures": []
+}
