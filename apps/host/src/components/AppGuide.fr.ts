@@ -103,6 +103,14 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Nono',
         text: 'L’assistant à côté de la zone de message : ses yeux suivent ce que fait le chat, il se tord pendant qu’une réponse arrive et hoche la tête en vert quand la réponse se termine. Cliquez dessus pour le conseil suivant ; faites-le glisser pour le déplacer ; cliquez avec le bouton droit pour le masquer. Le halo et l’ampoule indiquent qu’il a quelque chose à dire. Chaque conseil peut être masqué avec Annuler, et ses réglages sont sous Apparence → Lecture et concentration → Réglages de Nono.',
       },
+      'End-of-turn summary': {
+        name: 'Résumé de fin de réponse',
+        text: "Quand une réponse se termine, une petite carte à la fin de la réponse résume ce qu’elle a fait : les actions, les fichiers touchés, chaque vérification du projet comme réussie ou en échec et les assistants qu’elle a lancés, avec la fin de chacun. Elle reste dans le fil avec la réponse ; les cartes de fichiers et de vérifications ouvrent toujours leurs détails.",
+      },
+      'While you were away': {
+        name: 'Pendant votre absence',
+        text: "Quand vous revenez dans un chat après que sa fenêtre a été masquée, Nono dit en une ligne ce que la réponse terminée entre-temps a laissé : fichiers modifiés, vérifications de projet réussies ou en échec, étapes en échec et assistants terminés. Il ne résume jamais le texte de la réponse. Les chats terminés hors de vue sont aussi comptés.",
+      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
         text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",
@@ -166,6 +174,14 @@ export const GUIDE_FR: GuideTranslation = {
       'Subagents': {
         name: "Sous-agents",
         text: "Le bouton à côté des mesures liste les assistants lancés par cette conversation et leur état. L’ouvrir affiche une ligne par assistant ; un assistant en échec ouvre les détails enregistrés par l’hôte.",
+      },
+      'Helper work in the chat': {
+        name: "Travail des assistants dans le chat",
+        text: "Chaque assistant lancé dans cette conversation apparaît sur sa propre ligne sous la réponse qui l’a lancé. La ligne fermée montre son nom, son état, ce qu’il fait et ses mesures ; ouverte, elle montre la tâche reçue, ce qu’il a fait, sa branche et comment il s’est terminé. Le bouton Sous-agents à côté des mesures les liste toujours tous au même endroit.",
+      },
+      'Mission bar at the top': {
+        name: 'Barre de mission en haut',
+        text: "Tant qu’un objectif ou un plan est en cours, une barre fine reste en haut du chat, au-dessus des messages et hors de la zone de défilement : l’objectif et son état, le plan et sa progression, ainsi que l’étape en cours. Appuyez sur la ligne du plan pour l’ouvrir. Les commandes de l’objectif (Pause, Reprendre, Modifier et Supprimer) s’y déplacent pendant l’exécution ; une fois l’objectif terminé, sa barre revient au-dessus de la zone de saisie.",
       },
       'Project actions': {
         name: "Actions du projet",

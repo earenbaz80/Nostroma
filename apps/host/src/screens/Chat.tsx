@@ -32,7 +32,12 @@ import { COMPACT_FILES_FROM, mainResult, previewOf } from '../lib/deliverables';
 import { noModelNotice } from '../lib/no-model';
 import { ReasoningBlock } from '../components/ReasoningBlock';
 import { StatusLine } from '../components/StatusLine';
+import { HelperThreadRow } from '../components/HelperThread';
+import { helpersByMessage } from '../lib/helper-thread';
+import { TurnSummary } from '../components/TurnSummary';
 import { GoalBar } from '../components/GoalBar';
+import { MissionBar, missionActive } from '../components/MissionBar';
+import { useGoal } from '../lib/goal';
 import { PlanCard, PlanPanel, QueuedMessages } from '../components/PlanCard';
 import { DropZone, DROP_EVENT, pastedFiles } from '../components/DropZone';
 import { ActivityLine, DraftLines, EditedFiles, FileCard, FilesSummary, SkillsUsed } from '../components/Deliverables';
@@ -50,7 +55,7 @@ import { openExternal } from '../lib/open-external';
 import { busyPlan, parkedReady } from '../lib/while-busy';
 import { composeQuoted, parseQuoted, type Quote } from '../lib/quotes';
 /** Chat — talk to the one loaded model. */
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Markdown } from '../components/Markdown';
 import { Btn, Icon, IconBtn, ErrorNotice, type IconName } from '../components/ui';
 import { composerCap, scrollBehavior } from '../lib/responsive';
@@ -64,7 +69,7 @@ import { openTerminal, runInTerminal } from '../lib/workbench-bridge';
 import { useLocation } from '../lib/router';
 import { composerSends } from '../lib/shortcut-bindings';
 import { playRetroSound } from '../lib/retro-sound';
-import type { ChatMessage, Session, ToolCall } from '../lib/types';
+import type { ChatMessage, Session, SessionAgent, ToolCall } from '../lib/types';
 // The Time-skip panel and its progress card are only drawn in a chat that has a Time-skip run: their code loads then (and a few seconds after start, see main.tsx).
 const TimeSkipPanel = lazyScreen(() => import('../components/TimeSkipPanel'), (m) => m.TimeSkipPanel);
 const TimeSkipWorking = lazyScreen(() => import('../components/TimeSkipWorking'), (m) => m.TimeSkipWorking);
@@ -87,6 +92,7 @@ export function ChatScreen() {
        reply streams into it. Without this, switching away from a session that
        answered you would mark it unread. */
     const messageCount = session?.messages.length ?? 0;
+    const threadHelpers = useMemo(() => helpersByMessage(session?.agents, session?.messages ?? []), [session?.agents, session?.messages]);
     useEffect(() => {
         if (session && session.id === activeId && !streaming)
             markRead(session.id);
@@ -203,6 +209,8 @@ export function ChatScreen() {
     const timeSkipRuns = (session?.timeSkips ?? []).filter(run => session?.messages.some(m => m.timeSkipId === run.id && m.role === 'assistant') && (!run.job || (run.job.files?.length ?? 0) > 0));
     const runTabs = timeSkipRuns.map((run, i) => ({ id: timeSkipTabId(run.id), title: timeSkipRuns.length > 1 ? `Time-skip ${i + 1}` : 'Time-skip', icon: 'branch' as const, controls: 'time-skip-content' })).filter(tab => !session?.closedPreviews?.includes(tab.id));
     const plan = usePlan(session?.id);
+    const goal = useGoal(session?.id);
+    const missionOn = missionActive(goal, plan);
     const planTabId = session ? `plan:${session.id}` : '';
     const planTab = plan && plan.state !== 'rejected' && !session?.closedPreviews?.includes(planTabId) ? [{ id: planTabId, title: 'Plan', icon: 'check' as const, controls: 'plan-content' }] : [];
     const planShown = planTab.length > 0 && selectedPreview === planTabId;
@@ -779,7 +787,7 @@ export function ChatScreen() {
           </div>
           {nonoCorner === 'top' ? face : null}
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions} missionOn={missionOn}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -799,6 +807,7 @@ export function ChatScreen() {
                 and drifted out of alignment with the transcript it belongs to. */}
       <div className="chatsplit" style={splitStyle} data-timeskip={!!selectedRun || undefined} ref={splitRef} data-preview={!!selectedPreview && inlinePreview || undefined} data-expanded={expanded && !!selectedPreview && inlinePreview || undefined}>
         <DropZone className="chatcol">
+          <MissionBar chatId={session?.id} goal={goal} plan={plan} onOpenPlan={() => { if (session && plan) setPreviewTabClosed(session.id, planTabId, false, planTabId); }}/>
           <div className="main__body chat" ref={scroller} onScroll={(e) => {
             const el = e.currentTarget;
             if (session)
@@ -822,7 +831,7 @@ export function ChatScreen() {
 
             <div className="chat__inner">
               {tr(session.messages.length === 0 ? (session.statsAvailable === false ? <p className="small muted">{tr("Editing from an earlier message. Update the prompt below.")}</p> :
-            <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>) : (session.messages.map((m, i) => (<Message key={m.id} message={m} modelLabel={activeModelLabel} isLast={i === session.messages.length - 1} onEditPrompt={messageHandlers.onEditPrompt} onPreview={messageHandlers.onPreview} onClosePreview={messageHandlers.onClosePreview} onOpenTimeSkip={messageHandlers.onOpenTimeSkip} timeSkipDone={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.completedAt} timeSkipReal={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.job} timeSkipRun={allTimeSkipRuns.find(r => r.id === m.timeSkipId)} onOpenLink={messageHandlers.onOpenLink}/>))))}
+            <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>) : (session.messages.map((m, i) => (<Fragment key={m.id}><Message message={m} helpers={threadHelpers[i]} modelLabel={activeModelLabel} isLast={i === session.messages.length - 1} onEditPrompt={messageHandlers.onEditPrompt} onPreview={messageHandlers.onPreview} onClosePreview={messageHandlers.onClosePreview} onOpenTimeSkip={messageHandlers.onOpenTimeSkip} timeSkipDone={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.completedAt} timeSkipReal={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.job} timeSkipRun={allTimeSkipRuns.find(r => r.id === m.timeSkipId)} onOpenLink={messageHandlers.onOpenLink}/>{tr(threadHelpers[i]?.map(a => <HelperThreadRow key={a.id} agent={a}/>))}</Fragment>))))}
               <QueuedMessages chatId={session.id}/>
             </div>
           </div>
@@ -830,7 +839,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions} missionOn={missionOn}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -897,8 +906,9 @@ const NO_QUOTES: Quote[] = [];
 function quotedMessage(quotes: readonly Quote[], text: string): string {
     return quotes.length && !text.startsWith('/') ? composeQuoted(quotes.map(q => q.text), text) : text;
 }
-function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session, onPreview, textareaRef, onActions, children, }: {
+function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session, onPreview, textareaRef, onActions, missionOn, children, }: {
     onActions: () => void;
+    missionOn: boolean;
     children?: React.ReactNode;
     draft: string;
     setDraft: (v: string) => void;
@@ -967,7 +977,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           {children}
           <ApprovalDock sessionId={session?.id}/>
           {tr(fileError ? <ErrorNotice message={fileError} action={tr("Dismiss")} onRetry={() => setFileError('')}/> : null)}
-          <GoalBar chatId={session?.id}/>
+          {missionOn ? null : <GoalBar chatId={session?.id}/>}
           {tr(quoteList.length ? <div className="quotes">{tr(quoteList.map(q => <div className="quote" key={q.id}><button type="button" className="quote__body" title={tr("Go to the quoted message")} onClick={() => document.querySelector(`[data-message-id="${CSS.escape(q.messageId)}"]`)?.scrollIntoView({ block: 'center', behavior: scrollBehavior() })}><span className="xs muted">{tr(q.role === 'user' ? "Quoting you" : "Quoting the assistant")}</span><span className="quote__text">{q.text}</span></button><IconBtn name="x" size={14} title={tr("Remove this quote")} onClick={() => removeQuote(session!.id, q.id)}/></div>))}</div> : null)}
           {tr(parkedList.length ? <div className="parked" role="status">{tr(parkedList.map((text, i) => <div className="parked__item" key={`${i}-${text}`}><span className="xs muted">{tr("Waiting to send")}</span><span className="parked__text" title={text}>{text}</span><IconBtn name="x" size={14} title={tr("Take back")} onClick={() => { if (draft.trim()) { pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.')); return; } const back = takeParked(session!.id, i); if (back !== undefined) setDraft(back); }}/></div>))}</div> : null)}
           <div className="ns-composer" style={{ boxShadow: 'var(--ns-sh-bar)' }}>
@@ -1049,8 +1059,9 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
     </div>);
 }
 const Message = memo(MessageView);
-function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, onClosePreview, onOpenLink, onOpenTimeSkip, timeSkipDone, timeSkipReal, timeSkipRun, }: {
+function MessageView({ message: m, helpers, modelLabel, isLast, onEditPrompt, onPreview, onClosePreview, onOpenLink, onOpenTimeSkip, timeSkipDone, timeSkipReal, timeSkipRun, }: {
     message: ChatMessage;
+    helpers?: SessionAgent[];
     modelLabel: string;
     isLast: boolean;
     onEditPrompt: (text: string) => void;
@@ -1115,6 +1126,7 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
       {/* The end-of-turn review asks here, after the answer: its tool call saved nothing. */}
       {tr(visibleProposals(m).map(t => <ReviewProposalCard key={t.id} sessionId={activeSession ?? ''} messageId={m.id} tool={t}/>))}
       {tr(m.deliverables?.length && !m.streaming ? <div className="deliverables">{m.deliverables.length >= COMPACT_FILES_FROM ? <FilesSummary files={m.deliverables} answer={m.content} sessionId={activeSession ?? ''} onPreview={onPreview}/> : <>{m.deliverables.map(f => <FileCard key={f.path} file={f} sessionId={activeSession ?? ''} onPreview={onPreview}/>)}<EditedFiles files={m.deliverables} sessionId={activeSession ?? ''} onPreview={onPreview}/></>}</div> : null)}
+      {tr(!m.streaming && !m.error && !planCard && !m.timeSkipId ? <TurnSummary message={m} helpers={helpers}/> : null)}
       {tr(m.streaming && isLast && !m.timeSkipId ? <StatusLine sessionId={activeSession} startedAt={Date.parse(m.at) || Date.now()} tokens={m.tokens}/> : null)}
 
       {tr(m.timeSkipId && timeSkipReal && !timeSkipDone && timeSkipRun ? <Suspense fallback={null}><TimeSkipWorking run={timeSkipRun} sessionId={activeSession ?? ''}/></Suspense> : m.timeSkipId && (!timeSkipReal || (timeSkipRun?.job?.files?.length ?? 0) > 0) ? <button className="timeskip-chat-card" onClick={() => onOpenTimeSkip(m.timeSkipId!)}><Icon name="branch" size={20}/><span><strong>{tr("Time-skip")}</strong><span>{tr(timeSkipDone ? 'Result ready · compare versions' : 'Revising · follow progress')}</span></span><Icon name="chevron" size={16} className="timeskip-card-arrow"/></button> : null)}
@@ -1167,13 +1179,13 @@ function ToolCard({ tool: t }: {
     const scope = SCOPE[t.scope];
     const pending = t.state === 'proposed';
     if (!pending && t.state !== 'running')
-        return <details className="disclosure tool-summary" data-tool={t.name} data-tool-card="summary" data-state={t.state}><summary><Icon name="chevron" size={14}/>{tr(t.verb ?? t.name)}{t.target ? <><span>·</span><span className="tool-summary__target" title={t.target}>{t.target}</span></> : null}<span>·</span><Icon name={t.state === 'denied' || t.state === 'error' ? 'x' : 'check'} size={14}/>{tr(t.state === 'denied' ? 'Denied' : t.state === 'error' ? 'Failed' : t.live && t.state === 'done' && t.approved ? 'Approved' : 'Done')}</summary><div><code>{t.preview}</code><p className="small muted">{tr(t.result ?? t.effect)}</p></div></details>;
+        return <details className="disclosure tool-summary" data-tool={t.name} data-tool-card="summary" data-state={t.state}><summary><Icon name="chevron" size={14}/>{t.agentName ? <><span className="tool-summary__agent">{t.agentName}</span><span>·</span></> : null}{tr(t.verb ?? t.name)}{t.target ? <><span>·</span><span className="tool-summary__target" title={t.target}>{t.target}</span></> : null}<span>·</span><Icon name={t.state === 'denied' || t.state === 'error' ? 'x' : 'check'} size={14}/>{tr(t.state === 'denied' ? 'Denied' : t.state === 'error' ? 'Failed' : t.live && t.state === 'done' && t.approved ? 'Approved' : 'Done')}</summary><div><code>{t.preview}</code><p className="small muted">{tr(t.result ?? t.effect)}</p></div></details>;
     /* The question and its two buttons are in the dock above the message box (ApprovalDock), so a long reply cannot push them out of view (#4725). */
     if (pending)
         return <p className="approval-wait small muted" role="status"><Icon name="clock" size={14}/>{tr("Waiting for your answer below")}</p>;
     return <section className="toolcard toolcard--compact" data-state={t.state} data-tool={t.name} data-tool-card="live" aria-label={t.name}>
     <details className="toolcard__disclosure">
-      <summary><Icon name={t.scope === 'shell' ? 'bolt' : 'tool'} size={17}/><span className="toolcard__title">{tr(t.verb ?? t.name)}</span><span className="toolcard__scope xs muted">{tr(scope.label)}</span><Icon name="chevron" className="toolcard__chevron" size={15}/></summary>
+      <summary><Icon name={t.scope === 'shell' ? 'bolt' : 'tool'} size={17}/><span className="toolcard__title">{t.agentName ? <><span className="tool-summary__agent">{t.agentName}</span> · </> : null}{tr(t.verb ?? t.name)}</span><span className="toolcard__scope xs muted">{tr(scope.label)}</span><Icon name="chevron" className="toolcard__chevron" size={15}/></summary>
       <div className="toolcard__body"><code className="toolcard__preview">{t.preview}</code><p className="small muted">{tr(t.effect)}</p>{tr(t.result ? <p className="small">{t.result}</p> : null)}</div>
     </details>
     <span className="xs muted toolcard__running" role="status">{tr("Running\u2026")}</span>

@@ -2143,6 +2143,18 @@ test('coming back says what the answer that finished left, never its words', () 
   assert.equal(digestLine({ files: 1, failed: 0 }), 'While you were away: one file changed');
   assert.equal(digestLine({ files: 3, failed: 1 }), 'While you were away: 3 files changed · one step failed');
   assert.equal(digestLine({ files: 0, failed: 2 }), 'While you were away: 2 steps failed');
+  const checkTools = [
+    { state: 'done', projectCheck: true, projectCheckRan: true, projectCheckPassed: true, projectCheckExitCode: 0 },
+    { state: 'error', projectCheck: true, projectCheckRan: true, projectCheckPassed: false, projectCheckExitCode: 1 },
+    { state: 'done' },
+  ];
+  assert.deepEqual(digestOf({ role: 'assistant', deliverables: ['a.ts'], tools: checkTools }), { files: 1, failed: 0, checksPassed: 1, checksFailed: 1 }, 'a failed project check is a failed check, not a failed step');
+  assert.deepEqual(
+    digestOf({ role: 'assistant', tools: checkTools }, [{ status: 'completed', updatedAt: 500 }, { status: 'working', updatedAt: 400 }, { status: 'failed', updatedAt: 350 }, { status: 'completed', updatedAt: 100 }], 300),
+    { files: 0, failed: 0, checksPassed: 1, checksFailed: 1, helpers: 2 },
+    'only helpers that finished during the absence count',
+  );
+  assert.equal(digestLine({ files: 0, failed: 0, checksPassed: 1, checksFailed: 2, helpers: 3 }), 'While you were away: one check passed · 2 checks failed · 3 helpers finished');
 });
 
 test('coming back to the window says what finished while it was hidden', async () => {

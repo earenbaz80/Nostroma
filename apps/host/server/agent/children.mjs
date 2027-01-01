@@ -53,6 +53,9 @@ export class ChildProjector {
     this.tools = new Map();         // callId -> { card, calledAt, asked }
     this.asked = new Map();         // approval id -> callId
     this.lastEmit = 0;
+    this.fullTask = clip(task, 400);
+    this.steps = [];               // { verb, target } of the tools it used, for the row detail
+    this.branch = '';
   }
 
   /** The row as the UI merges it. */
@@ -68,6 +71,10 @@ export class ChildProjector {
     return {
       id: this.id, name: this.name, description, status: this.status,
       durationMs: Math.max(0, (done ? this.endedAt : at) - this.startedAt), tokens: this.tokens, updatedAt: at,
+      startedAt: this.startedAt, task: this.fullTask, steps: this.steps.slice(-12),
+      ...(this.closing ? { closing: clip(this.closing, 600) } : {}),
+      ...(this.failure ? { failure: clip(this.failure, 300) } : {}),
+      ...(this.branch ? { branch: this.branch } : {}),
     };
   }
 
@@ -120,6 +127,8 @@ export class ChildProjector {
         const card = { ...presentTool({ callId: this.#cardId(d.callId), name: d.name, args }), state: 'running', agentName: this.name };
         this.tools.set(d.callId, { card, calledAt: e.time, asked: false });
         this.activity = activityOf(d.name, args);
+        this.steps.push({ verb: card.verb ?? this.activity, target: card.target ?? '' });
+        if (this.steps.length > 12) this.steps.splice(0, this.steps.length - 12);
         set('working');
         row = true;
         break;

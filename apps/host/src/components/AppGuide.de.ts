@@ -103,6 +103,14 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Nono',
         text: 'Der Assistent neben dem Eingabefeld: Seine Augen folgen dem, was der Chat gerade tut, er dreht sich, während eine Antwort eintrifft, und nickt grün, wenn die Antwort endet. Klicke ihn für den nächsten Tipp an; ziehe ihn, um ihn zu verschieben; klicke mit der rechten Maustaste, um ihn zu verstecken. Halo und Glühbirne zeigen, dass er etwas zu sagen hat. Jeder Tipp lässt sich mit Rückgängig ausblenden, und seine Einstellungen sind unter Darstellung → Lesen & Fokus → Nono-Einstellungen.',
       },
+      'End-of-turn summary': {
+        name: 'Zusammenfassung am Antwortende',
+        text: 'Wenn eine Antwort endet, fasst eine kleine Karte am Ende der Antwort zusammen, was sie getan hat: die Aktionen, die berührten Dateien, jede Projektprüfung als bestanden oder fehlgeschlagen und die Helfer, die sie gestartet hat, mit dem Ende jedes Helfers. Sie bleibt mit der Antwort im Chat; die Dateikarten und Prüfkarten öffnen weiterhin ihre Details.',
+      },
+      'While you were away': {
+        name: 'Während du weg warst',
+        text: 'Wenn du in einen Chat zurückkehrst, nachdem sein Fenster ausgeblendet war, sagt Nono in einer Zeile, was die inzwischen fertige Antwort hinterlassen hat: geänderte Dateien, bestandene oder fehlgeschlagene Projektprüfungen, fehlgeschlagene Schritte und fertig gewordene Helfer. Die Worte der Antwort fasst es nicht zusammen. Auch Chats, die außer Sicht fertig wurden, werden gezählt.',
+      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
         text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',
@@ -166,6 +174,14 @@ export const GUIDE_DE: GuideTranslation = {
       Subagents: {
         name: 'Subagenten',
         text: 'Die Schaltfläche neben den Messwerten listet die Helfer, die diese Unterhaltung gestartet hat, und ihren jeweiligen Zustand. Beim Öffnen erscheint eine Zeile pro Helfer; ein fehlgeschlagener öffnet die Details, die der Host aufgezeichnet hat.',
+      },
+      'Helper work in the chat': {
+        name: 'Helferarbeit im Chat',
+        text: 'Jeder Helfer, der in dieser Unterhaltung gestartet wurde, erscheint als eigene Zeile unter der Antwort, die ihn gestartet hat. Die geschlossene Zeile zeigt Name, Zustand, aktuelle Tätigkeit und Messwerte; geöffnet zeigt sie die Aufgabe, was er getan hat, seinen Zweig und wie er endete. Die Schaltfläche Subagenten neben den Messwerten listet weiterhin alle an einem Ort auf.',
+      },
+      'Mission bar at the top': {
+        name: 'Missionsleiste oben',
+        text: 'Solange ein Ziel oder ein Plan läuft, bleibt eine schmale Leiste oben im Chat, über den Nachrichten und außerhalb des Scrollbereichs: das Ziel und sein Zustand, der Plan und sein Fortschritt und der Schritt, an dem gearbeitet wird. Drücke die Planzeile, um den Plan zu öffnen. Die Zielsteuerung (Pausieren, Fortsetzen, Bearbeiten und Entfernen) wechselt währenddessen dorthin; ist das Ziel abgeschlossen, kehrt seine Leiste über das Eingabefeld zurück.',
       },
       'Project actions': {
         name: 'Projektaktionen',

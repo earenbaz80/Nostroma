@@ -108,6 +108,14 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Nono',
         text: 'O assistente ao lado da caixa de mensagem: os olhos seguem o que o chat está fazendo, ele gira enquanto uma resposta chega e acena em verde quando a resposta termina. Clique nele para ver a próxima dica; arraste para movê-lo; clique com o botão direito para escondê-lo. O halo e a lâmpada indicam que ele tem algo a dizer. Cada dica pode ser escondida com Desfazer, e as configurações ficam em Aparência → Leitura e foco → Configurações do Nono.',
       },
+      'End-of-turn summary': {
+        name: 'Resumo no fim da resposta',
+        text: 'Quando uma resposta termina, um cartão pequeno no fim da resposta resume o que foi feito: as ações, os arquivos tocados, cada verificação do projeto como aprovada ou reprovada e os ajudantes que iniciou, com como cada um terminou. Ele fica no chat com a resposta; os cartões de arquivos e verificações continuam abrindo seus detalhes.',
+      },
+      'While you were away': {
+        name: 'Enquanto você não olhava',
+        text: 'Ao voltar a um chat depois que a janela ficou oculta, Nono diz em uma linha o que a resposta concluída nesse meio-tempo deixou: arquivos alterados, verificações do projeto aprovadas ou reprovadas, etapas que falharam e ajudantes concluídos. Nunca resume as palavras da resposta. Chats concluídos fora de vista também são contados.',
+      },
       'Send and Stop': {
         name: 'Enviar e Parar',
         text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',
@@ -171,6 +179,14 @@ export const GUIDE_PT: GuideTranslation = {
       Subagents: {
         name: 'Subagentes',
         text: 'O botão ao lado das leituras lista os ajudantes que esta conversa iniciou e o estado de cada um. Ao abrir, mostra uma linha por ajudante; um que falhou abre os detalhes registrados pelo host.',
+      },
+      'Helper work in the chat': {
+        name: 'Trabalho dos ajudantes no chat',
+        text: 'Cada ajudante iniciado nesta conversa aparece como uma linha própria abaixo da resposta que o iniciou. A linha fechada mostra o nome, o estado, o que está fazendo e os números; aberta, mostra a tarefa recebida, o que fez, o ramo e como terminou. O botão Subagentes ao lado das leituras continua listando todos num só lugar.',
+      },
+      'Mission bar at the top': {
+        name: 'Barra da missão no topo',
+        text: 'Enquanto um objetivo ou um plano está em andamento, uma barra fina fica no topo do chat, acima das mensagens e fora da área de rolagem: o objetivo e seu estado, o plano e seu progresso e a etapa em andamento. Pressione a linha do plano para abri-lo. Os controles do objetivo (Pausar, Retomar, Editar e Remover) vão para lá enquanto ele corre; ao concluir o objetivo, a barra volta acima da caixa de mensagem.',
       },
       'Project actions': {
         name: 'Ações do projeto',

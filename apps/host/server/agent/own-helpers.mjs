@@ -632,6 +632,7 @@ export function createOwnHelpers({
       worktree = made.worktree;
     }
     const projector = new ChildProjector({ id, name: desc, task: prompt, now });
+    if (worktree && typeof worktree.branch === 'string') projector.branch = worktree.branch;
     const child = {
       id, name: projector.name, description: desc, task: prompt, projector,
       controller: new AbortController(), done: false, runner: null, worktree,
