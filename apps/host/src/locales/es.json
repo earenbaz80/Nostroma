@@ -4097,5 +4097,11 @@
   "s10005": "Herramientas recomendadas para programar",  "s10006": "Enciende el diagnóstico del editor, el chequeo visual automático, los worktrees de helpers y los commits de helpers, y deja encendidas las comprobaciones del proyecto. No apaga nada y puedes apagar cada uno más tarde.",  "s10007": "Encender",
   "s10100": "Tarea",
   "s10101": "Rama",
-  "s10120": "Superada"
+  "s10120": "Superada",
+  "s10110": "Una comprobación superada",
+  "s10111": "{0} comprobaciones superadas",
+  "s10112": "Una comprobación fallida",
+  "s10113": "{0} comprobaciones fallidas",
+  "s10114": "Un ayudante terminó",
+  "s10115": "{0} ayudantes terminaron"
 }

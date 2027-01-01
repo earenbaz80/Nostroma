@@ -4097,5 +4097,11 @@
   "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten",
   "s10100": "Aufgabe",
   "s10101": "Zweig",
-  "s10120": "Bestanden"
+  "s10120": "Bestanden",
+  "s10110": "Eine Prüfung bestanden",
+  "s10111": "{0} Prüfungen bestanden",
+  "s10112": "Eine Prüfung fehlgeschlagen",
+  "s10113": "{0} Prüfungen fehlgeschlagen",
+  "s10114": "Ein Helfer fertig",
+  "s10115": "{0} Helfer fertig"
 }

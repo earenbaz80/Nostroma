@@ -107,6 +107,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Résumé de fin de réponse',
         text: "Quand une réponse se termine, une petite carte à la fin de la réponse résume ce qu’elle a fait : les actions, les fichiers touchés et chaque vérification du projet comme réussie ou en échec. Elle reste dans le fil avec la réponse ; les cartes de fichiers et de vérifications ouvrent toujours leurs détails.",
       },
+      'While you were away': {
+        name: 'Pendant votre absence',
+        text: "Quand vous revenez dans un chat après que sa fenêtre a été masquée, Nono dit en une ligne ce que la réponse terminée entre-temps a laissé : fichiers modifiés, vérifications de projet réussies ou en échec, étapes en échec et assistants terminés. Il ne résume jamais le texte de la réponse. Les chats terminés hors de vue sont aussi comptés.",
+      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
         text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",

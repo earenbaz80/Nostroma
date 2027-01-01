@@ -107,6 +107,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Zusammenfassung am Antwortende',
         text: 'Wenn eine Antwort endet, fasst eine kleine Karte am Ende der Antwort zusammen, was sie getan hat: die Aktionen, die berührten Dateien und jede Projektprüfung als bestanden oder fehlgeschlagen. Sie bleibt mit der Antwort im Chat; die Dateikarten und Prüfkarten öffnen weiterhin ihre Details.',
       },
+      'While you were away': {
+        name: 'Während du weg warst',
+        text: 'Wenn du in einen Chat zurückkehrst, nachdem sein Fenster ausgeblendet war, sagt Nono in einer Zeile, was die inzwischen fertige Antwort hinterlassen hat: geänderte Dateien, bestandene oder fehlgeschlagene Projektprüfungen, fehlgeschlagene Schritte und fertig gewordene Helfer. Die Worte der Antwort fasst es nicht zusammen. Auch Chats, die außer Sicht fertig wurden, werden gezählt.',
+      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
         text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',

@@ -112,6 +112,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Resumo no fim da resposta',
         text: 'Quando uma resposta termina, um cartão pequeno no fim da resposta resume o que foi feito: as ações, os arquivos tocados e cada verificação do projeto como aprovada ou reprovada. Ele fica no chat com a resposta; os cartões de arquivos e verificações continuam abrindo seus detalhes.',
       },
+      'While you were away': {
+        name: 'Enquanto você não olhava',
+        text: 'Ao voltar a um chat depois que a janela ficou oculta, Nono diz em uma linha o que a resposta concluída nesse meio-tempo deixou: arquivos alterados, verificações do projeto aprovadas ou reprovadas, etapas que falharam e ajudantes concluídos. Nunca resume as palavras da resposta. Chats concluídos fora de vista também são contados.',
+      },
       'Send and Stop': {
         name: 'Enviar e Parar',
         text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',

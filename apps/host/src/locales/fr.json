@@ -4097,5 +4097,11 @@
   "s10005": "Outils de programmation recommandés",  "s10006": "Active les diagnostics de l’éditeur, la vérification visuelle automatique, les arbres de travail des helpers et les commits des helpers, et garde les vérifications du projet activées. Rien n’est désactivé, et chaque interrupteur reste modifiable plus tard.",  "s10007": "Activer",
   "s10100": "Tâche",
   "s10101": "Branche",
-  "s10120": "Réussie"
+  "s10120": "Réussie",
+  "s10110": "Une vérification réussie",
+  "s10111": "{0} vérifications réussies",
+  "s10112": "Une vérification en échec",
+  "s10113": "{0} vérifications en échec",
+  "s10114": "Un assistant terminé",
+  "s10115": "{0} assistants terminés"
 }
