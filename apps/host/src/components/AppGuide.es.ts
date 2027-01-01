@@ -108,6 +108,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Nono',
         text: 'El asistente junto al cuadro de mensaje: sus ojos siguen lo que hace el chat, se retuerce mientras llega una respuesta y asiente en verde cuando la respuesta termina. Haz clic en él para ver el siguiente consejo; arrástralo para moverlo; haz clic derecho para ocultarlo. El halo y la bombilla indican que tiene algo que decir. Cada consejo se puede ocultar con Deshacer, y sus ajustes están en Apariencia → Lectura y concentración → Ajustes de Nono.',
       },
+      'End-of-turn summary': {
+        name: 'Resumen al terminar',
+        text: 'Cuando una respuesta termina, una tarjeta pequeña al final de la respuesta resume qué hizo: las acciones, los archivos tocados y cada comprobación del proyecto como superada o fallida. Se queda en el hilo con la respuesta; las tarjetas de archivo y de comprobaciones siguen abriendo su detalle.',
+      },
       'Send and Stop': {
         name: 'Enviar y Detener',
         text: 'Enviar muestra solo su icono; su nombre está en una información emergente. Publica el mensaje y sus adjuntos. Mientras se escribe una respuesta, el mismo botón es Detener: termina la respuesta donde está y conserva lo que ya llegó. En una ventana estrecha, Detener también muestra solo su icono.',

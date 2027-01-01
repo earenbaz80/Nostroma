@@ -477,6 +477,11 @@ export interface ToolCall {
   live?: boolean;
   /** The person approved this call. A finished card without it was never asked about. */
   approved?: boolean;
+  /** True for the automatic project check after an edit, and how it went. */
+  projectCheck?: boolean;
+  projectCheckRan?: boolean;
+  projectCheckPassed?: boolean | null;
+  projectCheckExitCode?: number | null;
   /** What the end-of-turn review suggested. Nothing was saved when the call ran; this card asks the person. */
   proposal?: ToolProposal;
   /** What the person did with that suggestion; kept with the chat so the card does not ask again. */
