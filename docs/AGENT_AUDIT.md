@@ -1,5 +1,15 @@
 # Auditoría del agente propio (`Nostroma_Ai`)
 
+## Un helper a la vez con worktrees de helpers — 2026-12-31
+
+Guarda en el bucle propio para que `worktree` con IQ3_XXS no dependa solo del prompt: con `helperWorktrees` encendido y la carpeta del chat en un repositorio git, no se puede arrancar un segundo helper mientras el primero siga en curso.
+
+| Medición | Evidencia observada | Límites |
+| --- | --- | --- |
+| Guarda en `own-helpers.mjs` | En `spawn()`, con `helperWorktrees` encendido y la carpeta del chat en un repositorio git, si hay un helper activo (`!child.done`) el segundo `subagent` se rechaza y devuelve: «A helper is already running in this chat, and helper worktrees are on: only one helper can run at a time. Nothing was started. End your turn without calling more tools and wait for its report before you start another helper.» Un helper nuevo se acepta después de que el anterior termina. | Aplica solo a helpers propios con worktrees de helpers encendidos y la carpeta en git; con el interruptor apagado o fuera de git se mantiene el límite por slots de siempre (4 u 8). No cambia el Harness. |
+| Test nuevo | `tests/own-helpers.test.mjs`, «with helper worktrees on, a second helper is refused while the first is still running»: `SCRIPT:spawn 2 slow 30` en un repo git con worktrees encendidos deja 1 fila de helper, 1 petición `slow` y 1 worktree; el padre lee el motivo del rechazo en la petición siguiente y responde tras el informe del primero. `node --test tests/own-helpers.test.mjs`: 14/14 pass (17,4 s). | Usa el worker guionado, no un modelo real. El test existente de dos helpers en paralelo con el interruptor apagado sigue pasando. |
+| Corrida de `worktree` con IQ3_XXS | `qwen3.8-flash-next-iq3_xxs` (contexto 65536, motor 0.1.62, app 0.2.17), mismos flags (`--task worktree --suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`): **PASS**, 5 peticiones, 2 llamadas (`glob`, `write`), 0 errores, 0 malformadas, 0 reparadas, `toolsUsed: ['glob', 'write']`, sin `job_output`, 0 lecturas, pico 6088/65 536, cacheados 20 315 (0,805), coste 0; `protectedFiles.intact` true; check: «worktree check passed: helper branch nostroma/helper-a068b82fea4c with the fix in its own worktree». Reporte: `docs/coding-eval-own-roadmap-qwen38-iq3_xxs-worktree-one-helper-20261231.json`. | Una corrida aislada de la tarea, no la suite completa. En esta corrida el padre no intentó un segundo helper, así que la guarda no se ejercitó con el modelo; se probó con el test. La variabilidad de `worktree` con IQ3_XXS sigue igual. |
+
 ## Suite `roadmap` completa tras el ajuste del prompt de `worktree` — 2026-12-31 (ronda 3)
 
 Repetición pedida de las 9 tareas con IQ3_S e IQ3_XXS después del ajuste del prompt de `worktree` (commit `66c46921`), con los mismos flags: `--suite roadmap --max-turns 1 --max-output-tokens 2048 --turn-timeout 600 --checks-after-edit --lsp-diagnostics --helper-worktrees --visual-check`, en `http://127.0.0.1:8091`, Nostroma 0.2.17 (motor 0.1.62), contexto 65536.
