@@ -18,7 +18,7 @@ export function PlanSteps({ plan }: { plan: Plan }) {
 }
 
 /** The words after "Plan": how many steps, or how far it has come. */
-function planCount(plan: Plan): string {
+export function planCount(plan: Plan): string {
   if (plan.state === 'proposed' || plan.state === 'rejected') return tr('{0} steps', [plan.steps.length]);
   if (plan.state === 'paused') return tr('Paused · {0} of {1} done', [stepsDone(plan), plan.steps.length]);
   return tr('{0} of {1} done', [stepsDone(plan), plan.steps.length]);

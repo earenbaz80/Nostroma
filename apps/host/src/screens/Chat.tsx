@@ -35,6 +35,8 @@ import { StatusLine } from '../components/StatusLine';
 import { HelperThreadRow } from '../components/HelperThread';
 import { helpersByMessage } from '../lib/helper-thread';
 import { GoalBar } from '../components/GoalBar';
+import { MissionBar, missionActive } from '../components/MissionBar';
+import { useGoal } from '../lib/goal';
 import { PlanCard, PlanPanel, QueuedMessages } from '../components/PlanCard';
 import { DropZone, DROP_EVENT, pastedFiles } from '../components/DropZone';
 import { ActivityLine, DraftLines, EditedFiles, FileCard, FilesSummary, SkillsUsed } from '../components/Deliverables';
@@ -206,6 +208,8 @@ export function ChatScreen() {
     const timeSkipRuns = (session?.timeSkips ?? []).filter(run => session?.messages.some(m => m.timeSkipId === run.id && m.role === 'assistant') && (!run.job || (run.job.files?.length ?? 0) > 0));
     const runTabs = timeSkipRuns.map((run, i) => ({ id: timeSkipTabId(run.id), title: timeSkipRuns.length > 1 ? `Time-skip ${i + 1}` : 'Time-skip', icon: 'branch' as const, controls: 'time-skip-content' })).filter(tab => !session?.closedPreviews?.includes(tab.id));
     const plan = usePlan(session?.id);
+    const goal = useGoal(session?.id);
+    const missionOn = missionActive(goal, plan);
     const planTabId = session ? `plan:${session.id}` : '';
     const planTab = plan && plan.state !== 'rejected' && !session?.closedPreviews?.includes(planTabId) ? [{ id: planTabId, title: 'Plan', icon: 'check' as const, controls: 'plan-content' }] : [];
     const planShown = planTab.length > 0 && selectedPreview === planTabId;
@@ -782,7 +786,7 @@ export function ChatScreen() {
           </div>
           {nonoCorner === 'top' ? face : null}
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions} missionOn={missionOn}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -802,6 +806,7 @@ export function ChatScreen() {
                 and drifted out of alignment with the transcript it belongs to. */}
       <div className="chatsplit" style={splitStyle} data-timeskip={!!selectedRun || undefined} ref={splitRef} data-preview={!!selectedPreview && inlinePreview || undefined} data-expanded={expanded && !!selectedPreview && inlinePreview || undefined}>
         <DropZone className="chatcol">
+          <MissionBar chatId={session?.id} goal={goal} plan={plan} onOpenPlan={() => { if (session && plan) setPreviewTabClosed(session.id, planTabId, false, planTabId); }}/>
           <div className="main__body chat" ref={scroller} onScroll={(e) => {
             const el = e.currentTarget;
             if (session)
@@ -833,7 +838,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onActions={openProjectActions} missionOn={missionOn}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -900,8 +905,9 @@ const NO_QUOTES: Quote[] = [];
 function quotedMessage(quotes: readonly Quote[], text: string): string {
     return quotes.length && !text.startsWith('/') ? composeQuoted(quotes.map(q => q.text), text) : text;
 }
-function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session, onPreview, textareaRef, onActions, children, }: {
+function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session, onPreview, textareaRef, onActions, missionOn, children, }: {
     onActions: () => void;
+    missionOn: boolean;
     children?: React.ReactNode;
     draft: string;
     setDraft: (v: string) => void;
@@ -970,7 +976,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           {children}
           <ApprovalDock sessionId={session?.id}/>
           {tr(fileError ? <ErrorNotice message={fileError} action={tr("Dismiss")} onRetry={() => setFileError('')}/> : null)}
-          <GoalBar chatId={session?.id}/>
+          {missionOn ? null : <GoalBar chatId={session?.id}/>}
           {tr(quoteList.length ? <div className="quotes">{tr(quoteList.map(q => <div className="quote" key={q.id}><button type="button" className="quote__body" title={tr("Go to the quoted message")} onClick={() => document.querySelector(`[data-message-id="${CSS.escape(q.messageId)}"]`)?.scrollIntoView({ block: 'center', behavior: scrollBehavior() })}><span className="xs muted">{tr(q.role === 'user' ? "Quoting you" : "Quoting the assistant")}</span><span className="quote__text">{q.text}</span></button><IconBtn name="x" size={14} title={tr("Remove this quote")} onClick={() => removeQuote(session!.id, q.id)}/></div>))}</div> : null)}
           {tr(parkedList.length ? <div className="parked" role="status">{tr(parkedList.map((text, i) => <div className="parked__item" key={`${i}-${text}`}><span className="xs muted">{tr("Waiting to send")}</span><span className="parked__text" title={text}>{text}</span><IconBtn name="x" size={14} title={tr("Take back")} onClick={() => { if (draft.trim()) { pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.')); return; } const back = takeParked(session!.id, i); if (back !== undefined) setDraft(back); }}/></div>))}</div> : null)}
           <div className="ns-composer" style={{ boxShadow: 'var(--ns-sh-bar)' }}>

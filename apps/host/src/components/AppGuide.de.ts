@@ -171,6 +171,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Helferarbeit im Chat',
         text: 'Jeder Helfer, der in dieser Unterhaltung gestartet wurde, erscheint als eigene Zeile unter der Antwort, die ihn gestartet hat. Die geschlossene Zeile zeigt Name, Zustand, aktuelle Tätigkeit und Messwerte; geöffnet zeigt sie die Aufgabe, was er getan hat, seinen Zweig und wie er endete. Die Schaltfläche Subagenten neben den Messwerten listet weiterhin alle an einem Ort auf.',
       },
+      'Mission bar at the top': {
+        name: 'Missionsleiste oben',
+        text: 'Solange ein Ziel oder ein Plan läuft, bleibt eine schmale Leiste oben im Chat, über den Nachrichten und außerhalb des Scrollbereichs: das Ziel und sein Zustand, der Plan und sein Fortschritt und der Schritt, an dem gearbeitet wird. Drücke die Planzeile, um den Plan zu öffnen. Die Zielsteuerung (Pausieren, Fortsetzen, Bearbeiten und Entfernen) wechselt währenddessen dorthin; ist das Ziel abgeschlossen, kehrt seine Leiste über das Eingabefeld zurück.',
+      },
       'Project actions': {
         name: 'Projektaktionen',
         text: 'Die Schaltfläche neben den Messwerten öffnet die Aktionen für das Projekt, in dem dieser Chat ist. Allgemeine Prüfung fordert den Assistenten auf, das Projekt zu prüfen, seine Tests, Typprüfungen, den Linter und den Build auszuführen, echte Fehler zu beheben und zu berichten, was er gefunden und geändert hat; er erstellt keinen Commit und pusht nicht. Änderungen speichern listet die ausstehenden Dateien auf, zeigt ihre Änderungen und speichert die ausgewählten in einem Commit mit deiner Nachricht. Änderungen pushen sendet die gespeicherten Commits des aktuellen Branches nach deiner Bestätigung an Origin. Nichts läuft, bis du die jeweilige Schaltfläche drückst.',
