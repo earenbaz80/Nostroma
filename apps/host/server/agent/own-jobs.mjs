@@ -78,7 +78,7 @@ export function createOwnJobs({
     const text = String(id ?? '');
     if (!text) throw new JobError('job_id must be a non-empty string.', 'invalid_arguments');
     const job = jobs.get(text);
-    if (!job) throw new JobError(`unknown job ${text}`, 'job-not-found');
+    if (!job) throw new JobError(`unknown job ${text}: helpers are not background jobs; wait for the helper report.`, 'job-not-found');
     if (job.owner !== owner) throw new JobError(`job ${text} belongs to another session`, 'job-not-found');
     return job;
   };

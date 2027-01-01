@@ -275,6 +275,17 @@ test('own jobs: consuming reads, stdout/stderr, list format, wait timeout, kill 
   assert.match(missing.error.message, /unknown job/);
 });
 
+test('own jobs: job_output on an unknown id says a helper is not a background job', async () => {
+  const jobs = createOwnJobs();
+  const [, output] = createJobTools({ jobs });
+  const result = await output.execute({ job_id: 'helper-1' }, { chatId: 'c1' });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'job-not-found');
+  assert.match(result.error.message, /unknown job helper-1/);
+  assert.match(result.error.message, /helpers are not background jobs/);
+  assert.match(result.error.message, /wait for the helper report/);
+});
+
 test('own jobs: a background command starts, streams, lists, waits, and job_kill kills its child tree', async t => {
   const rig = makeRig(t);
   writeFileSync(join(rig.workspace, 'bg-wait.cjs'), WAIT_TREE);
