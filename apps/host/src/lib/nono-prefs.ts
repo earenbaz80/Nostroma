@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import {
+  CORE_VOICE_NOTICES, VOICE_LIMITS, VOICE_NOTICES, VOICE_TUNE, type VoiceNotice,
+} from './nono-voice';
 
 /**
  * What the person asked of Nono: whether it is on the screen at all, whether it
@@ -19,6 +22,15 @@ export type NonoPrefs = {
   /* Whether Nono says a few short notices aloud, with the voices installed on this
      computer only. Off until the person turns it on. */
   voice: boolean;
+  /* The moments that speak when voice notices are on. The two later notices stay
+     off until the person turns them on. */
+  voiceKinds: VoiceNotice[];
+  /* The stored childlike tune: brighter pitch, slightly quicker rate, moderate volume. */
+  voicePitch: number;
+  voiceRate: number;
+  voiceVolume: number;
+  /* The chosen local voice key (`voiceKey` in nono-voice.ts); empty picks for the language. */
+  voiceVoice: string;
   /* The tips the person never wants again, by their English sentence. */
   muted: string[];
   /* A time in milliseconds until which Nono says nothing: 0 is not silent. */
@@ -35,17 +47,36 @@ export type NonoPrefs = {
 export const NONO_PREFS_KEY = 'nostroma.nono.prefs.v1';
 
 /** Visible, and moving: the assistant as it has always been. */
-export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' };
+export const NONO_DEFAULTS: NonoPrefs = {
+  hidden: false,
+  quiet: false,
+  voice: false,
+  voiceKinds: [...CORE_VOICE_NOTICES],
+  voicePitch: VOICE_TUNE.pitch,
+  voiceRate: VOICE_TUNE.rate,
+  voiceVolume: VOICE_TUNE.volume,
+  voiceVoice: '',
+  muted: [],
+  silentUntil: 0,
+  quietFrom: -1,
+  quietTo: -1,
+  corner: 'bottom',
+};
 
 /** A minute of the day a quiet window may start or end at, or -1 for none. */
 const quietMinute = (value: unknown): number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < 24 * 60 ? value as number : -1;
 
+const clampNumber = (value: unknown, min: number, max: number, fallback: number): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, value)) * 100) / 100;
+};
+
 /**
- * What was saved, and nothing else: the two flags as booleans, the tips as
- * sentences, the silence as a time. A blob edited by hand, or one written by a
- * later version, leaves the defaults in place rather than turning the assistant
- * off for a typo.
+ * What was saved, and nothing else: the flags as booleans, the tips as
+ * sentences, the silence as a time, and the voice tune inside its ranges. A blob
+ * edited by hand, or one written by a later version, leaves the defaults in
+ * place rather than turning the assistant off for a typo.
  */
 export function readNonoPrefs(
   store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage,
@@ -55,17 +86,42 @@ export function readNonoPrefs(
     const muted = Array.isArray(value?.muted)
       ? value.muted.filter((one: unknown): one is string => typeof one === 'string' && one.length > 0 && one.length <= 240).slice(-80)
       : [];
+    const voiceKinds = Array.isArray(value?.voiceKinds)
+      ? VOICE_NOTICES.filter((kind) => value.voiceKinds.includes(kind))
+      : [...CORE_VOICE_NOTICES];
+    const voiceVoice = typeof value?.voiceVoice === 'string' && value.voiceVoice.length <= 240 ? value.voiceVoice : '';
     const silentUntil = Number.isFinite(value?.silentUntil) && value.silentUntil > 0 ? value.silentUntil : 0;
-    return { hidden: value?.hidden === true, quiet: value?.quiet === true, voice: value?.voice === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom' };
+    return {
+      hidden: value?.hidden === true,
+      quiet: value?.quiet === true,
+      voice: value?.voice === true,
+      voiceKinds,
+      voicePitch: clampNumber(value?.voicePitch, VOICE_LIMITS.pitch.min, VOICE_LIMITS.pitch.max, VOICE_TUNE.pitch),
+      voiceRate: clampNumber(value?.voiceRate, VOICE_LIMITS.rate.min, VOICE_LIMITS.rate.max, VOICE_TUNE.rate),
+      voiceVolume: clampNumber(value?.voiceVolume, VOICE_LIMITS.volume.min, VOICE_LIMITS.volume.max, VOICE_TUNE.volume),
+      voiceVoice,
+      muted,
+      silentUntil,
+      quietFrom: quietMinute(value?.quietFrom),
+      quietTo: quietMinute(value?.quietTo),
+      corner: value?.corner === 'top' ? 'top' : 'bottom',
+    };
   } catch { /* Private mode, or a value someone edited by hand. */ }
-  return { ...NONO_DEFAULTS, muted: [] };
+  return { ...NONO_DEFAULTS, voiceKinds: [...NONO_DEFAULTS.voiceKinds], muted: [] };
 }
 
-const sameMuted = (a: string[], b: string[]) => a.length === b.length && a.every((one, i) => one === b[i]);
+const sameList = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
+  Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((one, i) => one === b[i]);
 
 /** Every field compared in one place: a new flag is saved without another condition. */
 const samePrefs = (a: NonoPrefs, b: NonoPrefs) => (Object.keys(a) as (keyof NonoPrefs)[])
-  .every((key) => key === 'muted' ? sameMuted(a.muted, b.muted) : a[key] === b[key]);
+  .every((key) => {
+    const left = a[key];
+    const right = b[key];
+    return Array.isArray(left) || Array.isArray(right)
+      ? sameList(left as unknown[], right as unknown[])
+      : left === right;
+  });
 
 let current = readNonoPrefs();
 const listeners = new Set<() => void>();

@@ -538,7 +538,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Voice notices': {
         name: 'Apariencia → Lectura y concentración: Nono: Avisos con voz',
-        text: 'Nono dice en voz alta unos pocos avisos cortos, como «Listo», «No funcionó», «Te espero» y «Fallaron las comprobaciones». Usa solo las voces instaladas en este ordenador, nunca internet ni el micrófono. Apagado hasta que lo actives; Escuchar una muestra reproduce un aviso corto. Se queda callado durante Silencio durante una hora y las horas silenciosas.',
+        text: 'Nono dice en voz alta avisos cortos: «Listo», «Eso no funcionó», «Esperando por ti», «Fallaron las comprobaciones», «Tarea larga lista» y «Conexión perdida». Usa solo las voces instaladas en este ordenador, nunca internet ni el micrófono. Apagado hasta que lo actives. Elegí la voz local, su volumen, tono y velocidad, y qué momentos hablan; los dos avisos nuevos siguen apagados hasta que los actives. Escuchar una muestra reproduce un aviso. Se queda callado durante Silencio durante una hora y las horas silenciosas, y conviene mantenerlo apagado si un lector de pantalla ya lee a Nono. En Android, los mismos avisos tienen su propio interruptor en Ajustes y callan en el modo silencioso y con TalkBack activado.',
       },
       'Models provider': {
         name: 'Proveedor de modelos',

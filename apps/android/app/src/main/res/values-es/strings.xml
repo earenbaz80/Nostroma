@@ -22,6 +22,13 @@
     <string name="nono_state_thinking">Nono, pensando</string>
     <string name="nono_state_done">Nono, listo</string>
     <string name="nono_state_oops">Nono, algo falló</string>
+    <string name="nono_voice_notices">Avisos con voz</string>
+    <string name="nono_voice_notices_hint">Nono dice en voz alta unos pocos avisos cortos, como «Listo» o «Eso no funcionó». Usa solo las voces instaladas en este teléfono, se queda callado en modo silencioso o vibración y con TalkBack activado, y está apagado hasta que lo actives.</string>
+    <string name="nono_voice_sample">Escuchar una muestra</string>
+    <string name="nono_voice_done">Listo</string>
+    <string name="nono_voice_failed">Eso no funcionó</string>
+    <string name="nono_voice_waiting">Esperando por ti</string>
+    <string name="nono_voice_checkfailed">Fallaron las comprobaciones</string>
     <string name="loading">Cargando…</string>
     <string name="loading_model">Cargando modelo…</string>
     <string name="no_chats_remote">Aún no hay chats en la computadora.</string>

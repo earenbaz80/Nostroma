@@ -4101,5 +4101,19 @@
   "s10104": "Reproduz um aviso curto com a voz instalada neste computador.",
   "s10105": "Não há nenhuma voz disponível neste computador. Instala uma voz de fala nas definições do sistema ou ativa a voz de outro idioma.",
   "s10106": "Pronto",
-  "s10107": "As verificações falharam"
+  "s10107": "As verificações falharam",
+  "s10108": "Tarefa longa concluída",
+  "s10109": "Ligação perdida",
+  "s10110": "Voz",
+  "s10111": "Escolhe uma voz instalada neste computador, ou deixa o Nono escolher uma voz leve para o idioma.",
+  "s10112": "A procurar vozes neste computador…",
+  "s10113": "A usar {0}.",
+  "s10114": "Nenhuma voz deste computador fala este idioma. Escolhe outra voz ou ativa esse idioma nas definições do sistema.",
+  "s10115": "Ajuste da voz",
+  "s10116": "Define o volume, a altura e a velocidade com que o Nono fala.",
+  "s10117": "Volume da voz",
+  "s10118": "Tom da voz",
+  "s10119": "Velocidade da voz",
+  "s10120": "Avisos falados",
+  "s10121": "Escolhe em que momentos o Nono fala em voz alta. Os novos ficam desligados até os ativares. Se um leitor de ecrã lê o Nono, mantém-nos desligados para não ouvires tudo duas vezes."
 }

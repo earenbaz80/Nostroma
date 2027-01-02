@@ -533,7 +533,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Voice notices': {
         name: 'Darstellung → Lesen & Fokus: Nono: Sprachhinweise',
-        text: 'Nono sagt ein paar kurze Hinweise laut, etwa „Fertig“, „Das hat nicht geklappt“, „Ich warte auf dich“ und „Prüfungen fehlgeschlagen“. Er nutzt nur die auf diesem Computer installierten Stimmen, nie das Internet oder das Mikrofon. Aus, bis du ihn einschaltest; Stimmprobe abspielen liest einen kurzen Hinweis vor. Während der Stummschaltung und in ruhigen Stunden bleibt er still.',
+        text: 'Nono sagt kurze Hinweise laut: „Fertig“, „Das hat nicht geklappt“, „Wartet auf Sie“, „Prüfungen fehlgeschlagen“, „Lange Aufgabe fertig“ und „Verbindung verloren“. Er nutzt nur die auf diesem Computer installierten Stimmen, nie das Internet oder das Mikrofon. Aus, bis du ihn einschaltest. Wähle die lokale Stimme, Lautstärke, Ton und Tempo sowie die Momente, die sprechen; die zwei neuen Hinweise bleiben aus, bis du sie einschaltest. Stimmprobe abspielen liest einen Hinweis vor. Während der Stummschaltung und in ruhigen Stunden bleibt er still, und bei einem Screenreader, der Nono vorliest, ist er besser aus. Unter Android haben dieselben Hinweise einen eigenen Schalter in den Einstellungen und schweigen im Stummmodus und bei aktivem TalkBack.',
       },
       'Models provider': {
         name: 'Modellanbieter',

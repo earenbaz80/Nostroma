@@ -4,13 +4,13 @@ import { answerAgentAsk, getState, useStore, workspaceEntries, workspaceGit, wor
 import { sameFolder } from '../lib/paths';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { clearCheckRun, useCheckRun } from '../lib/check-run';
-import { isNonoSilent, isTipMuted, nextSilenceChange, setNonoCue, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+import { NONO_DEFAULTS, isNonoSilent, isTipMuted, nextSilenceChange, setNonoCue, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
 import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
 import { NonoTwist } from './NonoTwist';
 import { playRetroSound, type RetroSound } from '../lib/retro-sound';
-import { createVoiceSpeaker, voiceNoticeFor } from '../lib/nono-voice';
+import { CORE_VOICE_NOTICES, VOICE_TUNE, createVoiceSpeaker, voiceNoticeFor } from '../lib/nono-voice';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -1015,7 +1015,7 @@ export function resetNono(): void {
   try {
     for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' });
+  setNonoPrefs({ ...NONO_DEFAULTS, voiceKinds: [...NONO_DEFAULTS.voiceKinds], muted: [] });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -1155,7 +1155,7 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, failure = '', away = false, done = false, progress = 0, read = 0, writing = false, check = 0, modelNotice = null, canAsk = true, surface = 'chat', onCue }: {
+export function Nono({ streaming = false, problem = false, failure = '', away = false, done = false, longTask = false, progress = 0, read = 0, writing = false, check = 0, modelNotice = null, canAsk = true, surface = 'chat', onCue }: {
   streaming?: boolean;
   /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
      face says how much of the answer is already here rather than only that one
@@ -1183,6 +1183,8 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   /* The last answer just ended. The chat knows when that was; the transcript
      alone cannot tell a reply that finished a second ago from an old one. */
   done?: boolean;
+  /* The answer that just ended was a long task: its ending has its own notice. */
+  longTask?: boolean;
   /* The reader is above the newest message, which the chat already knows. */
   away?: boolean;
   /* Whether an answer can still be asked for: while a reply is streaming, an
@@ -2491,9 +2493,32 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
      that have something to say get a few words instead of a sound. A hidden
      face, a silence and the first render after load are quiet; leaving the
      state clears the last notice, so the next failure or answer is said again.
-     Nothing is spoken while the pref is off, so the default path is silent. */
+     Nothing is spoken while the pref is off, so the default path is silent.
+     Each moment has its own switch, and the person's local voice and tune are
+     the ones the settings dialog saved. */
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const online = () => typeof window.navigator === 'undefined' || window.navigator.onLine !== false;
+    const wentOffline = () => setOffline((was) => (was ? was : true));
+    const cameOnline = () => setOffline((was) => (was === !online() ? was : !online()));
+    const start = !online();
+    setOffline((was) => (was === start ? was : start));
+    window.addEventListener('offline', wentOffline);
+    window.addEventListener('online', cameOnline);
+    return () => {
+      window.removeEventListener('offline', wentOffline);
+      window.removeEventListener('online', cameOnline);
+    };
+  }, []);
   const voiceOn = prefs.voice === true;
-  const spokenNotice = voiceNoticeFor({ problem: !screen && problem, waiting: !screen && waiting, check: checkFault, done });
+  const voiceKinds = prefs.voiceKinds ?? CORE_VOICE_NOTICES;
+  const voicePitch = prefs.voicePitch ?? VOICE_TUNE.pitch;
+  const voiceRate = prefs.voiceRate ?? VOICE_TUNE.rate;
+  const voiceVolume = prefs.voiceVolume ?? VOICE_TUNE.volume;
+  const voiceChoice = prefs.voiceVoice ?? '';
+  const rawNotice = voiceNoticeFor({ offline, problem: !screen && problem, waiting: !screen && waiting, check: checkFault, long: done && longTask, done });
+  const spokenNotice = rawNotice && voiceKinds.includes(rawNotice) ? rawNotice : null;
   const speaker = useRef<ReturnType<typeof createVoiceSpeaker> | null>(null);
   const voicePrimed = useRef(false);
   useEffect(() => {
@@ -2501,8 +2526,11 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     if (!speaker.current) speaker.current = createVoiceSpeaker();
     if (!voicePrimed.current) { voicePrimed.current = true; speaker.current.clear(); return; }
     if (hidden || silent || spokenNotice === null) { speaker.current.clear(); return; }
-    speaker.current.speak(spokenNotice, { voiceOn, hidden, silent });
-  }, [spokenNotice, voiceOn, hidden, silent]);
+    speaker.current.speak(spokenNotice, {
+      voiceOn, hidden, silent, kinds: voiceKinds,
+      tune: { pitch: voicePitch, rate: voiceRate, volume: voiceVolume }, preferred: voiceChoice,
+    });
+  }, [spokenNotice, voiceOn, hidden, silent, voiceKinds, voicePitch, voiceRate, voiceVolume, voiceChoice]);
   useEffect(() => () => speaker.current?.cancel(), []);
 
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it

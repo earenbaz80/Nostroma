@@ -4101,5 +4101,19 @@
   "s10104": "Spielt einen kurzen Hinweis mit der auf diesem Computer installierten Stimme ab.",
   "s10105": "Auf diesem Computer ist keine Stimme verfügbar. Installiere eine Sprachstimme in den Systemeinstellungen oder aktiviere die Stimme einer anderen Sprache.",
   "s10106": "Fertig",
-  "s10107": "Prüfungen fehlgeschlagen"
+  "s10107": "Prüfungen fehlgeschlagen",
+  "s10108": "Lange Aufgabe fertig",
+  "s10109": "Verbindung verloren",
+  "s10110": "Stimme",
+  "s10111": "Wähle eine auf diesem Computer installierte Stimme oder lass Nono eine leichte Stimme für die Sprache wählen.",
+  "s10112": "Suche nach Stimmen auf diesem Computer…",
+  "s10113": "{0} wird verwendet.",
+  "s10114": "Keine Stimme auf diesem Computer spricht diese Sprache. Wähle eine andere Stimme oder aktiviere diese Sprache in den Systemeinstellungen.",
+  "s10115": "Stimmklang",
+  "s10116": "Stelle ein, wie laut, hoch und schnell Nono spricht.",
+  "s10117": "Stimmlautstärke",
+  "s10118": "Stimmton",
+  "s10119": "Sprechtempo",
+  "s10120": "Gesprochene Hinweise",
+  "s10121": "Wähle, in welchen Momenten Nono laut spricht. Neue bleiben aus, bis du sie einschaltest. Wenn ein Screenreader Nono vorliest, lass sie aus, damit du nichts doppelt hörst."
 }

@@ -533,7 +533,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Voice notices': {
         name: "Apparence → Lecture et concentration : Nono : Annonces vocales",
-        text: "Nono dit à voix haute quelques courtes annonces, comme « Terminé », « Ça n’a pas marché », « Je t’attends » et « Les vérifications ont échoué ». Il n’utilise que les voix installées sur cet ordinateur, jamais Internet ni le micro. Désactivé tant que vous ne l’activez pas ; Écouter un exemple lit une courte annonce. Il reste silencieux pendant la mise en sourdine et les heures calmes.",
+        text: "Nono dit à voix haute de courtes annonces : « Terminé », « Ça n’a pas fonctionné », « Vous attendent », « Les vérifications ont échoué », « Tâche longue terminée » et « Connexion perdue ». Il n’utilise que les voix installées sur cet ordinateur, jamais Internet ni le micro. Désactivé tant que vous ne l’activez pas. Choisissez la voix locale, son volume, sa hauteur et sa vitesse, et les moments qui parlent ; les deux nouvelles annonces restent désactivées jusqu’à ce que vous les activiez. Écouter un exemple lit une annonce. Il reste silencieux pendant la mise en sourdine et les heures calmes, et mieux vaut le laisser désactivé si un lecteur d’écran lit déjà Nono. Sur Android, les mêmes annonces ont leur propre interrupteur dans les paramètres et restent muettes en mode silencieux et avec TalkBack.",
       },
       'Models provider': {
         name: "Fournisseur de modèles",

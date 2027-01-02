@@ -65,17 +65,21 @@ Neither silences the retro sounds, which have their own switch.
 ## Voice notices
 
 Nono can say a few short notices out loud, and it does nothing until you turn it on in its settings (off by default).
-Only short notices are spoken: **All done**, **That did not work**, **Waiting for you** and **Checks failed**. Tips, cue
-sentences and answers are never read aloud.
+Only short notices are spoken: **All done**, **That did not work**, **Waiting for you**, **Checks failed**, **Long task
+finished** and **Connection lost**. Tips, cue sentences and answers are never read aloud. The last two are off until
+you turn them on; every notice has its own switch under **Spoken notices**.
 
 The voice uses only the speech voices installed on this computer. It never chooses a network voice, never calls a
-service and never uses the microphone. The childlike character comes from a clearly higher pitch and a slightly
-quicker rate applied to a lighter local voice when the system has one; how young it sounds depends on the voices the
-system has. **Play voice sample** reads one short notice, and when no voice from this computer is available the dialog
-says so.
+service and never uses the microphone. The childlike character comes from a higher pitch, a slightly quicker rate and
+a lighter local voice when the system has one; how young it sounds depends on the voices the system has. **Voice**
+picks another local voice or leaves **Automatic**, and **Voice tune** sets **Voice volume**, **Voice tone** and **Voice
+speed**. The dialog waits for the voice list to arrive before it says no voice is available, and it names the voice it
+uses. The notice buttons read the six short notices, and **Play voice sample** reads one of them. When no voice from
+this computer is available the dialog says so.
 
 The voice stays quiet while Nono is hidden, during **Silence for an hour** and during **Quiet hours**, and it says
-nothing for the first moment after the app opens. **Reset Nono** turns it off again.
+nothing for the first moment after the app opens. **Reset Nono** turns it off again. If a screen reader already reads
+Nono's live regions, keep voice notices off so the same news is not heard twice.
 
 ## Settings
 
@@ -84,9 +88,12 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
 - **Show Nono**: hides or shows the face.
 - **Quiet Nono**: keeps Nono still — no blinking, no looking around, and no breathing while an answer arrives. It does
   not silence tips.
-- **Voice notices**: says the four short notices out loud, using only the voices installed on this computer. Off by
+- **Voice notices**: says the short notices out loud, using only the voices installed on this computer. Off by
   default; it stays quiet in quiet hours and while silenced.
 - **Play voice sample**: reads one short notice with the local voice, or says that this computer has none.
+- **Voice**: picks a local voice, or leaves **Automatic** for the lightest voice in the language.
+- **Voice tune**: sets **Voice volume**, **Voice tone** and **Voice speed**.
+- **Spoken notices**: turns each moment on or off; the two newer notices start off.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
@@ -107,8 +114,13 @@ streams, shows its green check eyes beside **Done** for a moment when the reply 
 the error line when a reply fails. It has an idle face and no waiting face: the phone chat has no approvals or
 helper questions. With Android's **Remove animations** setting on, the face keeps its pose and stops moving.
 **Thinking…**, **Done** and the error line are live regions announced by TalkBack, and the face names its state
-wherever no visible text already says it. The phone shows no tips, sounds or desktop settings. See the
-[Android app guide](ANDROID.md).
+wherever no visible text already says it. The phone shows no tips, and its settings are simpler than the desktop
+ones. See the [Android app guide](ANDROID.md).
+
+The phone has its own **Voice notices** switch in **Settings → Appearance**, off by default, with a **Play voice sample**
+button. It uses only a local Android text-to-speech voice, never a network voice or the microphone, says the same
+short notices for the moments the phone has (**All done** and **That did not work**), and stays quiet in silent or
+vibrate mode and while TalkBack is on. The desktop voice picker and tune controls stay on the desktop.
 
 ## What Nono is not
 

@@ -22,6 +22,13 @@
     <string name="nono_state_thinking">Nono, thinking</string>
     <string name="nono_state_done">Nono, done</string>
     <string name="nono_state_oops">Nono, something failed</string>
+    <string name="nono_voice_notices">Voice notices</string>
+    <string name="nono_voice_notices_hint">Nono says a few short notices out loud, like All done or That did not work. It uses only voices installed on this phone, stays quiet in silent or vibrate mode and while TalkBack is on, and is off until you turn it on.</string>
+    <string name="nono_voice_sample">Play voice sample</string>
+    <string name="nono_voice_done">All done</string>
+    <string name="nono_voice_failed">That did not work</string>
+    <string name="nono_voice_waiting">Waiting for you</string>
+    <string name="nono_voice_checkfailed">Checks failed</string>
     <string name="loading">Loading…</string>
     <string name="loading_model">Loading model…</string>
     <string name="no_chats_remote">No chats on the desktop yet.</string>
