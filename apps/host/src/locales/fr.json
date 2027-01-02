@@ -4149,5 +4149,13 @@
   "s10061": "Aucune vérification n’a tourné depuis que la dernière réponse a changé des fichiers.",
   "s10062": "La fenêtre de contexte est presque pleine.",
   "s10063": "Avis public d’OSV : {0}",
-  "s10064": "Cette attente est ouverte depuis plus d’un jour."
+  "s10064": "Cette attente est ouverte depuis plus d’un jour.",
+  "s10065": "Tenir un journal local des avis",
+  "s10066": "Note quels avis Nono a utilisés, remis à plus tard ou fermés, et combien de fois, dans ce navigateur seulement. Rien n’est envoyé. Nono s’en sert pour ordonner et élaguer ses avis.",
+  "s10067": "Journal des avis",
+  "s10068": "Quels avis Nono a utilisés, remis à plus tard ou fermés, avec leur nombre et la dernière fois. Conservé dans ce navigateur seulement ; aucune télémétrie n’est envoyée.",
+  "s10069": "Aucun avis enregistré pour l’instant.",
+  "s10070": "affichés {0} · utilisés {1} · remis à plus tard {2} · fermés {3}",
+  "s10071": "Avis",
+  "s10072": "Offre"
 }

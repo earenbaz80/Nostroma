@@ -535,6 +535,13 @@ export const GUIDE_KO: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Anticipate problems": {
         name: "문제 미리 알림",
       },
+      "Appearance → Reading & focus: Nono: Keep a local notice log": {
+        name: "로컬 알림 기록 남기기",
+      },
+      "Appearance → Reading & focus: Nono: Notice log": {
+        name: "알림 기록",
+        text: "Nono가 사용·미루기·닫기 한 알림과 횟수, 마지막 시각, 지우기 버튼을 보여 줍니다. 이 브라우저에만 보관하며 텔레메트리를 보내지 않습니다.",
+      },
       "Appearance → Reading & focus: Nono: Project memory": {
         name: "모양 → 읽기와 집중: Nono: 프로젝트 기억",
         text: "Nono가 각 프로젝트에 대해 기억하는 내용을 보여 줍니다. 사용한 모델, 자주 다룬 파일, 원인이 적힌 마지막 실패, 당신이 내린 결정입니다. 잊기로 한 프로젝트를 지우고 모두 잊기로 전부 지웁니다. 이 브라우저에만 보관됩니다.",

@@ -4149,5 +4149,13 @@
   "s10061": "Seit der letzten Antwort, die Dateien geändert hat, lief keine Prüfung.",
   "s10062": "Das Kontextfenster ist fast voll.",
   "s10063": "Öffentliche Meldung von OSV: {0}",
-  "s10064": "Dieses Warten ist seit über einem Tag offen."
+  "s10064": "Dieses Warten ist seit über einem Tag offen.",
+  "s10065": "Lokales Hinweisprotokoll führen",
+  "s10066": "Merkt sich, welche Hinweise Nono genutzt, aufgeschoben oder geschlossen hat und wie oft, nur in diesem Browser. Nichts wird gesendet. Nono ordnet und kürzt damit seine Hinweise.",
+  "s10067": "Hinweisprotokoll",
+  "s10068": "Welche Hinweise Nono genutzt, aufgeschoben oder geschlossen hat, mit Anzahl und letztem Mal. Nur in diesem Browser; es werden keine Telemetriedaten gesendet.",
+  "s10069": "Noch keine Hinweise aufgezeichnet.",
+  "s10070": "angezeigt {0} · genutzt {1} · aufgeschoben {2} · geschlossen {3}",
+  "s10071": "Hinweis",
+  "s10072": "Angebot"
 }

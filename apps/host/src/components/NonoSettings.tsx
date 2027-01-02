@@ -3,6 +3,7 @@ import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { clearWebLog, readWebLog, type WebLogEntry } from '../lib/nono-web';
 import { clearMemory, forgetProject, NONO_MEMORY, readMemory, type MemoryBook } from '../lib/nono-memory';
+import { clearLedger, noticeRank, readLedger, type NoticeEntry, type NoticeLedger } from '../lib/nono-ledger';
 import { Btn, Dialog } from './ui';
 import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
 import { NonoTwist } from './NonoTwist';
@@ -155,6 +156,10 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
      Forget, so what the list shows is what the browser keeps. */
   const [memory, setMemory] = useState<MemoryBook>({ projects: {} });
   useEffect(() => { if (open) setMemory(readMemory()); }, [open]);
+  /* The local notice log: read when the dialog opens, so notices counted while it
+     was closed are there, and cleared without a reload. */
+  const [ledger, setLedger] = useState<NoticeLedger>({});
+  useEffect(() => { if (open) setLedger(readLedger()); }, [open]);
   /* The face reads its memory again when the dialog forgets a project or all of
      them, so a forgotten pending notice does not stay on screen. */
   const refreshMemory = (book: MemoryBook) => {
@@ -202,6 +207,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         breaths.current.delete(figure);
     }, LOOK_MS));
   }
+  /* The notice log reads as sentences for tips (their own words, in this
+     language) and as a short kind and id for cues and offers, which have no
+     sentence of their own. Best rank first, then the most recent. */
+  const tipText = new Map(allTips().map((tip) => [tip.key, tip.text]));
+  const ledgerEntries = Object.values(ledger).sort((a, b) => noticeRank(b) - noticeRank(a) || b.lastAt - a.lastAt);
+  const noticeName = (entry: NoticeEntry) => entry.kind === 'tip'
+    ? (tipText.get(entry.key) ?? entry.key)
+    : `${tr(entry.kind === 'cue' ? 'Cue' : 'Offer')} · ${entry.key}`;
   return <Dialog
     open={open}
     sheet
@@ -264,6 +277,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <div className="nono-settings__switch">
         <div>
+          <div className="field__label">{tr('Keep a local notice log')}</div>
+          <p className="field__hint">{tr('Records which notices Nono used, put off or closed, and how often, in this browser only. Nothing is sent. Nono uses this log to order and prune its notices.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.noticeLog} aria-label={tr('Keep a local notice log')}
+          onClick={() => setNonoPrefs({ noticeLog: !prefs.noticeLog })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
           <div className="field__label">{tr('Put Nono back')}</div>
           <p className="field__hint">{tr('Sends Nono back to the edge of the chat when it has been dragged somewhere else.')}</p>
         </div>
@@ -310,7 +331,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <div className="field__label">{tr('Reset Nono')}</div>
           <p className="field__hint">{tr('Forget the tips Nono hid or used, what it already said, and where it sits.')}</p>
         </div>
-        <Btn size="sm" onClick={() => { resetNono(); setLog([]); setMemory(readMemory()); }}>{tr('Reset Nono')}</Btn>
+        <Btn size="sm" onClick={() => { resetNono(); setLog([]); setMemory(readMemory()); setLedger({}); }}>{tr('Reset Nono')}</Btn>
       </div>
     </div>
     <h3 className="h4 nono-settings__title">{tr('Every tip')}</h3>
@@ -358,6 +379,16 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <Btn size="sm" onClick={() => { clearMemory(); refreshMemory(readMemory()); }}>{tr('Forget all')}</Btn>
     </> : <p className="small muted">{tr('No project memory yet.')}</p>}
+    <h3 className="h4 nono-settings__title">{tr('Notice log')}</h3>
+    <p className="small muted">{tr('Which notices Nono used, put off or closed, with their counts and last time. Kept in this browser only; no telemetry is sent.')}</p>
+    {ledgerEntries.length ? <>
+      <div className="nono-settings__tips">
+        {ledgerEntries.map((entry) => <div className="nono-settings__tip" key={`${entry.kind}:${entry.key}`}>
+          <span className="small">{noticeName(entry)} · {tr('showed {0} · used {1} · put off {2} · closed {3}', [entry.shown, entry.used, entry.snoozed, entry.dismissed + entry.hidden])} · {new Date(entry.lastAt).toLocaleString()}</span>
+        </div>)}
+      </div>
+      <Btn size="sm" onClick={() => { clearLedger(); setLedger({}); }}>{tr('Clear')}</Btn>
+    </> : <p className="small muted">{tr('No notices recorded yet.')}</p>}
     </div>
     <div className="nono-settings__pane nono-settings__pane--gallery">
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>

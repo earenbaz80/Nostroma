@@ -241,6 +241,23 @@ A dependency notice is told once per package and version, and a wait once per wa
 not come back. **Reset Nono** forgets both and clears the advisory cache. With the switch off, none of these cues is
 built and no advisory lookup is made.
 
+## Notice log
+
+Nono can keep a local log of its notices to prune and order them. It is off by default: turn on **Keep a local notice
+log** in Nono settings. With the switch off nothing is recorded and the tip rotation works exactly as before.
+
+With the switch on, the log records one entry per notice — a tip by its sentence, a cue by its id, an offer by its
+kind — with how often it was shown, used, put off (**Later**) or closed (**Hide this tip**, the close button or a
+dismissed cue). Nothing else is written: no message text, no file names, no identifiers and no telemetry of any kind.
+The log stays in this browser's local storage.
+
+The log has two jobs. It orders the tip rotation so a tip that was acted on comes before one that keeps being put
+off, and it lets a notice that was put off or closed twice without ever being used rest for 14 days. Entries that
+have not changed for 90 days are pruned, and the tip then rotates like a fresh one.
+
+**Notice log** in Nono settings lists every entry with its counts (showed, used, put off, closed) and its last time,
+best-ranked first. **Clear** forgets the whole log, and **Reset Nono** clears it too.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -258,24 +275,27 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
 - **Anticipate problems**: warns before trouble: a context about to fill, changed files with no check run since, a
   public security notice for a dependency, or a wait left behind in another chat. Off by default; the advisory
   lookup sends only a public package name and version.
+- **Keep a local notice log**: records which notices were used, put off or closed, and how often, in this browser
+  only, so Nono can order and prune them. Off by default; nothing is sent.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
 - **Quiet hours**: no tips between **From** and **To**. Leave both empty to turn it off.
 - **Corner**: **Bottom** or **Top**.
 - **Reset Nono**: forgets the tips you hid or used, what it said, the cues you put off, the web lookups it
-  proposed, the project memory it kept and where it sits, and puts every preference back.
+  proposed, the project memory it kept, the notice log and where it sits, and puts every preference back.
 - **Every tip**: each tip with its own **Hide this tip** or **Show this tip** switch. A hidden tip is never shown again.
 - **Web lookups**: every proposed search, with its time, its kind, the query and whether you sent it, and **Clear**
   to forget the list.
 - **Project memory**: what Nono remembers about each project, with **Forget** for one project and **Forget all**.
+- **Notice log**: which notices Nono used, put off or closed, with their counts, last time and **Clear**.
 - **Expressions** and **The moments**: every face and moment above, with a hint for when it comes. Point at a tile or
   tap it to see the expression.
 
 Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place, web lookups, project
-memory, failure explanations, anticipation) and its notes (what it already said, the tips it hid or used, the cues it
-put off, the web lookups it proposed, the project memory it kept and the advisory cache) are stored in this browser's
-local storage, not in the profile's app settings.
+memory, failure explanations, anticipation, notice log) and its notes (what it already said, the tips it hid or
+used, the cues it put off, the web lookups it proposed, the project memory it kept, the advisory cache and the
+notice log) are stored in this browser's local storage, not in the profile's app settings.
 
 ## On Android
 
@@ -290,5 +310,5 @@ never searches the web on its own: with the switch on, it only proposes the exac
 the request, which runs the chat's own `/research` with its sources. The only request its anticipation makes is the
 advisory lookup: with **Anticipate problems** on, the app's host asks osv.dev about one public package name and
 exact version from the project's `package.json`; nothing else from the project goes with it. Its tips, its place,
-its lookup log, its project memory and its advisory cache are local to the window. See [SAFETY.md](SAFETY.md) for
-what the app keeps on this computer.
+its lookup log, its project memory, its notice log and its advisory cache are local to the window. See
+[SAFETY.md](SAFETY.md) for what the app keeps on this computer.

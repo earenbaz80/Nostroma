@@ -536,6 +536,13 @@ export const GUIDE_JA: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Anticipate problems": {
         name: "問題を先読みする",
       },
+      "Appearance → Reading & focus: Nono: Keep a local notice log": {
+        name: "ローカルの通知ログを残す",
+      },
+      "Appearance → Reading & focus: Nono: Notice log": {
+        name: "通知ログ",
+        text: "Nono が使い、後回しにし、閉じた通知と件数、最後の時刻、クリアボタンを表示します。このブラウザーにだけ保存し、テレメトリーは送信しません。",
+      },
       "Appearance → Reading & focus: Nono: Project memory": {
         name: "外観 → 読書とフォーカス: Nono: プロジェクトの記憶",
         text: "Nono が各プロジェクトについて覚えていることを表示します。使ったモデル、よく触るファイル、原因つきの最後の失敗、あなたの決定です。忘れるで 1 つのプロジェクトを、すべて忘れるで全部を消します。このブラウザーにだけ保存されます。",

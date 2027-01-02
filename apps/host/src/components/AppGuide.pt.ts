@@ -548,6 +548,13 @@ export const GUIDE_PT: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Anticipate problems': {
         name: 'Antecipar problemas',
       },
+      "Appearance → Reading & focus: Nono: Keep a local notice log": {
+        name: "Manter um registro local de avisos",
+      },
+      "Appearance → Reading & focus: Nono: Notice log": {
+        name: "Registo de avisos",
+        text: "Mostra quais avisos o Nono usou, adiou ou fechou, com as contagens, a última vez e um botão Limpar. Guardado só neste navegador; nenhuma telemetria é enviada.",
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Aparência → Leitura e foco: Nono: Expressões',
         text: 'Todas as expressões que o Nono pode fazer: Ocioso, Curioso, Raciocinando, Aguardando, Concluído, Contente, Ops, Triste, Irritado e Tem algo a dizer para o halo e a lâmpada quando ele tem uma dica ou uma pergunta.',

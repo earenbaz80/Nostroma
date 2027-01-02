@@ -543,6 +543,13 @@ export const GUIDE_FR: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Anticipate problems': {
         name: 'Anticiper les problèmes',
       },
+      "Appearance → Reading & focus: Nono: Keep a local notice log": {
+        name: "Tenir un journal local des avis",
+      },
+      "Appearance → Reading & focus: Nono: Notice log": {
+        name: "Journal des avis",
+        text: "Montre quels avis Nono a utilisés, remis à plus tard ou fermés, avec leur nombre, la dernière fois et un bouton Effacer. Conservé dans ce navigateur seulement ; aucune télémétrie n’est envoyée.",
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: "Apparence → Lecture et concentration : Nono : Expressions",
         text: "Toutes les expressions que Nono peut faire : Inactif, Curieux, Réflexion, En attente, Terminé, Joyeux, Oups, Triste, Agacé et A quelque chose à dire pour le halo et l’ampoule quand il a un conseil ou une question.",

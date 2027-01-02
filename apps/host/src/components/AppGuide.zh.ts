@@ -535,6 +535,13 @@ export const GUIDE_ZH: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Anticipate problems": {
         name: "提前预警问题",
       },
+      "Appearance → Reading & focus: Nono: Keep a local notice log": {
+        name: "保留本地提示记录",
+      },
+      "Appearance → Reading & focus: Nono: Notice log": {
+        name: "提示记录",
+        text: "列出 Nono 使用、推迟或关闭了哪些提示，以及次数、上次时间和清除按钮。仅保存在此浏览器中；不发送任何遥测。",
+      },
       "Appearance → Reading & focus: Nono: Project memory": {
         name: "外观 → 阅读与专注：Nono：项目记忆",
         text: "列出 Nono 对每个项目记住的内容：所用模型、热门文件、上次失败及其原因，以及你做出的决定。忘记会移除一个项目，全部忘记会移除所有项目。只保存在此浏览器中。",

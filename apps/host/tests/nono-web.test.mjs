@@ -116,7 +116,7 @@ test('Nono offers the lookup only with the switch on, and only the person sends 
   assert.match(nono, /if \(which\.id === 'lookup' && which\.detail\) addWebLog\(\{ kind: signals\.current\.lookup\?\.kind \?\? 'error', query: which\.detail \}\);/, 'showing the offer writes it in the local log');
   assert.match(nono, /if \(shown\.kind === 'cue' && shown\.cueId === 'lookup'\) markWebLogUsed\(shown\.detail \?\? ''\);\s*setSpeech\(\{ \.\.\.shown, sentReady: true \}\);/, 'taking the offer marks it sent and waits for Send it');
   assert.match(nono, /\(shown\.kind === 'tip' \|\| shown\.kind === 'cue'\) && shown\.sentReady/, 'the cue keeps Send it like the command tips');
-  assert.match(nono, /for \(const key of \[SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY\]\) localStorage\.removeItem\(key\);/, 'Reset Nono forgets the lookup log');
+  assert.match(nono, /for \(const key of \[SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY, LEDGER_KEY\]\) localStorage\.removeItem\(key\);/, 'Reset Nono forgets the lookup log');
   assert.match(chat, /else if \(action === 'websearch' && detail\) \{\s*\/\/ Nono's web lookup offer[\s\S]*?updateDraft\(`\/research \$\{detail\}`\);\s*requestAnimationFrame\(\(\) => textarea\.current\?\.focus\(\)\);/, 'the button writes /research with the public query into the box and focuses it');
   const branch = chat.slice(chat.indexOf("else if (action === 'websearch'"), chat.indexOf("else if (action === 'send')"));
   assert.ok(branch.length && !/sendMessage\(|nono-send|dispatchEvent/.test(branch), 'nothing is sent from that branch');

@@ -4149,5 +4149,13 @@
   "s10061": "No check has run since the last answer changed files.",
   "s10062": "The context window is nearly full.",
   "s10063": "Public advisory from OSV: {0}",
-  "s10064": "That wait has been open for more than a day."
+  "s10064": "That wait has been open for more than a day.",
+  "s10065": "Keep a local notice log",
+  "s10066": "Records which notices Nono used, put off or closed, and how often, in this browser only. Nothing is sent. Nono uses this log to order and prune its notices.",
+  "s10067": "Notice log",
+  "s10068": "Which notices Nono used, put off or closed, with their counts and last time. Kept in this browser only; no telemetry is sent.",
+  "s10069": "No notices recorded yet.",
+  "s10070": "showed {0} · used {1} · put off {2} · closed {3}",
+  "s10071": "Cue",
+  "s10072": "Offer"
 }
