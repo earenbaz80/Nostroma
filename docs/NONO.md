@@ -34,6 +34,44 @@ The eight moments happen on their own: **Blink**, **Sleep**, **Wink**, **Read**,
 and **Helper**. For example, Nono sleeps and shows three z's after a while with no activity, reads when a file opens,
 and nods twice when a helper starts.
 
+## How the eyes move
+
+Nono looks at what matters, in this order: the message box while you type, a new message, the project in the sidebar,
+and the pointer. With nothing to look at, the eyes glance around now and then and blink at uneven intervals.
+
+When the pointer or the conversation is off to one side, the whole pair leans that way, and each eye travels inside
+its own socket so the look still lands on what it is looking at. Typing leans the pair all the way; the pointer leans
+it a little less.
+
+After 75 seconds with no message, no answer and no pointer, the lids rest, the blink runs slower and three z's drift
+up from the corner. The first gesture or the next message wakes the face.
+
+With motion reduced, the eyes stop travelling and a blink becomes a short fade; they still blink, because a face that
+never blinks reads as broken. **Quiet Nono** stops the blink and every other movement.
+
+## Cues and their order
+
+A cue is a line about the conversation with the one thing it can do. Several can wait at once; Nono says one at a
+time, in the order that matters:
+
+1. A reply that failed: **Ask again**, and **Explain it** when the engine said why.
+2. A question or an approval waiting in this chat: **Answer it**.
+3. A question waiting in another chat: **Go to that chat**.
+4. Checks you asked to run have finished: **Show the output**.
+5. Checks that ran before the answer on screen changed files: **Run the checks again**.
+6. A step that failed or was refused: **Go to the step**.
+7. A model downloading or loading: the engine's own sentence.
+8. An error in the console under a preview: **Sandbox**.
+9. A message of yours queued behind the reply: **Go to the last message**.
+10. You scrolled above the latest reply: **Go to the last message**.
+11. Files the answer changed: **Show**.
+12. A long answer: **Copy**.
+13. A copy just made: **Write a message**.
+
+The bubble counts the others waiting (**1 more waiting**) and **Next** moves through them. A cue stays until its reason
+is gone or you close it; a tip closes itself after 9 seconds, and its countdown holds while the pointer or the keyboard
+is inside the bubble.
+
 ## Tips and offers
 
 Nono shows one tip at a time. A tip can carry one action button that does what the sentence says, such as opening a
@@ -52,6 +90,57 @@ When a reply fails or a step is refused, Nono can show a cue with **Look into it
 instead of a tip. After a reply finishes while the window was away, it says what changed: files changed and steps
 that failed.
 
+### Checks and the check command
+
+Nono reads the project's own files at the root to find how the project is checked. A `package.json` comes first:
+the first script named `check`, `test` or `lint` is offered through the package manager the lockfile names —
+`pnpm-lock.yaml` gives `pnpm`, `yarn.lock` gives `yarn`, `bun.lock` or `bun.lockb` gives `bun`, and npm otherwise.
+Then `[tool.pytest]` in `pyproject.toml` gives `python -m pytest`, a `[package]` in `Cargo.toml` gives `cargo test`,
+`check` or `test` in `Makefile` or `justfile` gives `make check`, `make test`, `just check` or `just test`, and a
+`check` or `test` task in `deno.json` gives `deno task check` or `deno task test`.
+
+The offer reads **The checks are {command}. Run them?** and the button runs the command in the Workbench terminal,
+where you can watch and stop it. The offer appears even when no model is loaded.
+
+### Other chats
+
+While the window is hidden, Nono keeps count of what happened in the chats you are not looking at. A chat that
+finished an answer says **A chat finished while you were away.** (or **{0} chats finished while you were away.**).
+A chat that waits for your answer shows a count beside the face and in the button's own label, and its cue opens the
+chat that has waited longest. If Nono is hidden, a dot on the chat header's switch shows that something waits.
+
+### Waits left behind
+
+A card or a question in another chat counts as waiting only while someone can still answer it. A chat that is
+archived is left out, and so is one whose card or question has not changed for 24 hours: that run is gone, and
+counting it would keep the cue up for good. When no chat is left, Nono says nothing.
+
+### Answering from the bubble
+
+When a helper asks one question and offers between one and four choices, the cue carries the choices as buttons in
+the bubble. One click sends that answer. Anything else — more than one question, more than four choices, or an
+answer you have to write — stays in the card, where the whole question and your own words have room.
+
+## Sounds
+
+When **Retro sounds** is on (Settings → General), a change of expression that has something to say makes a short
+sound: **Oops** plays the error sound, **Annoyed** the warning, **Waiting** the information sound, **Done** the
+success sound and **Sad** the stop sound. The ambient faces stay quiet: **Curious**, **Happy** and **Thinking** make
+no sound.
+
+The first face drawn after the app opens is silent, and so is a hidden face, a face during silence, and the return
+from hidden. Retro sounds are off until you turn them on; the button beside the switch plays a sample.
+
+## Putting a cue off
+
+A cue has **Later**. The cue goes away for 10 minutes and then comes back by itself, still in its place in the
+order: snoozing the one on screen hands the turn to the next cue, and the one you put off does not drop to the end.
+The wait is kept in this browser for the cues you put off, and **Reset Nono** clears it.
+
+**Silence for an hour** and **Quiet hours** hold back every cue and tip except two: a reply that failed and a
+question waiting for your answer stay, because you are the one who settles them. A tip that was open comes back when
+the silence ends. **Hide this tip** is different from **Later**: it removes the tip for good until you show it again.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -64,13 +153,15 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
   **Resume Nono** and the hint shows the time it comes back.
 - **Quiet hours**: no tips between **From** and **To**. Leave both empty to turn it off.
 - **Corner**: **Bottom** or **Top**.
-- **Reset Nono**: forgets the tips you hid or used, what it said and where it sits, and puts every preference back.
+- **Reset Nono**: forgets the tips you hid or used, what it said, the cues you put off and where it sits, and puts
+  every preference back.
 - **Every tip**: each tip with its own **Hide this tip** or **Show this tip** switch. A hidden tip is never shown again.
 - **Expressions** and **The moments**: every face and moment above, with a hint for when it comes. Point at a tile or
   tap it to see the expression.
 
-Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place) are stored in this
-browser's local storage, not in the profile's app settings.
+Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place) and its notes (what it
+already said, the tips it hid or used, the cues it put off) are stored in this browser's local storage, not in the
+profile's app settings.
 
 ## On Android
 
