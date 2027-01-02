@@ -7,7 +7,7 @@ from pathlib import Path
 
 EN = [
     "will stop running and be removed.",
-    "Downloaded, not loaded. Open Models to load it.",
+    "Downloaded, not loaded. Open Settings → Models to load it.",
     "{0} lines added, {1} removed",
     "Edited {0} files",
     "Drop files to add them",
@@ -81,7 +81,7 @@ EN = [
 T = {
 "zh": [
     "将停止运行并被移除。",
-    "已下载，尚未加载。打开“模型”页面来加载它。",
+    "已下载，尚未加载。打开“设置”→“模型”页面来加载它。",
     "新增 {0} 行，删除 {1} 行",
     "已编辑 {0} 个文件",
     "拖放文件即可添加",
@@ -153,7 +153,7 @@ T = {
 ],
 "ja": [
     "は停止され、削除されます。",
-    "ダウンロード済みですが、読み込まれていません。「モデル」を開いて読み込んでください。",
+    "ダウンロード済みですが、読み込まれていません。設定 → モデル を開いて読み込んでください。",
     "{0} 行追加、{1} 行削除",
     "{0} 個のファイルを編集しました",
     "ファイルをドロップして追加",
@@ -225,7 +225,7 @@ T = {
 ],
 "de": [
     "wird nicht mehr ausgeführt und entfernt.",
-    "Heruntergeladen, aber nicht geladen. Öffne „Modelle“, um es zu laden.",
+    "Heruntergeladen, aber nicht geladen. Öffne Einstellungen → Modelle, um es zu laden.",
     "{0} Zeilen hinzugefügt, {1} entfernt",
     "{0} Dateien bearbeitet",
     "Dateien hier ablegen, um sie hinzuzufügen",
@@ -297,7 +297,7 @@ T = {
 ],
 "es": [
     "dejará de ejecutarse y se eliminará.",
-    "Descargado, pero no cargado. Abre Modelos para cargarlo.",
+    "Descargado, pero no cargado. Abre Ajustes → Modelos para cargarlo.",
     "{0} líneas añadidas, {1} eliminadas",
     "{0} archivos editados",
     "Suelta los archivos para añadirlos",
@@ -369,7 +369,7 @@ T = {
 ],
 "ru": [
     "перестанет работать и будет удалена.",
-    "Скачана, но не загружена. Откройте «Модели», чтобы загрузить её.",
+    "Скачана, но не загружена. Откройте «Настройки → Модели», чтобы загрузить её.",
     "Добавлено строк: {0}, удалено: {1}",
     "Изменено файлов: {0}",
     "Перетащите файлы сюда, чтобы добавить",
@@ -441,7 +441,7 @@ T = {
 ],
 "pt": [
     "vai parar de funcionar e será removido.",
-    "Baixado, mas não carregado. Abra Modelos para carregá-lo.",
+    "Baixado, mas não carregado. Abra Configurações → Modelos para carregá-lo.",
     "{0} linhas adicionadas, {1} removidas",
     "{0} arquivos editados",
     "Solte os arquivos para adicioná-los",
@@ -513,7 +513,7 @@ T = {
 ],
 "ko": [
     "실행이 중지되고 제거됩니다.",
-    "다운로드했지만 아직 불러오지 않았습니다. 모델 화면을 열어 불러오세요.",
+    "다운로드했지만 아직 불러오지 않았습니다. 설정 → 모델을 열어 불러오세요.",
     "{0}줄 추가, {1}줄 삭제",
     "파일 {0}개 편집함",
     "파일을 놓아서 추가하세요",
@@ -585,7 +585,7 @@ T = {
 ],
 "fr": [
     "ne s’exécutera plus et sera retirée.",
-    "Téléchargé, mais pas chargé. Ouvrez Modèles pour le charger.",
+    "Téléchargé, mais pas chargé. Ouvrez Paramètres → Modèles pour le charger.",
     "{0} lignes ajoutées, {1} supprimées",
     "{0} fichiers modifiés",
     "Déposez des fichiers pour les ajouter",
@@ -715,8 +715,7 @@ def write(lang, values, plan):
     path = here / f"fix-{lang}.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     data.update(dict(zip(plan, values)))          # a string the file gained after this list keeps its id and text
-    ordered = {key: data[key] for key in sorted(data)}
-    path.write_text(json.dumps(ordered, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 plan = ids(EN)

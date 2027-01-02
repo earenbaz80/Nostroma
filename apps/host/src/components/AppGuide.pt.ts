@@ -36,11 +36,11 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Destinos fixos',
-        text: 'Monitor, Modelos, Workbench, Histórico, Configurações, o perfil atual e Sair ficam no rodapé da barra lateral e não se movem enquanto os chats acima rolam. Cada um abre sua tela ou, no caso do Workbench, o painel à direita; Histórico abre os avisos que já saíram. Habilidades, Perfis e este guia são painéis dentro de Configurações.',
+        text: 'Monitor, Workbench, Histórico, Configurações, o perfil atual e Sair ficam no rodapé da barra lateral e não se movem enquanto os chats acima rolam. Cada um abre sua tela ou, no caso do Workbench, o painel à direita; Histórico abre os avisos que já saíram. Habilidades, Perfis, Modelos e este guia são painéis dentro de Configurações.',
       },
       'Model chip': {
         name: 'Indicador do modelo',
-        text: 'A última linha mostra o estado do motor: o ponto e a linha indicam se o modelo está pronto, carregando, ocupado ou não carregado, qual versão e placa de vídeo usa e qual chat trabalha em outra vista. O seletor na caixa de mensagem nomeia o modelo ativo; clique aqui para abrir Modelos. O botão de ejetar ao lado da linha, Descarregar modelo, libera o modelo carregado da memória.',
+        text: 'A última linha mostra o estado do motor: o ponto e a linha indicam se o modelo está pronto, carregando, ocupado ou não carregado, qual versão e placa de vídeo usa e qual chat trabalha em outra vista. Clique nesta linha para abrir um seletor rápido: ele lista os modelos locais que podem responder, os baixados que faltam carregar e os modelos de API, e oferece Configurações do modelo para abrir Configurações → Modelos (ou diretamente Provedores de API). O seletor na caixa de mensagem nomeia o modelo ativo. O botão de ejetar ao lado da linha, Descarregar modelo, libera o modelo carregado da memória.',
       },
       'Command palette': {
         name: 'Paleta de comandos',
@@ -98,11 +98,11 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model picker': {
         name: 'Seletor de modelo',
-        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. É o lugar principal onde o modelo ativo é nomeado; o indicador da barra lateral guarda só o estado do motor e a versão. Ao abrir, lista os modelos que podem responder agora, um caminho para Modelos para os demais e, enquanto um modelo local estiver carregado, Descarregar modelo para liberar a memória sem apagar o arquivo. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
+        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. É o lugar principal onde o modelo ativo é nomeado; o indicador da barra lateral guarda só o estado do motor e a versão e abre um seletor rápido. Ao abrir, lista os modelos que podem responder agora, um caminho para Configurações → Modelos para os demais e, enquanto um modelo local estiver carregado, Descarregar modelo para liberar a memória sem apagar o arquivo. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
       },
       'Model summary': {
         name: 'Resumo do modelo',
-        text: 'A caixa no topo de um chat vazio mostra o estado do motor, o motor que serve o modelo e sua janela de contexto; o seletor na caixa de mensagem é onde o modelo ativo é nomeado e trocado. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos.',
+        text: 'A caixa no topo de um chat vazio mostra o estado do motor, o motor que serve o modelo e sua janela de contexto; o seletor na caixa de mensagem é onde o modelo ativo é nomeado e trocado. Sem nada carregado, ela oferece Escolha um modelo, que abre Configurações → Modelos.',
       },
       'Nono': {
         name: 'Nono',
@@ -266,7 +266,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'API models': {
         name: 'Modelos de API',
-        text: 'Provedores que você adicionou em Provedor de modelos aparecem aqui como modelos com uma marca de API. Eles respondem sem carregar nada na placa, e cobram a conta do provedor, não esta máquina.',
+        text: 'Provedores que você adicionou em Configurações → Modelos → Provedores de API aparecem aqui como modelos com uma marca de API. Eles respondem sem carregar nada na placa, e cobram a conta do provedor, não esta máquina.',
       },
       'Model folder': {
         name: 'Pasta de modelos',
@@ -540,9 +540,9 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Aparência → Leitura e foco: Nono: Avisos com voz',
         text: 'O Nono diz avisos curtos em voz alta: «Pronto», «Isso não funcionou», «Aguardando você», «As verificações falharam», «Tarefa longa concluída» e «Ligação perdida». Usa apenas as vozes instaladas neste computador, nunca a internet nem o microfone. Desligado até o ativares. Escolhe a voz local, o volume, o tom e a velocidade, e os momentos que falam; os dois avisos novos ficam desligados até os ativares. Ouvir uma amostra lê um aviso. Fica calado durante o Silêncio durante uma hora e as horas de silêncio, e é melhor mantê-lo desligado se um leitor de ecrã já lê o Nono. No Android, os mesmos avisos têm o seu próprio interruptor nas definições e ficam calados no modo silencioso e com o TalkBack ativo.',
       },
-      'Models provider': {
-        name: 'Provedor de modelos',
-        text: 'As conexões de modelo e suas chaves. Cada conexão adiciona os modelos ao seletor do chat, onde o modelo de um chat é escolhido. Uma chave é guardada neste computador e nunca é mostrada inteira de novo; substituí-la é colar sobre a máscara.',
+      'Models': {
+        name: 'Modelos',
+        text: 'Modelos locais neste computador e provedores de API ficam aqui, em duas abas: Este computador, onde um modelo é baixado, carregado e descarregado, e Provedores de API, onde conexões e suas chaves são adicionadas. Cada conexão de API adiciona seus modelos ao seletor do chat, onde o modelo de um chat é escolhido. Uma chave é guardada neste computador e nunca é mostrada inteira de novo; substituí-la é colar sobre a máscara.',
       },
       Tools: {
         name: 'Ferramentas',
@@ -580,7 +580,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Storage: {
         name: 'Armazenamento',
-        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Alterar diretório abre o campo Caminho do diretório e Escolher pasta abre a janela de pastas do sistema para escolhê-la. Mover copia primeiro e troca quando a cópia termina. Sob cada nome na lista Modelos baixados está o ID exato do modelo, como em Modelos.',
+        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Alterar diretório abre o campo Caminho do diretório e Escolher pasta abre a janela de pastas do sistema para escolhê-la. Mover copia primeiro e troca quando a cópia termina. Sob cada nome na lista Modelos baixados está o ID exato do modelo, como em Configurações → Modelos.',
       },
       'AppContainer toolchain cache': {
         name: 'Cache de ferramentas do AppContainer',

@@ -31,11 +31,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Fixed destinations': {
         name: "Destinations fixes",
-        text: "Moniteur, Modèles, Workbench, Historique, Paramètres, le profil actuel et Quitter se trouvent en bas de la barre latérale et ne bougent pas pendant que les conversations défilent au-dessus. Chacun ouvre son écran ou, pour Workbench, le panneau de droite ; Historique ouvre les avis déjà disparus. Compétences, Profils et ce guide sont des panneaux dans Paramètres.",
+        text: "Moniteur, Workbench, Historique, Paramètres, le profil actuel et Quitter se trouvent en bas de la barre latérale et ne bougent pas pendant que les conversations défilent au-dessus. Chacun ouvre son écran ou, pour Workbench, le panneau de droite ; Historique ouvre les avis déjà disparus. Compétences, Profils, Modèles et ce guide sont des panneaux dans Paramètres.",
       },
       'Model chip': {
         name: "Pastille du modèle",
-        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles. Le bouton d’éjection à côté de la ligne, Décharger le modèle, libère le modèle chargé de la mémoire.",
+        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Cliquez sur cette ligne pour ouvrir un sélecteur rapide : il liste les modèles locaux qui peuvent répondre, les modèles téléchargés restant à charger et les modèles API, et propose Réglages du modèle pour ouvrir Paramètres → Modèles (ou directement Fournisseurs API). Le sélecteur dans la zone de message nomme le modèle actif. Le bouton d’éjection à côté de la ligne, Décharger le modèle, libère le modèle chargé de la mémoire.",
       },
       'Command palette': {
         name: "Palette de commandes",
@@ -93,11 +93,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model picker': {
         name: "Sélecteur de modèle",
-        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. C’est l’endroit principal où le modèle actif est nommé ; la pastille de la barre latérale ne garde que l’état du moteur et la version. L’ouvrir liste les modèles disponibles maintenant, un accès à Modèles pour les autres et, tant qu’un modèle local est chargé, Décharger le modèle pour libérer sa mémoire sans supprimer le fichier. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
+        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. C’est l’endroit principal où le modèle actif est nommé ; la pastille de la barre latérale ne garde que l’état du moteur et la version et ouvre un sélecteur rapide. L’ouvrir liste les modèles disponibles maintenant, un accès à Paramètres → Modèles pour les autres et, tant qu’un modèle local est chargé, Décharger le modèle pour libérer sa mémoire sans supprimer le fichier. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
       },
       'Model summary': {
         name: "Résumé du modèle",
-        text: "L’encadré en haut d’une conversation vide montre l’état du moteur, le moteur qui sert le modèle et sa fenêtre de contexte ; le sélecteur dans la zone de message est l’endroit où le modèle actif est nommé et changé. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles.",
+        text: "L’encadré en haut d’une conversation vide montre l’état du moteur, le moteur qui sert le modèle et sa fenêtre de contexte ; le sélecteur dans la zone de message est l’endroit où le modèle actif est nommé et changé. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre Paramètres → Modèles.",
       },
       'Nono': {
         name: 'Nono',
@@ -261,7 +261,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'API models': {
         name: "Modèles API",
-        text: "Les fournisseurs ajoutés sous Fournisseur de modèles apparaissent ici comme des modèles avec une marque API. Ils répondent sans rien charger dans la carte et facturent le compte du fournisseur, pas cette machine.",
+        text: "Les fournisseurs ajoutés sous Paramètres → Modèles → Fournisseurs API apparaissent ici comme des modèles avec une marque API. Ils répondent sans rien charger dans la carte et facturent le compte du fournisseur, pas cette machine.",
       },
       'Model folder': {
         name: "Dossier des modèles",
@@ -535,9 +535,9 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Lecture et concentration : Nono : Annonces vocales",
         text: "Nono dit à voix haute de courtes annonces : « Terminé », « Ça n’a pas fonctionné », « Vous attendent », « Les vérifications ont échoué », « Tâche longue terminée » et « Connexion perdue ». Il n’utilise que les voix installées sur cet ordinateur, jamais Internet ni le micro. Désactivé tant que vous ne l’activez pas. Choisissez la voix locale, son volume, sa hauteur et sa vitesse, et les moments qui parlent ; les deux nouvelles annonces restent désactivées jusqu’à ce que vous les activiez. Écouter un exemple lit une annonce. Il reste silencieux pendant la mise en sourdine et les heures calmes, et mieux vaut le laisser désactivé si un lecteur d’écran lit déjà Nono. Sur Android, les mêmes annonces ont leur propre interrupteur dans les paramètres et restent muettes en mode silencieux et avec TalkBack.",
       },
-      'Models provider': {
-        name: "Fournisseur de modèles",
-        text: "Les connexions aux modèles et leurs clés. Chaque connexion ajoute ses modèles au sélecteur de la conversation, où le modèle d’une conversation est choisi. Une clé est stockée sur cet ordinateur et n’est plus jamais affichée en entier ; la remplacer consiste à coller par-dessus le masque.",
+      'Models': {
+        name: "Modèles",
+        text: "Les modèles locaux sur cet ordinateur et les fournisseurs API se trouvent ici, en deux onglets : Cet ordinateur, où un modèle est téléchargé, chargé et déchargé, et Fournisseurs API, où l’on ajoute les connexions et leurs clés. Chaque connexion API ajoute ses modèles au sélecteur de la conversation, où le modèle d’une conversation est choisi. Une clé est stockée sur cet ordinateur et n’est plus jamais affichée en entier ; la remplacer consiste à coller par-dessus le masque.",
       },
       'Tools': {
         name: "Outils",
@@ -575,7 +575,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Storage': {
         name: "Stockage",
-        text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Changer de dossier ouvre le champ Chemin du dossier et Choisir un dossier ouvre la fenêtre de dossiers du système pour le choisir. Le déplacement copie d’abord et bascule quand la copie est terminée. Sous chaque nom de la liste Modèles téléchargés figure son ID exact de modèle, comme dans la page Modèles.",
+        text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Changer de dossier ouvre le champ Chemin du dossier et Choisir un dossier ouvre la fenêtre de dossiers du système pour le choisir. Le déplacement copie d’abord et bascule quand la copie est terminée. Sous chaque nom de la liste Modèles téléchargés figure son ID exact de modèle, comme dans Paramètres → Modèles.",
       },
       'AppContainer toolchain cache': {
         name: 'Cache des outils AppContainer',

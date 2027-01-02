@@ -13,5 +13,5 @@ export function noModelNotice(native: NativeState | null, opts: { remote?: boole
     return { title: 'A model is downloading', message: Number.isFinite(percent) ? `Your model is downloading (${Math.round(percent)}%). You can chat when it has finished.` : 'Your model is downloading. You can chat when it has finished.' };
   }
   if (native?.instances.some(i => i.status === 'loading')) return { title: 'The model is loading', message: 'Your model is still loading. You can chat in a moment.' };
-  return { title: 'No model is loaded', message: 'No model is loaded. Load one in Models first.' };
+  return { title: 'No model is loaded', message: 'No model is loaded. Load one in Settings → Models first.' };
 }

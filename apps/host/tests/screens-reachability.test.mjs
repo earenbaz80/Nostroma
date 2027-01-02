@@ -60,7 +60,7 @@ const unreached = owned.filter(file => !reached.has(join(SRC, file)));
 
 test('the walk reaches the router and the screens it mounts', () => {
   assert.ok(reached.has(ENTRY), 'the entry file exists');
-  for (const screen of ['screens/Chat.tsx', 'screens/ModelRun.tsx', 'screens/Monitor.tsx', 'screens/Settings.tsx', 'screens/Setup.tsx', 'screens/Skills.tsx', 'screens/Tasks.tsx', 'screens/Serving.tsx'])
+  for (const screen of ['screens/Chat.tsx', 'screens/Monitor.tsx', 'screens/Settings.tsx', 'screens/Setup.tsx', 'screens/Skills.tsx', 'screens/Tasks.tsx', 'screens/Serving.tsx'])
     assert.ok(reached.has(join(SRC, screen)), `${screen} is reached from App.tsx`);
   assert.ok(reached.size > 100, `the walk followed the imports (${reached.size} files)`);
 });
@@ -76,9 +76,10 @@ test('every known-unreached file still exists, so the list cannot outlive it', (
   }
 });
 
-test('the Model page mounts only the native screens', () => {
-  const page = readFileSync(join(SRC, 'screens/ModelRun.tsx'), 'utf8');
-  assert.match(page, /<NativeModels /, 'the native models page');
-  assert.match(page, /<NativeLocalModel /, 'the local GGUF page');
+test('Settings → Models mounts only the native screens, and the old Models screen is gone', () => {
+  const page = readFileSync(join(SRC, 'screens/Settings.tsx'), 'utf8');
+  assert.match(page, /<NativeModels /, 'the local models tab uses the native screen');
+  assert.match(page, /<NativeLocalModel\/>/, 'the local GGUF sub-view uses its native screen');
   assert.doesNotMatch(page, /LegacyModelRunScreen|RunPreview|RunExpertEditor/, 'the removed legacy screen stays out');
+  assert.equal(existsSync(join(SRC, 'screens/ModelRun.tsx')), false, 'the retired Models screen file is gone');
 });

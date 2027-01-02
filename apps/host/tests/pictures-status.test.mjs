@@ -21,7 +21,7 @@ test('a local model that was loaded with picture reading takes pictures', () => 
 
 test('a local model that could read pictures but was loaded without says what to do (the stale-flag case of imageissue2)', () => {
   const r = pictureStatus(native(false), null, null);
-  assert.equal(r.ok, false); assert.equal(r.why, 'local-off'); assert.match(r.message, /Open Models, turn on Read pictures and load it again/);
+  assert.equal(r.ok, false); assert.equal(r.why, 'local-off'); assert.match(r.message, /Open Settings → Models, turn on Read pictures and load it again/);
 });
 
 test('a local model that cannot read pictures, and no model at all, say so plainly', () => {
@@ -41,8 +41,8 @@ test('an API model takes pictures unless it was switched off or its server said 
 const noModelSource = await readFile(new URL('../src/lib/no-model.ts', import.meta.url), 'utf8');
 const { noModelNotice } = await import(`data:text/javascript;base64,${Buffer.from((await transform(noModelSource, { loader: 'ts', format: 'esm' })).code).toString('base64')}`);
 test('no model: Send says so plainly, shows a running download, and stays quiet when a model can answer', () => {
-  assert.equal(noModelNotice({ instances: [], jobs: [] }).message, 'No model is loaded. Load one in Models first.');
-  assert.equal(noModelNotice(null).message, 'No model is loaded. Load one in Models first.');
+  assert.equal(noModelNotice({ instances: [], jobs: [] }).message, 'No model is loaded. Load one in Settings → Models first.');
+  assert.equal(noModelNotice(null).message, 'No model is loaded. Load one in Settings → Models first.');
   assert.match(noModelNotice({ instances: [], jobs: [{ kind: 'install', state: 'running', result: { install: { download: { percent: 41.6 } } } }] }).message, /downloading \(42%\)/);
   assert.match(noModelNotice({ instances: [{ status: 'loading' }], jobs: [] }).message, /still loading/);
   assert.equal(noModelNotice({ instances: [{ status: 'ready' }], jobs: [] }), null);

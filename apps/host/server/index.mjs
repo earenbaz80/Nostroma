@@ -246,7 +246,7 @@ async function pictureRefusal(connection, model) {
   if (connection.protocol !== 'openai-chat') return `Pictures can only be sent to model APIs that use the OpenAI chat style. "${connection.name}" uses a different style, so the picture stays in the preview. Add the model through an OpenAI-compatible address (a /v1 address) to send pictures.`;
   // Pictures are on by default: only an explicit no (the person's switch, or the server's own list) stops one.
   if (readsPicturesByDefault(model, await visionProbe.check(connection, model.id))) return null;
-  const fix = `open Settings → Models provider, edit "${connection.name}" and turn on "Read pictures with this model"`;
+  const fix = `open Settings → Models → API providers, edit "${connection.name}" and turn on "Read pictures with this model"`;
   return `"${model.name}" is set not to read pictures (or its server says it cannot: a llama-server started without --mmproj, or a text-only model). If that is wrong, ${fix}. Otherwise choose a model that reads pictures.`;
 }
 // Ready local models, plus the external engine named by NOSTROMA_SERVER_URL when no internal model is loaded.
@@ -592,7 +592,7 @@ async function runRemoteTurn({ selection, message, history, images = [], thinkin
     serving.finish(entry.id, { tokensOut: result.tokensOut, durationMs: Date.now() - started });
     return result;
   } catch (err) {
-    const refusedPicture = images.length && /HTTP [45]\d\d/.test(String(err.message)) ? ' If this model does not read pictures, turn off "Read pictures with this model" in Settings → Models provider (edit this connection), or choose a model that does.' : '';
+    const refusedPicture = images.length && /HTTP [45]\d\d/.test(String(err.message)) ? ' If this model does not read pictures, turn off "Read pictures with this model" in Settings → Models → API providers (edit this connection), or choose a model that does.' : '';
     const message = requestSignal.aborted ? 'Request cancelled. Partial output is preserved.' : err.name === 'TimeoutError' ? 'The model API timed out. Try again.' : err.message + refusedPicture;
     if (entry) serving.finish(entry.id, { durationMs: Date.now() - started, error: message });
     onFrame({ type: 'error', message, requestId: entry?.id });
@@ -662,7 +662,7 @@ async function runTurn({ message, history = [], onFrame, signal, client, workspa
   const v = variant(instance.variantId);
 
   if (!v) {
-    onFrame({ type: 'error', message: 'No model is loaded. Pick one in Models, then try again.' });
+    onFrame({ type: 'error', message: 'No model is loaded. Pick one in Settings → Models, then try again.' });
     return;
   }
 
@@ -2008,7 +2008,7 @@ async function api(req, res, path, method, url) {
         return json(res,200,runtimeModels.libraryState(models.library()));
       }
       // Nostroma's own engine only: 0.2.14 started a llama.cpp llama-server here (an imported GGUF, the starter list) in the real-engine mode
-      return error(res,409,'Nostroma runs models only on its own engine, so this model can\'t load here. Open Models and choose a model there, or use "Use a local GGUF…" for a file you already have.');
+      return error(res,409,'Nostroma runs models only on its own engine, so this model can\'t load here. Open Settings → Models and choose a model there, or use "Use a local GGUF…" for a file you already have.');
     }
   }
 
@@ -2956,7 +2956,7 @@ async function api(req, res, path, method, url) {
     if (path === '/api/plan/start-goal') { body.message = '/plan start'; if (typeof body.planId !== 'string') return error(res, 400, 'planId is required'); }
     let images;try{const named=Array.isArray(body.imageIds)&&body.imageIds.length?uploads.dataUrls(typeof body.sessionId==='string'?body.sessionId:'',body.imageIds):[];images=validateChatImages([...(Array.isArray(body.images)?body.images:[]),...named]);}catch(e){return error(res,400,e.message);}
     if(images.length&&body.remoteModel){const own=modelProviders.withSecrets().find(c=>c.id===body.remoteModel.connectionId);const row=own?.models.find(m=>m.id===body.remoteModel.modelId);const refused=await pictureRefusal(own,row);if(refused)return error(res,409,refused);}
-    else if(images.length){let selected;try{selected=pickLocalInstance(body.nativeModelId??native.state().defaultId);}catch(e){return error(res,409,e.message);}if(!selected.vision)return error(res,409,'This model was started without picture reading. Open Models, turn on Read pictures and load it again, or choose a model that reads pictures.');}
+    else if(images.length){let selected;try{selected=pickLocalInstance(body.nativeModelId??native.state().defaultId);}catch(e){return error(res,409,e.message);}if(!selected.vision)return error(res,409,'This model was started without picture reading. Open Settings → Models, turn on Read pictures and load it again, or choose a model that reads pictures.');}
     // The goal bar's Resume has no words of its own: it is the same turn as "/goal resume".
     const message = body.goalAction === 'resume' ? '/goal resume' : String(body.message ?? '').trim();
     if (!message) return error(res, 400, 'message is required');

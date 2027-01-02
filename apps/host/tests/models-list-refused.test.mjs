@@ -23,7 +23,7 @@ test('with the real engine on, installing from the starter list is refused befor
   assert.equal(models.REAL, true);
   assert.ok(REAL_VARIANTS.length >= 1);
   for (const v of REAL_VARIANTS) {
-    await assert.rejects(models.install(v.id), err => err.status === 409 && err.message === 'The app downloads models from the Models screen of the native engine, not from this list.', v.id);
+    await assert.rejects(models.install(v.id), err => err.status === 409 && err.message === 'The app downloads models from Settings → Models, not from this list.', v.id);
   }
   assert.deepEqual(calls, [], 'no request was made');
   // nothing was left half-started

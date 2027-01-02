@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const out = await build({ entryPoints: [fileURLToPath(new URL('../src/lib/native-job-diagnostics.ts', import.meta.url))], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' });
 const { currentUpdateFailure, updateFinishedAfter } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
 
-const job = (id, kind, state, startedAt, extra = {}) => ({ id, kind, state, startedAt, summary: state, error: state === 'error' ? 'A model is running, so nothing was changed. Unload the model in Models, then press Continue.' : null, result: null, ...extra });
+const job = (id, kind, state, startedAt, extra = {}) => ({ id, kind, state, startedAt, summary: state, error: state === 'error' ? 'A model is running, so nothing was changed. Unload the model in Settings → Models, then press Continue.' : null, result: null, ...extra });
 
 test('the Strix case: a first-run engine failure, then Continue installed the engine: About shows no failure, also after a restart (same records)', () => {
   const jobs = [job('a', 'update-engine', 'error', '2026-11-09T14:10:00Z'), job('b', 'update-engine', 'done', '2026-11-09T14:10:30Z')];

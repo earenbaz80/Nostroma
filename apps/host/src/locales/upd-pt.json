@@ -14,6 +14,6 @@
  "upd13": "A iniciar {0}. O carregamento pode demorar alguns minutos.",
  "upd14": "A iniciar {0} de novo",
  "upd15": "O modelo não voltou a iniciar",
- "upd16": "Pode carregá-lo de novo em Modelos.",
+ "upd16": "Pode carregá-lo de novo em Configurações → Modelos.",
  "upd17": "Está em execução um modelo que não foi iniciado a partir desta aplicação, por isso nada foi alterado. Pare-o e atualize o motor de novo."
 }

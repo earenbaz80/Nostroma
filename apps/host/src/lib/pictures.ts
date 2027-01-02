@@ -18,13 +18,13 @@ export function pictureStatus(native: NativeState | null, remote: RemoteModelSel
     const connection = providers?.connections.find(c => c.id === remote.connectionId);
     const model = connection?.models.find(m => m.id === remote.modelId);
     if (connection && connection.protocol !== 'openai-chat') return { ok: false, why: 'api-style', openModels: false, message: 'Pictures can only be sent to model APIs that use the OpenAI chat style. Choose another model, or remove the picture.' };
-    if (model?.reads === false) return { ok: false, why: 'api-off', openModels: true, message: 'Picture reading is turned off for this model. Open Settings → Models provider, edit the connection and turn on Read pictures with this model, or choose another model.' };
+    if (model?.reads === false) return { ok: false, why: 'api-off', openModels: true, message: 'Picture reading is turned off for this model. Open Settings → Models → API providers, edit the connection and turn on Read pictures with this model, or choose another model.' };
     return { ok: true };
   }
   const instance = native?.instances.find(i => i.id === native.defaultId && i.status === 'ready');
   if (!instance) return { ok: false, why: 'none', openModels: true, message: 'Load a model that reads pictures first, then add the picture.' };
   if (instance.vision) return { ok: true };
   const size = native?.catalog?.families.flatMap(f => f.sizes.map(s => ({ ...s, images: f.images }))).find(s => s.id === instance.model);
-  if (size?.images) return { ok: false, why: 'local-off', openModels: true, message: 'This model was started without picture reading. Open Models, turn on Read pictures and load it again.' };
+  if (size?.images) return { ok: false, why: 'local-off', openModels: true, message: 'This model was started without picture reading. Open Settings → Models, turn on Read pictures and load it again.' };
   return { ok: false, why: 'local-cannot', openModels: false, message: 'This model cannot read pictures. Choose a model that reads pictures, or remove the picture.' };
 }

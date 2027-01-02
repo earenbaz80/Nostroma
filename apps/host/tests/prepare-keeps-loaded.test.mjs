@@ -266,7 +266,7 @@ test('a Prepare never stops a model the person set to stay in memory, and refuse
     const done = await waitJob(f.control, f.control.operation('install', { model: 'iq3_s', family: 'qwen' }).id);
     assert.equal(done.state, 'error');
     assert.ok(done.error.startsWith(`${label} is set to stay in memory, so preparing files did not stop it.`), done.error);
-    assert.match(done.error, /Unload it in Models, or set “Unload after idle seconds” above zero, then try again\.$/);
+    assert.match(done.error, /Unload it in Settings → Models, or set “Unload after idle seconds” above zero, then try again\.$/);
     assert.equal(f.control.state().instances.length, 1, 'the model the person asked to keep is still loaded');
   } finally {
     await f.cleanup();

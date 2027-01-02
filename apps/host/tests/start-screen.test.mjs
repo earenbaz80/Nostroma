@@ -60,6 +60,7 @@ const stubs = new Map([
     'const state = { sessions: {}, library: undefined, monitor: undefined, remoteModel: undefined, liveChats: undefined };',
     'export const useStore = (selector) => selector(state);',
     'export const go = (name) => { globalThis.__go = name; };',
+    'export const openModelsSettings = (tab) => { globalThis.__openModels = tab; };',
     'export const pickWorkspace = () => { globalThis.__pick = (globalThis.__pick ?? 0) + 1; return Promise.resolve(null); };',
     'export const addWorkspaceAndActivate = () => {};',
     'export const selectSession = () => {};',
@@ -103,6 +104,7 @@ const verbTitle = (button) => button.querySelector('.start__verb-title')?.textCo
 
 test.beforeEach(() => {
   globalThis.__go = undefined;
+  globalThis.__openModels = undefined;
   globalThis.__pick = undefined;
 });
 
@@ -147,7 +149,7 @@ test('the card keeps only engine state and context, and offers a model when none
     const button = cta();
     assert.equal(button?.textContent.trim(), 'Choose a model', 'the empty card offers the way to a model');
     await flush(async () => { button.click(); await new Promise((done) => setTimeout(done, 0)); });
-    assert.equal(globalThis.__go, 'models', 'the offer opens the Models page');
+    assert.equal(globalThis.__openModels, 'computer', 'the offer opens Settings → Models on This computer');
   } finally {
     await screen.close();
   }

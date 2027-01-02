@@ -148,7 +148,7 @@ test('a time is said in the unit a person would use, and never as a made-up numb
 
 test('a kept model that blocked the Prepare is named, with the two ways forward', () => {
   assert.equal(keptRefusal(['Qwen iq2_xs']),
-    'Qwen iq2_xs is set to stay in memory, so preparing files did not stop it. Unload it in Models, or set “Unload after idle seconds” above zero, then try again.');
-  assert.match(keptRefusal(['Qwen iq2_xs', 'Qwen iq3_s']), /^Qwen iq2_xs and Qwen iq3_s are set to stay in memory, so preparing files did not stop them\. Unload them in Models/);
+    'Qwen iq2_xs is set to stay in memory, so preparing files did not stop it. Unload it in Settings → Models, or set “Unload after idle seconds” above zero, then try again.');
+  assert.match(keptRefusal(['Qwen iq2_xs', 'Qwen iq3_s']), /^Qwen iq2_xs and Qwen iq3_s are set to stay in memory, so preparing files did not stop them\. Unload them in Settings → Models/);
   assert.match(keptRefusal(['a', 'b', 'c']), /^a, b and c are set to stay in memory/);
 });

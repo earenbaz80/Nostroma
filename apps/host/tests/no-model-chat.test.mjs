@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 async function freePort() { const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 
 test('the engine\'s own "no model" wording is turned into plain words with the next step', () => {
-  assert.equal(plainNoModel('Choose a loaded model ID.'), 'No model is loaded. Load one in Models first.');
+  assert.equal(plainNoModel('Choose a loaded model ID.'), 'No model is loaded. Load one in Settings → Models first.');
   assert.equal(plainNoModel('This model is not ready.'), 'Your model is still loading. You can chat in a moment.');
   assert.equal(plainNoModel('Something else happened.'), 'Something else happened.');
 });
@@ -25,7 +25,7 @@ test('the engine\'s own "no model" wording is turned into plain words with the n
 test('the composer\'s notice covers every state: downloading, loading, none, and a model that can answer', async () => {
   const { noModelNotice } = await import(`data:text/javascript;base64,${Buffer.from((await transform(await readFile(new URL('../src/lib/no-model.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' })).code).toString('base64')}`);
   const none = noModelNotice({ instances: [], jobs: [] });
-  assert.deepEqual(none, { title: 'No model is loaded', message: 'No model is loaded. Load one in Models first.' });
+  assert.deepEqual(none, { title: 'No model is loaded', message: 'No model is loaded. Load one in Settings → Models first.' });
   assert.match(noModelNotice({ instances: [], jobs: [{ kind: 'install', state: 'running', result: { install: { download: { percent: 76 } } } }] }).message, /downloading \(76%\)\. You can chat when it has finished/);
   assert.match(noModelNotice({ instances: [{ status: 'loading' }], jobs: [] }).message, /still loading/);
   assert.match(noModelNotice({ instances: [{ status: 'error' }, { status: 'stopped' }], jobs: [] }).title, /No model is loaded/, 'a model that failed or stopped cannot answer');

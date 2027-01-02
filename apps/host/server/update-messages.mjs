@@ -42,7 +42,7 @@ export function plainUpdateError(error, subject = 'engine', retry = undefined) {
     next = `Wait a moment, then press ${button} in Settings.`;
   } else if (code === 'engine_serving' || exit === 7 || /is serving/i.test(raw)) {
     message = 'A model is running, so nothing was changed.';
-    next = `Unload the model in Models, then press ${button} in Settings.`;
+    next = `Unload the model in Settings → Models, then press ${button} in Settings.`;
   } else if (/test start|did not start correctly|did not answer a one-token|did not become ready/i.test(raw)) {
     message = `The new ${subject} didn't start correctly, so nothing was changed. ${keep}`;
   } else if (looksOffline(error) || looksOffline(raw)) {
@@ -73,7 +73,7 @@ export function plainUpdateError(error, subject = 'engine', retry = undefined) {
     message = `The update didn't pass its safety check, so it was not installed. ${keep}`;
     next = 'Try again later.';
   }
-  if (retry) next = next.split(`${button} in Settings`).join(retry).replace(/in Settings/g, '').replace(/ {2,}/g, ' ').replace(/ ([.,])/g, '$1');
+  if (retry) next = next.split(`${button} in Settings`).join(retry).replace(/\bin Settings(?!\s*→)\b/g, '').replace(/ {2,}/g, ' ').replace(/ ([.,])/g, '$1');
   return { message: `${message} ${next}`.trim(), headline: message, next, details: raw || undefined };
 }
 
@@ -83,7 +83,7 @@ export function plainEngineError(error, action = 'switch') {
   const exit = error?.exitCode ?? null;
   let message = action === 'delete' ? "The engine wasn't deleted. Nothing else was changed." : "The engine wasn't switched. Nothing was changed.";
   if (/another update is already running/i.test(raw)) message = 'An update is running. Wait for it to finish, then try again.';
-  else if (exit === 7 || /is serving|model is running/i.test(raw)) message = 'A model is running, so nothing was changed. Unload the model in Models, then try again.';
+  else if (exit === 7 || /is serving|model is running/i.test(raw)) message = 'A model is running, so nothing was changed. Unload the model in Settings → Models, then try again.';
   else if (/engine in use/i.test(raw)) message = 'This is the engine in use. Switch to another one first, then delete it.';
   else if (/running program is using|something is using it/i.test(raw)) message = 'A program is still using this engine, so it was not deleted. Unload your models and try again.';
   else if (/not installed|already been deleted/i.test(raw)) message = 'That engine is already gone. The list has been refreshed.';

@@ -2,6 +2,7 @@ import {sessionTitle} from '../lib/session-title';
 import { tr } from '../lib/i18n';
 import { nativeAction, useNative } from '../lib/native';
 import { modelFamilyIcon } from '../lib/model-icons';
+import { pickerNativeModels } from '../lib/model-picker';
 import { TaskTree } from './TaskTree';
 /** Quiet navigation, with the same destinations at every window size. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
@@ -22,7 +23,7 @@ import { sinceWords } from '../lib/working-time';
 import { useLiveNow } from '../lib/live-clock';
 import { Btn, Dialog, Icon, IconBtn, Select, ToastHistory, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, clearToastHistory, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, clearToastHistory, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, loadVariant, openModelsSettings, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectRemoteModel, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
@@ -124,6 +125,8 @@ export function Sidebar({ containerRef }: {
     const streaming = useStore(s => !!s.streaming);
     const unloading = useStore(s => !!s.busy?.unload);
     const [ejecting, setEjecting] = useState(false);
+    const [modelMenuOpen, setModelMenuOpen] = useState(false), [modelMenuError, setModelMenuError] = useState('');
+    const modelChipRef = useRef<HTMLButtonElement>(null);
     const working = new Set(liveCount ? liveChatIds() : []);
     // How long each turn has been running, moved on while one is: the rail's tooltip says it next to the chat's description.
     const now = useLiveNow(working.size > 0);
@@ -156,6 +159,7 @@ export function Sidebar({ containerRef }: {
     /* The dialog's model value as the seed and the save take it: "connection:model", or null for the local model. */
     const settingsModel = wsModel ? { connectionId: wsModel.split(':')[0], modelId: wsModel.split(':')[1] } : null;
     const providers = useStore(s => s.providers);
+    const remote = useStore(s => s.remoteModel);
     const [shareResult, setShareResult] = useState<{ path: string; chats: number } | null>(null);
     const [shareBusy, setShareBusy] = useState(false);
     const [gitWs, setGitWs] = useState<Workspace | null>(null);
@@ -171,6 +175,7 @@ export function Sidebar({ containerRef }: {
     const menuTrigger = useRef<HTMLElement | null>(null);
     const current = library?.variants.find(v => v.id === library.loaded);
     const native = useNative(), nativeCurrent = native?.instances.find(i => i.id === native.defaultId);
+    const installedNative = pickerNativeModels(native?.installed?.models, native?.instances);
     const modelName = nativeCurrent?.label ?? (current?.local ? current.name : current?.family) ?? tr('No model loaded');
     // The version from the catalog and the card it runs on ("Q2_0 · GPU 2"), not the file id.
     const nativeSize = nativeCurrent ? native?.catalog?.families.flatMap(f => f.sizes).find(s => s.id === nativeCurrent.model) : undefined;
@@ -209,6 +214,29 @@ export function Sidebar({ containerRef }: {
         }
         finally {
             setEjecting(false);
+        }
+    }
+    async function chooseNative(id: string) {
+        setModelMenuError('');
+        try {
+            await nativeAction(`instances/${id}/default`);
+            selectRemoteModel(null);
+            setModelMenuOpen(false);
+        }
+        catch (e) {
+            setModelMenuError(e instanceof Error ? e.message : String(e));
+        }
+    }
+    async function chooseVariant(id: string) {
+        setModelMenuError('');
+        try {
+            if (!await loadVariant(id))
+                throw new Error('The version could not load. Try again when the engine is ready.');
+            selectRemoteModel(null);
+            setModelMenuOpen(false);
+        }
+        catch (e) {
+            setModelMenuError(e instanceof Error ? e.message : String(e));
         }
     }
     function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuId(id); }
@@ -250,12 +278,11 @@ export function Sidebar({ containerRef }: {
           chats and projects above scroll, so these never move away. */}
       <div className="nav__foot">
         <div className="enginechip-row row">
-          <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{tr(status)}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
+          <button ref={modelChipRef} className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} aria-haspopup="menu" aria-expanded={modelMenuOpen} onClick={() => { setModelMenuError(''); setModelMenuOpen(v => !v); }} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{tr(status)}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
           {canEject ? <IconBtn name="eject" title={tr("Unload model")} disabled={ejectDisabled} onClick={() => void ejectModel()} className="enginechip__eject"/> : null}
         </div>
         <div className="nav__extra">
           <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={navCurrent}/>
-          <NavLink route="models" label={tr("Models")} icon="models" current={navCurrent === 'tuning' ? 'models' : navCurrent}/>
           <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
           {toastHistory.length ? <button type="button" className="navitem" title={tr("History")} aria-label={tr("History")} onClick={() => { setNavOpen(false); setHistoryOpen(true); }}><Icon name="clock"/><span className="navitem__text">{tr("History")}</span><span className="navitem__meta">{toastHistory.length}</span></button> : null}
           <NavExtra current={navCurrent}/>
@@ -307,6 +334,15 @@ export function Sidebar({ containerRef }: {
       ><span/></div> : null}
     </aside>
     <Dialog open={historyOpen} compact title={tr("History")} onClose={() => setHistoryOpen(false)} actions={<Btn onClick={() => clearToastHistory()}>{tr("Clear history")}</Btn>}><ToastHistory/></Dialog>
+    {tr(modelMenuOpen ? <FloatingMenu anchor={modelChipRef.current} title={tr("Chat model")} width={340} onClose={() => setModelMenuOpen(false)}>
+      {tr(native?.instances.filter(i => i.status !== 'error').map(i => <button key={i.id} className="menu__item" role="menuitemradio" aria-checked={!remote && nativeCurrent?.id === i.id} disabled={streaming || i.status !== 'ready'} onClick={() => void chooseNative(i.id)}><Icon name="models"/><span><strong>{tr(i.label)}</strong><small>{tr(i.model)} · {tr(i.gpus.map(g => `GPU ${g + 1}`).join(" + ") || "Automatic GPU")}</small></span>{tr(!remote && nativeCurrent?.id === i.id ? <Icon name="check" size={16} className="menu__check"/> : null)}</button>))}
+      {tr(installedNative.map(m => <button key={m.config || m.model} className="menu__item model-picker-option model-picker-api" role="menuitem" disabled={streaming} onClick={() => { setModelMenuOpen(false); openModelsSettings('computer'); }}><Icon name="models"/><span><strong>{tr(m.model_name || m.model)}</strong><small>{tr("Downloaded, not loaded. Open Settings → Models to load it.")}</small></span></button>))}
+      {tr(!native && library && library.mode !== 'real' ? library.variants.map(v => <button key={v.id} role="menuitemradio" aria-checked={current?.id === v.id && !remote} className="menu__item" disabled={streaming} onClick={() => void chooseVariant(v.id)}><span><strong>{tr(v.name)}</strong><small>{tr(v.quant)}</small></span>{tr(current?.id === v.id && !remote ? <Icon name="check" size={16} className="menu__check"/> : null)}</button>) : null)}
+      {tr(providers?.connections.map(c => <div key={c.id}><p className="model-picker-heading">{c.name}</p>{tr(c.models.map(m => <button key={m.id} role="menuitemradio" aria-checked={remote?.connectionId === c.id && remote.modelId === m.id} className="menu__item model-picker-option model-picker-api" disabled={streaming} onClick={() => { selectRemoteModel({ connectionId: c.id, modelId: m.id }); setModelMenuOpen(false); }}><Icon name="link"/><span><strong>{m.name}</strong><small>{m.id}</small></span>{tr(remote?.connectionId === c.id && remote.modelId === m.id ? <Icon name="check" size={15}/> : null)}</button>))}</div>))}
+      <button role="menuitem" className="menu__item" onClick={() => { setModelMenuOpen(false); openModelsSettings('computer'); }}><Icon name="settings"/>{tr("Model settings")}</button>
+      <button role="menuitem" className="menu__item" onClick={() => { setModelMenuOpen(false); openModelsSettings('api'); }}><Icon name="models"/>{tr("API providers")}</button>
+      {tr(modelMenuError ? <p className="small inline-error">{tr(modelMenuError)}</p> : null)}
+    </FloatingMenu> : null)}
     {tr(wsMenu ? <FloatingMenu anchor={wsMenuTrigger.current} width={292} title={tr("Actions for {0}", [wsMenu.name])} onClose={() => setWsMenuId(null)}>
       <button role="menuitem" className="menu__item" onClick={() => { setWsName(wsMenu.name); setNavOpen(false); setRenameWsId(wsMenu.id); setWsMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setWsMenuId(null); setNavOpen(false); startChatInWorkspace(wsMenu.id); }}><Icon name="new-chat"/><span className="menu-hint"><strong>{tr("New chat here")}</strong><small>{tr("Starts in this folder")}</small></span></button>

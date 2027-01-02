@@ -32,7 +32,7 @@ export async function changeEngine(control, action, body, { modelsRunning = () =
     return { status: 400, body: { error: 'Choose an engine from the list.' } };
   }
   if (action === 'use' && modelsRunning()) {
-    return { status: 409, body: { error: 'A model is running, so nothing was changed. Unload the model in Models, then try again.' } };
+    return { status: 409, body: { error: 'A model is running, so nothing was changed. Unload the model in Settings → Models, then try again.' } };
   }
   try {
     const result = action === 'use' ? await control.useEngine({ family, folder }) : await control.removeEngine({ family, folder });

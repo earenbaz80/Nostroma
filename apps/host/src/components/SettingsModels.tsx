@@ -116,13 +116,13 @@ export function SettingsModels() {
         <div className="input-field"><span>{tr("API protocol")}</span><Select ariaLabel={tr("API protocol")} value={draft.protocol} options={protocols} onChange={value => update({ protocol: value })}/></div>
   </div> : null;
     return <div className="stack stack--lg settings-models">
-    <div><h2 className="h3">{tr("Models provider")}</h2><p className="small muted settings-models__intro">{tr("Connect an API provider or a model server on another computer.")}</p></div>
+    <p className="small muted settings-models__intro">{tr("Connect an API provider or a model server on another computer.")}</p>
     {tr(providers?.connections.length ? <div className="stack stack--sm">{tr(providers.connections.map(connection => <div className="ns-card provider-card" key={connection.id}>
       <Icon name={connection.kind === 'custom' ? 'computer' : 'models'} size={22}/>
       <div className="provider-card__text"><strong>{connection.name}</strong><p className="small muted">{tr(connection.models.length)} {tr(connection.models.length === 1 ? 'model' : 'models')} · {tr(connection.apiKeySet ? 'API key saved' : 'No API key')}</p><p className="xs muted provider-address" title={connection.baseUrl}>{connection.baseUrl}</p></div>
       <Btn size="sm" disabled={pending || fetching} onClick={() => edit(connection)} title={tr("Edit {0}", [connection.name])}>{tr("Edit")}</Btn>
     </div>))}</div> : !draft ? <div className="provider-empty"><Icon name="models" size={26}/><strong>{tr("Add models to your chat picker")}</strong><p className="small muted">{tr("Your local model stays available. Add an API connection to use more models in Nostroma.")}</p></div> : null)}
-    {tr(!draft ? <Btn icon="plus" block disabled={!providers} onClick={add}>{tr("Add model provider")}</Btn> : <div className="ns-card provider-editor" ref={editor}>
+    {tr(!draft ? <Btn icon="plus" block disabled={!providers} onClick={add}>{tr("Add API provider")}</Btn> : <div className="ns-card provider-editor" ref={editor}>
       <div className="provider-kind" aria-label={tr("Connection type")}>
         <button type="button" aria-pressed={draft.kind === 'provider'} disabled={!!draft.id || fetching || pending} onClick={() => { const p = providers!.catalog[0]; reset(); setDraft({ kind: 'provider', provider: p.id, name: p.name, baseUrl: p.baseUrl, protocol: p.protocol, apiKey: '', models: [] }); }}>{tr("API provider")}</button>
         <button type="button" aria-pressed={draft.kind === 'custom'} disabled={!!draft.id || fetching || pending} onClick={() => { reset(); setDraft({ kind: 'custom', provider: null, name: '', baseUrl: '', protocol: 'openai-chat', apiKey: '', models: [] }); }}>{tr("Custom model API")}</button>

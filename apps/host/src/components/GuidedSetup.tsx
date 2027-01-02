@@ -9,7 +9,7 @@ import { OnboardingCheckbox } from './OnboardingCheckbox';
 import { api } from '../lib/client';
 import { navigate } from '../lib/router';
 import { nativeAction, useNative, type NativeJob } from '../lib/native';
-import { completeSetup, completeSetupStep, go, newSession, openSetup, selectRemoteModel, setSettingsSection, useStore } from '../lib/store';
+import { completeSetup, completeSetupStep, go, newSession, openModelsSettings, openSetup, selectRemoteModel, setSettingsSection, useStore } from '../lib/store';
 import type { LocalModelFolder, SetupState } from '../lib/types';
 import { downloadCounter, engineNotReadyAfterInstall, modelFolderLabel, onboardingError } from '../lib/onboarding-download';
 import { guidedStatusText, installProgress, useDownloadEta } from '../lib/download-eta';
@@ -83,12 +83,16 @@ export function GuidedSetup() {
             clearTimeout(saveTimer.current); try {
             await persist(step, { manual }, true);
             openSetup(false);
-            if (section) {
+            if (section === 'Models')
+                openModelsSettings('computer');
+            else if (section) {
                 setSettingsSection(section);
                 navigate('chat', undefined, { settings: '1' });
             }
+            else if (manual || preparing)
+                openModelsSettings('computer');
             else
-                go(manual || preparing ? 'models' : 'chat');
+                go('chat');
         }
         catch (e) {
             leaving.current = false;
@@ -101,7 +105,7 @@ export function GuidedSetup() {
             clearTimeout(saveTimer.current); try {
             await persist(step, { manual: true }, true);
             openSetup(false);
-            navigate('models', 'local', path ? { path } : undefined);
+            openModelsSettings('local', path ? { path } : undefined);
         }
         catch (e) {
             leaving.current = false;

@@ -41,6 +41,8 @@ test('the first-run card has no Settings page: the next step names its own Conti
   assert.doesNotMatch(plain.message, /Settings/);
   const generic = plainUpdateError(new Error('something unexpected'), 'engine', 'Continue');
   assert.equal(generic.next, 'Press Continue to try again.');
-  assert.equal(plainError(new Error('app-1 is serving.'), 'engine', 'Continue').message, 'A model is running, so nothing was changed. Unload the model in Models, then press Continue.');
+  assert.equal(plainError(new Error('app-1 is serving.'), 'engine', 'Continue').message, 'A model is running, so nothing was changed. Unload the model in Settings → Models, then press Continue.');
+  assert.equal(plainUpdateError(new Error('app-1 is serving.'), 'engine', 'Continue').next, 'Unload the model in Settings → Models, then press Continue.');
+  assert.equal(plainUpdateError(new Error('app-1 is serving.')).next, 'Unload the model in Settings → Models, then press Update engine in Settings.');
   assert.match(plainUpdateError(new Error('something unexpected')).next, /Update engine in Settings/);   // elsewhere unchanged
 });
