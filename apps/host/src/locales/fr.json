@@ -4095,7 +4095,7 @@
   "s10003": "Valider le travail de chaque helper sur sa branche",
   "s10004": "Quand les arbres de travail des helpers sont activés, Nostroma valide les modifications du helper dans un commit sur sa propre branche lorsqu’il termine. Désactivé par défaut. Un helper sans modifications ne crée aucun commit, et un commit raté laisse les fichiers non validés.",
   "s10005": "Outils de programmation recommandés",  "s10006": "Active les diagnostics de l’éditeur, la vérification visuelle automatique, les arbres de travail des helpers et les commits des helpers, et garde les vérifications du projet activées. Rien n’est désactivé, et chaque interrupteur reste modifiable plus tard.",  "s10007": "Activer",
-  "s10008": "Chercher ceci sur le Web : {0}",
+  "s10008": "Chercher ceci sur le Web : {0}",
   "s10009": "Une version plus récente a été mentionnée.",
   "s10010": "La question demande comment quelque chose fonctionne.",
   "s10011": "Une erreur que cette discussion ne connaît pas.",
@@ -4104,7 +4104,6 @@
   "s10014": "Recherches web",
   "s10015": "Chaque recherche proposée, avec son heure et si vous l’avez envoyée. Conservée uniquement dans ce navigateur.",
   "s10016": "Aucune recherche web pour l’instant.",
-  "s10017": "Effacer",
   "s10018": "Envoyée",
   "s10019": "Proposée",
   "s10020": "Documentation"
