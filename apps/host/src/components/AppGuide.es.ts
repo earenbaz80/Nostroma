@@ -531,6 +531,13 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → Lectura y concentración: Nono: Búsquedas web',
         text: 'Muestra cada búsqueda que Nono propuso, con su hora, su tipo y si la enviaste, y ofrece Borrar para olvidarlas. Se guarda solo en este navegador.',
       },
+      'Appearance → Reading & focus: Nono: Remember this project': {
+        name: 'Apariencia → Lectura y concentración: Nono: Recordar este proyecto',
+      },
+      'Appearance → Reading & focus: Nono: Project memory': {
+        name: 'Apariencia → Lectura y concentración: Nono: Memoria del proyecto',
+        text: 'Muestra lo que Nono recuerda de cada proyecto: el modelo usado, los archivos calientes, el último fallo con su causa y las decisiones que tomaste. Olvidar quita un proyecto y Olvidar todo los quita todos. Se guarda solo en este navegador.',
+      },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: 'Apariencia → Lectura y concentración: Nono: Todos los consejos',
         text: 'Muestra todos los consejos que puede enseñar Nono, cada uno con su interruptor Ocultar este consejo o Mostrar este consejo. Un consejo oculto no se vuelve a mostrar.',

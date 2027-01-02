@@ -526,6 +526,13 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Lesen & Fokus: Nono: Websuchen',
         text: 'Listet jede Suche auf, die Nono vorgeschlagen hat, mit Zeit, Art und ob du sie gesendet hast, und bietet Leeren, um sie zu vergessen. Nur in diesem Browser gespeichert.',
       },
+      'Appearance → Reading & focus: Nono: Remember this project': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Dieses Projekt merken',
+      },
+      'Appearance → Reading & focus: Nono: Project memory': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Projektspeicher',
+        text: 'Listet auf, was Nono über jedes Projekt merkt: das genutzte Modell, die heißen Dateien, den letzten Fehler mit seiner Ursache und deine Entscheidungen. Vergessen entfernt ein Projekt, Alle vergessen entfernt sie alle. Nur in diesem Browser gespeichert.',
+      },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: 'Darstellung → Lesen & Fokus: Nono: Jeder Tipp',
         text: 'Listet jeden Tipp, den Nono zeigen kann, mit eigenem Schalter Diesen Tipp ausblenden oder Diesen Tipp zeigen. Ein ausgeblendeter Tipp wird nie wieder gezeigt.',

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { clearWebLog, readWebLog, type WebLogEntry } from '../lib/nono-web';
+import { clearMemory, forgetProject, NONO_MEMORY, readMemory, type MemoryBook } from '../lib/nono-memory';
 import { Btn, Dialog } from './ui';
 import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
 import { NonoTwist } from './NonoTwist';
@@ -150,6 +151,16 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
      while it was closed is there, and cleared without a reload. */
   const [log, setLog] = useState<WebLogEntry[]>([]);
   useEffect(() => { if (open) setLog(readWebLog()); }, [open]);
+  /* The local project memory: read when the dialog opens and after every
+     Forget, so what the list shows is what the browser keeps. */
+  const [memory, setMemory] = useState<MemoryBook>({ projects: {} });
+  useEffect(() => { if (open) setMemory(readMemory()); }, [open]);
+  /* The face reads its memory again when the dialog forgets a project or all of
+     them, so a forgotten pending notice does not stay on screen. */
+  const refreshMemory = (book: MemoryBook) => {
+    setMemory(book);
+    try { window.dispatchEvent(new Event(NONO_MEMORY)); } catch { /* no window in a test */ }
+  };
   useEffect(() => () => breaths.current.forEach((id) => window.clearTimeout(id)), []);
   /** One breath where there is no pointer to hover with: the tile plays for the
    *  length of its mood's loop and stops, and a second tap while one runs starts
@@ -229,6 +240,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <div className="nono-settings__switch">
         <div>
+          <div className="field__label">{tr('Remember this project')}</div>
+          <p className="field__hint">{tr('Keeps the last failure and its cause, the decisions you made, the files you touched most and the model used for this project, in this browser only. Nothing is sent. Nono offers one notice when you open the project with a failure still pending.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.projectMemory} aria-label={tr('Remember this project')}
+          onClick={() => setNonoPrefs({ projectMemory: !prefs.projectMemory })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
           <div className="field__label">{tr('Put Nono back')}</div>
           <p className="field__hint">{tr('Sends Nono back to the edge of the chat when it has been dragged somewhere else.')}</p>
         </div>
@@ -275,7 +294,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <div className="field__label">{tr('Reset Nono')}</div>
           <p className="field__hint">{tr('Forget the tips Nono hid or used, what it already said, and where it sits.')}</p>
         </div>
-        <Btn size="sm" onClick={() => { resetNono(); setLog([]); }}>{tr('Reset Nono')}</Btn>
+        <Btn size="sm" onClick={() => { resetNono(); setLog([]); setMemory(readMemory()); }}>{tr('Reset Nono')}</Btn>
       </div>
     </div>
     <h3 className="h4 nono-settings__title">{tr('Every tip')}</h3>
@@ -304,6 +323,25 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <Btn size="sm" onClick={() => { clearWebLog(); setLog([]); }}>{tr('Clear')}</Btn>
     </> : <p className="small muted">{tr('No web lookups yet.')}</p>}
+    <h3 className="h4 nono-settings__title">{tr('Project memory')}</h3>
+    <p className="small muted">{tr('What Nono remembers about each project, kept in this browser only. Nothing is sent anywhere.')}</p>
+    {Object.values(memory.projects).length ? <>
+      <div className="nono-settings__tips">
+        {Object.values(memory.projects).sort((a, b) => b.updatedAt - a.updatedAt).map((project) => <div className="nono-settings__tip" key={project.id}>
+          <span className="small">{[
+            project.name,
+            ...(project.model ? [tr('Model: {0}', [project.model])] : []),
+            ...(project.lastFailure ? [tr('Last failure: {0}', [project.lastFailure.summary])] : []),
+            ...(project.lastFailure?.cause ? [tr('Cause: {0}', [project.lastFailure.cause])] : []),
+            ...(project.hotFiles.length ? [tr('Hot files: {0}', [project.hotFiles.map((file) => file.path).join(', ')])] : []),
+            ...(project.decisions.length ? [tr('Decisions: {0}', [project.decisions.map((one) => one.text).join('; ')])] : []),
+          ].join(' · ')}</span>
+          <button type="button" className="ns-btn ns-btn--ghost ns-btn--sm"
+            onClick={() => refreshMemory(forgetProject(project.id))}>{tr('Forget')}</button>
+        </div>)}
+      </div>
+      <Btn size="sm" onClick={() => { clearMemory(); refreshMemory(readMemory()); }}>{tr('Forget all')}</Btn>
+    </> : <p className="small muted">{tr('No project memory yet.')}</p>}
     </div>
     <div className="nono-settings__pane nono-settings__pane--gallery">
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>

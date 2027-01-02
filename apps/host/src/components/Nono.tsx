@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
 import { answerAgentAsk, getState, useStore, workspaceEntries, workspaceGit, workspaceText } from '../lib/store';
 import { sameFolder } from '../lib/paths';
@@ -11,6 +11,7 @@ import { Icon } from './ui';
 import { NonoTwist } from './NonoTwist';
 import { playRetroSound, type RetroSound } from '../lib/retro-sound';
 import { addWebLog, markWebLogUsed, proposeWebLookup, WEB_LOG_KEY, type WebLookupKind } from '../lib/nono-web';
+import { MEMORY_KEY, NONO_MEMORY, pendingMemory, readMemory, recordProjectMemory, memorySnapshot, type MemoryBook, type MemoryNotice } from '../lib/nono-memory';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -434,7 +435,9 @@ export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' |
   /* A failed reply, handed to the chat as the question that explains it. */
   | 'explainfail'
   /* Nono's offer to look something up: writes `/research <query>` into the box. */
-  | 'websearch';
+  | 'websearch'
+  /* Nono's project memory notice: writes the remembered failure into the box as a question. */
+  | 'memory';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -584,6 +587,7 @@ const ACTION_TEXT: Record<CueAction, string> = {
   shell: 'Open the terminal',
   explainfail: 'Explain it',
   websearch: 'Search the web',
+  memory: 'Ask about it',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -1024,9 +1028,9 @@ export function resetNonoPlace(): void {
  *  person wants the assistant they met on the first day. */
 export function resetNono(): void {
   try {
-    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY]) localStorage.removeItem(key);
+    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false });
+  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -1082,7 +1086,7 @@ export function writeTipState(state: TipState, store: Pick<Storage, 'setItem'> |
  * The offers already made, and the situations already named. Both outlive the
  * mount: the same advice twice is what turns a companion into noise.
  */
-export type SaidState = { repo: string | null; checks: string | null; situations: string[] };
+export type SaidState = { repo: string | null; checks: string | null; situations: string[]; memory: string | null };
 
 export function readSaid(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): SaidState {
   try {
@@ -1093,9 +1097,10 @@ export function readSaid(store: Pick<Storage, 'getItem'> | null = typeof localSt
       situations: Array.isArray(value?.situations)
         ? value.situations.filter((one: unknown) => typeof one === 'string').slice(-SAID_SITUATIONS)
         : [],
+      memory: typeof value?.memory === 'string' ? value.memory : null,
     };
   } catch { /* Private mode, or a value someone edited by hand. */ }
-  return { repo: null, checks: null, situations: [] };
+  return { repo: null, checks: null, situations: [], memory: null };
 }
 
 export function writeSaid(state: SaidState, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
@@ -1439,6 +1444,35 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   const lookup = !screen && !silent && prefs.webLookup && !streaming
     ? proposeWebLookup({ text: lastUserText, failure: problem ? failure : '', version: runningVersion })
     : null;
+  /* What Nono remembers of this project, when the person keeps the switch on:
+     one snapshot of the project's chats, written into the local book. Nothing
+     is written while a reply is streaming, nor when the snapshot is unchanged.
+     Turning the switch off keeps the stored memory until Clear or Forget. */
+  const memoryWorkspace = useStore((s) => s.workspaces?.find((w) => w.id === s.activeWorkspace) ?? null);
+  const memorySessions = useStore((s) => s.sessions);
+  const [memoryBook, setMemoryBook] = useState<MemoryBook>(() => readMemory());
+  const memoryRecorded = useRef('');
+  const memorySnapshotNow = useMemo(
+    () => (prefs.projectMemory && !streaming ? memorySnapshot(memorySessions, memoryWorkspace) : null),
+    [prefs.projectMemory, streaming, memorySessions, memoryWorkspace],
+  );
+  useEffect(() => {
+    if (!prefs.projectMemory || !memoryWorkspace || !memorySnapshotNow) return;
+    const key = `${memoryWorkspace.id}|${JSON.stringify(memorySnapshotNow)}`;
+    if (key === memoryRecorded.current) return;
+    memoryRecorded.current = key;
+    setMemoryBook(recordProjectMemory({ workspace: memoryWorkspace, snapshot: memorySnapshotNow }));
+  }, [prefs.projectMemory, memoryWorkspace, memorySnapshotNow]);
+  /* The settings dialog forgot a project or the whole memory: the face reads the
+     book again and the next snapshot may write it again while the switch is on. */
+  useEffect(() => {
+    const refresh = () => {
+      memoryRecorded.current = '';
+      setMemoryBook(readMemory());
+    };
+    window.addEventListener(NONO_MEMORY, refresh);
+    return () => window.removeEventListener(NONO_MEMORY, refresh);
+  }, []);
   const signals = useRef<CueSignals>({
     problem: false, waiting: false, other: false, checks: false, tool: false, model: false, console: false,
     away: false, long: false, finished: false, changes: 0, queued: false, copied: false, lookup: null,
@@ -1738,6 +1772,8 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
          starts over without a reload. */
       tipState.current = readTipState();
       setSaid(readSaid());
+      memoryRecorded.current = '';
+      setMemoryBook(readMemory());
       setSpeech(null);
       setSnoozed(readSnoozed());
       later(() => readSide(), 0);
@@ -2201,11 +2237,11 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
         remember({ situations: [...said.situations, situational.key].slice(-SAID_SITUATIONS) });
         setSpeech({ kind: 'tip', key: situational.key, text: situational.text, action: situational.action, detail: situational.detail, why: situational.why });
       } else if (offer) {
-        /* The project itself: the branch and the work that is not committed, or
-           the command that checks it. The offer writes the request, so the next
-           step starts from what is really there. */
-        remember(offer.kind === 'repo' ? { repo: offer.text } : { checks: offer.text });
-        setSpeech({ kind: 'tip', key: offer.kind, text: offer.text, action: offer.action, detail: offer.detail });
+        /* The project itself: the branch and the work that is not committed, the
+           command that checks it, or a failure its memory still owes. The offer
+           writes the request, so the next step starts from what is really there. */
+        remember(offer.kind === 'repo' ? { repo: offer.text } : offer.kind === 'checks' ? { checks: offer.text } : { memory: offer.saidKey ?? offer.text });
+        setSpeech({ kind: 'tip', key: offer.kind, text: offer.text, action: offer.action, detail: offer.detail, ...(offer.kind === 'memory' ? { why: tr('Remembered in this browser only.') } : {}) });
       } else {
         /* A tip the person put away, or ignored three times, is not said again:
            the rotation reads what is left, and comes back only if nothing is. */
@@ -2350,7 +2386,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
      language showed. Those words are turned back into the key, so the same
      advice stays hidden in every language and not only in that one. */
   useEffect(() => {
-    const keys = [...list.map((one) => one.key), 'repo', 'checks'];
+    const keys = [...list.map((one) => one.key), 'repo', 'checks', 'memory'];
     const fixed = prefs.muted.map((value) => keys.includes(value) ? value : keys.find((key) => tr(key) === value) ?? value);
     if (fixed.some((value, i) => value !== prefs.muted[i])) setNonoPrefs({ muted: [...new Set(fixed)] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2459,9 +2495,15 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
      writes, so the bulb beside the face and the tip agree on whether it exists. */
   const repoText = repoLine(repo);
   const checksText = checks ? tr('The checks are {0}. Run them?', [checks]) : null;
+  /* A failure still pending in this project: the one notice its memory earns on
+     this opening. Said once per failure, and silent when the person hid it. */
+  const remembered = !screen && prefs.projectMemory && workspace ? pendingMemory(memoryBook.projects[workspace]) : null;
+  const memoryAsk = (notice: MemoryNotice) => notice.cause
+    ? tr('Earlier in this project a step failed: {0} The cause was: {1}. Is it still there, and what is the next step?', [notice.summary, notice.cause])
+    : tr('Earlier in this project a step failed: {0} Is it still there, and what is the next step?', [notice.summary]);
   /* The last answer's own clock, and the files it changed: together they say
      whether a green is older than the code it was meant to cover. */
-  const offer: { kind: 'repo' | 'checks'; text: string; action: CueAction; detail: string } | null =
+  const offer: { kind: 'repo' | 'checks' | 'memory'; text: string; action: CueAction; detail: string; saidKey?: string } | null =
     canAsk && !streaming && repo && repoText && repoText !== said.repo
         ? { kind: 'repo', text: repoText, action: 'review', detail: reviewPrompt(repo) }
         /* The check offer carries the command itself: the button runs it in the
@@ -2472,7 +2514,11 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
            can still give. */
         : !streaming && checks && checksText && checksText !== said.checks
           ? { kind: 'checks', text: checksText, action: 'checks', detail: checks }
-          : null;
+          /* The memory notice is the project's own history, so it waits below the
+             work that is on disk now; the person decides whether to ask about it. */
+          : !streaming && remembered && remembered.key !== said.memory && !isTipMuted(prefs, 'memory')
+            ? { kind: 'memory', text: tr('Last failure in this project: {0}. Ask about it?', [remembered.summary]), action: 'memory', detail: memoryAsk(remembered), saidKey: remembered.key }
+            : null;
 
   /* Silent until the chosen time: the face stays, and every word is held back.
      A tip that was open is kept, not thrown away: when the hour ends it comes
@@ -2655,7 +2701,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
                the one click that finishes it. The lookup offer writes `/research`
                with its own query, so it also waits for Send it, and the log
                remembers the person took the offer. */
-            if ((shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research'))
+            if ((shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research' || act === 'memory'))
               || (shown.kind === 'cue' && shown.cueId === 'lookup')) {
               if (shown.kind === 'cue' && shown.cueId === 'lookup') markWebLogUsed(shown.detail ?? '');
               setSpeech({ ...shown, sentReady: true });

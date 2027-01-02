@@ -518,7 +518,7 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Reset Nono': {
         name: '外観 → 読書とフォーカス: Nono: Nonoをリセット',
-        text: 'Nono が隠したり使ったりしたヒント、すでに言ったこと、提案したウェブ検索、座る場所を忘れ、すべての設定を最初の状態に戻します。',
+        text: 'Nono が隠したり使ったりしたヒント、すでに言ったこと、提案したウェブ検索、ためたプロジェクトの記憶、座る場所を忘れ、すべての設定を最初の状態に戻します。',
       },
       'Appearance → Reading & focus: Nono: Look things up on the web': {
         name: '外観 → 読書とフォーカス: Nono: ウェブで調べる',
@@ -526,6 +526,13 @@ export const GUIDE_JA: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Web lookups': {
         name: '外観 → 読書とフォーカス: Nono: ウェブ検索',
         text: 'Nono が提案した各検索を、時刻、種類、送信したかどうかとともに表示し、忘れるための消去を用意します。このブラウザーにだけ保存されます。',
+      },
+      "Appearance → Reading & focus: Nono: Remember this project": {
+        name: "外観 → 読書とフォーカス: Nono: このプロジェクトを覚える",
+      },
+      "Appearance → Reading & focus: Nono: Project memory": {
+        name: "外観 → 読書とフォーカス: Nono: プロジェクトの記憶",
+        text: "Nono が各プロジェクトについて覚えていることを表示します。使ったモデル、よく触るファイル、原因つきの最後の失敗、あなたの決定です。忘れるで 1 つのプロジェクトを、すべて忘れるで全部を消します。このブラウザーにだけ保存されます。",
       },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: '外観 → 読書とフォーカス: Nono: すべてのヒント',

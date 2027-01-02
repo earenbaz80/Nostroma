@@ -4106,5 +4106,21 @@
   "s10016": "Nenhuma pesquisa na web ainda.",
   "s10018": "Enviada",
   "s10019": "Proposta",
-  "s10020": "Documentação"
+  "s10020": "Documentação",
+  "s10021": "Lembrar deste projeto",
+  "s10022": "Guarda a última falha e a sua causa, as decisões que tomou, os ficheiros que mais alterou e o modelo usado neste projeto, apenas neste navegador. Nada é enviado. Nono mostra um único aviso ao abrir o projeto se houver uma falha pendente.",
+  "s10023": "Memória do projeto",
+  "s10024": "O que o Nono lembra sobre cada projeto, guardado apenas neste navegador. Nada é enviado para nenhum lado.",
+  "s10025": "Ainda não há memória de projetos.",
+  "s10026": "Última falha: {0}",
+  "s10027": "Causa: {0}",
+  "s10028": "Ficheiros quentes: {0}",
+  "s10029": "Decisões: {0}",
+  "s10030": "Modelo: {0}",
+  "s10032": "Esquecer tudo",
+  "s10033": "Última falha neste projeto: {0}. Perguntar sobre ela?",
+  "s10034": "Perguntar sobre ela",
+  "s10035": "Lembrado apenas neste navegador.",
+  "s10036": "Antes, neste projeto, um passo falhou: {0} A causa foi: {1}. Ainda está lá, e qual é o próximo passo?",
+  "s10037": "Antes, neste projeto, um passo falhou: {0} Ainda está lá, e qual é o próximo passo?"
 }

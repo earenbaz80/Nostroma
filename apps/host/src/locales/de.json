@@ -4106,5 +4106,21 @@
   "s10016": "Noch keine Websuchen.",
   "s10018": "Gesendet",
   "s10019": "Vorgeschlagen",
-  "s10020": "Dokumentation"
+  "s10020": "Dokumentation",
+  "s10021": "Dieses Projekt merken",
+  "s10022": "Behält den letzten Fehler und seine Ursache, deine Entscheidungen, die Dateien, die du am meisten berührt hast, und das zuletzt genutzte Modell für dieses Projekt — nur in diesem Browser. Nichts wird gesendet. Nono bietet einen einzigen Hinweis beim Öffnen des Projekts, wenn noch ein Fehler offen ist.",
+  "s10023": "Projektspeicher",
+  "s10024": "Was Nono über jedes Projekt merkt — nur in diesem Browser gespeichert. Nichts wird irgendwohin gesendet.",
+  "s10025": "Noch kein Projektspeicher.",
+  "s10026": "Letzter Fehler: {0}",
+  "s10027": "Ursache: {0}",
+  "s10028": "Heiße Dateien: {0}",
+  "s10029": "Entscheidungen: {0}",
+  "s10030": "Modell: {0}",
+  "s10032": "Alle vergessen",
+  "s10033": "Letzter Fehler in diesem Projekt: {0}. Danach fragen?",
+  "s10034": "Danach fragen",
+  "s10035": "Nur in diesem Browser gemerkt.",
+  "s10036": "Früher ist in diesem Projekt ein Schritt gescheitert: {0} Die Ursache war: {1}. Ist das noch da, und was ist der nächste Schritt?",
+  "s10037": "Früher ist in diesem Projekt ein Schritt gescheitert: {0} Ist das noch da, und was ist der nächste Schritt?"
 }
