@@ -34,7 +34,7 @@ const entry = [
   "import { act } from 'react';",
   "import { createRoot } from 'react-dom/client';",
   "import { useLocation } from './src/lib/router.ts';",
-  'const read = (loc) => `${loc.route}|${loc.settingsSection ?? ""}|${loc.query.get("settings") ?? ""}`;',
+  'const read = (loc) => `${loc.route}|${loc.settingsSection ?? ""}|${loc.settingsTab ?? ""}|${loc.query.get("settings") ?? ""}`;',
   'function Child({ parent }) {',
   '  const child = useLocation();',
   '  return React.createElement("output", { id: "read" }, `${read(parent)};${read(child)}`);',
@@ -72,23 +72,27 @@ test('an in-app jump to a retired route keeps its Settings section for every loc
   });
   try {
     await flush(async () => { rootNode.render(element()); });
-    assert.equal(read(), 'chat||;chat||', 'starts on Chat with Settings closed');
+    assert.equal(read(), 'chat|||;chat|||', 'starts on Chat with Settings closed');
 
     await navigate('#/skills');
-    assert.equal(read(), 'chat|Skills|1;chat|Skills|1', 'parent and child both see Settings → Skills');
+    assert.equal(read(), 'chat|Skills||1;chat|Skills||1', 'parent and child both see Settings → Skills');
     assert.equal(w.location.hash, '#/chat?settings=1', 'the retired route settles to the Settings URL');
 
     await navigate('#/serving');
-    assert.equal(read(), 'chat|Server|1;chat|Server|1', 'parent and child both see Settings → Server');
+    assert.equal(read(), 'chat|Server||1;chat|Server||1', 'parent and child both see Settings → Server');
     assert.equal(w.location.hash, '#/chat?settings=1', 'the retired route settles to the Settings URL');
 
     await navigate('#/models');
-    assert.equal(read(), 'chat|Models|1;chat|Models|1', 'parent and child both see Settings → Models');
+    assert.equal(read(), 'chat|Models|computer|1;chat|Models|computer|1', 'parent and child both see Settings → Models');
     assert.equal(w.location.hash, '#/chat?settings=1', 'the old Models page settles to the Settings URL');
 
     await navigate('#/tuning');
-    assert.equal(read(), 'chat|Models|1;chat|Models|1', 'the old tuning page opens Settings → Models too');
+    assert.equal(read(), 'chat|Models|computer|1;chat|Models|computer|1', 'the old tuning page opens Settings → Models too');
     assert.equal(w.location.hash, '#/chat?settings=1', 'the retired tuning route settles to the Settings URL');
+
+    await navigate('#/models/local');
+    assert.equal(read(), 'chat|Models|local|1;chat|Models|local|1', 'the local GGUF route opens its view for every hook');
+    assert.equal(w.location.hash, '#/chat?settings=1', 'the retired local route settles to the Settings URL');
   } finally {
     await flush(async () => { rootNode.unmount(); });
   }

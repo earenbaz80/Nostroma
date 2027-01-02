@@ -67,8 +67,14 @@ export function useLocation(): Location {
     }, []);
     /* Rewrite the address after every consumer has read the hash: normalising
        inside hashchange (or the state initializer) changes the URL before the
-       other useLocation hooks parse it, and they lose a retired route's section. */
-    useEffect(() => { normalise(loc); }, [loc]);
+       other useLocation hooks parse it, and they lose a retired route's section.
+       The effect is deferred one task too: a hashchange is read in turn by every
+       useLocation hook, and the first render's effect can otherwise rewrite the
+       URL before the shell's own hook reads the hash. */
+    useEffect(() => {
+        const timer = window.setTimeout(() => normalise(loc), 0);
+        return () => window.clearTimeout(timer);
+    }, [loc]);
     return loc;
 }
 

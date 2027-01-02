@@ -123,11 +123,12 @@ function AppShell() {
         setTourOpen(false);
     };
     // A retired route opens the Settings section that holds it (router.ts's RETIRED): #/serving is Settings → Server, #/models is Settings → Models.
+    // Depend on location too: a repeated retired route with the same section and tab must open its tab again after the person switched tabs.
     const settingsSection = location.settingsSection, settingsTab = location.settingsTab;
     useEffect(() => {
         if (settingsSection) setSettingsSection(settingsSection as Parameters<typeof setSettingsSection>[0]);
         if (settingsSection === 'Models') setModelsSettingsTab(settingsTab ?? 'computer');
-    }, [settingsSection, settingsTab]);
+    }, [location, settingsSection, settingsTab]);
     const routeShown = useDeferredValue(location.route);
     return (<>
       <WindowBar />

@@ -55,6 +55,7 @@ test('the app applies the section a retired route names when Settings opens', ()
   assert.match(app, /const settingsSection = location\.settingsSection, settingsTab = location\.settingsTab;/);
   assert.match(app, /if \(settingsSection\) setSettingsSection\(settingsSection as Parameters<typeof setSettingsSection>\[0\]\);/);
   assert.match(app, /if \(settingsSection === 'Models'\) setModelsSettingsTab\(settingsTab \?\? 'computer'\);/);
+  assert.match(app, /\}, \[location, settingsSection, settingsTab\]\);/, 'every navigation to a retired route reapplies its section and tab');
 });
 
 test('models and tuning bookmarks open Settings → Models, and #/models/local opens the local GGUF tab', () => {
