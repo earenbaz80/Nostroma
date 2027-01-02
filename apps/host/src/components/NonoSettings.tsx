@@ -3,6 +3,7 @@ import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
 import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
+import { createVoiceSpeaker } from '../lib/nono-voice';
 import { NonoTwist } from './NonoTwist';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
@@ -145,6 +146,9 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
      the list, so a new one does not shift another's. */
   const [asks, setAsks] = useState<Record<string, number>>({});
   const ask = (key: string) => setAsks((was) => ({ ...was, [key]: (was[key] ?? 0) + 1 }));
+  /* A sample that could not play because this computer has no local voice says
+     so instead of failing silently. */
+  const [noLocalVoice, setNoLocalVoice] = useState(false);
   useEffect(() => () => breaths.current.forEach((id) => window.clearTimeout(id)), []);
   /** One breath where there is no pointer to hover with: the tile plays for the
    *  length of its mood's loop and stops, and a second tap while one runs starts
@@ -213,6 +217,23 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         </div>
         <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
           onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Voice notices')}</div>
+          <p className="field__hint">{tr('Nono says a few short notices out loud, like All done or Waiting for you. It uses only the voices installed on this computer, never the internet or the microphone, and stays quiet in quiet hours and while silenced. Off until you turn it on.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.voice} aria-label={tr('Voice notices')}
+          onClick={() => setNonoPrefs({ voice: !prefs.voice })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Play voice sample')}</div>
+          <p className="field__hint">{noLocalVoice
+            ? tr('No voice from this computer is available. Install a speech voice in the system settings, or turn on another language voice.')
+            : tr('Plays one short notice with the voice installed on this computer.')}</p>
+        </div>
+        <Btn size="sm" onClick={() => setNoLocalVoice(!createVoiceSpeaker().sample('done'))}>{tr('Play voice sample')}</Btn>
       </div>
       <div className="nono-settings__switch">
         <div>

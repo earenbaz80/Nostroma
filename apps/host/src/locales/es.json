@@ -4094,5 +4094,12 @@
   "s10002": "Commits de helpers",
   "s10003": "Confirmar el trabajo de cada helper en su rama",
   "s10004": "Cuando los worktrees de helpers están encendidos, Nostroma hace un commit con los cambios del helper en su propia rama al terminar. Apagado salvo que lo actives. Un helper sin cambios no hace commit, y un commit que falla deja los archivos sin confirmar.",
-  "s10005": "Herramientas recomendadas para programar",  "s10006": "Enciende el diagnóstico del editor, el chequeo visual automático, los worktrees de helpers y los commits de helpers, y deja encendidas las comprobaciones del proyecto. No apaga nada y puedes apagar cada uno más tarde.",  "s10007": "Encender"
+  "s10005": "Herramientas recomendadas para programar",  "s10006": "Enciende el diagnóstico del editor, el chequeo visual automático, los worktrees de helpers y los commits de helpers, y deja encendidas las comprobaciones del proyecto. No apaga nada y puedes apagar cada uno más tarde.",  "s10007": "Encender",
+  "s10101": "Avisos con voz",
+  "s10102": "Nono dice en voz alta unos pocos avisos cortos, como «Listo» o «Te espero». Usa solo las voces instaladas en este ordenador, nunca internet ni el micrófono, y se queda callado en las horas silenciosas y mientras está en silencio. Apagado hasta que lo actives.",
+  "s10103": "Escuchar una muestra",
+  "s10104": "Reproduce un aviso corto con la voz instalada en este ordenador.",
+  "s10105": "No hay ninguna voz disponible en este ordenador. Instala una voz de habla en los ajustes del sistema o activa la voz de otro idioma.",
+  "s10106": "Listo",
+  "s10107": "Fallaron las comprobaciones"
 }

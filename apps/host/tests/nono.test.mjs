@@ -1246,12 +1246,14 @@ test('a cue for what needs the person comes before being away, and a copy offers
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
   const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom' };
-  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0, ...quiet });
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
-  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet });
-  assert.deepEqual(readNono(null), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'private mode, or no browser at all');
-  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'the default path is the one that already shipped');
+  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, voice: false, muted: [], silentUntil: 0, ...quiet });
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ voice: true }) }).voice, true, 'the voice is kept once turned on');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ voice: 'loud' }) }).voice, false, 'and only a real true turns it on');
+  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, ...quiet });
+  assert.deepEqual(readNono(null), { hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, ...quiet }, 'private mode, or no browser at all');
+  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, ...quiet }, 'the default path is the one that already shipped');
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ muted: ['old tip', 7, ''], silentUntil: 'soon' }) }).muted, ['old tip'], 'only sentences are tips');
   assert.equal(readNono({ getItem: () => JSON.stringify({ corner: 'top' }) }).corner, 'top', 'the top corner is kept');
   assert.equal(readNono({ getItem: () => JSON.stringify({ corner: 'left' }) }).corner, 'bottom', 'anything else is the bottom corner');

@@ -62,6 +62,20 @@ closes with Esc, and the keyboard goes back to the face.
 With motion reduced, the eyes stop travelling and the face keeps its pose; **Quiet Nono** stops every movement.
 Neither silences the retro sounds, which have their own switch.
 
+## Voice notices
+
+Nono can say a few short notices out loud, and it does nothing until you turn it on in its settings (off by default).
+Only short notices are spoken: **All done**, **That did not work**, **Waiting for you** and **Checks failed**. Tips, cue
+sentences and answers are never read aloud.
+
+The voice uses only the speech voices installed on this computer. It never chooses a network voice, never calls a
+service and never uses the microphone. The small, unhurried character comes from a slightly higher pitch and a slower
+rate applied to the local voice; how warm it sounds depends on the voices the system has. **Play voice sample** reads
+one short notice, and when no voice from this computer is available the dialog says so.
+
+The voice stays quiet while Nono is hidden, during **Silence for an hour** and during **Quiet hours**, and it says
+nothing for the first moment after the app opens. **Reset Nono** turns it off again.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -69,6 +83,9 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
 - **Show Nono**: hides or shows the face.
 - **Quiet Nono**: keeps Nono still — no blinking, no looking around, and no breathing while an answer arrives. It does
   not silence tips.
+- **Voice notices**: says the four short notices out loud, using only the voices installed on this computer. Off by
+  default; it stays quiet in quiet hours and while silenced.
+- **Play voice sample**: reads one short notice with the local voice, or says that this computer has none.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
@@ -79,8 +96,8 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
 - **Expressions** and **The moments**: every face and moment above, with a hint for when it comes. Point at a tile or
   tap it to see the expression.
 
-Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place) are stored in this
-browser's local storage, not in the profile's app settings.
+Nono's preferences (show, quiet, voice notices, hidden tips, silence time, quiet hours, corner and place) are stored
+in this browser's local storage, not in the profile's app settings.
 
 ## On Android
 
@@ -95,5 +112,6 @@ wherever no visible text already says it. The phone shows no tips, sounds or des
 ## What Nono is not
 
 Nono is an interface feature, not a model. It does not answer questions, does not call a provider, and does not send
-anything to a server. Its tips and its place are local to the window. See [SAFETY.md](SAFETY.md) for what the app keeps
+anything to a server. Its voice, when turned on, is made by the computer's own speech voices, with no network voice
+and no microphone. Its tips and its place are local to the window. See [SAFETY.md](SAFETY.md) for what the app keeps
 on this computer.

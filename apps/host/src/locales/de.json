@@ -4094,5 +4094,12 @@
   "s10002": "Helper-Commits",
   "s10003": "Änderungen jedes Helpers im Branch festschreiben",
   "s10004": "Wenn Helper-Worktrees aktiv sind, schreibt Nostroma die Änderungen des Helpers beim Beenden in einem Commit auf seinem eigenen Branch fest. Standardmäßig aus. Ein Helper ohne Änderungen erstellt keinen Commit, und ein fehlgeschlagener Commit lässt die Dateien uncommittet.",
-  "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten"
+  "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten",
+  "s10101": "Sprachhinweise",
+  "s10102": "Nono sagt ein paar kurze Hinweise laut, etwa „Fertig“ oder „Ich warte auf dich“. Er nutzt nur die auf diesem Computer installierten Stimmen, nie das Internet oder das Mikrofon, und bleibt in ruhigen Stunden und während der Stummschaltung still. Aus, bis du ihn einschaltest.",
+  "s10103": "Stimmprobe abspielen",
+  "s10104": "Spielt einen kurzen Hinweis mit der auf diesem Computer installierten Stimme ab.",
+  "s10105": "Auf diesem Computer ist keine Stimme verfügbar. Installiere eine Sprachstimme in den Systemeinstellungen oder aktiviere die Stimme einer anderen Sprache.",
+  "s10106": "Fertig",
+  "s10107": "Prüfungen fehlgeschlagen"
 }

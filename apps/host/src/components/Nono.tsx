@@ -10,6 +10,7 @@ import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
 import { NonoTwist } from './NonoTwist';
 import { playRetroSound, type RetroSound } from '../lib/retro-sound';
+import { createVoiceSpeaker, voiceNoticeFor } from '../lib/nono-voice';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -1014,7 +1015,7 @@ export function resetNono(): void {
   try {
     for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' });
+  setNonoPrefs({ hidden: false, quiet: false, voice: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -2485,6 +2486,24 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     const sound = soundForMood(mood);
     if (sound) playRetroSound(sound);
   }, [mood, hidden, silent]);
+
+  /* Short spoken notices, only when the person turned voice on: the moments
+     that have something to say get a few words instead of a sound. A hidden
+     face, a silence and the first render after load are quiet; leaving the
+     state clears the last notice, so the next failure or answer is said again.
+     Nothing is spoken while the pref is off, so the default path is silent. */
+  const voiceOn = prefs.voice === true;
+  const spokenNotice = voiceNoticeFor({ problem: !screen && problem, waiting: !screen && waiting, check: checkFault, done });
+  const speaker = useRef<ReturnType<typeof createVoiceSpeaker> | null>(null);
+  const voicePrimed = useRef(false);
+  useEffect(() => {
+    if (!voiceOn) { speaker.current?.cancel(); return; }
+    if (!speaker.current) speaker.current = createVoiceSpeaker();
+    if (!voicePrimed.current) { voicePrimed.current = true; speaker.current.clear(); return; }
+    if (hidden || silent || spokenNotice === null) { speaker.current.clear(); return; }
+    speaker.current.speak(spokenNotice, { voiceOn, hidden, silent });
+  }, [spokenNotice, voiceOn, hidden, silent]);
+  useEffect(() => () => speaker.current?.cancel(), []);
 
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
      no bubble, no cue and no drag target; the switches in Settings bring it back. */

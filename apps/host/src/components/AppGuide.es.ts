@@ -536,6 +536,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → Lectura y concentración: Nono: Los gestos',
         text: 'Los ocho gestos que hace Nono por su cuenta: Parpadeo, Sueño, Guiño, Leer, Escribiendo, Comprobando, Búsqueda y Ayudante.',
       },
+      'Appearance → Reading & focus: Nono: Voice notices': {
+        name: 'Apariencia → Lectura y concentración: Nono: Avisos con voz',
+        text: 'Nono dice en voz alta unos pocos avisos cortos, como «Listo», «No funcionó», «Te espero» y «Fallaron las comprobaciones». Usa solo las voces instaladas en este ordenador, nunca internet ni el micrófono. Apagado hasta que lo actives; Escuchar una muestra reproduce un aviso corto. Se queda callado durante Silencio durante una hora y las horas silenciosas.',
+      },
       'Models provider': {
         name: 'Proveedor de modelos',
         text: 'Las conexiones de modelos y sus claves. Cada conexión agrega sus modelos al selector del chat, donde se elige el modelo de un chat. La clave se guarda en este equipo y nunca se vuelve a mostrar completa; reemplazarla es pegar sobre la máscara.',

@@ -531,6 +531,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Lecture et concentration : Nono : Les instants",
         text: "Les huit instants que Nono fait tout seul : Clignement, Sommeil, Clin d’œil, Lecture, Écriture, Vérification, Recherche et Auxiliaire.",
       },
+      'Appearance → Reading & focus: Nono: Voice notices': {
+        name: "Apparence → Lecture et concentration : Nono : Annonces vocales",
+        text: "Nono dit à voix haute quelques courtes annonces, comme « Terminé », « Ça n’a pas marché », « Je t’attends » et « Les vérifications ont échoué ». Il n’utilise que les voix installées sur cet ordinateur, jamais Internet ni le micro. Désactivé tant que vous ne l’activez pas ; Écouter un exemple lit une courte annonce. Il reste silencieux pendant la mise en sourdine et les heures calmes.",
+      },
       'Models provider': {
         name: "Fournisseur de modèles",
         text: "Les connexions aux modèles et leurs clés. Chaque connexion ajoute ses modèles au sélecteur de la conversation, où le modèle d’une conversation est choisi. Une clé est stockée sur cet ordinateur et n’est plus jamais affichée en entier ; la remplacer consiste à coller par-dessus le masque.",
