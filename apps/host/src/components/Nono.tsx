@@ -10,8 +10,9 @@ import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
 import { NonoTwist } from './NonoTwist';
 import { playRetroSound, type RetroSound } from '../lib/retro-sound';
-import { addWebLog, markWebLogUsed, proposeWebLookup, WEB_LOG_KEY, type WebLookupKind } from '../lib/nono-web';
+import { addWebLog, markWebLogUsed, proposeWebLookup, readWebLog, WEB_LOG_KEY, type WebLookupKind } from '../lib/nono-web';
 import { MEMORY_KEY, NONO_MEMORY, pendingMemory, readMemory, recordProjectMemory, memorySnapshot, type MemoryBook, type MemoryNotice } from '../lib/nono-memory';
+import { diagnoseFailure, type Diagnosis, type DiagnosisSolution, type DiagnosisSource } from '../lib/nono-diagnosis';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -427,7 +428,7 @@ export function checkCommand(files: Manifests | string | null, manager: PackageM
  * files the answer changed, and a copy that just happened. When none of those is
  * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes' | 'lookup';
+export type CueId = 'problem' | 'diagnosis' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes' | 'lookup';
 export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror'
   /* A tip writes a command, opens a place or starts the next step, so it does
      not leave the person to carry its advice out by hand. */
@@ -437,8 +438,10 @@ export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' |
   /* Nono's offer to look something up: writes `/research <query>` into the box. */
   | 'websearch'
   /* Nono's project memory notice: writes the remembered failure into the box as a question. */
-  | 'memory';
-export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string };
+  | 'memory'
+  /* Nono's diagnosis of a repeated failure: writes the finding and its sources as a question. */
+  | 'diagnose';
+export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string; /* What Nono found about a repeated failure, for the diagnosis cue. */ diagnosis?: Diagnosis };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
 export type CueSignals = {
@@ -472,6 +475,8 @@ export type CueSignals = {
   copied: boolean;
   /* A web search Nono may propose for the last message or failure. */
   lookup?: { kind: WebLookupKind; query: string } | null;
+  /* What this project says about a failure that happened again. */
+  diagnosis?: Diagnosis | null;
 };
 
 /**
@@ -491,6 +496,7 @@ export function liveCues(state: CueSignals): Cue[] {
       case 'changes': rest.changes = 0; break;
       case 'rerun': rest.rerun = false; break;
       case 'lookup': rest.lookup = null; break;
+      case 'diagnosis': rest.diagnosis = null; break;
       default: rest[cue.id] = false;
     }
   }
@@ -499,6 +505,10 @@ export function liveCues(state: CueSignals): Cue[] {
 
 export function cueFor(state: CueSignals): Cue | null {
   if (state.problem) return { id: 'problem', action: 'retry' };
+  /* The richer failure line goes right after the plain one: a diagnosis only
+     exists while the reply is still failed, so the plain retry cue stays first
+     and Next walks on to what the history and the checks say. */
+  if (state.diagnosis) return { id: 'diagnosis', action: 'diagnose', diagnosis: state.diagnosis };
   /* The card is in the dock above the composer: the cue takes the person to it
      rather than to the end of the transcript, and leaves the focus there. */
   if (state.waiting) return { id: 'waiting', action: 'answer' };
@@ -542,7 +552,7 @@ export function cueFor(state: CueSignals): Cue | null {
 /* The line each cue says and the one thing it asks for. English is the key of
    every string (src/lib/i18n.ts), so these are written once and translated in
    the catalogue. */
-const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks'>, string> = {
+const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks' | 'diagnosis'>, string> = {
   problem: 'That reply failed. Ask again?',
   waiting: 'Nostroma needs your answer',
   tool: 'A step failed or was refused. Go back to it?',
@@ -588,6 +598,7 @@ const ACTION_TEXT: Record<CueAction, string> = {
   explainfail: 'Explain it',
   websearch: 'Search the web',
   memory: 'Ask about it',
+  diagnose: 'Ask about it',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -1030,7 +1041,7 @@ export function resetNono(): void {
   try {
     for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false });
+  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -1473,13 +1484,32 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     window.addEventListener(NONO_MEMORY, refresh);
     return () => window.removeEventListener(NONO_MEMORY, refresh);
   }, []);
+  /* The diagnosis of a failure that happened before: only with the person's own
+     switch, while the reply is failed and no new one is streaming. It reads the
+     project's chats, the stored memory, the last check run and the local web
+     lookup log; nothing here sends a request. */
+  const diagnosis = useMemo(() => {
+    if (screen || silent || !prefs.diagnosis || !problem || !failure || streaming) return null;
+    const workspaceMemory = memoryWorkspace ? memoryBook.projects[memoryWorkspace.id] : null;
+    return diagnoseFailure({
+      failure,
+      at: Date.parse(lastReplyAt) || Date.now(),
+      sessions: memorySessions,
+      workspace: memoryWorkspace,
+      memory: workspaceMemory,
+      checkRun,
+      checkRoot: activePath,
+      webLog: readWebLog(),
+      webLookupOn: prefs.webLookup,
+    });
+  }, [screen, silent, prefs.diagnosis, problem, failure, streaming, lastReplyAt, memorySessions, memoryWorkspace, memoryBook, checkRun, activePath, prefs.webLookup]);
   const signals = useRef<CueSignals>({
     problem: false, waiting: false, other: false, checks: false, tool: false, model: false, console: false,
-    away: false, long: false, finished: false, changes: 0, queued: false, copied: false, lookup: null,
+    away: false, long: false, finished: false, changes: 0, queued: false, copied: false, lookup: null, diagnosis: null,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued, lookup,
+    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued, lookup, diagnosis,
   };
   /* The first cue that is not put off: snoozing the one on screen must hand
      the turn to the next one, not leave the face with nothing to say. */
@@ -1892,7 +1922,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles, lookup?.query ?? '', lookup?.kind ?? '', prefs.webLookup]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles, lookup?.query ?? '', lookup?.kind ?? '', prefs.webLookup, diagnosis?.signature ?? '', prefs.diagnosis]);
 
   /* A long answer only matters while it is the last thing said, and "long" is
      measured on the page: more than a screen and a half, whatever it holds. */
@@ -1905,12 +1935,21 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   }, [lastAnswer, lastMessage]);
 
   /* A reply fails: this is the one thing Nono says without being asked. The cue
-     stays until the person closes it; only tips close themselves. */
+     stays until the person closes it; only tips close themselves. With a
+     diagnosis of the same kind of failure it opens that first, once per
+     signature, and the plain failure cue stays behind it in the queue. */
+  const openedDiagnosis = useRef('');
   useEffect(() => {
-    if (!problem || !live.current) return;
+    if (!problem) { openedDiagnosis.current = ''; return; }
+    if (!live.current) return;
+    if (diagnosis && openedDiagnosis.current !== diagnosis.signature) {
+      openedDiagnosis.current = diagnosis.signature;
+      setSpeech(cueSpeechOf({ id: 'diagnosis', action: 'diagnose', diagnosis }));
+      return;
+    }
     /* Silence does not hide a failure: it is the one thing that needs a person. */
     setSpeech(cueSpeechOf({ id: 'problem', action: 'retry' }));
-  }, [problem, failure]);
+  }, [problem, failure, diagnosis?.signature]);
 
   /* Nothing is asking for the eyes, so they wander: up, down or to a side, a
      glance now and then, coming back to the middle in between, rather than a
@@ -2123,7 +2162,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
 
   /* The sentence a cue says: the engine's own words for a model, the catalogue's
      for the rest, so the bubble can hold on to it once it is open. */
-  const cueText = (id: Exclude<CueId, 'other'>, count?: number, detail?: string) => {
+  const cueText = (id: Exclude<CueId, 'other' | 'diagnosis'>, count?: number, detail?: string) => {
     /* The code the run left is the news, not that it ended. */
     if (id === 'checks') return checkRun && !checkRun.ok
       ? tr('The checks failed (exit {0}).', [checkRun.exitCode ?? '?'])
@@ -2132,6 +2171,24 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     if (id === 'lookup') return tr('Look this up on the web: {0}', [detail ?? '']);
     return tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
   };
+
+  /* What a diagnosis says: what happened before, the cause, what worked then and
+     where each part came from. The sources are named with their own data, never
+     invented: an earlier chat count, the check run with its command and result,
+     and a web lookup's query. */
+  const diagnosisSourceText = (source: DiagnosisSource) => source.kind === 'history'
+    ? (source.chat ? tr('history ({0}, {1}x)', [source.chat, String(source.count)]) : tr('history ({0}x)', [String(source.count)]))
+    : source.kind === 'checks'
+      ? (source.ok ? tr('checks ({0}, passed)', [source.command]) : tr('checks ({0}, failed)', [source.command]))
+      : tr('web lookup: {0}', [source.query]);
+  const diagnosisSolutionText = (solution: DiagnosisSolution | null) => solution === null
+    ? tr('No fix recorded here yet.')
+    : solution.kind === 'checks'
+      ? tr('What worked then: the checks passed ({0}).', [solution.command])
+      : tr('What worked then: a later reply finished without errors.');
+  const diagnosisText = (found: Diagnosis) =>
+    `${tr('This happened before ({0}x). Cause: {1}.', [String(found.seenBefore), found.cause])} ${diagnosisSolutionText(found.solution)} ${tr('Sources: {0}', [found.sources.map(diagnosisSourceText).join(' · ')])}`;
+  const diagnosisAsk = (found: Diagnosis) => `${diagnosisText(found)} ${tr('What should I try next?')}`;
 
   /* Why Nono offers the lookup, in the bubble's own line. */
   const lookupWhy = (kind?: WebLookupKind) => kind === 'version'
@@ -2157,7 +2214,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   /* Everything a cue has to say, with its why and the detail its button needs:
      the click and the failure that opens by itself say the same thing. */
   const cueSpeechOf = (which: Cue): Speech => {
-    const base = which.id === 'other' ? elsewhereLine(otherWaiting) : cueText(which.id, which.count, which.detail);
+    const base = which.id === 'other'
+      ? elsewhereLine(otherWaiting)
+      : which.id === 'diagnosis' && which.diagnosis ? diagnosisText(which.diagnosis) : cueText(which.id as Exclude<CueId, 'other' | 'diagnosis'>, which.count, which.detail);
     /* The proposal is written down once, when it is shown: the log is what the
        person reviews and clears, and what says the offer was taken. */
     if (which.id === 'lookup' && which.detail) addWebLog({ kind: signals.current.lookup?.kind ?? 'error', query: which.detail });
@@ -2168,7 +2227,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
          sight is added beside it, since nothing else will say it. */
       text: which.id === 'problem' && otherWaiting ? `${base} ${elsewhereLine(otherWaiting)}` : base,
       action: which.action,
-      detail: which.id === 'other' ? otherWaiting?.id ?? undefined : which.id === 'rerun' || which.id === 'lookup' ? which.detail : undefined,
+      detail: which.id === 'other' ? otherWaiting?.id ?? undefined
+        : which.id === 'diagnosis' && which.diagnosis ? diagnosisAsk(which.diagnosis)
+          : which.id === 'rerun' || which.id === 'lookup' ? which.detail : undefined,
       ask: which.id === 'waiting' ? answerable(firstAsk) ?? undefined : undefined,
       error: which.id === 'checks' ? checkErrorPrompt() ?? undefined : undefined,
       failure: which.id === 'problem' && failure ? failure : undefined,
@@ -2178,7 +2239,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
           ? tr('It is waiting above the composer.')
           : which.id === 'lookup'
             ? lookupWhy(signals.current.lookup?.kind)
-            : undefined,
+            : which.id === 'diagnosis'
+              ? `${tr('The same failure happened before in this project.')}${signals.current.diagnosis?.webPossible ? ` ${tr('A web lookup from the lookup offer may still help.')}` : ''}`
+              : undefined,
     };
   };
 
@@ -2702,7 +2765,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
                with its own query, so it also waits for Send it, and the log
                remembers the person took the offer. */
             if ((shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research' || act === 'memory'))
-              || (shown.kind === 'cue' && shown.cueId === 'lookup')) {
+              || (shown.kind === 'cue' && (shown.cueId === 'lookup' || shown.cueId === 'diagnosis'))) {
               if (shown.kind === 'cue' && shown.cueId === 'lookup') markWebLogUsed(shown.detail ?? '');
               setSpeech({ ...shown, sentReady: true });
               left.current = TIP_LIFETIME;

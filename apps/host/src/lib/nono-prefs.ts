@@ -35,12 +35,16 @@ export type NonoPrefs = {
      cause, decisions, hot files and the model used. Off until the person turns it
      on: nothing is remembered and no notice comes without it. */
   projectMemory: boolean;
+  /* Whether Nono explains a failure from the project's history, the last check
+     run and the local web lookup log. Off until the person turns it on: with
+     the switch off the plain failure cue is the one that says it. */
+  diagnosis: boolean;
 };
 
 export const NONO_PREFS_KEY = 'nostroma.nono.prefs.v1';
 
 /** Visible, and moving: the assistant as it has always been. */
-export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false };
+export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false };
 
 /** A minute of the day a quiet window may start or end at, or -1 for none. */
 const quietMinute = (value: unknown): number =>
@@ -61,7 +65,7 @@ export function readNonoPrefs(
       ? value.muted.filter((one: unknown): one is string => typeof one === 'string' && one.length > 0 && one.length <= 240).slice(-80)
       : [];
     const silentUntil = Number.isFinite(value?.silentUntil) && value.silentUntil > 0 ? value.silentUntil : 0;
-    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom', webLookup: value?.webLookup === true, projectMemory: value?.projectMemory === true };
+    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom', webLookup: value?.webLookup === true, projectMemory: value?.projectMemory === true, diagnosis: value?.diagnosis === true };
   } catch { /* Private mode, or a value someone edited by hand. */ }
   return { ...NONO_DEFAULTS, muted: [] };
 }

@@ -4122,5 +4122,20 @@
   "s10034": "Poser la question",
   "s10035": "Retenu dans ce navigateur seulement.",
   "s10036": "Plus tôt dans ce projet, une étape a échoué : {0} La cause était : {1}. Est-ce toujours là, et quelle est la prochaine étape ?",
-  "s10037": "Plus tôt dans ce projet, une étape a échoué : {0} Est-ce toujours là, et quelle est la prochaine étape ?"
+  "s10037": "Plus tôt dans ce projet, une étape a échoué : {0} Est-ce toujours là, et quelle est la prochaine étape ?",
+  "s10038": "Quand une réponse échoue de nouveau, Nono compare les discussions précédentes de ce projet, la dernière exécution des vérifications et tes recherches web locales pour dire ce qui s’est déjà passé, la cause et ce qui a marché, avec ses sources. Local seulement, et désactivé tant que tu ne l’actives pas.",
+  "s10039": "Expliquer les échecs avec l’historique",
+  "s10040": "C’est déjà arrivé ({0}x). La cause était : {1}.",
+  "s10041": "Aucune correction notée ici pour l’instant.",
+  "s10042": "Ce qui a marché alors : les vérifications ont réussi ({0}).",
+  "s10043": "Ce qui a marché alors : une réponse ultérieure s’est terminée sans erreur.",
+  "s10044": "Sources : {0}",
+  "s10045": "historique ({0}x)",
+  "s10046": "historique ({0}, {1}x)",
+  "s10047": "vérifications ({0}, réussies)",
+  "s10048": "vérifications ({0}, échouées)",
+  "s10049": "recherche web : {0}",
+  "s10050": "La même erreur est déjà arrivée dans ce projet.",
+  "s10051": "Une recherche web depuis l’offre de recherche peut encore aider.",
+  "s10052": "Que devrais-je essayer ensuite ?"
 }

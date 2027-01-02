@@ -4122,5 +4122,20 @@
   "s10034": "Perguntar sobre ela",
   "s10035": "Lembrado apenas neste navegador.",
   "s10036": "Antes, neste projeto, um passo falhou: {0} A causa foi: {1}. Ainda está lá, e qual é o próximo passo?",
-  "s10037": "Antes, neste projeto, um passo falhou: {0} Ainda está lá, e qual é o próximo passo?"
+  "s10037": "Antes, neste projeto, um passo falhou: {0} Ainda está lá, e qual é o próximo passo?",
+  "s10038": "Quando uma resposta falha de novo, o Nono compara as conversas anteriores deste projeto, a última execução das verificações e as suas buscas web locais para dizer o que já aconteceu, a causa e o que funcionou, com as fontes. Só local, e desligado até você ativar.",
+  "s10039": "Explicar falhas pelo histórico",
+  "s10040": "Isso já aconteceu ({0}x). A causa foi: {1}.",
+  "s10041": "Nenhuma correção registrada aqui ainda.",
+  "s10042": "O que funcionou então: as verificações passaram ({0}).",
+  "s10043": "O que funcionou então: uma resposta posterior terminou sem erros.",
+  "s10044": "Fontes: {0}",
+  "s10045": "histórico ({0}x)",
+  "s10046": "histórico ({0}, {1}x)",
+  "s10047": "verificações ({0}, passaram)",
+  "s10048": "verificações ({0}, falharam)",
+  "s10049": "busca web: {0}",
+  "s10050": "A mesma falha já aconteceu neste projeto.",
+  "s10051": "Uma busca web pela oferta de busca ainda pode ajudar.",
+  "s10052": "O que devo tentar agora?"
 }

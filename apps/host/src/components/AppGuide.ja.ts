@@ -530,6 +530,9 @@ export const GUIDE_JA: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Remember this project": {
         name: "外観 → 読書とフォーカス: Nono: このプロジェクトを覚える",
       },
+      "Appearance → Reading & focus: Nono: Explain failures from history": {
+        name: "履歴から失敗を説明する",
+      },
       "Appearance → Reading & focus: Nono: Project memory": {
         name: "外観 → 読書とフォーカス: Nono: プロジェクトの記憶",
         text: "Nono が各プロジェクトについて覚えていることを表示します。使ったモデル、よく触るファイル、原因つきの最後の失敗、あなたの決定です。忘れるで 1 つのプロジェクトを、すべて忘れるで全部を消します。このブラウザーにだけ保存されます。",
