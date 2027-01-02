@@ -475,6 +475,28 @@ body {
   background: color-mix(in srgb, var(--ns-accent) 30%, var(--ns-surface));
 }
 
+/* Send carries the same accent surface as New chat, so the action that sends
+   a message reads like the action that starts a chat. */
+.ns-composer__bar > .composer__send.ns-btn--primary {
+  background: var(--ns-accent-surface);
+  border-color: var(--ns-accent-surface-edge);
+  color: var(--ns-accent-surface-ink);
+}
+.ns-composer__bar > .composer__send.ns-btn--primary:hover:not(:disabled) {
+  background: var(--ns-accent-surface-hover);
+}
+.ns-composer__bar > .composer__send.ns-btn--primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ns-accent) 36%, var(--ns-surface));
+}
+[data-theme='dark'] .ns-composer__bar > .composer__send.ns-btn--primary {
+  background: color-mix(in srgb, var(--ns-accent) 22%, var(--ns-surface));
+  border-color: color-mix(in srgb, var(--ns-accent) 30%, transparent);
+  color: var(--ns-accent-surface-ink);
+}
+[data-theme='dark'] .ns-composer__bar > .composer__send.ns-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ns-accent) 30%, var(--ns-surface));
+}
+
 /* ------------------------------------------------------- 11. the switch ---
    The switch's knob was `--ns-ink-muted`: a grey disc on a grey track, so the
    off state read as a disabled control, and the on state — a solid green track

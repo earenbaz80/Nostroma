@@ -1618,7 +1618,7 @@ test('the face sits in the corner the person chose, in the chat and on the scree
   assert.match(chat, /\{nonoCorner === 'bottom' \? face : null\}/, 'bottom draws it above the composer');
   const app = readFileSync(join(root, 'src/app/App.tsx'), 'utf8');
   assert.match(app, /<Nono surface="tasks" \/>/, 'tasks has the face');
-  assert.match(app, /<Nono surface="models" \/>/, 'models has the face');
+  assert.doesNotMatch(app, /<Nono surface="models" \/>/, 'the standalone Models screen is gone: models live in Settings → Models');
   const bench = readFileSync(join(root, 'src/components/Workbench.tsx'), 'utf8');
   assert.match(bench, /<Nono surface="workbench" \/>/, 'the dock has its own');
   assert.match(bench, /data-workbench-open/, 'and the chat waits behind it');

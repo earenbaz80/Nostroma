@@ -169,5 +169,5 @@ export function keptRefusal(labels = []) {
   const many = labels.length > 1;
   const them = many ? 'them' : 'it';
   return `${listWords(labels)} ${many ? 'are' : 'is'} set to stay in memory, so preparing files did not stop ${them}. `
-    + `Unload ${them} in Models, or set “Unload after idle seconds” above zero, then try again.`;
+    + `Unload ${them} in Settings → Models, or set “Unload after idle seconds” above zero, then try again.`;
 }

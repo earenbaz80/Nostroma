@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { tr } from '../lib/i18n';
 import { modelFamilyIcon } from '../lib/model-icons';
 import { Btn, Icon } from './ui';
-import { addWorkspaceAndActivate, go, liveChatIds, pickWorkspace, selectSession, turnStartedAt, useStore } from '../lib/store';
+import { addWorkspaceAndActivate, go, liveChatIds, openModelsSettings, pickWorkspace, selectSession, turnStartedAt, useStore } from '../lib/store';
 import { useNative } from '../lib/native';
 import { recentChats, recentChatDescription } from '../lib/recent-chats';
 import { sessionTitle } from '../lib/session-title';
@@ -105,7 +105,7 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
         <strong data-empty={contextReading === tr('Not reported') || undefined} title={contextReading !== tr('Not reported') && monitor?.context?.maxTokens ? `${monitor.context.maxTokens} tokens` : contextReading}>{contextReading}</strong>
       </div>
       {!hasModel ? <div className="start__machine-cta">
-        <Btn variant="primary" onClick={() => go('models')}>{tr('Choose a model')}</Btn>
+        <Btn variant="primary" onClick={() => openModelsSettings('computer')}>{tr('Choose a model')}</Btn>
       </div> : null}
     </div>
 

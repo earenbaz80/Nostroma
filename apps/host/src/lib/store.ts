@@ -70,7 +70,7 @@ import type {
   WorkspaceFile,
   ToolDraft,
 } from './types';
-import { navigate, type Route } from './router';
+import { navigate, type ModelSettingsTab, type Route } from './router';
 import { noteRecent } from './palette-recents';
 import { estimate, execution, contextTokens } from './experience';
 
@@ -136,6 +136,8 @@ export interface AppState {
   paletteOpen: boolean;
   shortcutsOpen: boolean;
   settingsSection: SettingsSection;
+  /** Models panel tab: local models, API providers, or the local GGUF sub-view. */
+  modelsSettingsTab: ModelSettingsTab;
   hardware: Hardware | null;
   library: ModelLibrary | null;
   imageModels: ImageModelLibrary | null;
@@ -274,6 +276,7 @@ let state: AppState = {
   paletteOpen: false,
   shortcutsOpen: false,
   settingsSection: savedSettingsSection(),
+  modelsSettingsTab: 'computer',
   hardware: null,
   library: null,
   imageModels: null,
@@ -361,6 +364,17 @@ export function setSettingsSection(settingsSection: SettingsSection) {
 export function openServerSettings() {
     set({ settingsSection: 'Server' });
     navigate('chat', undefined, { settings: '1' });
+}
+
+/** Models live in Settings → Models: the local tab, the API providers tab, or the local GGUF sub-view. */
+export function setModelsSettingsTab(modelsSettingsTab: ModelSettingsTab) {
+    set({ modelsSettingsTab });
+}
+
+export function openModelsSettings(tab: ModelSettingsTab = 'computer', query?: Record<string, string>) {
+    setSettingsSection('Models');
+    set({ modelsSettingsTab: tab, paletteOpen: false, navOpen: false });
+    navigate('chat', undefined, { settings: '1', ...(query ?? {}) });
 }
 
 /** Choose the open chat's model: an API model, or null for the local one. Other chats keep theirs. */
@@ -1122,7 +1136,7 @@ export async function installVariant(id: string) {
     const library = libraryResponse(await api.post<ModelLibrary>(`/api/models/${id}/install`));
     set({ library });
     const complete = library.variants.find(v => v.id === id)?.state === 'installed';
-    pushToast(complete ? 'success' : 'info', complete ? 'Files installed' : library.mode === 'simulated' ? 'Example installation started' : 'Download started', complete ? 'Load the model to start a request.' : 'Progress is shown in Models.');
+    pushToast(complete ? 'success' : 'info', complete ? 'Files installed' : library.mode === 'simulated' ? 'Example installation started' : 'Download started', complete ? 'Load the model to start a request.' : 'Progress is shown in Settings → Models.');
     return true;
   } catch (err) {
     pushToast('error', 'Download failed', err instanceof Error ? err.message : undefined);
@@ -1197,7 +1211,7 @@ export async function waitForInstalled(id: string) {
     if (!v || ['available', 'error'].includes(v.state)) throw new Error(v?.error ?? 'Download cancelled.');
     await new Promise(resolve => setTimeout(resolve, 500));
   }
-  throw new Error('Download timed out. Try again from Models.');
+  throw new Error('Download timed out. Try again from Settings → Models.');
 }
 
 export async function saveEngine(patch: Partial<EngineConfig> | Record<string, unknown>, silent = false, requireIdle = false) {
@@ -2240,7 +2254,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
   if (loopCommand) { await runLoopCommand(loopCommand); return; }
   const demoPrompt = resume || planStart || reattach ? null : timeSkipPrompt(text.trim());
   if (demoPrompt !== null) {
-    if (demoPrompt && (state.remoteModel || nativeState()?.instances.some(i => i.status === 'ready'))) void startTimeSkipReal(demoPrompt); else if (state.connection === 'live' && demoPrompt) pushToast('info', 'Load a model first', 'Time-skip works on a loaded model. Choose one on the Models tab, then try again.');
+    if (demoPrompt && (state.remoteModel || nativeState()?.instances.some(i => i.status === 'ready'))) void startTimeSkipReal(demoPrompt); else if (state.connection === 'live' && demoPrompt) pushToast('info', 'Load a model first', 'Time-skip works on a loaded model. Choose one in Settings → Models, then try again.');
     else if (state.connection === 'connecting' && demoPrompt) pushToast('info', 'Still starting up', 'Time-skip needs the app to finish starting. Try again in a moment.');
     else startTimeSkipDemo(demoPrompt);
     return;

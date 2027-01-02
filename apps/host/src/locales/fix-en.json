@@ -1,6 +1,6 @@
 {
  "fx01": "will stop running and be removed.",
- "fx02": "Downloaded, not loaded. Open Models to load it.",
+ "fx02": "Downloaded, not loaded. Open Settings → Models to load it.",
  "fx03": "{0} lines added, {1} removed",
  "fx04": "Edited {0} files",
  "fx05": "Drop files to add them",
@@ -256,7 +256,7 @@
  "fxof2": "A prepared offline bundle can bring this engine and a model’s files here. It is made on a computer that has them, with packaging/offline_bundle.py in Nostroma’s source, and copied over as one folder. Nothing is downloaded here.",
  "fxof3": "1. Check the folder on the computer that will use it: run verify_bundle.py from the bundle (Python 3.8 or newer). It ends with “bundle verified” when every file arrived whole.",
  "fxof4": "2. Copy the bundle’s engine/<package> folder into %LOCALAPPDATA%\\Nostroma\\components\\engine on Windows, or ~/.local/share/nostroma/components/engine on Linux. Nostroma uses it at the next start.",
- "fxof5": "3. The model stays in the bundle: in Models, choose “Use a local GGUF…” and pick the bundle’s model/<name> folder. Nothing is copied.",
+ "fxof5": "3. The model stays in the bundle: in Settings → Models, choose “Use a local GGUF…” and pick the bundle’s model/<name> folder. Nothing is copied.",
  "fxof6": "More in docs/OFFLINE.md, in Nostroma’s source.",
  "fxof7": "No Python on this computer? Then step 1 cannot run. Copy the engine anyway: Nostroma checks every file of the engine package when it starts, and refuses a package that changed or is incomplete.",
  "fxof8": "\"{0}\" is the name this setting had before the rename, so nothing reads it now. Write \"{1}\".",

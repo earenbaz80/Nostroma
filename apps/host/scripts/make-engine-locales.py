@@ -1,5 +1,4 @@
-"""Writes src/locales/engine-<lang>.json: the strings of Settings > Engine (the list of installed engines: switch, delete) and the words that now point to
-About for updating (branch f-0291-engine-tab).  Run from apps/host:  python scripts/make-engine-locales.py
+"""Writes src/locales/engine-<lang>.json: the strings of Settings > Engine.  Run from apps/host:  python scripts/make-engine-locales.py
 Every entry names all nine languages; the keys are et01.. in the order of S. engine-en.json is the English source. Placeholders ({0}, {1}) must be kept in
 every language. A separate file keeps this work from colliding with the other catalogs (the same reason tune-, tools-, fix-, gh- and ui- exist)."""
 import json
@@ -17,15 +16,15 @@ def add(en, zh, ja, de, es, ru, pt, ko, fr):
 # ---- the page
 add("Installed engines",
     "已安装的引擎", "インストール済みのエンジン", "Installierte Engines", "Motores instalados", "Установленные движки", "Motores instalados", "설치된 엔진", "Moteurs installés")
-add("Switch to an older engine to test something, then switch back to the newest. Updating to the latest is in About.",
-    "切换到较旧的引擎来测试某些内容，然后再切换回最新的。更新到最新版本请前往“关于”。",
-    "古いエンジンに切り替えて試し、終わったら最新のエンジンに戻せます。最新版への更新は「情報」で行います。",
-    "Wechsle zu einer älteren Engine, um etwas zu testen, und danach zurück zur neuesten. Das Update auf die neueste Version findest du unter „Über“.",
-    "Cambia a un motor anterior para probar algo y vuelve después al más reciente. La actualización a la última versión está en «Acerca de».",
-    "Переключитесь на более старый движок, чтобы что-то проверить, а потом вернитесь на самый новый. Обновление до последней версии — в разделе «О программе».",
-    "Troque para um motor mais antigo para testar algo e depois volte ao mais recente. A atualização para a versão mais recente fica em «Sobre».",
-    "이전 엔진으로 바꿔 테스트한 뒤 다시 최신 엔진으로 돌아올 수 있습니다. 최신 버전으로의 업데이트는 '정보'에서 합니다.",
-    "Passez à un moteur plus ancien pour tester quelque chose, puis revenez au plus récent. La mise à jour vers la dernière version se trouve dans « À propos ».")
+add("Switch to an older engine to test something, then switch back to the newest. Check for updates above to get the latest.",
+    "切换到较旧的引擎来测试某些内容，然后再切换回最新的。点击上方的“检查更新”即可获取最新版本。",
+    "古いエンジンに切り替えて試し、終わったら最新のエンジンに戻せます。最新版にするには、上の「更新を確認」を使います。",
+    "Wechsle zu einer älteren Engine, um etwas zu testen, und danach zurück zur neuesten. Prüfe oben mit „Nach Updates suchen“ auf die neueste Version.",
+    "Cambia a un motor anterior para probar algo y vuelve después al más reciente. Usa «Buscar actualizaciones» arriba para obtener la última versión.",
+    "Переключитесь на более старый движок, чтобы что-то проверить, а потом вернитесь на самый новый. Нажмите «Проверить обновления» выше, чтобы получить последнюю версию.",
+    "Troque para um motor mais antigo para testar algo e depois volte ao mais recente. Use «Verificar atualizações» acima para obter a versão mais recente.",
+    "이전 엔진으로 바꿔 테스트한 뒤 다시 최신 엔진으로 돌아올 수 있습니다. 최신 버전으로 업데이트하려면 위의 '업데이트 확인'을 누르세요.",
+    "Passez à un moteur plus ancien pour tester quelque chose, puis revenez au plus récent. Utilisez « Rechercher des mises à jour » ci-dessus pour obtenir la dernière version.")
 add("Engines can be switched and deleted in the installed Nostroma app.",
     "可以在已安装的 Nostroma 应用中切换和删除引擎。", "エンジンの切り替えと削除は、インストール済みの Nostroma アプリで行えます。",
     "Engines lassen sich in der installierten Nostroma-App wechseln und löschen.", "Los motores se pueden cambiar y eliminar en la aplicación Nostroma instalada.",
@@ -80,11 +79,11 @@ add("These models need a newer engine and may not start on it: {0}.",
     "Diese Modelle brauchen eine neuere Engine und starten damit eventuell nicht: {0}.", "Estos modelos necesitan un motor más reciente y puede que no arranquen con este: {0}.",
     "Этим моделям нужен более новый движок, и на этом они могут не запуститься: {0}.", "Estes modelos precisam de um motor mais novo e podem não iniciar com este: {0}.",
     "다음 모델은 더 새로운 엔진이 필요해 이 엔진에서는 시작되지 않을 수 있습니다: {0}.", "Ces modèles demandent un moteur plus récent et pourraient ne pas démarrer avec celui-ci : {0}.")
-add("A model is running. Unload it in Models first, then switch.",
-    "有模型正在运行。请先在“模型”中卸载它，然后再切换。", "モデルが実行中です。先に「モデル」でアンロードしてから切り替えてください。",
-    "Ein Modell läuft. Entlade es zuerst unter „Modelle“ und wechsle dann.", "Hay un modelo en ejecución. Descárgalo primero en «Modelos» y luego cambia.",
-    "Работает модель. Сначала выгрузите её в разделе «Модели», затем переключитесь.", "Há um modelo em execução. Descarregue-o primeiro em «Modelos» e depois troque.",
-    "모델이 실행 중입니다. 먼저 '모델'에서 언로드한 다음 전환하세요.", "Un modèle est en cours d'exécution. Déchargez-le d'abord dans « Modèles », puis changez de moteur.")
+add("A model is running. Unload it in Settings → Models first, then switch.",
+    "有模型正在运行。请先在“设置 → 模型”中卸载它，然后再切换。", "モデルが実行中です。先に「設定 → モデル」でアンロードしてから切り替えてください。",
+    "Ein Modell läuft. Entlade es zuerst unter Einstellungen → Modelle und wechsle dann.", "Hay un modelo en ejecución. Descárgalo primero en Ajustes → Modelos y luego cambia.",
+    "Работает модель. Сначала выгрузите её в разделе «Настройки → Модели», затем переключитесь.", "Há um modelo em execução. Descarregue-o primeiro em Configurações → Modelos e depois troque.",
+    "모델이 실행 중입니다. 먼저 설정 → 모델에서 언로드한 다음 전환하세요.", "Un modèle est en cours d'exécution. Déchargez-le d'abord dans Paramètres → Modèles, puis changez de moteur.")
 add("Delete engine {0}?",
     "删除引擎 {0}？", "エンジン {0} を削除しますか？", "Engine {0} löschen?", "¿Eliminar el motor {0}?", "Удалить движок {0}?", "Excluir o motor {0}?", "엔진 {0}을(를) 삭제할까요?", "Supprimer le moteur {0} ?")
 add("Keep engine", "保留引擎", "エンジンを残す", "Engine behalten", "Conservar motor", "Оставить движок", "Manter motor", "엔진 유지", "Garder le moteur")
@@ -160,17 +159,17 @@ add("Nostroma didn’t recognise an engine for this computer. The model is downl
     "O Nostroma não reconheceu um motor para este computador. O modelo foi baixado, mas não pode funcionar até que o motor certo seja instalado. Abra Configurações → Mecanismo.",
     "Nostroma가 이 컴퓨터용 엔진을 인식하지 못했습니다. 모델은 내려받았지만, 알맞은 엔진이 설치되기 전에는 실행할 수 없습니다. 설정 → 엔진을 여세요.",
     "Nostroma n’a pas reconnu de moteur pour cet ordinateur. Le modèle est téléchargé, mais il ne peut pas fonctionner tant que le bon moteur n’est pas installé. Ouvrez Réglages → Moteur.")
-add("Update the engine (Settings → About), then try again.",
-    "请更新引擎（设置 → 关于），然后重试。", "エンジンを更新して（設定 → 情報）、もう一度お試しください。", "Aktualisiere die Engine (Einstellungen → Über) und versuche es dann erneut.",
-    "Actualiza el motor (Ajustes → Acerca de) y vuelve a intentarlo.", "Обновите движок (Настройки → О программе) и попробуйте снова.", "Atualize o motor (Configurações → Sobre) e tente novamente.",
-    "엔진을 업데이트(설정 → 정보)한 뒤 다시 시도하세요.", "Mettez le moteur à jour (Réglages → À propos), puis réessayez.")
+add("Update the engine (Settings → Engine), then try again.",
+    "请更新引擎（设置 → 引擎），然后重试。", "エンジンを更新して（設定 → エンジン）、もう一度お試しください。", "Aktualisiere die Engine (Einstellungen → Engine) und versuche es dann erneut.",
+    "Actualiza el motor (Ajustes → Motor) y vuelve a intentarlo.", "Обновите движок (Настройки → Движок) и попробуйте снова.", "Atualize o motor (Configurações → Mecanismo) e tente novamente.",
+    "엔진을 업데이트(설정 → 엔진)한 뒤 다시 시도하세요.", "Mettez le moteur à jour (Réglages → Moteur), puis réessayez.")
 
 # ---- answers of the host (shown as they are, so each one is a catalog entry)
-add("A model is running, so nothing was changed. Unload the model in Models, then try again.",
-    "有模型正在运行，所以没有做任何更改。请先在“模型”中卸载模型，然后重试。", "モデルが実行中のため、何も変更していません。「モデル」でモデルをアンロードしてから、もう一度お試しください。",
-    "Ein Modell läuft, deshalb wurde nichts geändert. Entlade das Modell unter „Modelle“ und versuche es dann erneut.", "Hay un modelo en ejecución, así que no se cambió nada. Descarga el modelo en «Modelos» y vuelve a intentarlo.",
-    "Работает модель, поэтому ничего не изменено. Выгрузите модель в разделе «Модели» и попробуйте снова.", "Há um modelo em execução, então nada foi alterado. Descarregue o modelo em «Modelos» e tente novamente.",
-    "모델이 실행 중이라 아무것도 바뀌지 않았습니다. '모델'에서 모델을 언로드한 다음 다시 시도하세요.", "Un modèle est en cours d'exécution, rien n'a donc été modifié. Déchargez le modèle dans « Modèles », puis réessayez.")
+add("A model is running, so nothing was changed. Unload the model in Settings → Models, then try again.",
+    "有模型正在运行，所以没有做任何更改。请在“设置 → 模型”中卸载模型，然后重试。", "モデルが実行中のため、何も変更していません。「設定 → モデル」でモデルをアンロードしてから、もう一度お試しください。",
+    "Ein Modell läuft, deshalb wurde nichts geändert. Entlade das Modell unter Einstellungen → Modelle und versuche es dann erneut.", "Hay un modelo en ejecución, así que no se cambió nada. Descarga el modelo en Ajustes → Modelos y vuelve a intentarlo.",
+    "Работает модель, поэтому ничего не изменено. Выгрузите модель в разделе «Настройки → Модели» и попробуйте снова.", "Há um modelo em execução, então nada foi alterado. Descarregue o modelo em Configurações → Modelos e tente novamente.",
+    "모델이 실행 중이라 아무것도 바뀌지 않았습니다. 설정 → 모델에서 모델을 언로드한 다음 다시 시도하세요.", "Un modèle est en cours d'exécution, rien n'a donc été modifié. Déchargez le modèle dans Paramètres → Modèles, puis réessayez.")
 add("This is the engine in use. Switch to another one first, then delete it.",
     "这是正在使用的引擎。请先切换到另一个引擎，再删除它。", "これは使用中のエンジンです。先に別のエンジンに切り替えてから削除してください。",
     "Das ist die verwendete Engine. Wechsle zuerst zu einer anderen und lösche sie dann.", "Este es el motor en uso. Cambia primero a otro y luego elimínalo.",

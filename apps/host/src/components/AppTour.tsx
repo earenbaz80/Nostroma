@@ -51,7 +51,7 @@ export const TOUR_STOPS: TourStop[] = [
     points: [
       'Workspaces group a project and its chats; click one to fold or unfold its rows.',
       'New chat starts a conversation in the workspace you are in. Search chats filters the list by title.',
-      'Monitor, Models, Workbench and Settings stay at the foot of the sidebar.',
+      'Monitor, Workbench and Settings stay at the foot of the sidebar; Models is inside Settings.',
     ],
     icon: 'panel',
     mood: 'curious',
@@ -79,7 +79,7 @@ export const TOUR_STOPS: TourStop[] = [
     mood: 'thinking',
   },
   {
-    say: 'Models is where you download, load and unload what answers.',
+    say: 'Settings → Models is where you download, load and unload what answers.',
     title: 'Models',
     points: [
       'Download a model once, then Load puts it on the graphics card.',

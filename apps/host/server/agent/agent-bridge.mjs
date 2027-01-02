@@ -432,7 +432,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       if (!route) {
         throw new AgentUnavailable(choice?.connectionId
           ? 'This API model is no longer available. Choose another model in the chat picker.'
-          : 'No local model is ready for the agent. Load a model in Models, or choose an API model.', 'model-unavailable');
+          : 'No local model is ready for the agent. Load a model in Settings → Models, or choose an API model.', 'model-unavailable');
       }
       const known = rt?.hp.running && rt.profile.toolsSignature === profile.toolsSignature && rt.profile.routes.some(r => r.route === route.route && r.modelId === route.modelId && r.fp === route.fp);
       if (known) return { rt, route };

@@ -1,6 +1,6 @@
 {
  "fx01": "wird nicht mehr ausgeführt und entfernt.",
- "fx02": "Heruntergeladen, aber nicht geladen. Öffne „Modelle“, um es zu laden.",
+ "fx02": "Heruntergeladen, aber nicht geladen. Öffne Einstellungen → Modelle, um es zu laden.",
  "fx03": "{0} Zeilen hinzugefügt, {1} entfernt",
  "fx04": "{0} Dateien bearbeitet",
  "fx05": "Dateien hier ablegen, um sie hinzuzufügen",
@@ -256,7 +256,7 @@
  "fxof2": "Ein vorbereiteter Offline-Bundle kann diese Engine und die Dateien eines Modells hierher bringen. Er wird auf einem Computer mit den Dateien über packaging/offline_bundle.py im Nostroma-Quellcode erstellt und als ein Ordner hierher kopiert. Hier wird nichts heruntergeladen.",
  "fxof3": "1. Prüfe den Ordner auf dem Computer, der ihn nutzt: Führe verify_bundle.py aus dem Bundle aus (Python 3.8 oder neuer). Es endet mit „bundle verified“, wenn jede Datei vollständig angekommen ist.",
  "fxof4": "2. Kopiere den Ordner engine/<package> aus dem Bundle nach %LOCALAPPDATA%\\Nostroma\\components\\engine unter Windows oder ~/.local/share/nostroma/components/engine unter Linux. Nostroma nutzt ihn beim nächsten Start.",
- "fxof5": "3. Das Modell bleibt im Bundle: Wähle in Models „Use a local GGUF…“ und dann den Ordner model/<name> im Bundle. Es wird nichts kopiert.",
+ "fxof5": "3. Das Modell bleibt im Bundle: Wähle unter Einstellungen → Modelle „Use a local GGUF…“ und dann den Ordner model/<name> im Bundle. Es wird nichts kopiert.",
  "fxof6": "Mehr in docs/OFFLINE.md im Nostroma-Quellcode.",
  "fxof7": "Kein Python auf diesem Computer? Dann lässt sich Schritt 1 nicht ausführen. Kopiere die Engine trotzdem: Nostroma prüft beim Start jede Datei des Engine-Pakets und lehnt ein geändertes oder unvollständiges Paket ab.",
  "fxof8": "\"{0}\" ist der Name, den diese Einstellung vor der Umbenennung hatte, also liest ihn jetzt nichts. Schreibe \"{1}\".",

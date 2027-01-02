@@ -7,6 +7,8 @@ import { Btn, Dialog, Field, Icon, IconBtn, Select, type IconName } from '../com
 import { Brand } from '../components/Brand';
 import { Screen } from '../components/layout';
 import { SettingsModels } from '../components/SettingsModels';
+import { NativeModels } from '../components/NativeModels';
+import { NativeLocalModel } from '../components/NativeLocalModel';
 import { SettingsTools } from '../components/SettingsTools';
 import { SkillsScreen } from './Skills';
 import { AppGuideContent } from '../components/AppGuide';
@@ -28,7 +30,7 @@ import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
 import { resetAppearance, setApprovalNotify, setDevAutoStart, setDoneSound, setElectricity, setRetroSounds } from '../lib/store';
 import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
-import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
+import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setModelsSettingsTab, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 /** Who made Nostroma and when: shown once, under the brand in Settings → About. */
 const CREATOR = 'Edel Arencibia Báez';
@@ -215,11 +217,11 @@ export function SettingsScreen() {
             activate(PANELS[next].name);
             document.getElementById(`settings-tab-${PANELS[next].name}`)?.focus();
         }}>
-      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} aria-label={tr(panel.name === 'Models' ? 'Models provider' : panel.name)} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
+      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} aria-label={tr(panel.name)} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
-        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Phone' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Phone")}</h2><PhonePanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
+        {tr(panel.name === 'Models' ? (active === panel.name ? <SettingsModelsPanel /> : null) : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Phone' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Phone")}</h2><PhonePanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => {
             const changed = fields.some(f => f.section === section && isChanged(f.label));
             const resetSection = section === 'General' ? () => void resetGeneral()
@@ -254,6 +256,22 @@ export function SettingsScreen() {
     </div>
     </div>
   </Screen>;
+}
+
+/** Models in Settings: local models on this computer, or API providers. */
+function SettingsModelsPanel() {
+    const tab = useStore(s => s.modelsSettingsTab);
+    return <div className="stack stack--lg settings-body settings-models-panel">
+      <div><h2 className="h3">{tr("Models")}</h2></div>
+      <div className="row settings-models-tabs" role="tablist" aria-label={tr("Models")}>
+        <button type="button" role="tab" aria-selected={tab !== 'api'} className={tab !== 'api' ? 'ns-btn ns-btn--primary' : 'ns-btn'} onClick={() => setModelsSettingsTab('computer')}>{tr("This computer")}</button>
+        <button type="button" role="tab" aria-selected={tab === 'api'} className={tab === 'api' ? 'ns-btn ns-btn--primary' : 'ns-btn'} onClick={() => setModelsSettingsTab('api')}>{tr("API providers")}</button>
+      </div>
+      <div hidden={tab === 'api'}>
+        {tab === 'local' ? <div className="stack stack--lg"><div><Btn size="sm" onClick={() => setModelsSettingsTab('computer')}>{tr("All models")}</Btn></div><NativeLocalModel/></div> : <NativeModels onOtherModels={() => setModelsSettingsTab('local')} onImport={() => setModelsSettingsTab('local')} onConnectEngine={() => setSettingsSection('Engine')}/>}
+      </div>
+      <div hidden={tab !== 'api'}><SettingsModels/></div>
+    </div>;
 }
 
 /** People and locks for this installation, with the selected profile shown in the sidebar. */

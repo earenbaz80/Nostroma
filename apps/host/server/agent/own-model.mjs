@@ -73,7 +73,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
   if (!inst) {
     throw new OwnModelError(choice?.instanceId
       ? 'This local model is no longer ready. Load it again, or choose another model.'
-      : 'No local model is ready for the agent. Load a model in Models, or choose an API model.', 'model-unavailable');
+      : 'No local model is ready for the agent. Load a model in Settings → Models, or choose an API model.', 'model-unavailable');
   }
   return {
     route: 'own-local', kind: 'local', provider: 'nostroma-local', name: inst.label || inst.modelId, modelId: inst.modelId,

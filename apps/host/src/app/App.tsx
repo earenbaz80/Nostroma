@@ -4,7 +4,7 @@ import { useNative } from '../lib/native';
 import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
 import { reopenGuide, useLocation } from '../lib/router';
-import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
+import { bootOnce, bootstrap, setNavOpen, setFocus, setModelsSettingsTab, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
 import { APP_TOUR_EVENT, markTourDone, tourDone } from '../lib/app-tour';
 import { installRetroSounds, setRetroSoundsEnabled } from '../lib/retro-sound';
 import { Sidebar } from './Sidebar';
@@ -31,7 +31,6 @@ reopenGuide();
 const loadSetup = () => import('../screens/Setup');
 const loadSettings = () => import('../screens/Settings');
 const loadTour = () => import('../components/AppTour');
-const ModelRunScreen = lazyScreen(() => import('../screens/ModelRun'), (m) => m.ModelRunScreen);
 const MonitorScreen = lazyScreen(() => import('../screens/Monitor'), (m) => m.MonitorScreen);
 const TasksScreen = lazyScreen(() => import('../screens/Tasks'), (m) => m.TasksScreen);
 function AppShell() {
@@ -123,11 +122,13 @@ function AppShell() {
         markTourDone();
         setTourOpen(false);
     };
-    // A retired route opens the Settings section that holds it (router.ts's RETIRED): #/serving is Settings → Server.
-    const settingsSection = location.settingsSection;
+    // A retired route opens the Settings section that holds it (router.ts's RETIRED): #/serving is Settings → Server, #/models is Settings → Models.
+    // Depend on location too: a repeated retired route with the same section and tab must open its tab again after the person switched tabs.
+    const settingsSection = location.settingsSection, settingsTab = location.settingsTab;
     useEffect(() => {
         if (settingsSection) setSettingsSection(settingsSection as Parameters<typeof setSettingsSection>[0]);
-    }, [settingsSection]);
+        if (settingsSection === 'Models') setModelsSettingsTab(settingsTab ?? 'computer');
+    }, [location, settingsSection, settingsTab]);
     const routeShown = useDeferredValue(location.route);
     return (<>
       <WindowBar />
@@ -152,7 +153,6 @@ function AppShell() {
         {/* The face follows the person to the screens beside the chat, with the
             advice of each screen. It hides itself with the same switch. */}
         {!settingsWanted && routeShown === 'tasks' ? <Nono surface="tasks" /> : null}
-        {!settingsWanted && (routeShown === 'models' || routeShown === 'tuning') ? <Nono surface="models" /> : null}
       </main>
       <Workbench />
       <CommandPalette open={paletteOpen}/>
@@ -252,9 +252,6 @@ function RouteView({ route }: {
     switch (route) {
         case 'chat':
             return <ChatScreen />;
-        case 'models':
-        case 'tuning':
-            return <ModelRunScreen />;
         case 'monitor':
             return <MonitorScreen />;
         case 'tasks':

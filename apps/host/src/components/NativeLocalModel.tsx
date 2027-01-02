@@ -1,6 +1,5 @@
 import { tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
-import { Screen } from './layout';
 import { Btn, ErrorNotice, Icon } from './ui';
 import { api } from '../lib/client';
 import { parseLocation } from '../lib/router';
@@ -19,15 +18,15 @@ function problem(issues: string[]): { message: string; next: string } {
     if (has(/incomplete_or_invalid_shard_set/))
         return { message: 'Some parts of this model are missing.', next: 'Put every part of one model (all the -0000N-of-0000M files) in one folder, then check again.' };
     if (has(/unsupported_architecture|unsupported_or_missing_architecture/))
-        return { message: 'This model type isn’t supported by the Nostroma engine.', next: 'Add it as a Custom model API instead: start it with llama-server, then open Settings → Models provider → Add model provider → Custom model API.' };
+        return { message: 'This model type isn’t supported by the Nostroma engine.', next: 'Add it as a Custom model API instead: start it with llama-server, then open Settings → Models → API providers → Add API provider → Custom model API.' };
     if (has(/unrecognized_or_unsupported_model_variant|expert_quantization|tokenizer/))
-        return { message: 'Nostroma can’t run these files yet.', next: 'Nostroma runs the Qwen3.8-Flash-Next models. Download one from Models, or choose a folder with its files.' };
+        return { message: 'Nostroma can’t run these files yet.', next: 'Nostroma runs the Qwen3.8-Flash-Next models. Download one in Settings → Models, or choose a folder with its files.' };
     return { message: 'These files could not be checked.', next: 'Check that the folder holds complete GGUF files, then try again. The file named under Details says what is wrong with it.' };
 }
 
 /** "Use a local GGUF": choose the folder of a model you already have, Nostroma checks it, and prepares and loads it without copying
  *  or downloading the model files. The same page layout and cards as the optimized models page. */
-export function NativeLocalModel({ onBack }: { onBack: () => void }) {
+export function NativeLocalModel() {
     const native = useNative();
     const [typed, setTyped] = useState(''), [checked, setChecked] = useState<Preview | null>(null), [pending, setPending] = useState(false), [error, setError] = useState(''), [jobId, setJobId] = useState('');
     const job = native?.jobs.find(j => j.id === jobId);
@@ -68,7 +67,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
         finally { setPending(false); }
     }
     const found = checked ? problem(checked.preview.issues) : null;
-    return <Screen plainHeader title={tr("Model")} actions={<Btn onClick={onBack}>{tr("Back")}</Btn>}>
+    return <>
   <div className="native-model-layout">
    <div className="stack stack--lg">
     <section className="ns-card native-choice"><h2 className="h3">{tr("Use a local GGUF…")}</h2>
@@ -94,5 +93,5 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
    </div>
    <aside className="stack stack--lg"><section className="ns-card"><h2 className="h4">{tr("This computer")}</h2><p>{tr(native?.hardware?.ram_gb || '—')}{tr(" GB RAM")}</p>{tr(native?.hardware?.gpus.length ? native.hardware.gpus.map(g => <p className="small" key={g.index}>{tr(g.name)} · {tr(g.vram_gb)}{tr(" GB")}</p>) : null)}</section></aside>
   </div>
- </Screen>;
+ </>;
 }

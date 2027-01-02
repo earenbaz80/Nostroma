@@ -72,6 +72,9 @@ const stubs = new Map([
     export const stopChat = (id) => { globalThis.__sidebarTestStopped = id; };
     // Eject from the model chip: count the legacy unloads.
     export const unloadModel = async () => { globalThis.__sidebarTestUnload = (globalThis.__sidebarTestUnload ?? 0) + 1; return true; };
+    export const loadVariant = async () => true;
+    export const selectRemoteModel = (remote) => { globalThis.__sidebarTestRemote = remote; };
+    export const openModelsSettings = (tab) => { globalThis.__sidebarTestOpenModels = tab; };
     // When each turn was born, as the host says: the tile's tooltip turns it into "how long it has run".
     export const turnStartedAt = (id) => (globalThis.__sidebarTestSince ?? {})[id] ?? null;
     export const selectSession = () => {};
@@ -409,6 +412,62 @@ test('the eject button unloads the default native instance', async () => {
   __set({ streaming: true });
   await flush(async () => { root_.render(element()); });
   assert.equal(eject().disabled, true, 'a running answer keeps the native eject button disabled');
+  globalThis.__sidebarTestNative = null;
+});
+
+test('the model chip opens a quick selector that switches models and links to Settings → Models', async () => {
+  globalThis.__sidebarTestNativePath = null;
+  globalThis.__sidebarTestRemote = undefined;
+  globalThis.__sidebarTestOpenModels = undefined;
+  globalThis.__sidebarTestNative = {
+    defaultId: 'n1',
+    installed: { models: [{ model: 'n3', model_name: 'Downloaded three', ready: true }] },
+    instances: [
+      { id: 'n1', label: 'Nativo uno', model: 'qwen', status: 'ready', phase: 'idle', gpus: [0], metrics: null },
+      { id: 'n2', label: 'Nativo dos', model: 'qwen2', status: 'ready', phase: 'idle', gpus: [], metrics: null },
+    ],
+  };
+  __set({
+    rail: false, streaming: false, busy: {}, library: null, liveChats: 0, remoteModel: null,
+    providers: { catalog: [], connections: [{ id: 'c1', name: 'Mock', models: [{ id: 'm1', name: 'API uno' }] }] },
+  });
+  await flush(async () => { root_.render(element()); });
+  assert.equal([...document.querySelectorAll('.nav .navitem')].some(link => link.textContent.trim() === 'Models'), false, 'Models is no longer a fixed destination');
+
+  await flush(async () => { chip().click(); });
+  let menu = document.querySelector('.menu[role="menu"]');
+  assert.ok(menu, 'the chip opens its quick selector');
+  assert.equal(chip().getAttribute('aria-expanded'), 'true');
+  const labels = [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].map(node => node.textContent.replace(/\s+/g, ' ').trim());
+  assert.ok(labels.some(text => text.includes('Nativo uno')), 'the loaded local models are listed');
+  assert.ok(labels.some(text => text.includes('Nativo dos')), 'another ready local model can be switched to');
+  assert.ok(labels.some(text => text.includes('Downloaded three') && text.includes('Open Settings → Models to load it.')), 'a downloaded model points to Settings → Models');
+  assert.ok(labels.some(text => text.includes('API uno')), 'the API models are listed');
+  assert.ok(labels.includes('Model settings'));
+  assert.ok(labels.includes('API providers'));
+
+  const second = [...menu.querySelectorAll('[role="menuitemradio"]')].find(node => node.textContent.includes('Nativo dos'));
+  await flush(async () => { second.click(); await new Promise(done => setTimeout(done, 0)); });
+  assert.equal(globalThis.__sidebarTestNativePath, 'instances/n2/default', 'choosing a local model switches the default instance');
+  assert.equal(document.querySelector('.menu[role="menu"]'), null, 'the quick selector closes after the choice');
+
+  await flush(async () => { chip().click(); });
+  menu = document.querySelector('.menu[role="menu"]');
+  const api = [...menu.querySelectorAll('[role="menuitemradio"]')].find(node => node.textContent.includes('API uno'));
+  await flush(async () => { api.click(); });
+  assert.deepEqual(globalThis.__sidebarTestRemote, { connectionId: 'c1', modelId: 'm1' }, 'choosing an API model selects it for the chat');
+
+  await flush(async () => { chip().click(); });
+  menu = document.querySelector('.menu[role="menu"]');
+  const settings = [...menu.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'Model settings');
+  await flush(async () => { settings.click(); });
+  assert.equal(globalThis.__sidebarTestOpenModels, 'computer', 'Model settings opens Settings → Models on This computer');
+
+  await flush(async () => { chip().click(); });
+  menu = document.querySelector('.menu[role="menu"]');
+  const apiProviders = [...menu.querySelectorAll('[role="menuitem"]')].find(node => node.textContent.trim() === 'API providers');
+  await flush(async () => { apiProviders.click(); });
+  assert.equal(globalThis.__sidebarTestOpenModels, 'api', 'API providers opens the API tab directly');
   globalThis.__sidebarTestNative = null;
 });
 

@@ -395,7 +395,7 @@ function demoAnswer(prompt, variantLabel) {
 - Prompt reading and generation appear separately. This demo uses simulated values.
 
 **What I would do next**
-1. Check the \`Models\` tab and confirm the recommended variant matches your RAM class.
+1. Open \`Settings → Models\` and confirm the recommended variant matches your RAM class.
 2. Open \`Monitor\` while a long prompt runs and watch prompt throughput — that is usually the bottleneck, not generation.
 3. If replies feel slow, lower the context length in \`Engine tuning\` before changing sampling values.
 
