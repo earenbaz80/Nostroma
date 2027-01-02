@@ -715,8 +715,7 @@ def write(lang, values, plan):
     path = here / f"fix-{lang}.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     data.update(dict(zip(plan, values)))          # a string the file gained after this list keeps its id and text
-    ordered = {key: data[key] for key in sorted(data)}
-    path.write_text(json.dumps(ordered, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 plan = ids(EN)
