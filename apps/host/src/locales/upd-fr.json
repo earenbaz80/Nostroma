@@ -14,6 +14,6 @@
  "upd13": "Démarrage de {0}. Le chargement peut prendre quelques minutes.",
  "upd14": "Redémarrage de {0}",
  "upd15": "Le modèle n’a pas redémarré",
- "upd16": "Vous pouvez le recharger depuis Modèles.",
+ "upd16": "Vous pouvez le recharger depuis Paramètres → Modèles.",
  "upd17": "Un modèle qui n’a pas été démarré depuis cette application est en cours d’exécution, rien n’a donc été modifié. Arrêtez-le, puis mettez à nouveau le moteur à jour."
 }

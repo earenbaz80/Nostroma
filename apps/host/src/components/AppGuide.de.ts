@@ -571,7 +571,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Storage: {
         name: 'Speicher',
-        text: 'Wo Modelle, Chats und heruntergeladene Dateien liegen, wie viel Platz sie brauchen und wie du sie in einen anderen Ordner oder auf ein anderes Laufwerk verschiebst. Verzeichnis ändern öffnet das Feld Verzeichnispfad, und Ordner auswählen öffnet den Ordnerdialog des Systems, um ihn zu wählen. Verschieben kopiert zuerst und schaltet um, wenn die Kopie vollständig ist. Unter jedem Namen in der Liste Heruntergeladene Modelle steht die genaue Modell-ID, wie auf der Seite Modelle.',
+        text: 'Wo Modelle, Chats und heruntergeladene Dateien liegen, wie viel Platz sie brauchen und wie du sie in einen anderen Ordner oder auf ein anderes Laufwerk verschiebst. Verzeichnis ändern öffnet das Feld Verzeichnispfad, und Ordner auswählen öffnet den Ordnerdialog des Systems, um ihn zu wählen. Verschieben kopiert zuerst und schaltet um, wenn die Kopie vollständig ist. Unter jedem Namen in der Liste Heruntergeladene Modelle steht die genaue Modell-ID, wie in Einstellungen → Modelle.',
       },
       'AppContainer toolchain cache': {
         name: 'AppContainer-Toolchain-Cache',

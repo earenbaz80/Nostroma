@@ -576,7 +576,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       Storage: {
         name: 'Almacenamiento',
-        text: 'Dónde viven los modelos, los chats y los archivos descargados, cuánto espacio ocupan y cómo moverlos a otra carpeta o unidad. Cambiar directorio abre el campo Ruta del directorio y Elegir carpeta abre la ventana de carpetas del sistema para elegirla. Al mover, primero copia y cambia cuando la copia está completa. Bajo cada nombre de la lista de modelos descargados está su ID exacto del modelo, como en Modelos.',
+        text: 'Dónde viven los modelos, los chats y los archivos descargados, cuánto espacio ocupan y cómo moverlos a otra carpeta o unidad. Cambiar directorio abre el campo Ruta del directorio y Elegir carpeta abre la ventana de carpetas del sistema para elegirla. Al mover, primero copia y cambia cuando la copia está completa. Bajo cada nombre de la lista de modelos descargados está su ID exacto del modelo, como en Ajustes → Modelos.',
       },
       'AppContainer toolchain cache': {
         name: 'Caché de toolchains de AppContainer',

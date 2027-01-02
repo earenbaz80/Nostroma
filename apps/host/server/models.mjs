@@ -142,7 +142,7 @@ function emit() {
  * With the real engine on, models come from the Models screen of the native engine (its installer pins every file by hash). This
  * starter list names files by name only and has no hash, so it is never downloaded: the route refuses before any request is made.
  */
-export const LIST_DOWNLOAD_REFUSED = "The app downloads models from the Models screen of the native engine, not from this list.";
+export const LIST_DOWNLOAD_REFUSED = "The app downloads models from Settings → Models, not from this list.";
 
 export async function install(id) {
   const v = variant(id);

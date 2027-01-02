@@ -1136,7 +1136,7 @@ export async function installVariant(id: string) {
     const library = libraryResponse(await api.post<ModelLibrary>(`/api/models/${id}/install`));
     set({ library });
     const complete = library.variants.find(v => v.id === id)?.state === 'installed';
-    pushToast(complete ? 'success' : 'info', complete ? 'Files installed' : library.mode === 'simulated' ? 'Example installation started' : 'Download started', complete ? 'Load the model to start a request.' : 'Progress is shown in Models.');
+    pushToast(complete ? 'success' : 'info', complete ? 'Files installed' : library.mode === 'simulated' ? 'Example installation started' : 'Download started', complete ? 'Load the model to start a request.' : 'Progress is shown in Settings → Models.');
     return true;
   } catch (err) {
     pushToast('error', 'Download failed', err instanceof Error ? err.message : undefined);
@@ -1211,7 +1211,7 @@ export async function waitForInstalled(id: string) {
     if (!v || ['available', 'error'].includes(v.state)) throw new Error(v?.error ?? 'Download cancelled.');
     await new Promise(resolve => setTimeout(resolve, 500));
   }
-  throw new Error('Download timed out. Try again from Models.');
+  throw new Error('Download timed out. Try again from Settings → Models.');
 }
 
 export async function saveEngine(patch: Partial<EngineConfig> | Record<string, unknown>, silent = false, requireIdle = false) {

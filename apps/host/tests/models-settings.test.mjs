@@ -83,6 +83,102 @@ test('the guide and its nine language files describe Settings → Models, the qu
   }
 });
 
+test('the remaining Models messages point to Settings → Models in the source and in all nine languages', async () => {
+  const pathByLanguage = {
+    en: 'Settings → Models', de: 'Einstellungen → Modelle', es: 'Ajustes → Modelos', fr: 'Paramètres → Modèles',
+    ja: '設定 → モデル', ko: '설정 → 모델', pt: 'Configurações → Modelos', ru: 'Настройки → Модели', zh: '设置 → 模型',
+  };
+  const languages = Object.keys(pathByLanguage);
+  const mainKeys = ['s0544', 's0944', 's1151', 's1205', 's1331', 's2272', 's2455', 's7338', 's9068', 's9082', 's3214', 's10008', 's10009', 's10010', 's10011', 's10012', 's10013'];
+  const catalogs = {};
+  for (const language of languages) catalogs[language] = JSON.parse(await read(`src/locales/${language === 'en' ? 'en' : language}.json`));
+  for (const key of mainKeys) {
+    for (const language of languages) {
+      const value = catalogs[language][key];
+      assert.equal(typeof value, 'string', `${language}: ${key} exists`);
+      assert.ok(value.includes(pathByLanguage[language]), `${language}: ${key} points to ${pathByLanguage[language]}: ${value}`);
+    }
+  }
+  for (const key of ['et17', 'et34']) {
+    for (const language of languages) {
+      const value = JSON.parse(await read(`src/locales/engine-${language}.json`))[key];
+      assert.ok(value.includes(pathByLanguage[language]), `${language}: engine ${key} points to ${pathByLanguage[language]}: ${value}`);
+    }
+  }
+  for (const language of languages) {
+    const update = JSON.parse(await read(`src/locales/upd-${language}.json`)).upd16;
+    assert.ok(update.includes(pathByLanguage[language]), `${language}: upd16 points to ${pathByLanguage[language]}: ${update}`);
+    const offline = JSON.parse(await read(`src/locales/fix-${language}.json`)).fxof5;
+    assert.ok(offline.includes(pathByLanguage[language]), `${language}: fxof5 points to ${pathByLanguage[language]}: ${offline}`);
+  }
+
+  const old = [
+    'Load a model in Models to make it available here.',
+    'from the Models screen after loading',
+    'Progress is shown in Models.',
+    'Download timed out. Try again from Models.',
+    'No model is loaded. Load one in Models first.',
+    'No model is loaded. Pick one in Models, then try again.',
+    'Unload it in Models first, then switch.',
+    'You can load it again from Models.',
+    'Model preparation complete. Load it from Models.',
+    'The app downloads models from the Models screen of the native engine, not from this list.',
+    'open Settings → Models provider',
+    'in Settings → Models provider',
+    'Open Models and choose a model there',
+    'Picture reading is off for this model. Open Models',
+    'No local model is ready for the agent. Load a model in Models',
+    'No local model is ready for the first run. Load a model in Models',
+    'Add a model in Models, or start the helper',
+    '(they can add it in Models)',
+    'started without picture reading. Open Models',
+    'Unload the model in Models, then try again.',
+    'Unload the model in Models, then press',
+    'Unload ${them} in Models',
+    'in Models, choose “Use a local GGUF…”',
+    'Check the \\`Models\\` tab',
+    'its exact model ID, as in Models.',
+  ];
+  const sources = [
+    'src/lib/no-model.ts', 'src/screens/Serving.tsx', 'src/lib/store.ts', 'src/components/SettingsEngine.tsx',
+    'src/components/SettingsStorage.tsx', 'src/components/EngineUpdateDialog.tsx', 'src/components/EngineFirstRun.tsx',
+    'src/components/AppGuide.tsx',
+    'server/index.mjs', 'server/agent/agent-bridge.mjs', 'server/agent/own-model.mjs', 'server/agent/first-run-route.mjs',
+    'server/agent/model-routes.mjs', 'server/agent/events.mjs', 'server/engine-library.mjs', 'server/models.mjs',
+    'server/native-control.mjs', 'server/native-eviction.mjs', 'server/no-model-text.mjs', 'server/update-messages.mjs',
+    'server/inference.mjs',
+  ];
+  const text = (await Promise.all(sources.map(read))).join('\n');
+  for (const phrase of old) assert.ok(!text.includes(phrase), `still says: ${phrase}`);
+  for (const phrase of [
+    'Load a model in Settings → Models to make it available here.',
+    'from Settings → Models after loading',
+    'Progress is shown in Settings → Models.',
+    'Download timed out. Try again from Settings → Models.',
+    'No model is loaded. Load one in Settings → Models first.',
+    'No model is loaded. Pick one in Settings → Models, then try again.',
+    'Unload it in Settings → Models first, then switch.',
+    'You can load it again from Settings → Models.',
+    'Model preparation complete. Load it from Settings → Models.',
+    'The app downloads models from Settings → Models, not from this list.',
+    'open Settings → Models → API providers',
+    'in Settings → Models → API providers',
+    'Open Settings → Models and choose a model there',
+    'Picture reading is off for this model. Open Settings → Models',
+    'No local model is ready for the agent. Load a model in Settings → Models',
+    'No local model is ready for the first run. Load a model in Settings → Models',
+    'Add a model in Settings → Models, or start the helper',
+    '(they can add it in Settings → Models)',
+    'started without picture reading. Open Settings → Models',
+    'Unload the model in Settings → Models, then try again.',
+    'Unload the model in Settings → Models, then press',
+    'Unload ${them} in Settings → Models',
+    'in Settings → Models, choose “Use a local GGUF…”',
+    'Open \\`Settings → Models\\`',
+    'its exact model ID, as in Settings → Models.',
+  ]) assert.ok(text.includes(phrase), `missing: ${phrase}`);
+});
+
 test('the Models and Model settings shortcuts open Settings → Models, and /model and /tune are still listed', async () => {
   const stub = (name, contents) => ({ name, setup(builder) {
     builder.onResolve({ filter: /^\.\/(store|shortcut-bindings|recent-chats|app-tour)$/ }, args => ({ path: args.path, namespace: 'test-stub' }));

@@ -92,7 +92,7 @@ export function EngineUpdateDialog({ open, onClose }: { open: boolean; onClose: 
   }
   if (failedRestart) {
     return <Dialog open compact title={tr("The model did not start again")} onClose={close} actions={<Btn variant="primary" onClick={close}>{tr("Close")}</Btn>}>
-      <p>{tr("You can load it again from Models.")}</p>
+      <p>{tr("You can load it again from Settings → Models.")}</p>
       {failedRestart.error ? <p className="small muted">{failedRestart.error}</p> : null}
     </Dialog>;
   }

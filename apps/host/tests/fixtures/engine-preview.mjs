@@ -55,7 +55,7 @@ export function createEnginePreview(native) {
         if (!row) return json({ error: 'That engine is already gone. The list has been refreshed.' }, 400), true;
         await new Promise(r => setTimeout(r, 700));
         if (path.endsWith('/use')) {
-          if (loaded()) return json({ error: 'A model is running, so nothing was changed. Unload the model in Models, then try again.' }, 409), true;
+          if (loaded()) return json({ error: 'A model is running, so nothing was changed. Unload the model in Settings → Models, then try again.' }, 409), true;
           if (!row.fits) return json({ error: "This engine can't run on this computer, so nothing was changed." }, 400), true;
           settle(list, row.folder);
           if (body.family === 'qwen') syncVersion();

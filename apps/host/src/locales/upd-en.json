@@ -14,6 +14,6 @@
  "upd13": "Starting {0}. Loading can take a few minutes.",
  "upd14": "Starting {0} again",
  "upd15": "The model did not start again",
- "upd16": "You can load it again from Models.",
+ "upd16": "You can load it again from Settings → Models.",
  "upd17": "A model that was not started from this app is running, so nothing was changed. Stop it, then update the engine again."
 }

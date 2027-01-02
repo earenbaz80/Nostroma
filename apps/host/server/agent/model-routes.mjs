@@ -139,7 +139,7 @@ export function modelProblem(routes, request) {
   const result = resolveModel(routes, request);
   const what = asked(request);
   if (result.status === 'inherit' || result.status === 'exact') return null;
-  if (!routes.length) return 'No other model is set up. Nothing was started. Add a model in Models, or start the helper without naming a model.';
+  if (!routes.length) return 'No other model is set up. Nothing was started. Add a model in Settings → Models, or start the helper without naming a model.';
   if (result.status === 'confirm') {
     const r = result.route;
     return `No model is called "${what}". Nothing was started. Did you mean ${r.name} (${r.local ? 'running on this computer' : r.connection})? Ask the person "Did you mean ${r.name}?" and, when they agree, call subagent again with provider "${r.provider}" and model "${r.model}".`;
@@ -147,5 +147,5 @@ export function modelProblem(routes, request) {
   if (result.status === 'ambiguous') {
     return `More than one model fits "${what}". Nothing was started. Ask the person which one they mean, then call subagent again with that model's provider and model:\n${routeList(result.options, { max: 8 })}`;
   }
-  return `No model is called "${what}". Nothing was started. These are the models that can be used:\n${routeList(routes)}\nChoose one of them, or tell the person it is not set up (they can add it in Models).`;
+  return `No model is called "${what}". Nothing was started. These are the models that can be used:\n${routeList(routes)}\nChoose one of them, or tell the person it is not set up (they can add it in Settings → Models).`;
 }

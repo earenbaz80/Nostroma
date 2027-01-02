@@ -576,7 +576,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Storage: {
         name: 'Armazenamento',
-        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Alterar diretório abre o campo Caminho do diretório e Escolher pasta abre a janela de pastas do sistema para escolhê-la. Mover copia primeiro e troca quando a cópia termina. Sob cada nome na lista Modelos baixados está o ID exato do modelo, como em Modelos.',
+        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Alterar diretório abre o campo Caminho do diretório e Escolher pasta abre a janela de pastas do sistema para escolhê-la. Mover copia primeiro e troca quando a cópia termina. Sob cada nome na lista Modelos baixados está o ID exato do modelo, como em Configurações → Modelos.',
       },
       'AppContainer toolchain cache': {
         name: 'Cache de ferramentas do AppContainer',

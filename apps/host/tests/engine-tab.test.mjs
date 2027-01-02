@@ -32,7 +32,7 @@ test('switch: asks Control for the chosen engine only, and answers at once with 
   const control = { useEngine: async a => { calls.push(['use', a]); return { status: 'switched', to: '0.1.54' }; }, removeEngine: async a => { calls.push(['remove', a]); return { status: 'deleted' }; } };
   const busy = await changeEngine(control, 'use', { family: 'qwen', folder: 'b' }, { modelsRunning: () => true });
   assert.equal(busy.status, 409);
-  assert.match(busy.body.error, /A model is running, so nothing was changed\. Unload the model in Models/);
+  assert.match(busy.body.error, /A model is running, so nothing was changed\. Unload the model in Settings → Models/);
   assert.deepEqual(calls, [], 'nothing was asked of Control');
   const ok = await changeEngine(control, 'use', { family: 'qwen', folder: 'b' }, { modelsRunning: () => false });
   assert.equal(ok.status, 200);
@@ -168,7 +168,7 @@ test('the engine catalogs: same keys and placeholders in nine languages, none st
   const brand = (t) => String(t).replace(/\bNostroma\b/g, 'Nostroma');   // the catalogues keep upstream's wording; i18n.ts swaps it on the way out
   const known = new Set(Object.values(en).flatMap(v => [v, brand(v)]));
   for (const sentence of [
-    'A model is running, so nothing was changed. Unload the model in Models, then try again.',
+    'A model is running, so nothing was changed. Unload the model in Settings → Models, then try again.',
     'This is the engine in use. Switch to another one first, then delete it.',
     'A program is still using this engine, so it was not deleted. Unload your models and try again.',
     'That engine is already gone. The list has been refreshed.',

@@ -571,7 +571,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Storage': {
         name: "Stockage",
-        text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Changer de dossier ouvre le champ Chemin du dossier et Choisir un dossier ouvre la fenêtre de dossiers du système pour le choisir. Le déplacement copie d’abord et bascule quand la copie est terminée. Sous chaque nom de la liste Modèles téléchargés figure son ID exact de modèle, comme dans la page Modèles.",
+        text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Changer de dossier ouvre le champ Chemin du dossier et Choisir un dossier ouvre la fenêtre de dossiers du système pour le choisir. Le déplacement copie d’abord et bascule quand la copie est terminée. Sous chaque nom de la liste Modèles téléchargés figure son ID exact de modèle, comme dans Paramètres → Modèles.",
       },
       'AppContainer toolchain cache': {
         name: 'Cache des outils AppContainer',
