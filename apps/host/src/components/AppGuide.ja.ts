@@ -518,7 +518,14 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Reset Nono': {
         name: '外観 → 読書とフォーカス: Nono: Nonoをリセット',
-        text: 'Nono が隠したり使ったりしたヒント、すでに言ったこと、座る場所を忘れ、すべての設定を最初の状態に戻します。',
+        text: 'Nono が隠したり使ったりしたヒント、すでに言ったこと、提案したウェブ検索、座る場所を忘れ、すべての設定を最初の状態に戻します。',
+      },
+      'Appearance → Reading & focus: Nono: Look things up on the web': {
+        name: '外観 → 読書とフォーカス: Nono: ウェブで調べる',
+      },
+      'Appearance → Reading & focus: Nono: Web lookups': {
+        name: '外観 → 読書とフォーカス: Nono: ウェブ検索',
+        text: 'Nono が提案した各検索を、時刻、種類、送信したかどうかとともに表示し、忘れるための消去を用意します。このブラウザーにだけ保存されます。',
       },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: '外観 → 読書とフォーカス: Nono: すべてのヒント',

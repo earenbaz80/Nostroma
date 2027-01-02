@@ -517,7 +517,14 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Reset Nono': {
         name: 'Darstellung → Lesen & Fokus: Nono: Nono zurücksetzen (Einstellungen)',
-        text: 'Vergisst die Tipps, die Nono verborgen oder genutzt hat, was es schon gesagt hat und wo es sitzt, und setzt jede Einstellung auf ihren Anfangswert zurück.',
+        text: 'Vergisst die Tipps, die Nono verborgen oder genutzt hat, was es schon gesagt hat, die Websuchen, die es vorgeschlagen hat, und wo es sitzt, und setzt jede Einstellung auf ihren Anfangswert zurück.',
+      },
+      'Appearance → Reading & focus: Nono: Look things up on the web': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Dinge im Web nachschlagen',
+      },
+      'Appearance → Reading & focus: Nono: Web lookups': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Websuchen',
+        text: 'Listet jede Suche auf, die Nono vorgeschlagen hat, mit Zeit, Art und ob du sie gesendet hast, und bietet Leeren, um sie zu vergessen. Nur in diesem Browser gespeichert.',
       },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: 'Darstellung → Lesen & Fokus: Nono: Jeder Tipp',

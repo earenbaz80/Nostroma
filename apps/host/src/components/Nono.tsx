@@ -10,6 +10,7 @@ import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
 import { NonoTwist } from './NonoTwist';
 import { playRetroSound, type RetroSound } from '../lib/retro-sound';
+import { addWebLog, markWebLogUsed, proposeWebLookup, WEB_LOG_KEY, type WebLookupKind } from '../lib/nono-web';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -425,13 +426,15 @@ export function checkCommand(files: Manifests | string | null, manager: PackageM
  * files the answer changed, and a copy that just happened. When none of those is
  * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
+export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes' | 'lookup';
 export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror'
   /* A tip writes a command, opens a place or starts the next step, so it does
      not leave the person to carry its advice out by hand. */
   | 'plan' | 'goal' | 'compact' | 'research' | 'send' | 'newchat' | 'workbench' | 'audit' | 'shell'
   /* A failed reply, handed to the chat as the question that explains it. */
-  | 'explainfail';
+  | 'explainfail'
+  /* Nono's offer to look something up: writes `/research <query>` into the box. */
+  | 'websearch';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -464,6 +467,8 @@ export type CueSignals = {
   /* Messages are waiting behind the assistant's answer. */
   queued: boolean;
   copied: boolean;
+  /* A web search Nono may propose for the last message or failure. */
+  lookup?: { kind: WebLookupKind; query: string } | null;
 };
 
 /**
@@ -482,6 +487,7 @@ export function liveCues(state: CueSignals): Cue[] {
     switch (cue.id) {
       case 'changes': rest.changes = 0; break;
       case 'rerun': rest.rerun = false; break;
+      case 'lookup': rest.lookup = null; break;
       default: rest[cue.id] = false;
     }
   }
@@ -506,6 +512,10 @@ export function cueFor(state: CueSignals): Cue | null {
   /* A step that failed or was refused is worth saying, but not above a question
      the person has to answer right now. */
   if (state.tool) return { id: 'tool', action: 'step' };
+  /* An offer to look something up waits below a failed step: the step is a state
+     the person can go to, the lookup is optional advice about the question. It
+     carries the exact query so the bubble shows the words before anything is sent. */
+  if (state.lookup) return { id: 'lookup', action: 'websearch', detail: state.lookup.query };
   if (state.model) return { id: 'model' };
   /* An error in the sandbox is a fault the person can act on, so it comes before
      being scrolled away from the end: that one can wait for the next scroll. */
@@ -541,6 +551,7 @@ const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks'>, string> = {
   copied: 'Copied. Anything else?',
   changes: 'Changed files: {0}.',
   rerun: 'The checks ran before these changes. Run them again?',
+  lookup: 'Look this up on the web: {0}',
 };
 
 const ACTION_TEXT: Record<CueAction, string> = {
@@ -572,6 +583,7 @@ const ACTION_TEXT: Record<CueAction, string> = {
   audit: 'Run the audit',
   shell: 'Open the terminal',
   explainfail: 'Explain it',
+  websearch: 'Search the web',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -662,7 +674,7 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  * (someone retried and it worked) or when another takes its turn.
  */
 type Speech =
-  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string; /* A question the bubble answers in place. */ ask?: SpeechAsk; /* The words a failed run goes to the chat with. */ error?: string; /* The engine's own sentence, kept for the one button that explains it. */ failure?: string; /* Why the cue came now. */ why?: string }
+  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string; /* A question the bubble answers in place. */ ask?: SpeechAsk; /* The words a failed run goes to the chat with. */ error?: string; /* The engine's own sentence, kept for the one button that explains it. */ failure?: string; /* Why the cue came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean }
   | { kind: 'tip'; /* The English sentence that keys the tip, stable across languages. */ key?: string; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string; /* Why the tip came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean; /* A tip was just hidden: the bubble offers to bring it back. */ undo?: boolean };
 
 /**
@@ -1012,9 +1024,9 @@ export function resetNonoPlace(): void {
  *  person wants the assistant they met on the first day. */
 export function resetNono(): void {
   try {
-    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY]) localStorage.removeItem(key);
+    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' });
+  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -1413,13 +1425,27 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     return last?.role === 'assistant' && !last.streaming ? last.deliverables?.length ?? 0 : 0;
   });
 
+  /* The lookup Nono may propose: an unknown error, a newer version or a docs
+     question, read from the last message of the person and the failure on
+     screen. Only with the person's own switch, never while a reply is arriving
+     and never during silence. The cue is the proposal; nothing is searched
+     until the person clicks it and sends the `/research` message. */
+  const lastUserText = useStore((s) => {
+    const messages = s.sessions.find((x) => x.id === s.activeSession)?.messages ?? [];
+    for (let i = messages.length - 1; i >= 0; i -= 1) if (messages[i].role === 'user') return messages[i].content;
+    return '';
+  });
+  const runningVersion = useStore((s) => s.setup?.app?.version ?? '');
+  const lookup = !screen && !silent && prefs.webLookup && !streaming
+    ? proposeWebLookup({ text: lastUserText, failure: problem ? failure : '', version: runningVersion })
+    : null;
   const signals = useRef<CueSignals>({
     problem: false, waiting: false, other: false, checks: false, tool: false, model: false, console: false,
-    away: false, long: false, finished: false, changes: 0, queued: false, copied: false,
+    away: false, long: false, finished: false, changes: 0, queued: false, copied: false, lookup: null,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
+    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued, lookup,
   };
   /* The first cue that is not put off: snoozing the one on screen must hand
      the turn to the next one, not leave the face with nothing to say. */
@@ -1830,7 +1856,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles, lookup?.query ?? '', lookup?.kind ?? '', prefs.webLookup]);
 
   /* A long answer only matters while it is the last thing said, and "long" is
      measured on the page: more than a screen and a half, whatever it holds. */
@@ -2061,13 +2087,22 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
 
   /* The sentence a cue says: the engine's own words for a model, the catalogue's
      for the rest, so the bubble can hold on to it once it is open. */
-  const cueText = (id: Exclude<CueId, 'other'>, count?: number) => {
+  const cueText = (id: Exclude<CueId, 'other'>, count?: number, detail?: string) => {
     /* The code the run left is the news, not that it ended. */
     if (id === 'checks') return checkRun && !checkRun.ok
       ? tr('The checks failed (exit {0}).', [checkRun.exitCode ?? '?'])
       : tr('The checks passed.');
+    /* The offer shows the exact words that would be searched. */
+    if (id === 'lookup') return tr('Look this up on the web: {0}', [detail ?? '']);
     return tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
   };
+
+  /* Why Nono offers the lookup, in the bubble's own line. */
+  const lookupWhy = (kind?: WebLookupKind) => kind === 'version'
+    ? tr('A newer version was mentioned.')
+    : kind === 'docs'
+      ? tr('The question asks how something works.')
+      : tr('An error this chat does not know.');
 
   /* What to say about an answer waiting out of sight: one chat is named, several
      are counted, and the button opens the one waiting longest. */
@@ -2086,7 +2121,10 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   /* Everything a cue has to say, with its why and the detail its button needs:
      the click and the failure that opens by itself say the same thing. */
   const cueSpeechOf = (which: Cue): Speech => {
-    const base = which.id === 'other' ? elsewhereLine(otherWaiting) : cueText(which.id, which.count);
+    const base = which.id === 'other' ? elsewhereLine(otherWaiting) : cueText(which.id, which.count, which.detail);
+    /* The proposal is written down once, when it is shown: the log is what the
+       person reviews and clears, and what says the offer was taken. */
+    if (which.id === 'lookup' && which.detail) addWebLog({ kind: signals.current.lookup?.kind ?? 'error', query: which.detail });
     return {
       kind: 'cue',
       cueId: which.id,
@@ -2094,7 +2132,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
          sight is added beside it, since nothing else will say it. */
       text: which.id === 'problem' && otherWaiting ? `${base} ${elsewhereLine(otherWaiting)}` : base,
       action: which.action,
-      detail: which.id === 'other' ? otherWaiting?.id ?? undefined : which.id === 'rerun' ? which.detail : undefined,
+      detail: which.id === 'other' ? otherWaiting?.id ?? undefined : which.id === 'rerun' || which.id === 'lookup' ? which.detail : undefined,
       ask: which.id === 'waiting' ? answerable(firstAsk) ?? undefined : undefined,
       error: which.id === 'checks' ? checkErrorPrompt() ?? undefined : undefined,
       failure: which.id === 'problem' && failure ? failure : undefined,
@@ -2102,7 +2140,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
         ? tr('The last reply failed.')
         : which.id === 'waiting'
           ? tr('It is waiting above the composer.')
-          : undefined,
+          : which.id === 'lookup'
+            ? lookupWhy(signals.current.lookup?.kind)
+            : undefined,
     };
   };
 
@@ -2612,8 +2652,12 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
               writeTipState(tipState.current);
             }
             /* A command writer leaves its work half-done: the bubble stays with
-               the one click that finishes it. */
-            if (shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research')) {
+               the one click that finishes it. The lookup offer writes `/research`
+               with its own query, so it also waits for Send it, and the log
+               remembers the person took the offer. */
+            if ((shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research'))
+              || (shown.kind === 'cue' && shown.cueId === 'lookup')) {
+              if (shown.kind === 'cue' && shown.cueId === 'lookup') markWebLogUsed(shown.detail ?? '');
               setSpeech({ ...shown, sentReady: true });
               left.current = TIP_LIFETIME;
             } else setSpeech(null);
@@ -2632,7 +2676,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
           className="nono__later"
           onClick={() => { const words = shown.failure as string; setSpeech(null); onCue?.('explainfail', words); }}
         >{tr('Explain it')}</button> : null}
-        {shown.kind === 'tip' && shown.sentReady ? <button
+        {(shown.kind === 'tip' || shown.kind === 'cue') && shown.sentReady ? <button
           type="button"
           className="nono__act"
           onClick={() => { setSpeech(null); onCue?.('send'); }}

@@ -27,12 +27,16 @@ export type NonoPrefs = {
   /* The corner of the chat Nono sits in: the bottom one, above the composer, or
      the top one, under the toolbar. */
   corner: 'bottom' | 'top';
+  /* Whether Nono may propose a web search for an unknown error, a newer version
+     or a documentation question. Off until the person turns it on: Nono still
+     never searches by itself, the proposal writes the request and the person sends it. */
+  webLookup: boolean;
 };
 
 export const NONO_PREFS_KEY = 'nostroma.nono.prefs.v1';
 
 /** Visible, and moving: the assistant as it has always been. */
-export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' };
+export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false };
 
 /** A minute of the day a quiet window may start or end at, or -1 for none. */
 const quietMinute = (value: unknown): number =>
@@ -53,7 +57,7 @@ export function readNonoPrefs(
       ? value.muted.filter((one: unknown): one is string => typeof one === 'string' && one.length > 0 && one.length <= 240).slice(-80)
       : [];
     const silentUntil = Number.isFinite(value?.silentUntil) && value.silentUntil > 0 ? value.silentUntil : 0;
-    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom' };
+    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom', webLookup: value?.webLookup === true };
   } catch { /* Private mode, or a value someone edited by hand. */ }
   return { ...NONO_DEFAULTS, muted: [] };
 }

@@ -4094,5 +4094,18 @@
   "s10002": "Helper commits",
   "s10003": "Commit each helper’s work on its branch",
   "s10004": "When helper worktrees are on, Nostroma commits the helper’s changes on its own branch when the helper finishes. Off unless you turn it on. A helper with no changes makes no commit, and a commit that fails leaves the files uncommitted.",
-  "s10005": "Recommended coding tools",  "s10006": "Turns on editor diagnostics, automatic visual check, helper worktrees and helper commits, and keeps the project checks on. Nothing is turned off, and you can switch each one off later.",  "s10007": "Turn on"
+  "s10005": "Recommended coding tools",  "s10006": "Turns on editor diagnostics, automatic visual check, helper worktrees and helper commits, and keeps the project checks on. Nothing is turned off, and you can switch each one off later.",  "s10007": "Turn on",
+  "s10008": "Look this up on the web: {0}",
+  "s10009": "A newer version was mentioned.",
+  "s10010": "The question asks how something works.",
+  "s10011": "An error this chat does not know.",
+  "s10012": "Look things up on the web",
+  "s10013": "When an error is unknown, a newer version is mentioned or a question asks for documentation, Nono offers one web search. It shows the exact words first, never includes code, paths or addresses, and only searches after you write the request and send it.",
+  "s10014": "Web lookups",
+  "s10015": "Each proposed search, with its time and whether you sent it. Kept in this browser only.",
+  "s10016": "No web lookups yet.",
+  "s10017": "Clear",
+  "s10018": "Sent",
+  "s10019": "Proposed",
+  "s10020": "Documentation"
 }

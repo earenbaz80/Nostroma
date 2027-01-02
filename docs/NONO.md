@@ -141,6 +141,27 @@ The wait is kept in this browser for the cues you put off, and **Reset Nono** cl
 question waiting for your answer stay, because you are the one who settles them. A tip that was open comes back when
 the silence ends. **Hide this tip** is different from **Later**: it removes the tip for good until you show it again.
 
+## Looking things up on the web
+
+When the context asks for it, Nono can offer one web search. It is off by default: turn on **Look things up on
+the web** in Nono settings to get the offer.
+
+The offer comes when a reply failed with an error this chat does not know, when a newer version is mentioned, or
+when a question asks for documentation or how something works. Nono shows the exact words it would search before
+anything happens, and why it came.
+
+The query is built from public words only. Code, paths, file names, addresses, links and quoted words are dropped
+before the query is made, so private code never goes into a search engine.
+
+The bubble is a proposal, not a search. **Search the web** writes `/research` with that query into the message box,
+and the bubble then waits for **Send it**; you can edit the words or close the bubble. Nothing is sent and no
+request leaves the computer until you send it. The reply to `/research` cites its sources, like every research
+answer in the chat.
+
+Every proposal is written in a local log, shown under **Web lookups** in Nono settings: the time, the kind, the
+query and whether you sent it. The list never leaves this browser. **Clear** forgets it for good, and **Reset Nono**
+clears it too.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -148,20 +169,24 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
 - **Show Nono**: hides or shows the face.
 - **Quiet Nono**: keeps Nono still — no blinking, no looking around, and no breathing while an answer arrives. It does
   not silence tips.
+- **Look things up on the web**: lets Nono offer one web search for an unknown error, a newer version or a
+  documentation question. Off by default; it only proposes, and you send.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
 - **Quiet hours**: no tips between **From** and **To**. Leave both empty to turn it off.
 - **Corner**: **Bottom** or **Top**.
-- **Reset Nono**: forgets the tips you hid or used, what it said, the cues you put off and where it sits, and puts
-  every preference back.
+- **Reset Nono**: forgets the tips you hid or used, what it said, the cues you put off, the web lookups it
+  proposed and where it sits, and puts every preference back.
 - **Every tip**: each tip with its own **Hide this tip** or **Show this tip** switch. A hidden tip is never shown again.
+- **Web lookups**: every proposed search, with its time, its kind, the query and whether you sent it, and **Clear**
+  to forget the list.
 - **Expressions** and **The moments**: every face and moment above, with a hint for when it comes. Point at a tile or
   tap it to see the expression.
 
-Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place) and its notes (what it
-already said, the tips it hid or used, the cues it put off) are stored in this browser's local storage, not in the
-profile's app settings.
+Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place, web lookups) and its notes
+(what it already said, the tips it hid or used, the cues it put off and the web lookups it proposed) are stored in
+this browser's local storage, not in the profile's app settings.
 
 ## On Android
 
@@ -171,6 +196,7 @@ The Android app shows the Nono face in the chat while a reply loads or streams: 
 
 ## What Nono is not
 
-Nono is an interface feature, not a model. It does not answer questions, does not call a provider, and does not send
-anything to a server. Its tips and its place are local to the window. See [SAFETY.md](SAFETY.md) for what the app keeps
-on this computer.
+Nono is an interface feature, not a model. It does not answer questions and does not call a provider by itself. It
+never searches the web on its own: with the switch on, it only proposes the exact public words, and the person sends
+the request, which runs the chat's own `/research` with its sources. Its tips, its place and its lookup log are local
+to the window. See [SAFETY.md](SAFETY.md) for what the app keeps on this computer.
