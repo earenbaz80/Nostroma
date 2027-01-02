@@ -17,6 +17,11 @@
     <string name="send">Enviar</string>
     <string name="stop">Detener</string>
     <string name="thinking">Pensando…</string>
+    <string name="nono_done">Listo</string>
+    <string name="nono_state_idle">Nono, en reposo</string>
+    <string name="nono_state_thinking">Nono, pensando</string>
+    <string name="nono_state_done">Nono, listo</string>
+    <string name="nono_state_oops">Nono, algo falló</string>
     <string name="loading">Cargando…</string>
     <string name="loading_model">Cargando modelo…</string>
     <string name="no_chats_remote">Aún no hay chats en la computadora.</string>

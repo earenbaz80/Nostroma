@@ -2257,6 +2257,40 @@ test('a failed reply and a chat blocked elsewhere are said together', async () =
   }, { api: liveApi });
 });
 
+test('the live region is on the page before the bubble opens, so a screen reader hears every cue and tip', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    const click = () => moments.act(() => { w.document.querySelector('.nono__face').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    await render({});
+    const live = w.document.querySelector('[data-nono-live]');
+    assert.ok(live, 'the region exists before anything is said');
+    assert.equal(live.textContent, '', 'and is empty while the bubble is closed');
+    assert.equal(live.getAttribute('role'), 'status');
+    assert.equal(live.getAttribute('aria-live'), 'polite');
+    assert.equal(live.getAttribute('aria-atomic'), 'true');
+    await moments.act(() => moments.setTestState({
+      activeSession: 'a',
+      sessions: [{ id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', error: 'boom', tools: [], agents: [] }], agents: [] }],
+      agentAsks: {},
+    }));
+    await render({ problem: true });
+    assert.equal(live.getAttribute('role'), 'alert', 'a failed reply interrupts');
+    assert.equal(live.getAttribute('aria-live'), 'assertive');
+    assert.match(live.textContent, /That reply failed/);
+    await moments.act(() => { w.document.querySelector('.nono__close')?.click(); });
+    assert.equal(live.textContent, '', 'closing the bubble clears the region');
+    await moments.act(() => moments.setTestState({
+      activeSession: 'c',
+      sessions: [{ id: 'c', messages: [{ id: 'c1', role: 'assistant', content: 'done', tools: [], agents: [] }], agents: [] }],
+    }));
+    await render({ problem: false });
+    await click();
+    assert.equal(live.getAttribute('role'), 'status', 'a tip waits for a pause');
+    assert.equal(live.getAttribute('aria-live'), 'polite');
+    assert.ok(live.textContent.length > 0, 'and its words are in the region, not only in the bubble');
+    assert.equal(w.document.querySelector('.nono__tip').getAttribute('role'), null, 'the bubble is not a second live region');
+  }, { api: liveApi });
+});
+
 test('a failed reply is announced at once, and a tip politely', async () => {
   await withLiveNono(async ({ w, render }) => {
     const click = () => moments.act(() => { w.document.querySelector('.nono__face').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
@@ -2267,7 +2301,7 @@ test('a failed reply is announced at once, and a tip politely', async () => {
     }));
     await render({ problem: true });
     await click();
-    assert.equal(w.document.querySelector('.nono__tip').getAttribute('role'), 'alert', 'a failure interrupts');
+    assert.equal(w.document.querySelector('[data-nono-live]').getAttribute('role'), 'alert', 'a failure interrupts');
     await moments.act(() => moments.setTestState({
       activeSession: 'c',
       sessions: [{ id: 'c', messages: [{ id: 'c1', role: 'assistant', content: 'done', tools: [], agents: [] }], agents: [] }],
@@ -2276,7 +2310,7 @@ test('a failed reply is announced at once, and a tip politely', async () => {
     await render({ problem: false });
     await moments.act(() => { w.document.querySelector('.nono__close')?.click(); });
     await click();
-    assert.equal(w.document.querySelector('.nono__tip').getAttribute('role'), 'status', 'a tip waits for a pause');
+    assert.equal(w.document.querySelector('[data-nono-live]').getAttribute('role'), 'status', 'a tip waits for a pause');
   }, { api: liveApi });
 });
 
@@ -2294,7 +2328,7 @@ test('coming back to a failed reply still says what finished while the window wa
     await moments.act(() => moments.setTestState({ sessions: [{ id: 'a', messages: [answer(at)], agents: [] }] }));
     await hide('visible');
     const tip = w.document.querySelector('.nono__tip');
-    assert.equal(tip.getAttribute('role'), 'alert');
+    assert.equal(w.document.querySelector('[data-nono-live]').getAttribute('role'), 'alert');
     assert.match(tip.textContent, /That reply failed/, 'the failure is still the subject');
     assert.match(tip.textContent, /While you were away: one file changed/, 'and what finished meanwhile is added, not dropped');
   }, { api: liveApi });

@@ -747,7 +747,8 @@ fun RemoteMonitorScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NonoFace(
                         size = 36.dp,
-                        mood = if (monitor.phase == "generating" || monitor.phase == "reading" || monitor.phase == "thinking") NonoMood.THINKING else NonoMood.IDLE
+                        mood = if (monitor.phase == "generating" || monitor.phase == "reading" || monitor.phase == "thinking") NonoMood.THINKING else NonoMood.IDLE,
+                        described = false
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -1019,7 +1020,8 @@ fun LocalMonitorScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NonoFace(
                         size = 36.dp,
-                        mood = if (vm.generating || vm.modelLoading) NonoMood.THINKING else NonoMood.IDLE
+                        mood = if (vm.generating || vm.modelLoading) NonoMood.THINKING else NonoMood.IDLE,
+                        described = false
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
