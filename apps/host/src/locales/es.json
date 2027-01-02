@@ -4149,5 +4149,13 @@
   "s10061": "No corrió ninguna comprobación desde que la última respuesta cambió archivos.",
   "s10062": "La ventana de contexto está casi llena.",
   "s10063": "Aviso público de OSV: {0}",
-  "s10064": "Esa espera lleva abierta más de un día."
+  "s10064": "Esa espera lleva abierta más de un día.",
+  "s10065": "Guardar un registro local de avisos",
+  "s10066": "Anota qué avisos usó, pospuso o cerró Nono, y cuántas veces, solo en este navegador. No se envía nada. Nono usa este registro para ordenar y podar sus avisos.",
+  "s10067": "Registro de avisos",
+  "s10068": "Qué avisos usó, pospuso o cerró Nono, con sus recuentos y la última vez. Se guarda solo en este navegador; no se envía telemetría.",
+  "s10069": "Todavía no hay avisos anotados.",
+  "s10070": "mostrados {0} · usados {1} · pospuestos {2} · cerrados {3}",
+  "s10071": "Aviso",
+  "s10072": "Oferta"
 }

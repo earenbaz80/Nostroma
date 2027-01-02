@@ -15,6 +15,7 @@ import { MEMORY_KEY, NONO_MEMORY, pendingMemory, readMemory, recordProjectMemory
 import { diagnoseFailure, type Diagnosis, type DiagnosisSolution, type DiagnosisSource } from '../lib/nono-diagnosis';
 import { api } from '../lib/client';
 import { ADVISORY_CACHE_KEY, abandonedWait, advisoryKey, advisoryQuery, checkAdvisories, contextPressure, dependencyVersions, type AbandonedWait, type Advisory, type AdvisoryHit } from '../lib/nono-anticipation';
+import { LEDGER_KEY, noticeResting, noticeWeight, readLedger, recordNotice, type NoticeLedger } from '../lib/nono-ledger';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -1066,9 +1067,9 @@ export function resetNonoPlace(): void {
  *  person wants the assistant they met on the first day. */
 export function resetNono(): void {
   try {
-    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY]) localStorage.removeItem(key);
+    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY, LEDGER_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', anticipation: false, webLookup: false, projectMemory: false, diagnosis: false });
+  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', anticipation: false, webLookup: false, projectMemory: false, diagnosis: false, noticeLog: false });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -1152,7 +1153,7 @@ export function writeSaid(state: SaidState, store: Pick<Storage, 'setItem'> | nu
  * has been seen the pool is all of them but the last, so it stays a shuffle
  * rather than going back to the same order. `random` is injectable for the test.
  */
-export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random, skip: (i: number) => boolean = () => false): { index: number; state: TipState } {
+export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random, skip: (i: number) => boolean = () => false, prefer?: (i: number) => number): { index: number; state: TipState } {
   const seen = state.seen.filter(i => i >= 0 && i < total);
   const all = Array.from({ length: total }, (_, i) => i);
   const usable = all.filter(i => i !== state.last && !skip(i));
@@ -1160,7 +1161,20 @@ export function nextTipIndex(total: number, state: TipState, random: () => numbe
   const pool0 = usable.length ? usable : all.filter(i => i !== state.last);
   const unseen = pool0.filter(i => !seen.includes(i));
   const pool = unseen.length ? unseen : pool0;
-  const index = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 0;
+  let index = pool[pool.length - 1] ?? 0;
+  if (prefer) {
+    /* The notice ledger weighs the draw: advice that was acted on comes sooner,
+       advice that keeps being put off comes later. Equal weights are the same
+       draw as no ledger at all. */
+    const weights = pool.map((i) => { const weight = prefer(i); return Number.isFinite(weight) && weight > 0 ? weight : 0; });
+    const sum = weights.reduce((a, b) => a + b, 0);
+    if (sum > 0) {
+      let draw = Math.min(0.999999, Math.max(0, random())) * sum;
+      for (let k = 0; k < pool.length; k += 1) { draw -= weights[k]; if (draw < 0) { index = pool[k]; break; } }
+    } else index = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 0;
+  } else {
+    index = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 0;
+  }
   const nextSeen = seen.includes(index) ? seen : [...seen, index].slice(-total);
   return { index, state: { last: index, seen: nextSeen } };
 }
@@ -1344,6 +1358,21 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
      to what the assistant always was: visible, blinking, following the work. */
   const prefs = useNonoPrefs();
   const { hidden, quiet } = prefs;
+  /* The local notice ledger is written only when the person turned its switch on:
+     with the switch off nothing is recorded and the rotation works as it always did. */
+  const logNotice = (key: string, kind: 'tip' | 'cue' | 'offer', action: 'shown' | 'used' | 'snoozed' | 'hidden' | 'dismissed') => {
+    if (!prefs.noticeLog) return;
+    const { pruned } = recordNotice({ key, kind, action });
+    /* A notice the ledger pruned by age starts fresh: its old counts in the tip
+       state go too, so it rotates like a new one. */
+    if (pruned.length && pruned.some((one) => one in (tipState.current.ignored ?? {}) || one in (tipState.current.used ?? {}))) {
+      const ignored = { ...(tipState.current.ignored ?? {}) };
+      const used = { ...(tipState.current.used ?? {}) };
+      for (const old of pruned) { delete ignored[old]; delete used[old]; }
+      tipState.current = { ...tipState.current, ignored, used };
+      writeTipState(tipState.current);
+    }
+  };
   /* Silent until a time the person chose: the face stays, and nothing is said.
      The end of that hour is a moment the screen has to reach on its own, so one
      timer wakes the face at it; a reload is not part of the contract. */
@@ -2303,6 +2332,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     /* The proposal is written down once, when it is shown: the log is what the
        person reviews and clears, and what says the offer was taken. */
     if (which.id === 'lookup' && which.detail) addWebLog({ kind: signals.current.lookup?.kind ?? 'error', query: which.detail });
+    logNotice(which.id, 'cue', 'shown');
     return {
       kind: 'cue',
       cueId: which.id,
@@ -2344,6 +2374,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
 
   /* Put a cue off for a while: it comes back as itself, with the same button. */
   function snoozeFor(id: CueId) {
+    logNotice(id, 'cue', 'snoozed');
     const next = { ...snoozed, [id]: Date.now() + SNOOZE_MS };
     setSnoozed(next);
     /* The wait outlives the page: a reload must not bring back what was put off. */
@@ -2373,11 +2404,19 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       const open = pool.filter((one) => !isTipMuted(prefs, one.key));
       const usable = open.length ? open : pool;
       const ignored = tipState.current.ignored ?? {};
-      const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].key] ?? 0) >= TIP_TIRED || tipResting(tipState.current, usable[i].key));
+      const ledger: NoticeLedger = prefs.noticeLog ? readLedger() : {};
+      const at = Date.now();
+      const step = nextTipIndex(
+        usable.length, tipState.current, Math.random,
+        (i) => (ignored[usable[i].key] ?? 0) >= TIP_TIRED || tipResting(tipState.current, usable[i].key)
+          || (prefs.noticeLog && noticeResting(ledger[usable[i].key], at)),
+        prefs.noticeLog ? (i) => noticeWeight(ledger[usable[i].key]) : undefined,
+      );
       const next = usable[step.index];
       tipState.current = { ...step.state, ignored: { ...ignored, [next.key]: (ignored[next.key] ?? 0) + 1 } };
       writeTipState(tipState.current);
       setSpeech({ kind: 'tip', key: next.key, text: next.text, action: next.action, detail: next.detail, why: next.why });
+      logNotice(next.key, 'tip', 'shown');
     };
     if (liveCue) {
       setSpeech(cueSpeechOf(liveCue));
@@ -2392,12 +2431,14 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       if (situational && !isTipMuted(prefs, situational.key) && !said.situations.includes(situational.key)) {
         remember({ situations: [...said.situations, situational.key].slice(-SAID_SITUATIONS) });
         setSpeech({ kind: 'tip', key: situational.key, text: situational.text, action: situational.action, detail: situational.detail, why: situational.why });
+        logNotice(situational.key, 'tip', 'shown');
       } else if (offer) {
         /* The project itself: the branch and the work that is not committed, the
            command that checks it, or a failure its memory still owes. The offer
            writes the request, so the next step starts from what is really there. */
         remember(offer.kind === 'repo' ? { repo: offer.text } : offer.kind === 'checks' ? { checks: offer.text } : { memory: offer.saidKey ?? offer.text });
         setSpeech({ kind: 'tip', key: offer.kind, text: offer.text, action: offer.action, detail: offer.detail, ...(offer.kind === 'memory' ? { why: tr('Remembered in this browser only.') } : {}) });
+        logNotice(`offer:${offer.kind}`, 'offer', 'shown');
       } else {
         /* A tip the person put away, or ignored three times, is not said again:
            the rotation reads what is left, and comes back only if nothing is. */
@@ -2852,7 +2893,10 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
                  sign that the tip did its job. */
               tipState.current = { ...tipState.current, ignored: rest, used: { ...(tipState.current.used ?? {}), [key]: Date.now() } };
               writeTipState(tipState.current);
+              if (key === 'repo' || key === 'checks' || key === 'memory') logNotice(`offer:${key}`, 'offer', 'used');
+              else logNotice(key, 'tip', 'used');
             }
+            if (shown.kind === 'cue') logNotice(shown.cueId, 'cue', 'used');
             /* A command writer leaves its work half-done: the bubble stays with
                the one click that finishes it. The lookup offer writes `/research`
                with its own query, so it also waits for Send it, and the log
@@ -2906,6 +2950,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
           onClick={() => {
             lastHidden.current = shown;
             setNonoPrefs({ muted: [...prefs.muted, shown.key ?? shown.text] });
+            logNotice(shown.key ?? shown.text, 'tip', 'hidden');
             left.current = TIP_LIFETIME;
             /* Hiding is one click; the bubble that replaces it is the one that
                can take it back, so a wrong click is not a lost tip. */
@@ -2922,7 +2967,11 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
           className="nono__later"
           onClick={() => { snoozeFor(shown.cueId); setSpeech(null); }}
         >{tr('Later')}</button> : null}
-        <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setSpeech(null)}><Icon name="x" size={12} /></button>
+        <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => {
+          if (shown.kind === 'cue') logNotice(shown.cueId, 'cue', 'dismissed');
+          else if (shown.kind === 'tip' && !shown.undo) logNotice(shown.key ?? shown.text, 'tip', 'dismissed');
+          setSpeech(null);
+        }}><Icon name="x" size={12} /></button>
       </div>
     </div> : null}
   </div>;

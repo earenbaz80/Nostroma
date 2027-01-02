@@ -1265,7 +1265,7 @@ test('a cue for what needs the person comes before being away, and a copy offers
 });
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false, anticipation: false };
+  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false, anticipation: false, noticeLog: false };
   assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0, ...quiet });
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
@@ -1281,6 +1281,8 @@ test('Nono is visible and moving unless the person said otherwise, and only the 
   assert.equal(readNono({ getItem: () => JSON.stringify({ projectMemory: 'yes' }) }).projectMemory, false, 'only a real on counts for project memory');
   assert.equal(readNono({ getItem: () => JSON.stringify({ diagnosis: true }) }).diagnosis, true, 'the diagnosis switch is kept when the person turned it on');
   assert.equal(readNono({ getItem: () => JSON.stringify({ diagnosis: 'yes' }) }).diagnosis, false, 'only a real on counts for diagnosis from history');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ noticeLog: true }) }).noticeLog, true, 'the notice log switch is kept when the person turned it on');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ noticeLog: 'yes' }) }).noticeLog, false, 'only a real on counts for the notice log');
   assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
 });
 
@@ -1455,6 +1457,16 @@ test('the tips go through the unseen ones first, never repeat the one on screen,
   assert.notEqual(again.index, 5, 'the tip on screen is never the next one');
   assert.ok(again.index >= 0 && again.index < 6);
   assert.deepEqual(tip(1, { last: 0, seen: [0] }, () => 0.9), { index: 0, state: { last: 0, seen: [0] } }, 'one tip only repeats itself');
+});
+
+test('the ledger weighs the tip draw: a used tip comes sooner and a put-off one later', () => {
+  const seen = { last: -1, seen: [0, 1, 2], ignored: {}, used: {} };
+  const weight = (i) => (i === 2 ? 9 : 1);
+  assert.equal(tip(3, seen, () => 0.25, () => false, weight).index, 2, 'the heavier candidate wins a draw inside its share');
+  assert.equal(tip(3, seen, () => 0.05, () => false, weight).index, 0, 'the lighter candidates keep their share');
+  assert.deepEqual(tip(3, seen, () => 0.1, () => false), { index: 0, state: { last: 0, seen: [0, 1, 2] } }, 'without the ledger the draw is the same as before');
+  const zero = tip(3, seen, () => 0.5, () => false, () => 0);
+  assert.ok(zero.index >= 0 && zero.index < 3, 'all weights at zero fall back to the plain draw');
 });
 
 test('a tip whose button was used rests for a month', () => {

@@ -543,6 +543,13 @@ export const GUIDE_DE: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Anticipate problems': {
         name: 'Probleme vorhersehen',
       },
+      "Appearance → Reading & focus: Nono: Keep a local notice log": {
+        name: "Lokales Hinweisprotokoll führen",
+      },
+      "Appearance → Reading & focus: Nono: Notice log": {
+        name: "Hinweisprotokoll",
+        text: "Zeigt, welche Hinweise Nono genutzt, aufgeschoben oder geschlossen hat, mit Anzahl, letztem Mal und Schaltfläche Leeren. Nur in diesem Browser; es werden keine Telemetriedaten gesendet.",
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Darstellung → Lesen & Fokus: Nono: Ausdrücke',
         text: 'Jeder Ausdruck, den Nono machen kann: Leerlauf, Neugierig, Denkt nach, Wartet, Fertig, Freudig, Hoppla, Traurig, Verärgert und Hat etwas zu sagen für den Heiligenschein und die Glühbirne, wenn es einen Tipp oder eine Frage hat.',

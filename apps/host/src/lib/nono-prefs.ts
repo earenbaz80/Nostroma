@@ -44,12 +44,17 @@ export type NonoPrefs = {
      or a wait left behind in another chat. Off until the person turns it on;
      the advisory lookup sends a public package name and version only. */
   anticipation: boolean;
+  /* Whether Nono keeps a local notice log: which notices were used, put off or
+     closed, and how often, so it can order and prune them. Kept in this browser
+     only, with no telemetry. Off until the person turns it on: with the switch
+     off nothing is recorded and the rotation works as it always did. */
+  noticeLog: boolean;
 };
 
 export const NONO_PREFS_KEY = 'nostroma.nono.prefs.v1';
 
 /** Visible, and moving: the assistant as it has always been. */
-export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', anticipation: false, webLookup: false, projectMemory: false, diagnosis: false };
+export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', anticipation: false, webLookup: false, projectMemory: false, diagnosis: false, noticeLog: false };
 
 /** A minute of the day a quiet window may start or end at, or -1 for none. */
 const quietMinute = (value: unknown): number =>
@@ -70,7 +75,7 @@ export function readNonoPrefs(
       ? value.muted.filter((one: unknown): one is string => typeof one === 'string' && one.length > 0 && one.length <= 240).slice(-80)
       : [];
     const silentUntil = Number.isFinite(value?.silentUntil) && value.silentUntil > 0 ? value.silentUntil : 0;
-    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom', anticipation: value?.anticipation === true, webLookup: value?.webLookup === true, projectMemory: value?.projectMemory === true, diagnosis: value?.diagnosis === true };
+    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom', anticipation: value?.anticipation === true, webLookup: value?.webLookup === true, projectMemory: value?.projectMemory === true, diagnosis: value?.diagnosis === true, noticeLog: value?.noticeLog === true };
   } catch { /* Private mode, or a value someone edited by hand. */ }
   return { ...NONO_DEFAULTS, muted: [] };
 }

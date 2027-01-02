@@ -187,8 +187,8 @@ test('Nono anticipates only with the switch on, and the person still sends the q
   assert.match(nono, /case 'unrun': rest\.unrun = null; break;\s*case 'advisory': rest\.advisory = null; break;\s*case 'stale': rest\.stale = null; break;/, 'each anticipation cue is listed once');
   assert.match(nono, /if \(shown\.kind === 'cue' && shown\.cueId === 'advisory' && signals\.current\.advisory\) remember\(\{ advisory: advisoryKey\(signals\.current\.advisory\) \}\);\s*if \(shown\.kind === 'cue' && shown\.cueId === 'stale' && signals\.current\.stale\) remember\(\{ stale: signals\.current\.stale\.key \}\);/, 'acting on a notice or a wait remembers it');
   assert.match(nono, /shown\.kind === 'cue' && shown\.cueId === 'advisory'\)\) \{/, 'the advisory cue keeps Send it like the command tips');
-  assert.match(nono, /for \(const key of \[SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY\]\) localStorage\.removeItem\(key\);/, 'Reset Nono forgets the cache and what it said');
-  assert.match(nono, /anticipation: false, webLookup: false, projectMemory: false, diagnosis: false \}\);/, 'Reset Nono turns the switch off');
+  assert.match(nono, /for \(const key of \[SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY, LEDGER_KEY\]\) localStorage\.removeItem\(key\);/, 'Reset Nono forgets the cache and what it said');
+  assert.match(nono, /anticipation: false, webLookup: false, projectMemory: false, diagnosis: false, noticeLog: false \}\);/, 'Reset Nono turns the switch off');
   assert.match(settings, /aria-checked=\{prefs\.anticipation\} aria-label=\{tr\('Anticipate problems'\)\}/, 'the settings carry the switch');
   assert.match(server, /if \(path === '\/api\/nono\/advisory' && method === 'GET'\) \{\s*return json\(res, 200, await queryAdvisory\(\{ name: url\.searchParams\.get\('name'\) \?\? '', version: url\.searchParams\.get\('version'\) \?\? '' \}\)\);/, 'the host exposes the advisory route');
   assert.match(docs, /## Anticipation[\s\S]*?off by default: turn on \*\*Anticipate problems\*\*/, 'the guide documents the feature as opt-in');

@@ -158,7 +158,7 @@ test('Nono explains failures only with the switch on, and the person still sends
   assert.match(nono, /action: 'diagnose', diagnosis/, 'the speech keeps the diagnosis for its text');
   assert.match(nono, /which\.id === 'diagnosis' && which\.diagnosis \? diagnosisAsk\(which\.diagnosis\)/, 'the button carries the diagnosis as the question');
   assert.match(nono, /shown\.kind === 'cue' && \(shown\.cueId === 'lookup' \|\| shown\.cueId === 'diagnosis'\)/, 'the diagnosis bubble waits for Send it');
-  assert.match(nono, /diagnosis: false \}\);/, 'Reset Nono turns the switch off');
+  assert.match(nono, /diagnosis: false, noticeLog: false \}\);/, 'Reset Nono turns the switch off');
   assert.match(chat, /else if \(action === 'diagnose' && detail\) \{[\s\S]*?updateDraft\(detail\);[\s\S]*?requestAnimationFrame\(\(\) => textarea\.current\?\.focus\(\)\);/, 'the button writes the diagnosis into the box and focuses it');
   const branch = chat.slice(chat.indexOf("else if (action === 'diagnose' && detail)"), chat.indexOf("else if (action === 'send')"));
   assert.ok(branch.length && !/sendMessage\(|nono-send|dispatchEvent/.test(branch), 'nothing is sent from that branch');

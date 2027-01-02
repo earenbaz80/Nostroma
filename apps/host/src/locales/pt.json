@@ -4149,5 +4149,13 @@
   "s10061": "Nenhuma verificação rodou desde que a última resposta mudou arquivos.",
   "s10062": "A janela de contexto está quase cheia.",
   "s10063": "Aviso público do OSV: {0}",
-  "s10064": "Essa espera está aberta há mais de um dia."
+  "s10064": "Essa espera está aberta há mais de um dia.",
+  "s10065": "Manter um registro local de avisos",
+  "s10066": "Anota quais avisos o Nono usou, adiou ou fechou, e quantas vezes, só neste navegador. Nada é enviado. O Nono usa este registro para ordenar e podar os avisos.",
+  "s10067": "Registo de avisos",
+  "s10068": "Quais avisos o Nono usou, adiou ou fechou, com as contagens e a última vez. Guardado só neste navegador; nenhuma telemetria é enviada.",
+  "s10069": "Ainda não há avisos registados.",
+  "s10070": "mostrados {0} · usados {1} · adiados {2} · fechados {3}",
+  "s10071": "Aviso",
+  "s10072": "Oferta"
 }
