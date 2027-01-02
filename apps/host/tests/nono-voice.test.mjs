@@ -32,6 +32,10 @@ const LOCAL_EN = { name: 'Local English', lang: 'en-US', localService: true, def
 const LOCAL_EN_GB = { name: 'Local British', lang: 'en-GB', localService: true, default: false };
 const LOCAL_EN_DEFAULT = { name: 'Default English', lang: 'en-GB', localService: true, default: true };
 const LOCAL_ES = { name: 'Local Spanish', lang: 'es-ES', localService: true, default: false };
+const LOCAL_EN_MALE = { name: 'Microsoft George - English (United Kingdom)', lang: 'en-GB', localService: true, default: false };
+const LOCAL_EN_YOUNG = { name: 'Microsoft Hazel - English (United Kingdom)', lang: 'en-GB', localService: true, default: false };
+const LOCAL_EN_DEFAULT_MALE = { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true, default: true };
+const LOCAL_EN_YOUNG_US = { name: 'Microsoft Zira - English (United States)', lang: 'en-US', localService: true, default: false };
 const REMOTE_EN = { name: 'Cloud English', lang: 'en-US', localService: false, default: true };
 
 function fakeSynth(voices) {
@@ -71,9 +75,9 @@ test('voice notices are four short phrases, translated in the nine languages', a
   await setTranslationLanguage('en');
 });
 
-test('the voice is a little above normal pitch and below normal speed, never shrill', () => {
-  assert.ok(VOICE_TUNE.pitch >= 1.35 && VOICE_TUNE.pitch <= 1.55, `pitch ${VOICE_TUNE.pitch} is small and warm, not shrill`);
-  assert.ok(VOICE_TUNE.rate >= 0.8 && VOICE_TUNE.rate <= 0.9, `rate ${VOICE_TUNE.rate} is unhurried`);
+test('the voice is a clearly higher pitch and slightly quicker rate, still clear', () => {
+  assert.ok(VOICE_TUNE.pitch >= 1.75 && VOICE_TUNE.pitch <= 1.95, `pitch ${VOICE_TUNE.pitch} is clearly higher, still under the top of the range`);
+  assert.ok(VOICE_TUNE.rate >= 0.9 && VOICE_TUNE.rate <= 1.05, `rate ${VOICE_TUNE.rate} is lively but clear`);
   assert.ok(VOICE_TUNE.volume > 0 && VOICE_TUNE.volume <= 1, 'moderate volume');
 });
 
@@ -88,6 +92,8 @@ test('pickLocalVoice chooses only voices installed on this computer, for the lan
   assert.equal(pickLocalVoice([LOCAL_EN, LOCAL_EN_GB], 'en'), LOCAL_EN, 'and the order alone decides when nothing else does');
   assert.equal(pickLocalVoice([LOCAL_ES], 'es-MX'), LOCAL_ES, 'the language family covers a missing region');
   assert.equal(pickLocalVoice([{ lang: 'en-US' }], 'en'), null, 'a voice without localService true is not local');
+  assert.equal(pickLocalVoice([LOCAL_EN_MALE, LOCAL_EN_YOUNG], 'en'), LOCAL_EN_YOUNG, 'a lighter voice wins over a male voice when both fit');
+  assert.equal(pickLocalVoice([LOCAL_EN_DEFAULT_MALE, LOCAL_EN_YOUNG_US], 'en-US'), LOCAL_EN_YOUNG_US, 'a childlike voice beats the system default in the same language');
 });
 
 test('shouldSpeak is true only with the switch on, face shown, not silent and a local voice', () => {
@@ -108,7 +114,7 @@ test('one notice at a time, the urgent one first', () => {
   assert.equal(voiceNoticeFor({ problem: true, waiting: true, check: true, done: true }), 'failed');
 });
 
-test('the speaker cancels the last phrase, sets the warm tune and never repeats the same notice', () => {
+test('the speaker cancels the last phrase, sets the childlike tune and never repeats the same notice', () => {
   const synth = fakeSynth([REMOTE_EN, LOCAL_EN]);
   const speaker = createVoiceSpeaker({ synth, voices: () => [REMOTE_EN, LOCAL_EN], lang: () => 'en', Utterance: FakeUtterance });
   assert.equal(speaker.speak('done', { voiceOn: true }), true);

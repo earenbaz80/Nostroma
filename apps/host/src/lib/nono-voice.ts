@@ -6,10 +6,10 @@ import { currentLanguage, tr } from './i18n';
  * sentence or an answer. No network voice is ever chosen (`localService` must be
  * true), no cloud service is called and the microphone is never touched.
  *
- * The character — a small, warm, unhurried digital voice, neither an adult nor
- * a robotic flat line — comes from the pitch and rate below (a little above the
- * normal pitch, a little below the normal speed) and from the local voice the
- * system offers. The quality of that voice depends on what is installed.
+ * The character — a bright, childlike digital voice rather than an adult one —
+ * comes from the pitch and rate below (a clearly higher pitch, a slightly
+ * quicker rate) and from a lighter local voice when the system offers one. The
+ * quality of that voice depends on what is installed.
  */
 export type VoiceNotice = 'done' | 'failed' | 'waiting' | 'checkfailed';
 
@@ -25,8 +25,8 @@ export function noticePhrase(notice: VoiceNotice): string {
   }
 }
 
-/** Small and warm: a little above the normal pitch, below the normal speed, moderate volume. */
-export const VOICE_TUNE = { pitch: 1.45, rate: 0.85, volume: 0.8 } as const;
+/** Bright and childlike: a clearly higher pitch, a slightly quicker rate, moderate volume. */
+export const VOICE_TUNE = { pitch: 1.85, rate: 0.95, volume: 0.8 } as const;
 
 export type VoiceLike = { name?: string; lang?: string; localService?: boolean; default?: boolean; voiceURI?: string };
 
@@ -39,11 +39,15 @@ function langRank(voice: VoiceLike, lang: string): number | null {
   return have.split('-')[0] === want.split('-')[0] ? 1 : null;
 }
 
+/** Names that usually carry a lighter, younger voice on the systems people use. */
+const YOUNG_VOICE = /\b(child|kid|girl|female|woman|zira|hazel|susan|aria|jenny|samantha|victoria|karen|moira|tessa|fiona|sonia|libby|maisie|natasha|sara|helena|laura|sabina|katja|hedda|paulina|monica)\b/i;
+
 /**
  * The voice to use for a language, from the voices the system reports: only a
  * voice on this computer (`localService === true`) that speaks the language (or
- * its family when the exact one is missing), the system default preferred, and
- * always the same voice for the same list. Null when there is no such voice.
+ * its family when the exact one is missing). A lighter-sounding voice is
+ * preferred so Nono sounds young, then the system default, and always the same
+ * voice for the same list. Null when there is no such voice.
  */
 export function pickLocalVoice<T extends VoiceLike>(voices: readonly T[] | undefined | null, lang: string): T | null {
   const local = (voices ?? []).filter(voice => voice?.localService === true && langRank(voice, lang) !== null);
@@ -51,7 +55,7 @@ export function pickLocalVoice<T extends VoiceLike>(voices: readonly T[] | undef
   let best: T | null = null;
   let bestScore = -1;
   for (const voice of local) {
-    const score = (langRank(voice, lang) ?? 0) * 10 + (voice.default === true ? 1 : 0);
+    const score = (langRank(voice, lang) ?? 0) * 100 + (YOUNG_VOICE.test(String(voice.name ?? '')) ? 10 : 0) + (voice.default === true ? 1 : 0);
     if (score > bestScore) { best = voice; bestScore = score; }
   }
   return best;

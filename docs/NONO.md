@@ -69,9 +69,10 @@ Only short notices are spoken: **All done**, **That did not work**, **Waiting fo
 sentences and answers are never read aloud.
 
 The voice uses only the speech voices installed on this computer. It never chooses a network voice, never calls a
-service and never uses the microphone. The small, unhurried character comes from a slightly higher pitch and a slower
-rate applied to the local voice; how warm it sounds depends on the voices the system has. **Play voice sample** reads
-one short notice, and when no voice from this computer is available the dialog says so.
+service and never uses the microphone. The childlike character comes from a clearly higher pitch and a slightly
+quicker rate applied to a lighter local voice when the system has one; how young it sounds depends on the voices the
+system has. **Play voice sample** reads one short notice, and when no voice from this computer is available the dialog
+says so.
 
 The voice stays quiet while Nono is hidden, during **Silence for an hour** and during **Quiet hours**, and it says
 nothing for the first moment after the app opens. **Reset Nono** turns it off again.
