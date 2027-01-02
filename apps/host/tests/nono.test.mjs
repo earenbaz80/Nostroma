@@ -946,16 +946,23 @@ test('the curious lean and the narrowed eye point at the same side of the conver
 test('every line of the Nono settings is translated, and the pointer tip has its own', () => {
   const root = resolve(import.meta.dirname, '..');
   const tsx = readFileSync(resolve(root, 'src', 'components', 'NonoSettings.tsx'), 'utf8');
-  const read = (lang) => JSON.parse(readFileSync(resolve(root, 'src', 'locales', `${lang}.json`), 'utf8'));
-  const english = read('en');
+  const readCatalog = (src) => {
+    const merged = {};
+    for (const file of [...src.matchAll(/from '\.\.\/locales\/([a-z0-9-]+\.json)'/g)].map((m) => m[1])) {
+      Object.assign(merged, JSON.parse(readFileSync(resolve(root, 'src', 'locales', file), 'utf8')));
+    }
+    return merged;
+  };
+  const english = readCatalog(readFileSync(resolve(root, 'src', 'lib', 'i18n.ts'), 'utf8'));
   const ids = new Map(Object.entries(english).map(([id, text]) => [text, id]));
+  const catalogs = Object.fromEntries(['zh', 'ja', 'de', 'fr', 'es', 'ru', 'pt', 'ko'].map((lang) => [lang, readCatalog(readFileSync(resolve(root, 'src', 'lib', `catalog-${lang}.ts`), 'utf8'))]));
   /* Adding words to a sentence gives it a text no key holds, so it shows in
      English in the other eight languages; a new line needs a key of its own. */
   for (const [, line] of tsx.matchAll(/tr\('([^']+)'\)/g)) {
     const id = ids.get(line);
     assert.ok(id, `"${line}" has a key in en.json`);
     for (const lang of ['zh', 'ja', 'de', 'fr', 'es', 'ru', 'pt', 'ko']) {
-      assert.ok(read(lang)[id], `"${line}" is translated (${lang})`);
+      assert.ok(catalogs[lang][id], `"${line}" is translated (${lang})`);
     }
   }
   /* The section keeps the key it already had, and the pointer tip is its own
@@ -1245,7 +1252,7 @@ test('a cue for what needs the person comes before being away, and a copy offers
 });
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom' };
+  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false };
   assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0, ...quiet });
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
@@ -1255,7 +1262,16 @@ test('Nono is visible and moving unless the person said otherwise, and only the 
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ muted: ['old tip', 7, ''], silentUntil: 'soon' }) }).muted, ['old tip'], 'only sentences are tips');
   assert.equal(readNono({ getItem: () => JSON.stringify({ corner: 'top' }) }).corner, 'top', 'the top corner is kept');
   assert.equal(readNono({ getItem: () => JSON.stringify({ corner: 'left' }) }).corner, 'bottom', 'anything else is the bottom corner');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ webLookup: true }) }).webLookup, true, 'the web lookup switch is kept when the person turned it on');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ webLookup: 'yes' }) }).webLookup, false, 'only a real on counts for web lookups');
   assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
+});
+
+test('a lookup offer waits below a failed step and carries its exact query', () => {
+  const lookup = { kind: 'docs', query: 'api documentation' };
+  assert.deepEqual(cue({ problem: false, tool: true, lookup, model: true }), { id: 'tool', action: 'step' }, 'a failed step still comes first');
+  assert.deepEqual(cue({ problem: false, lookup, model: true }), { id: 'lookup', action: 'websearch', detail: 'api documentation' });
+  assert.deepEqual(cueQueue({ problem: false, tool: true, lookup, model: true }).map((one) => one.id), ['tool', 'lookup', 'model'], 'each cue is listed once, in order');
 });
 
 test('a cue bubble closes when its reason is no longer waiting, never on a clock', () => {

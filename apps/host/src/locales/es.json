@@ -4094,5 +4094,17 @@
   "s10002": "Commits de helpers",
   "s10003": "Confirmar el trabajo de cada helper en su rama",
   "s10004": "Cuando los worktrees de helpers están encendidos, Nostroma hace un commit con los cambios del helper en su propia rama al terminar. Apagado salvo que lo actives. Un helper sin cambios no hace commit, y un commit que falla deja los archivos sin confirmar.",
-  "s10005": "Herramientas recomendadas para programar",  "s10006": "Enciende el diagnóstico del editor, el chequeo visual automático, los worktrees de helpers y los commits de helpers, y deja encendidas las comprobaciones del proyecto. No apaga nada y puedes apagar cada uno más tarde.",  "s10007": "Encender"
+  "s10005": "Herramientas recomendadas para programar",  "s10006": "Enciende el diagnóstico del editor, el chequeo visual automático, los worktrees de helpers y los commits de helpers, y deja encendidas las comprobaciones del proyecto. No apaga nada y puedes apagar cada uno más tarde.",  "s10007": "Encender",
+  "s10008": "Buscar esto en la web: {0}",
+  "s10009": "Se mencionó una versión más nueva.",
+  "s10010": "La pregunta pide cómo funciona algo.",
+  "s10011": "Un error que este chat no conoce.",
+  "s10012": "Buscar cosas en la web",
+  "s10013": "Cuando un error es desconocido, se menciona una versión más nueva o una pregunta pide documentación, Nono ofrece una búsqueda web. Primero muestra las palabras exactas, nunca incluye código, rutas ni direcciones, y solo busca después de que escribas la petición y la envíes.",
+  "s10014": "Búsquedas web",
+  "s10015": "Cada búsqueda propuesta, con su hora y si la enviaste. Se guarda solo en este navegador.",
+  "s10016": "Aún no hay búsquedas web.",
+  "s10018": "Enviada",
+  "s10019": "Propuesta",
+  "s10020": "Documentación"
 }

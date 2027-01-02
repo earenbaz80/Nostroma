@@ -4094,5 +4094,17 @@
   "s10002": "Helper-Commits",
   "s10003": "Änderungen jedes Helpers im Branch festschreiben",
   "s10004": "Wenn Helper-Worktrees aktiv sind, schreibt Nostroma die Änderungen des Helpers beim Beenden in einem Commit auf seinem eigenen Branch fest. Standardmäßig aus. Ein Helper ohne Änderungen erstellt keinen Commit, und ein fehlgeschlagener Commit lässt die Dateien uncommittet.",
-  "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten"
+  "s10005": "Empfohlene Programmierwerkzeuge",  "s10006": "Schaltet Editor-Diagnose, automatische visuelle Prüfung, Helper-Worktrees und Helper-Commits ein und lässt die Projektprüfungen eingeschaltet. Nichts wird ausgeschaltet, und jeder Schalter kann später einzeln geändert werden.",  "s10007": "Einschalten",
+  "s10008": "Das im Web nachschlagen: {0}",
+  "s10009": "Es wurde eine neuere Version genannt.",
+  "s10010": "Die Frage will wissen, wie etwas funktioniert.",
+  "s10011": "Ein Fehler, den dieser Chat nicht kennt.",
+  "s10012": "Dinge im Web nachschlagen",
+  "s10013": "Wenn ein Fehler unbekannt ist, eine neuere Version genannt wird oder eine Frage nach Dokumentation fragt, bietet Nono eine Websuche an. Es zeigt zuerst die genauen Wörter, enthält nie Code, Pfade oder Adressen und sucht erst, nachdem du die Anfrage geschrieben und gesendet hast.",
+  "s10014": "Websuchen",
+  "s10015": "Jede vorgeschlagene Suche mit ihrer Zeit und ob du sie gesendet hast. Nur in diesem Browser gespeichert.",
+  "s10016": "Noch keine Websuchen.",
+  "s10018": "Gesendet",
+  "s10019": "Vorgeschlagen",
+  "s10020": "Dokumentation"
 }

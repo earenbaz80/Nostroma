@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+import { clearWebLog, readWebLog, type WebLogEntry } from '../lib/nono-web';
 import { Btn, Dialog } from './ui';
 import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
 import { NonoTwist } from './NonoTwist';
@@ -145,6 +146,10 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
      the list, so a new one does not shift another's. */
   const [asks, setAsks] = useState<Record<string, number>>({});
   const ask = (key: string) => setAsks((was) => ({ ...was, [key]: (was[key] ?? 0) + 1 }));
+  /* The local web lookup log: read when the dialog opens, so a proposal made
+     while it was closed is there, and cleared without a reload. */
+  const [log, setLog] = useState<WebLogEntry[]>([]);
+  useEffect(() => { if (open) setLog(readWebLog()); }, [open]);
   useEffect(() => () => breaths.current.forEach((id) => window.clearTimeout(id)), []);
   /** One breath where there is no pointer to hover with: the tile plays for the
    *  length of its mood's loop and stops, and a second tap while one runs starts
@@ -216,6 +221,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <div className="nono-settings__switch">
         <div>
+          <div className="field__label">{tr('Look things up on the web')}</div>
+          <p className="field__hint">{tr('When an error is unknown, a newer version is mentioned or a question asks for documentation, Nono offers one web search. It shows the exact words first, never includes code, paths or addresses, and only searches after you write the request and send it.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.webLookup} aria-label={tr('Look things up on the web')}
+          onClick={() => setNonoPrefs({ webLookup: !prefs.webLookup })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
           <div className="field__label">{tr('Put Nono back')}</div>
           <p className="field__hint">{tr('Sends Nono back to the edge of the chat when it has been dragged somewhere else.')}</p>
         </div>
@@ -262,7 +275,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <div className="field__label">{tr('Reset Nono')}</div>
           <p className="field__hint">{tr('Forget the tips Nono hid or used, what it already said, and where it sits.')}</p>
         </div>
-        <Btn size="sm" onClick={resetNono}>{tr('Reset Nono')}</Btn>
+        <Btn size="sm" onClick={() => { resetNono(); setLog([]); }}>{tr('Reset Nono')}</Btn>
       </div>
     </div>
     <h3 className="h4 nono-settings__title">{tr('Every tip')}</h3>
@@ -281,6 +294,16 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         </div>;
       })}
     </div>
+    <h3 className="h4 nono-settings__title">{tr('Web lookups')}</h3>
+    <p className="small muted">{tr('Each proposed search, with its time and whether you sent it. Kept in this browser only.')}</p>
+    {log.length ? <>
+      <div className="nono-settings__tips">
+        {log.map((entry) => <div className="nono-settings__tip" key={`${entry.at}-${entry.kind}-${entry.query}`}>
+          <span className="small">{new Date(entry.at).toLocaleString()} · {tr(entry.kind === 'error' ? 'Error' : entry.kind === 'version' ? 'Version' : 'Documentation')} · {entry.query} · {tr(entry.used ? 'Sent' : 'Proposed')}</span>
+        </div>)}
+      </div>
+      <Btn size="sm" onClick={() => { clearWebLog(); setLog([]); }}>{tr('Clear')}</Btn>
+    </> : <p className="small muted">{tr('No web lookups yet.')}</p>}
     </div>
     <div className="nono-settings__pane nono-settings__pane--gallery">
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>

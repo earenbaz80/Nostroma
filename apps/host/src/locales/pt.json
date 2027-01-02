@@ -4094,5 +4094,17 @@
   "s10002": "Commits dos helpers",
   "s10003": "Guardar o trabalho de cada helper na sua branch",
   "s10004": "Quando as worktrees dos helpers estão ligadas, o Nostroma guarda as alterações do helper num commit na sua própria branch ao terminar. Desativado por padrão. Um helper sem alterações não faz commit, e um commit que falha deixa os arquivos sem confirmar.",
-  "s10005": "Ferramentas recomendadas para programação",  "s10006": "Liga o diagnóstico do editor, a verificação visual automática, as worktrees dos helpers e os commits dos helpers, e mantém as verificações do projeto ligadas. Nada é desligado, e cada interruptor pode ser alterado mais tarde.",  "s10007": "Ligar"
+  "s10005": "Ferramentas recomendadas para programação",  "s10006": "Liga o diagnóstico do editor, a verificação visual automática, as worktrees dos helpers e os commits dos helpers, e mantém as verificações do projeto ligadas. Nada é desligado, e cada interruptor pode ser alterado mais tarde.",  "s10007": "Ligar",
+  "s10008": "Pesquisar isto na web: {0}",
+  "s10009": "Uma versão mais nova foi mencionada.",
+  "s10010": "A pergunta pede como algo funciona.",
+  "s10011": "Um erro que este chat não conhece.",
+  "s10012": "Pesquisar coisas na web",
+  "s10013": "Quando um erro é desconhecido, uma versão mais nova é mencionada ou uma pergunta pede documentação, o Nono oferece uma pesquisa na web. Ele mostra primeiro as palavras exatas, nunca inclui código, caminhos ou endereços, e só pesquisa depois que você escreve o pedido e o envia.",
+  "s10014": "Pesquisas na web",
+  "s10015": "Cada pesquisa proposta, com o horário e se você a enviou. Guardado só neste navegador.",
+  "s10016": "Nenhuma pesquisa na web ainda.",
+  "s10018": "Enviada",
+  "s10019": "Proposta",
+  "s10020": "Documentação"
 }

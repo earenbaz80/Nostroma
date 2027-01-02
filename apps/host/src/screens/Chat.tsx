@@ -446,6 +446,15 @@ export function ChatScreen() {
             updateDraft(action === 'plan' ? '/plan ' : action === 'goal' ? '/goal ' : action === 'compact' ? '/compact ' : '/research ');
             requestAnimationFrame(() => textarea.current?.focus());
         }
+        else if (action === 'websearch' && detail) {
+            // Nono's web lookup offer: the query is public words only, and it goes into the box as /research with the person's own send still to come.
+            if (draft.trim()) {
+                pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.'));
+                return;
+            }
+            updateDraft(`/research ${detail}`);
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
         else if (action === 'send') {
             // The command is in the box and the person asked for the click that sends it: the composer's own send runs it, with every check it already makes.
             if (!streaming)

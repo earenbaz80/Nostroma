@@ -517,7 +517,14 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Reset Nono': {
         name: '모양 → 읽기와 집중: Nono: Nono 초기화',
-        text: 'Nono가 숨기거나 사용한 팁, 이미 한 말, 앉을 위치를 잊고 모든 환경 설정을 처음 상태로 되돌립니다.',
+        text: 'Nono가 숨기거나 사용한 팁, 이미 한 말, 제안한 웹 검색, 앉을 위치를 잊고 모든 환경 설정을 처음 상태로 되돌립니다.',
+      },
+      'Appearance → Reading & focus: Nono: Look things up on the web': {
+        name: '모양 → 읽기와 집중: Nono: 웹에서 찾아보기',
+      },
+      'Appearance → Reading & focus: Nono: Web lookups': {
+        name: '모양 → 읽기와 집중: Nono: 웹 검색',
+        text: 'Nono가 제안한 검색을 시간, 종류, 보냈는지 여부와 함께 보여 주고, 잊을 수 있는 지우기 버튼을 제공합니다. 이 브라우저에만 보관됩니다.',
       },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: '모양 → 읽기와 집중: Nono: 모든 팁',

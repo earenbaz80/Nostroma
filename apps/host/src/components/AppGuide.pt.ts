@@ -522,7 +522,14 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Reset Nono': {
         name: 'Aparência → Leitura e foco: Nono: Repor Nono',
-        text: 'Esquece as dicas que o Nono ocultou ou usou, o que ele já disse e onde fica, e devolve cada preferência ao valor inicial.',
+        text: 'Esquece as dicas que o Nono ocultou ou usou, o que ele já disse, as pesquisas na web que propôs e onde fica, e devolve cada preferência ao valor inicial.',
+      },
+      'Appearance → Reading & focus: Nono: Look things up on the web': {
+        name: 'Aparência → Leitura e foco: Nono: Pesquisar coisas na web',
+      },
+      'Appearance → Reading & focus: Nono: Web lookups': {
+        name: 'Aparência → Leitura e foco: Nono: Pesquisas na web',
+        text: 'Lista cada pesquisa que o Nono propôs, com o horário, o tipo e se você a enviou, e oferece Limpar para esquecê-las. Guardado só neste navegador.',
       },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: 'Aparência → Leitura e foco: Nono: Todas as dicas',
