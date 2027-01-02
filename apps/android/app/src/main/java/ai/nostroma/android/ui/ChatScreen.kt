@@ -97,6 +97,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -112,6 +115,7 @@ import ai.nostroma.android.R
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.UiMessage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -699,9 +703,12 @@ private fun ChatScreen(
         vm.error?.let { message ->
             Surface(color = NostromaColors.ErrorTint) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
+                        .semantics { liveRegion = LiveRegionMode.Assertive },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    NonoFace(size = 20.dp, mood = NonoMood.OOPS, described = false)
+                    Spacer(Modifier.width(8.dp))
                     Text(message, modifier = Modifier.weight(1f), color = NostromaColors.Error, fontSize = 12.sp)
                     IconButton(onClick = { vm.clearMessages() }) {
                         Icon(Icons.Default.Close, null, tint = NostromaColors.Error, modifier = Modifier.size(16.dp))
@@ -1468,6 +1475,23 @@ private fun DesktopMessageRow(
 ) {
     val isUser = message.role == "user"
     var menu by remember(message.id) { mutableStateOf(false) }
+    /* The face shows Done for a moment only when this reply just streamed in: an older reply that
+       opens from the history starts still, the way the desktop face is idle after a reload. */
+    var wasStreaming by remember(message.id) { mutableStateOf(message.streaming) }
+    var justFinished by remember(message.id) { mutableStateOf(false) }
+    LaunchedEffect(message.streaming, celebrate) {
+        if (message.streaming) {
+            wasStreaming = true
+            justFinished = false
+        } else if (wasStreaming) {
+            wasStreaming = false
+            if (celebrate) {
+                justFinished = true
+                delay(2400)
+                justFinished = false
+            }
+        }
+    }
     if (isUser) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1574,10 +1598,22 @@ private fun DesktopMessageRow(
         }
         Spacer(Modifier.height(8.dp))
         if (message.streaming) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NonoFace(size = 26.dp, mood = NonoMood.THINKING)
+            Row(
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NonoFace(size = 26.dp, mood = NonoMood.THINKING, described = false)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.thinking), color = NostromaColors.InkMuted, fontSize = 12.sp)
+            }
+        } else if (justFinished) {
+            Row(
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NonoFace(size = 26.dp, mood = NonoMood.DONE, described = false)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.nono_done), color = NostromaColors.InkMuted, fontSize = 12.sp)
             }
         }
         if (message.content.isNotEmpty() || !message.streaming) {

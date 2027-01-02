@@ -52,6 +52,16 @@ When a reply fails or a step is refused, Nono can show a cue with **Look into it
 instead of a tip. After a reply finishes while the window was away, it says what changed: files changed and steps
 that failed.
 
+## Screen readers
+
+Nono keeps a live region on the page before any bubble opens, so a screen reader hears the sentence of every bubble
+when it appears. A failed reply interrupts at once; a tip and the other cues wait for a pause in the reading. Closing
+the bubble clears the region. The face has its own name and says in words when something needs attention, the bubble
+closes with Esc, and the keyboard goes back to the face.
+
+With motion reduced, the eyes stop travelling and the face keeps its pose; **Quiet Nono** stops every movement.
+Neither silences the retro sounds, which have their own switch.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -74,8 +84,12 @@ browser's local storage, not in the profile's app settings.
 
 ## On Android
 
-The Android app shows the Nono face in the chat while a reply loads or streams: the amber face twists beside
-**Thinking…** until the reply ends. It does not show tips or carry the desktop settings. See the
+The Android app shows the Nono face in the chat: the amber face twists beside **Thinking…** while a reply loads or
+streams, shows its green check eyes beside **Done** for a moment when the reply ends, and shows two red crosses on
+the error line when a reply fails. It has an idle face and no waiting face: the phone chat has no approvals or
+helper questions. With Android's **Remove animations** setting on, the face keeps its pose and stops moving.
+**Thinking…**, **Done** and the error line are live regions announced by TalkBack, and the face names its state
+wherever no visible text already says it. The phone shows no tips, sounds or desktop settings. See the
 [Android app guide](ANDROID.md).
 
 ## What Nono is not

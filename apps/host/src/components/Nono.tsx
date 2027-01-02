@@ -2500,6 +2500,8 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   /* The mark beside the face, drawn by the stylesheet from this attribute: a
      question mark for an answer that waits, a bulb for something to say. */
   const mark = markFor({ waiting: !screen && waiting, open, offer: !screen && (!!liveCue?.action || !!offer) });
+  /* A failed reply interrupts a screen reader; everything else waits for a pause. */
+  const urgentLive = shown?.kind === 'cue' && shown.cueId === 'problem';
 
   return <div
     className="nono"
@@ -2564,6 +2566,18 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     {/* Drawn by the stylesheet, never by the type: the mark is beside the
         button, so the face stays the only thing to click. */}
     <span className="nono__mark" aria-hidden="true" />
+    {/* A live region that is already on the page before the bubble opens: a region
+        inserted together with its words is missed by several screen readers, so the
+        sentence of the open bubble (a cue or a tip) is mirrored here, and the region is
+        empty while the bubble is closed. A failed reply interrupts; the rest waits for
+        a pause in the reading. */}
+    <span
+      className="sr-only"
+      data-nono-live
+      role={urgentLive ? 'alert' : 'status'}
+      aria-live={urgentLive ? 'assertive' : 'polite'}
+      aria-atomic="true"
+    >{shown ? line : ''}</span>
     {shown !== null ? <div
       className="nono__tip"
       tabIndex={-1}
@@ -2571,8 +2585,6 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       data-kind={shown.kind}
       data-urgent={shown.kind === 'cue' && (shown.cueId === 'problem' || shown.cueId === 'waiting') ? true : undefined}
       id="nono-tip"
-      /* A failure is said at once; a tip can wait for a pause in the reading. */
-      role={shown.kind === 'cue' && shown.cueId === 'problem' ? 'alert' : 'status'}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
       onFocus={() => setFocused(true)}
