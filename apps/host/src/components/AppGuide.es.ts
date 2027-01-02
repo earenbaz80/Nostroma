@@ -545,6 +545,9 @@ export const GUIDE_ES: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Explain failures from history': {
         name: 'Explicar fallos con el historial',
       },
+      'Appearance → Reading & focus: Nono: Anticipate problems': {
+        name: 'Anticipar problemas',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Apariencia → Lectura y concentración: Nono: Expresiones',
         text: 'Todas las expresiones que puede hacer Nono: Inactivo, Curioso, Pensando, En espera, Hecho, Contento, Ups, Triste, Molesto y Tiene algo que decir, el halo y la bombilla cuando tiene un consejo o una pregunta.',

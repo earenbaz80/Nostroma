@@ -532,6 +532,9 @@ export const GUIDE_KO: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Explain failures from history": {
         name: "기록으로 실패 설명하기",
       },
+      "Appearance → Reading & focus: Nono: Anticipate problems": {
+        name: "문제 미리 알림",
+      },
       "Appearance → Reading & focus: Nono: Project memory": {
         name: "모양 → 읽기와 집중: Nono: 프로젝트 기억",
         text: "Nono가 각 프로젝트에 대해 기억하는 내용을 보여 줍니다. 사용한 모델, 자주 다룬 파일, 원인이 적힌 마지막 실패, 당신이 내린 결정입니다. 잊기로 한 프로젝트를 지우고 모두 잊기로 전부 지웁니다. 이 브라우저에만 보관됩니다.",

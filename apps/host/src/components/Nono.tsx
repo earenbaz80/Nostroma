@@ -13,6 +13,8 @@ import { playRetroSound, type RetroSound } from '../lib/retro-sound';
 import { addWebLog, markWebLogUsed, proposeWebLookup, readWebLog, WEB_LOG_KEY, type WebLookupKind } from '../lib/nono-web';
 import { MEMORY_KEY, NONO_MEMORY, pendingMemory, readMemory, recordProjectMemory, memorySnapshot, type MemoryBook, type MemoryNotice } from '../lib/nono-memory';
 import { diagnoseFailure, type Diagnosis, type DiagnosisSolution, type DiagnosisSource } from '../lib/nono-diagnosis';
+import { api } from '../lib/client';
+import { ADVISORY_CACHE_KEY, abandonedWait, advisoryKey, advisoryQuery, checkAdvisories, contextPressure, dependencyVersions, type AbandonedWait, type Advisory, type AdvisoryHit } from '../lib/nono-anticipation';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -428,7 +430,7 @@ export function checkCommand(files: Manifests | string | null, manager: PackageM
  * files the answer changed, and a copy that just happened. When none of those is
  * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'diagnosis' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes' | 'lookup';
+export type CueId = 'problem' | 'diagnosis' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes' | 'lookup' | 'unrun' | 'contextfull' | 'advisory' | 'stale';
 export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror'
   /* A tip writes a command, opens a place or starts the next step, so it does
      not leave the person to carry its advice out by hand. */
@@ -477,6 +479,13 @@ export type CueSignals = {
   lookup?: { kind: WebLookupKind; query: string } | null;
   /* What this project says about a failure that happened again. */
   diagnosis?: Diagnosis | null;
+  /* Anticipation, only with the person's own switch (src/lib/nono-anticipation.ts):
+     how full the window is, the check command never run since the change, a
+     dependency with a public security notice, and the oldest wait left behind. */
+  contextfull?: number | null;
+  unrun?: string | null;
+  advisory?: AdvisoryHit | null;
+  stale?: AbandonedWait | null;
 };
 
 /**
@@ -497,6 +506,10 @@ export function liveCues(state: CueSignals): Cue[] {
       case 'rerun': rest.rerun = false; break;
       case 'lookup': rest.lookup = null; break;
       case 'diagnosis': rest.diagnosis = null; break;
+      case 'contextfull': rest.contextfull = null; break;
+      case 'unrun': rest.unrun = null; break;
+      case 'advisory': rest.advisory = null; break;
+      case 'stale': rest.stale = null; break;
       default: rest[cue.id] = false;
     }
   }
@@ -543,6 +556,16 @@ export function cueFor(state: CueSignals): Cue | null {
   /* A reply that touched files says so before it says it is long: what changed
      in the code is the thing a programmer came for. */
   if (state.changes > 0) return { id: 'changes', action: 'show', count: state.changes };
+  /* Anticipation comes after what the answer did and before a long answer: each
+     one has its own button, none of them is about the reply's length, and none
+     opens by itself — the person clicks the face to hear it. Checks never run
+     since the change come before a context about to fill, because running them
+     is the cheaper thing to do first; a dependency notice and a wait left in
+     another chat are the least urgent of the four. */
+  if (state.unrun) return { id: 'unrun', action: 'checks', detail: state.unrun };
+  if (state.contextfull) return { id: 'contextfull', action: 'compact', detail: String(state.contextfull) };
+  if (state.advisory) return { id: 'advisory', action: 'websearch', detail: advisoryQuery(state.advisory) };
+  if (state.stale) return { id: 'stale', action: 'chat', detail: state.stale.id };
   if (state.long) return { id: 'long', action: 'copy' };
   if (state.finished) return { id: 'finished' };
   if (state.copied) return { id: 'copied', action: 'ask' };
@@ -565,6 +588,10 @@ const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks' | 'diagnosis'
   changes: 'Changed files: {0}.',
   rerun: 'The checks ran before these changes. Run them again?',
   lookup: 'Look this up on the web: {0}',
+  unrun: 'Files changed and the checks have not run. Run them?',
+  contextfull: 'The context is {0}% full. Summarise the older messages?',
+  advisory: 'Security notice for a dependency.',
+  stale: 'A question in another chat has waited over a day.',
 };
 
 const ACTION_TEXT: Record<CueAction, string> = {
@@ -1039,9 +1066,9 @@ export function resetNonoPlace(): void {
  *  person wants the assistant they met on the first day. */
 export function resetNono(): void {
   try {
-    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY]) localStorage.removeItem(key);
+    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY]) localStorage.removeItem(key);
   } catch { /* Private mode: nothing was kept. */ }
-  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false });
+  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom', anticipation: false, webLookup: false, projectMemory: false, diagnosis: false });
   window.dispatchEvent(new Event(NONO_RESET));
 }
 
@@ -1097,7 +1124,7 @@ export function writeTipState(state: TipState, store: Pick<Storage, 'setItem'> |
  * The offers already made, and the situations already named. Both outlive the
  * mount: the same advice twice is what turns a companion into noise.
  */
-export type SaidState = { repo: string | null; checks: string | null; situations: string[]; memory: string | null };
+export type SaidState = { repo: string | null; checks: string | null; situations: string[]; memory: string | null; advisory: string | null; stale: string | null };
 
 export function readSaid(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): SaidState {
   try {
@@ -1109,9 +1136,11 @@ export function readSaid(store: Pick<Storage, 'getItem'> | null = typeof localSt
         ? value.situations.filter((one: unknown) => typeof one === 'string').slice(-SAID_SITUATIONS)
         : [],
       memory: typeof value?.memory === 'string' ? value.memory : null,
+      advisory: typeof value?.advisory === 'string' ? value.advisory : null,
+      stale: typeof value?.stale === 'string' ? value.stale : null,
     };
   } catch { /* Private mode, or a value someone edited by hand. */ }
-  return { repo: null, checks: null, situations: [], memory: null };
+  return { repo: null, checks: null, situations: [], memory: null, advisory: null, stale: null };
 }
 
 export function writeSaid(state: SaidState, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
@@ -1503,13 +1532,53 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       webLookupOn: prefs.webLookup,
     });
   }, [screen, silent, prefs.diagnosis, problem, failure, streaming, lastReplyAt, memorySessions, memoryWorkspace, memoryBook, checkRun, activePath, prefs.webLookup]);
+  /* Anticipation, only with the person's own switch: the three local signals
+     and the one public lookup. Nothing is read or fetched while the switch is
+     off, on another screen or during silence. */
+  const contextNear = useStore((s) => {
+    if (screen || silent || !prefs.anticipation) return null;
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return contextPressure(last?.contextUsed, last?.contextMax);
+  });
+  /* Files changed and no check run for this folder yet: the existing `rerun`
+     cue covers a run that is older than the change, so this one takes only the
+     case no run exists to repeat. */
+  const unrun = !screen && !silent && prefs.anticipation && !streaming && checks && lastReplyFiles > 0 && !checkRun ? checks : null;
+  const staleId = useStore((s) => (screen || silent || !prefs.anticipation ? null : abandonedWait(s.sessions, s.activeSession, s.agentAsks)?.id ?? null));
+  const staleKey = useStore((s) => (screen || silent || !prefs.anticipation ? null : abandonedWait(s.sessions, s.activeSession, s.agentAsks)?.key ?? null));
+  const staleTitle = useStore((s) => (staleId ? (s.sessions.find((x) => x.id === staleId)?.title ?? '').trim() || staleId : ''));
+  const stale: AbandonedWait | null = staleId && staleKey && staleKey !== said.stale ? { id: staleId, title: staleTitle, key: staleKey } : null;
+  const advisoryOn = !screen && !silent && prefs.anticipation;
+  const [advisoryHit, setAdvisoryHit] = useState<AdvisoryHit | null>(null);
+  useEffect(() => {
+    if (!advisoryOn || !workspace) { setAdvisoryHit(null); return; }
+    let stop = false;
+    const read = async () => {
+      const text = await workspaceText(workspace, 'package.json');
+      if (stop) return;
+      const deps = dependencyVersions(text);
+      if (!deps.length) { setAdvisoryHit(null); return; }
+      const hits = await checkAdvisories({
+        deps,
+        fetchAdvisory: async (name, version) => {
+          const answer = await api.get<{ advisories?: Advisory[] }>(`/api/nono/advisory?name=${encodeURIComponent(name)}&version=${encodeURIComponent(version)}`);
+          return Array.isArray(answer?.advisories) ? answer.advisories : null;
+        },
+      });
+      if (!stop) setAdvisoryHit(hits[0] ?? null);
+    };
+    void read().catch(() => { /* no host or no usable package.json: Nono says nothing */ });
+    return () => { stop = true; };
+  }, [advisoryOn, workspace]);
+  const advisory = advisoryOn && advisoryHit && advisoryKey(advisoryHit) !== said.advisory ? advisoryHit : null;
   const signals = useRef<CueSignals>({
     problem: false, waiting: false, other: false, checks: false, tool: false, model: false, console: false,
     away: false, long: false, finished: false, changes: 0, queued: false, copied: false, lookup: null, diagnosis: null,
+    contextfull: null, unrun: null, advisory: null, stale: null,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued, lookup, diagnosis,
+    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued, lookup, diagnosis, contextfull: streaming ? null : contextNear, unrun, advisory, stale,
   };
   /* The first cue that is not put off: snoozing the one on screen must hand
      the turn to the next one, not leave the face with nothing to say. */
@@ -1922,7 +1991,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles, lookup?.query ?? '', lookup?.kind ?? '', prefs.webLookup, diagnosis?.signature ?? '', prefs.diagnosis]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles, lookup?.query ?? '', lookup?.kind ?? '', prefs.webLookup, diagnosis?.signature ?? '', prefs.diagnosis, contextNear ?? '', unrun ?? '', advisory ? advisoryKey(advisory) : '', stale ? stale.key : '', prefs.anticipation]);
 
   /* A long answer only matters while it is the last thing said, and "long" is
      measured on the page: more than a screen and a half, whatever it holds. */
@@ -2169,6 +2238,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       : tr('The checks passed.');
     /* The offer shows the exact words that would be searched. */
     if (id === 'lookup') return tr('Look this up on the web: {0}', [detail ?? '']);
+    /* Anticipation shows its own number: how full the window is, as the chip says it. */
+    if (id === 'unrun') return tr('Files changed and the checks have not run. Run them?');
+    if (id === 'contextfull') return tr('The context is {0}% full. Summarise the older messages?', [detail ?? '']);
     return tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
   };
 
@@ -2211,12 +2283,23 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       ? tr('The checks failed with exit {0}. This is the end of what they printed:\n\n{1}\n\nFind the cause and fix it.', [checkRun.exitCode ?? '?', checkRun.tail])
       : null;
 
+  /* What a dependency's public notice says: package, version, notice id and its
+     public address, so the source is named in the bubble and not only behind
+     the button. */
+  const advisoryText = (hit: AdvisoryHit) => {
+    const first = hit.advisories[0];
+    return tr('Security notice for {0}@{1}: {2} ({3})', [hit.name, hit.version, first.id, first.url]);
+  };
+
   /* Everything a cue has to say, with its why and the detail its button needs:
      the click and the failure that opens by itself say the same thing. */
   const cueSpeechOf = (which: Cue): Speech => {
     const base = which.id === 'other'
       ? elsewhereLine(otherWaiting)
-      : which.id === 'diagnosis' && which.diagnosis ? diagnosisText(which.diagnosis) : cueText(which.id as Exclude<CueId, 'other' | 'diagnosis'>, which.count, which.detail);
+      : which.id === 'diagnosis' && which.diagnosis ? diagnosisText(which.diagnosis)
+        : which.id === 'advisory' && signals.current.advisory ? advisoryText(signals.current.advisory)
+          : which.id === 'stale' && signals.current.stale ? tr('A question in {0} has waited over a day.', [signals.current.stale.title])
+            : cueText(which.id as Exclude<CueId, 'other' | 'diagnosis'>, which.count, which.detail);
     /* The proposal is written down once, when it is shown: the log is what the
        person reviews and clears, and what says the offer was taken. */
     if (which.id === 'lookup' && which.detail) addWebLog({ kind: signals.current.lookup?.kind ?? 'error', query: which.detail });
@@ -2229,7 +2312,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       action: which.action,
       detail: which.id === 'other' ? otherWaiting?.id ?? undefined
         : which.id === 'diagnosis' && which.diagnosis ? diagnosisAsk(which.diagnosis)
-          : which.id === 'rerun' || which.id === 'lookup' ? which.detail : undefined,
+          : which.id === 'advisory' && signals.current.advisory ? advisoryQuery(signals.current.advisory)
+            : which.id === 'stale' && signals.current.stale ? signals.current.stale.id
+              : which.id === 'rerun' || which.id === 'lookup' || which.id === 'unrun' || which.id === 'contextfull' ? which.detail : undefined,
       ask: which.id === 'waiting' ? answerable(firstAsk) ?? undefined : undefined,
       error: which.id === 'checks' ? checkErrorPrompt() ?? undefined : undefined,
       failure: which.id === 'problem' && failure ? failure : undefined,
@@ -2241,7 +2326,15 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
             ? lookupWhy(signals.current.lookup?.kind)
             : which.id === 'diagnosis'
               ? `${tr('The same failure happened before in this project.')}${signals.current.diagnosis?.webPossible ? ` ${tr('A web lookup from the lookup offer may still help.')}` : ''}`
-              : undefined,
+              : which.id === 'unrun'
+                ? tr('No check has run since the last answer changed files.')
+                : which.id === 'contextfull'
+                  ? tr('The context window is nearly full.')
+                  : which.id === 'advisory' && signals.current.advisory
+                    ? tr('Public advisory from OSV: {0}', [signals.current.advisory.advisories[0].summary])
+                    : which.id === 'stale'
+                      ? tr('That wait has been open for more than a day.')
+                      : undefined,
     };
   };
 
@@ -2764,8 +2857,14 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
                the one click that finishes it. The lookup offer writes `/research`
                with its own query, so it also waits for Send it, and the log
                remembers the person took the offer. */
+            /* A dependency notice is told once per package and version, and a
+               wait left behind once per wait: acting on the cue counts as told,
+               so neither comes back after the person has seen it. */
+            if (shown.kind === 'cue' && shown.cueId === 'advisory' && signals.current.advisory) remember({ advisory: advisoryKey(signals.current.advisory) });
+            if (shown.kind === 'cue' && shown.cueId === 'stale' && signals.current.stale) remember({ stale: signals.current.stale.key });
             if ((shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research' || act === 'memory'))
-              || (shown.kind === 'cue' && (shown.cueId === 'lookup' || shown.cueId === 'diagnosis'))) {
+              || (shown.kind === 'cue' && (shown.cueId === 'lookup' || shown.cueId === 'diagnosis'))
+              || (shown.kind === 'cue' && shown.cueId === 'advisory')) {
               if (shown.kind === 'cue' && shown.cueId === 'lookup') markWebLogUsed(shown.detail ?? '');
               setSpeech({ ...shown, sentReady: true });
               left.current = TIP_LIFETIME;

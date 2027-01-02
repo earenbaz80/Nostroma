@@ -4137,5 +4137,17 @@
   "s10049": "recherche web : {0}",
   "s10050": "La même erreur est déjà arrivée dans ce projet.",
   "s10051": "Une recherche web depuis l’offre de recherche peut encore aider.",
-  "s10052": "Que devrais-je essayer ensuite ?"
+  "s10052": "Que devrais-je essayer ensuite ?",
+  "s10053": "Anticiper les problèmes",
+  "s10054": "Prévient avant les ennuis : le contexte est sur le point d'être plein, des fichiers ont changé et les vérifications n'ont pas tourné, une dépendance a un avis de sécurité public, ou une question attend depuis plus d'un jour dans une autre discussion. Pour l'avis, seuls le nom public du paquet et sa version sont consultés. Désactivé tant que vous ne l'activez pas.",
+  "s10055": "Des fichiers ont changé et les vérifications n'ont pas tourné. Les lancer ?",
+  "s10056": "Le contexte est plein à {0} %. Résumer les messages plus anciens ?",
+  "s10057": "Avis de sécurité pour {0}@{1} : {2} ({3})",
+  "s10058": "Une question dans {0} attend depuis plus d'un jour.",
+  "s10059": "Avis de sécurité pour une dépendance.",
+  "s10060": "Une question dans une autre discussion attend depuis plus d'un jour.",
+  "s10061": "Aucune vérification n'a tourné depuis que la dernière réponse a changé des fichiers.",
+  "s10062": "La fenêtre de contexte est presque pleine.",
+  "s10063": "Avis public d'OSV : {0}",
+  "s10064": "Cette attente est ouverte depuis plus d'un jour."
 }

@@ -211,6 +211,36 @@ them. **Ask about it** writes the finding and its sources into the message box a
 for **Send it**: you send it or close it, and nothing is sent for you. With the switch off, the plain failure cue is
 exactly as before.
 
+## Anticipation
+
+Nono can warn about trouble before it lands. It is off by default: turn on **Anticipate problems** in Nono settings.
+While it is on, four low-priority cues sit in the queue after what the answer did (changed files) and before a long
+answer. None of them opens by itself: you click the face, and **Next** walks the cues. Each one has its own button.
+
+- **Context about to fill**: when the last reply left the context window at 75% or more, the cue reads **The context
+  is N% full. Summarise the older messages?** and its button writes `/compact` into the message box. The context
+  tips that already existed (75% and 90%, with **Compact**) stay as they are.
+- **Checks not run after changes**: when the last reply changed files, the project has a check command (the same
+  detection described under **Checks and the check command**) and no check run exists for this folder yet, the cue
+  reads **Files changed and the checks have not run. Run them?** and its button runs that command in the Workbench
+  terminal. A run that is older than the change keeps its own **Run the checks again** cue, so the two never both
+  appear.
+- **Dependency with a security notice**: when the project's `package.json` pins a public dependency to a concrete
+  version, Nono asks for that package and version only — never a path, a file, the project name or any code —
+  through the app's own host, which asks the public OSV database (osv.dev). When an advisory answers, the cue names
+  the package, its version, the advisory id and its public address, and its button writes `/research` with the
+  package, version and advisory id into the message box, so the search and its sources stay yours to send. The
+  answer is cached in this browser for a day; a lookup that fails or finds nothing says nothing. Ranges, links and
+  tags (`workspace:`, `file:`, `latest`) are skipped, and at most 12 dependencies are checked, 8 lookups at a time.
+- **Wait left behind**: a proposed card or helper question in another chat that nobody settled for more than 24
+  hours is dropped by the waiting count on purpose (see **Waits left behind**). With this switch on, Nono names the
+  oldest one once: **A question in {chat} has waited over a day.**, and **Go to that chat** opens it. Archived
+  chats and the chat on screen are left out.
+
+A dependency notice is told once per package and version, and a wait once per wait: after you act on the cue it does
+not come back. **Reset Nono** forgets both and clears the advisory cache. With the switch off, none of these cues is
+built and no advisory lookup is made.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -225,6 +255,9 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
 - **Explain failures from history**: when a reply fails again, compares this project's past chats, the last check
   run and the local web lookup log to say what happened before, the cause and what worked, with its sources. Off by
   default; it reads only what is already on this computer.
+- **Anticipate problems**: warns before trouble: a context about to fill, changed files with no check run since, a
+  public security notice for a dependency, or a wait left behind in another chat. Off by default; the advisory
+  lookup sends only a public package name and version.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
@@ -240,9 +273,9 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
   tap it to see the expression.
 
 Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place, web lookups, project
-memory, failure explanations) and its notes (what it already said, the tips it hid or used, the cues it put off, the
-web lookups it proposed and the project memory it kept) are stored in this browser's local storage, not in the
-profile's app settings.
+memory, failure explanations, anticipation) and its notes (what it already said, the tips it hid or used, the cues it
+put off, the web lookups it proposed, the project memory it kept and the advisory cache) are stored in this browser's
+local storage, not in the profile's app settings.
 
 ## On Android
 
@@ -254,5 +287,8 @@ The Android app shows the Nono face in the chat while a reply loads or streams: 
 
 Nono is an interface feature, not a model. It does not answer questions and does not call a provider by itself. It
 never searches the web on its own: with the switch on, it only proposes the exact public words, and the person sends
-the request, which runs the chat's own `/research` with its sources. Its tips, its place, its lookup log and its
-project memory are local to the window. See [SAFETY.md](SAFETY.md) for what the app keeps on this computer.
+the request, which runs the chat's own `/research` with its sources. The only request its anticipation makes is the
+advisory lookup: with **Anticipate problems** on, the app's host asks osv.dev about one public package name and
+exact version from the project's `package.json`; nothing else from the project goes with it. Its tips, its place,
+its lookup log, its project memory and its advisory cache are local to the window. See [SAFETY.md](SAFETY.md) for
+what the app keeps on this computer.

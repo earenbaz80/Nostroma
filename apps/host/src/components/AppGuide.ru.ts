@@ -540,6 +540,9 @@ export const GUIDE_RU: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Explain failures from history': {
         name: 'Объяснять ошибки по истории',
       },
+      'Appearance → Reading & focus: Nono: Anticipate problems': {
+        name: 'Предупреждать о проблемах',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Внешний вид → Чтение и фокус: Nono: Выражения',
         text: 'Все выражения, которые может сделать Nono: «Ожидание», «Любопытно», «Рассуждение», «Ожидание», «Готово», «Радостно», «Ой», «Грустно», «Недовольно» и «Есть что сказать» — ореол и лампочка, когда у него есть совет или вопрос.',
