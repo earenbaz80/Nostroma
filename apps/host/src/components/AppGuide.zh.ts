@@ -532,6 +532,9 @@ export const GUIDE_ZH: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Explain failures from history": {
         name: "用历史记录解释失败",
       },
+      "Appearance → Reading & focus: Nono: Anticipate problems": {
+        name: "提前预警问题",
+      },
       "Appearance → Reading & focus: Nono: Project memory": {
         name: "外观 → 阅读与专注：Nono：项目记忆",
         text: "列出 Nono 对每个项目记住的内容：所用模型、热门文件、上次失败及其原因，以及你做出的决定。忘记会移除一个项目，全部忘记会移除所有项目。只保存在此浏览器中。",

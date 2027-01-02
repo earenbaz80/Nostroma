@@ -4137,5 +4137,17 @@
   "s10049": "Websuche: {0}",
   "s10050": "Derselbe Fehler ist in diesem Projekt schon passiert.",
   "s10051": "Eine Websuche über das Suchangebot kann noch helfen.",
-  "s10052": "Was sollte ich als Nächstes versuchen?"
+  "s10052": "Was sollte ich als Nächstes versuchen?",
+  "s10053": "Probleme vorhersehen",
+  "s10054": "Warnt vor Ärger: Der Kontext ist fast voll, Dateien wurden geändert und die Prüfungen liefen nicht, eine Abhängigkeit hat eine öffentliche Sicherheitsmeldung, oder eine Frage wartet seit über einem Tag in einem anderen Chat. Für die Meldung werden nur der öffentliche Paketname und die Version abgefragt. Aus, bis du es einschaltest.",
+  "s10055": "Dateien wurden geändert und die Prüfungen liefen nicht. Sollen sie laufen?",
+  "s10056": "Der Kontext ist zu {0}% voll. Sollen die älteren Nachrichten zusammengefasst werden?",
+  "s10057": "Sicherheitsmeldung für {0}@{1}: {2} ({3})",
+  "s10058": "Eine Frage in {0} wartet seit über einem Tag.",
+  "s10059": "Sicherheitsmeldung für eine Abhängigkeit.",
+  "s10060": "Eine Frage in einem anderen Chat wartet seit über einem Tag.",
+  "s10061": "Seit der letzten Antwort, die Dateien geändert hat, lief keine Prüfung.",
+  "s10062": "Das Kontextfenster ist fast voll.",
+  "s10063": "Öffentliche Meldung von OSV: {0}",
+  "s10064": "Dieses Warten ist seit über einem Tag offen."
 }

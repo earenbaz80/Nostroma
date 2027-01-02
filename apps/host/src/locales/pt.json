@@ -4137,5 +4137,17 @@
   "s10049": "busca web: {0}",
   "s10050": "A mesma falha já aconteceu neste projeto.",
   "s10051": "Uma busca web pela oferta de busca ainda pode ajudar.",
-  "s10052": "O que devo tentar agora?"
+  "s10052": "O que devo tentar agora?",
+  "s10053": "Antecipar problemas",
+  "s10054": "Avisa antes do problema: o contexto está quase cheio, arquivos mudaram e as verificações não rodaram, uma dependência tem um aviso público de segurança ou uma pergunta espera há mais de um dia em outra conversa. Para o aviso, só o nome público do pacote e a versão são consultados. Desligado até você ligar.",
+  "s10055": "Arquivos mudaram e as verificações não rodaram. Rodar agora?",
+  "s10056": "O contexto está {0}% cheio. Resumir as mensagens mais antigas?",
+  "s10057": "Aviso de segurança para {0}@{1}: {2} ({3})",
+  "s10058": "Uma pergunta em {0} espera há mais de um dia.",
+  "s10059": "Aviso de segurança para uma dependência.",
+  "s10060": "Uma pergunta em outra conversa espera há mais de um dia.",
+  "s10061": "Nenhuma verificação rodou desde que a última resposta mudou arquivos.",
+  "s10062": "A janela de contexto está quase cheia.",
+  "s10063": "Aviso público do OSV: {0}",
+  "s10064": "Essa espera está aberta há mais de um dia."
 }

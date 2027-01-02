@@ -4137,5 +4137,17 @@
   "s10049": "web lookup: {0}",
   "s10050": "The same failure happened before in this project.",
   "s10051": "A web lookup from the lookup offer may still help.",
-  "s10052": "What should I try next?"
+  "s10052": "What should I try next?",
+  "s10053": "Anticipate problems",
+  "s10054": "Warns before trouble: the context is about to fill, files changed and the checks have not run, a dependency has a public security notice, or a question has waited over a day in another chat. For the notice only the public package name and version are looked up. Off until you turn it on.",
+  "s10055": "Files changed and the checks have not run. Run them?",
+  "s10056": "The context is {0}% full. Summarise the older messages?",
+  "s10057": "Security notice for {0}@{1}: {2} ({3})",
+  "s10058": "A question in {0} has waited over a day.",
+  "s10059": "Security notice for a dependency.",
+  "s10060": "A question in another chat has waited over a day.",
+  "s10061": "No check has run since the last answer changed files.",
+  "s10062": "The context window is nearly full.",
+  "s10063": "Public advisory from OSV: {0}",
+  "s10064": "That wait has been open for more than a day."
 }

@@ -29,6 +29,7 @@ import { createAgentTools } from './agent/tools-settings.mjs';
 import { projectInstructions } from './agent/project-instructions.mjs';
 import { probeMcpServer, probeSearchKey } from './agent/tools-probe.mjs';
 import { lookup as lookupMcpServer } from './mcp-directory.mjs';
+import { queryAdvisory } from './nono-advisory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
 import { findBrowser, resolveBrowserMcp } from './agent/browser-probe.mjs';
 import { parseRepo } from './github-repo.mjs';
@@ -2844,6 +2845,12 @@ async function api(req, res, path, method, url) {
   if (path === '/api/mcp/directory' && method === 'GET') {
     try { return json(res, 200, await lookupMcpServer(url.searchParams.get('url') ?? '')); }
     catch (error) { return json(res, 400, { error: error.message }); }
+  }
+  /* Nono's anticipation: a public security notice for one npm package and exact
+     version. Only the package name and version leave the computer; the answer
+     is an empty list when OSV cannot be reached. */
+  if (path === '/api/nono/advisory' && method === 'GET') {
+    return json(res, 200, await queryAdvisory({ name: url.searchParams.get('name') ?? '', version: url.searchParams.get('version') ?? '' }));
   }
   /* What Settings -> Tools says beside the project-instructions switch: the
      AGENTS.md and CLAUDE.md the chat's project has, and how much of each the

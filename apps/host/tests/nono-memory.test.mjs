@@ -164,7 +164,7 @@ test('Nono keeps the memory only with the switch on, and the person still sends 
   assert.match(nono, /action: 'memory', detail: memoryAsk\(remembered\), saidKey: remembered\.key/, 'the offer carries the question and the failure key');
   assert.match(nono, /remember\(offer\.kind === 'repo' \? \{ repo: offer\.text \} : offer\.kind === 'checks' \? \{ checks: offer\.text \} : \{ memory: offer\.saidKey \?\? offer\.text \}\)/, 'showing the notice remembers which failure was said');
   assert.match(nono, /act === 'research' \|\| act === 'memory'/, 'the notice keeps Send it like the command tips');
-  assert.match(nono, /for \(const key of \[SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY\]\) localStorage\.removeItem\(key\);/, 'Reset Nono forgets the project memory');
+  assert.match(nono, /for \(const key of \[SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY, WEB_LOG_KEY, MEMORY_KEY, ADVISORY_CACHE_KEY\]\) localStorage\.removeItem\(key\);/, 'Reset Nono forgets the project memory');
   assert.match(nono, /webLookup: false, projectMemory: false, diagnosis: false \}\);/, 'and turns the switch off');
   assert.match(nono, /window\.addEventListener\(NONO_MEMORY, refresh\)/, 'forgetting in the settings refreshes the face');
   assert.match(chat, /else if \(action === 'memory' && detail\) \{[\s\S]*?updateDraft\(detail\);[\s\S]*?requestAnimationFrame\(\(\) => textarea\.current\?\.focus\(\)\);/, 'the button writes the question into the box and focuses it');

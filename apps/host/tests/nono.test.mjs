@@ -1242,6 +1242,19 @@ test('a refused step makes the face cross, and a long answer lets it down', () =
   assert.equal(mood({ ...off, problem: true, waiting: true }), 'oops', 'a failure still comes first');
 });
 
+test('anticipation cues sit after changed files and before a long answer, and are listed once', () => {
+  const advisory = { name: 'lodash', version: '4.17.20', advisories: [{ id: 'GHSA-abcd-1234-efgh', summary: 'Prototype pollution', url: 'https://osv.dev/vulnerability/GHSA-abcd-1234-efgh' }], at: 1 };
+  const stale = { id: 'chat-2', title: 'Other chat', key: 'chat-2:1' };
+  const state = { problem: false, waiting: false, other: false, checks: false, rerun: false, tool: false, model: false, console: false, queued: false, away: false, changes: 2, long: true, finished: false, copied: false, unrun: 'npm run test', contextfull: 82, advisory, stale };
+  assert.deepEqual(cueQueue(state).map((one) => one.id), ['changes', 'unrun', 'contextfull', 'advisory', 'stale', 'long'], 'the anticipation cues follow changed files and come before a long answer');
+  assert.deepEqual(cue(state), { id: 'changes', action: 'show', count: 2 });
+  assert.deepEqual(cue({ problem: false, changes: 0, long: false, unrun: 'npm run test' }), { id: 'unrun', action: 'checks', detail: 'npm run test' });
+  assert.deepEqual(cue({ problem: false, changes: 0, long: false, contextfull: 82 }), { id: 'contextfull', action: 'compact', detail: '82' });
+  assert.deepEqual(cue({ problem: false, changes: 0, long: false, advisory }), { id: 'advisory', action: 'websearch', detail: 'lodash 4.17.20 security advisory GHSA-abcd-1234-efgh' });
+  assert.deepEqual(cue({ problem: false, changes: 0, long: false, stale }), { id: 'stale', action: 'chat', detail: 'chat-2' });
+  assert.equal(cue({ problem: false, changes: 0, long: false }), null, 'with nothing to anticipate the queue falls through as before');
+});
+
 test('a cue for what needs the person comes before being away, and a copy offers a reply', () => {
   assert.deepEqual(cue({ problem: false, waiting: true, away: true, long: true, copied: false }), { id: 'waiting', action: 'answer' });
   assert.deepEqual(cue({ problem: false, away: true, long: true, copied: false }), { id: 'away', action: 'jump' });
@@ -1252,7 +1265,7 @@ test('a cue for what needs the person comes before being away, and a copy offers
 });
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false };
+  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false, anticipation: false };
   assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0, ...quiet });
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
@@ -2476,13 +2489,13 @@ test('chats that finished out of sight are counted, not read', () => {
 test('what the face already said survives a reload, and a cue can be put off', () => {
   let stored = null;
   const store = { getItem: () => stored, setItem: (_key, value) => { stored = value; } };
-  assert.deepEqual(readSaid(store), { repo: null, checks: null, situations: [], memory: null });
-  const said = { repo: 'On main, 2 files are changed', checks: null, situations: ['The context is almost full.'], memory: null };
+  assert.deepEqual(readSaid(store), { repo: null, checks: null, situations: [], memory: null, advisory: null, stale: null });
+  const said = { repo: 'On main, 2 files are changed', checks: null, situations: ['The context is almost full.'], memory: null, advisory: null, stale: null };
   writeSaid(said, store);
   assert.deepEqual(readSaid(store), said);
   writeSaid({ ...said, situations: Array.from({ length: 30 }, (_, i) => `tip ${i}`) }, store);
   assert.equal(readSaid(store).situations.length, 20, 'the list of what was said stays bounded');
-  assert.deepEqual(readSaid({ getItem: () => '{' }), { repo: null, checks: null, situations: [], memory: null }, 'a blob someone edited says nothing');
+  assert.deepEqual(readSaid({ getItem: () => '{' }), { repo: null, checks: null, situations: [], memory: null, advisory: null, stale: null }, 'a blob someone edited says nothing');
 
   assert.equal(SNOOZE_MS, 10 * 60 * 1000);
   assert.equal(heldBack(1000, 999), true);

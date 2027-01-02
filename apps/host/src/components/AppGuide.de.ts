@@ -540,6 +540,9 @@ export const GUIDE_DE: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Explain failures from history': {
         name: 'Fehler mit der Historie erklären',
       },
+      'Appearance → Reading & focus: Nono: Anticipate problems': {
+        name: 'Probleme vorhersehen',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Darstellung → Lesen & Fokus: Nono: Ausdrücke',
         text: 'Jeder Ausdruck, den Nono machen kann: Leerlauf, Neugierig, Denkt nach, Wartet, Fertig, Freudig, Hoppla, Traurig, Verärgert und Hat etwas zu sagen für den Heiligenschein und die Glühbirne, wenn es einen Tipp oder eine Frage hat.',

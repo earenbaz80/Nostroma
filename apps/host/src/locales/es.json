@@ -4137,5 +4137,17 @@
   "s10049": "búsqueda web: {0}",
   "s10050": "El mismo fallo ya pasó en este proyecto.",
   "s10051": "Una búsqueda web desde la oferta de búsqueda aún puede ayudar.",
-  "s10052": "¿Qué pruebo ahora?"
+  "s10052": "¿Qué pruebo ahora?",
+  "s10053": "Anticipar problemas",
+  "s10054": "Avisa antes del problema: el contexto está a punto de llenarse, cambiaron archivos y no corrieron las comprobaciones, una dependencia tiene un aviso público de seguridad o una pregunta lleva más de un día esperando en otro chat. Para el aviso solo se consultan el nombre público del paquete y su versión. Apagado hasta que lo enciendas.",
+  "s10055": "Cambiaron archivos y las comprobaciones no han corrido. ¿Las ejecuto?",
+  "s10056": "El contexto está al {0}% de su capacidad. ¿Resumo los mensajes anteriores?",
+  "s10057": "Aviso de seguridad para {0}@{1}: {2} ({3})",
+  "s10058": "Una pregunta en {0} lleva más de un día esperando.",
+  "s10059": "Aviso de seguridad para una dependencia.",
+  "s10060": "Una pregunta en otro chat lleva más de un día esperando.",
+  "s10061": "No corrió ninguna comprobación desde que la última respuesta cambió archivos.",
+  "s10062": "La ventana de contexto está casi llena.",
+  "s10063": "Aviso público de OSV: {0}",
+  "s10064": "Esa espera lleva abierta más de un día."
 }

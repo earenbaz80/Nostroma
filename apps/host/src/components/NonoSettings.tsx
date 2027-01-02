@@ -256,6 +256,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <div className="nono-settings__switch">
         <div>
+          <div className="field__label">{tr('Anticipate problems')}</div>
+          <p className="field__hint">{tr('Warns before trouble: the context is about to fill, files changed and the checks have not run, a dependency has a public security notice, or a question has waited over a day in another chat. For the notice only the public package name and version are looked up. Off until you turn it on.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.anticipation} aria-label={tr('Anticipate problems')}
+          onClick={() => setNonoPrefs({ anticipation: !prefs.anticipation })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
           <div className="field__label">{tr('Put Nono back')}</div>
           <p className="field__hint">{tr('Sends Nono back to the edge of the chat when it has been dragged somewhere else.')}</p>
         </div>
