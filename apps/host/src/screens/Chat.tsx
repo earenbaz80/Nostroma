@@ -10,6 +10,7 @@ import { ChatToolbar } from '../components/ChatToolbar';
 import { Nono, type CueAction, checkSteps, writesFiles } from '../components/Nono';
 import { useNonoPrefs } from '../lib/nono-prefs';
 import { finishedReplies, replyProgress } from '../lib/reply-progress';
+import { LONG_TASK_MS } from '../lib/nono-voice';
 import { Vitals } from '../components/Vitals';
 import { ChatModelPicker } from '../components/ChatModelPicker';
 import { ChatTelemetry } from '../components/TelemetryPopover';
@@ -314,10 +315,19 @@ export function ChatScreen() {
        — the text simply stops arriving off screen. The pill pulses once, on
        opacity alone, so the cue is noticed without anything moving. */
     const [justFinished, setJustFinished] = useState(false);
+    const [longTaskFinished, setLongTaskFinished] = useState(false);
+    const taskStartedAt = useRef<number | null>(null);
     const wasStreaming = useRef(false);
     useEffect(() => {
-        if (streaming) setJustFinished(false);
+        if (streaming) {
+            setJustFinished(false);
+            setLongTaskFinished(false);
+            if (!wasStreaming.current) taskStartedAt.current = Date.now();
+        }
         if (wasStreaming.current && !streaming) {
+            const started = taskStartedAt.current;
+            taskStartedAt.current = null;
+            setLongTaskFinished(started !== null && Date.now() - started >= LONG_TASK_MS);
             setJustFinished(true);
             const t = setTimeout(() => setJustFinished(false), 700);
             wasStreaming.current = streaming;
@@ -764,7 +774,7 @@ export function ChatScreen() {
        composer or under the toolbar, and it is the same assistant either way. */
     const nonoCorner = useNonoPrefs().corner;
     const lastError = session?.messages.at(-1)?.error;
-    const face = <Nono streaming={streaming} problem={!!lastError} failure={typeof lastError === 'string' ? lastError : ''} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>;
+    const face = <Nono streaming={streaming} problem={!!lastError} failure={typeof lastError === 'string' ? lastError : ''} away={awayFromBottom} done={justFinished} longTask={justFinished && longTaskFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>;
     if (!session) {
         return (<>
         <ChatToolbar previewWidth={paneWidth} extraTabs={extraTabs} session={session} items={previews} onCloseTab={closeTab} selected={setupVisible ? null : selectedPreview} onSelect={selectPreview} onClose={() => { setSelectedPreview(null); setExpanded(false); }} inline={inlinePreview} expanded={expanded} onExpand={() => setExpanded(v => !v)}/>

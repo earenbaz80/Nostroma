@@ -536,6 +536,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Aparência → Leitura e foco: Nono: Os gestos',
         text: 'Os oito gestos que o Nono faz sozinho: Piscar, Sono, Olho, Ler, Escrevendo, Verificando, Busca e Auxiliar.',
       },
+      'Appearance → Reading & focus: Nono: Voice notices': {
+        name: 'Aparência → Leitura e foco: Nono: Avisos com voz',
+        text: 'O Nono diz avisos curtos em voz alta: «Pronto», «Isso não funcionou», «Aguardando você», «As verificações falharam», «Tarefa longa concluída» e «Ligação perdida». Usa apenas as vozes instaladas neste computador, nunca a internet nem o microfone. Desligado até o ativares. Escolhe a voz local, o volume, o tom e a velocidade, e os momentos que falam; os dois avisos novos ficam desligados até os ativares. Ouvir uma amostra lê um aviso. Fica calado durante o Silêncio durante uma hora e as horas de silêncio, e é melhor mantê-lo desligado se um leitor de ecrã já lê o Nono. No Android, os mesmos avisos têm o seu próprio interruptor nas definições e ficam calados no modo silencioso e com o TalkBack ativo.',
+      },
       'Models provider': {
         name: 'Provedor de modelos',
         text: 'As conexões de modelo e suas chaves. Cada conexão adiciona os modelos ao seletor do chat, onde o modelo de um chat é escolhido. Uma chave é guardada neste computador e nunca é mostrada inteira de novo; substituí-la é colar sobre a máscara.',

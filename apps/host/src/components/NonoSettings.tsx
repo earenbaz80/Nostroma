@@ -3,6 +3,9 @@ import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
 import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
+import {
+  VOICE_LIMITS, VOICE_NOTICES, createVoiceSpeaker, noticePhrase, subscribeVoices, voiceKey, type VoiceNotice,
+} from '../lib/nono-voice';
 import { NonoTwist } from './NonoTwist';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
@@ -145,6 +148,71 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
      the list, so a new one does not shift another's. */
   const [asks, setAsks] = useState<Record<string, number>>({});
   const ask = (key: string) => setAsks((was) => ({ ...was, [key]: (was[key] ?? 0) + 1 }));
+  /* The browser can answer an empty voice list for the first moments after a
+     load. The dialog listens for voiceschanged and waits once before it says a
+     voice is missing; a sample clicked early waits too. */
+  const speaker = useRef<ReturnType<typeof createVoiceSpeaker> | null>(null);
+  if (!speaker.current) speaker.current = createVoiceSpeaker();
+  const [localVoices, setLocalVoices] = useState<{ key: string; name: string; lang: string }[]>([]);
+  const [voiceName, setVoiceName] = useState('');
+  const [voiceState, setVoiceState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [voiceProblem, setVoiceProblem] = useState<'none' | 'noVoice' | 'language'>('none');
+  const voiceKinds = prefs.voiceKinds ?? [];
+  useEffect(() => {
+    if (!open) return;
+    const voice = speaker.current;
+    if (!voice) return;
+    let alive = true;
+    const show = () => {
+      if (!alive) return null;
+      const list = voice.localVoices().map((one) => ({ key: voiceKey(one), name: String(one.name ?? ''), lang: String(one.lang ?? '') }));
+      const chosen = voice.voiceFor(prefs.voiceVoice);
+      setLocalVoices(list);
+      if (chosen) {
+        setVoiceName(String(chosen.name ?? ''));
+        setVoiceState('ready');
+        setVoiceProblem('none');
+      } else {
+        setVoiceName('');
+        setVoiceState(list.length ? 'unavailable' : 'loading');
+        setVoiceProblem(list.length ? 'language' : 'noVoice');
+      }
+      return chosen;
+    };
+    show();
+    const stop = subscribeVoices(() => { show(); });
+    if (!voice.voiceFor(prefs.voiceVoice)) {
+      void voice.ensureVoice(prefs.voiceVoice, 3000).then((chosen) => {
+        if (!alive || chosen) { show(); return; }
+        const list = voice.localVoices().map((one) => ({ key: voiceKey(one), name: String(one.name ?? ''), lang: String(one.lang ?? '') }));
+        setLocalVoices(list);
+        setVoiceState('unavailable');
+        setVoiceProblem(list.length ? 'language' : 'noVoice');
+      });
+    }
+    return () => { alive = false; stop(); };
+  }, [open, prefs.voiceVoice]);
+  useEffect(() => () => { speaker.current?.cancel(); }, []);
+  async function playVoice(notice: VoiceNotice) {
+    const voice = speaker.current;
+    if (!voice) return;
+    const result = await voice.sampleReady(notice, {
+      timeoutMs: 3000,
+      preferred: prefs.voiceVoice,
+      tune: { pitch: prefs.voicePitch, rate: prefs.voiceRate, volume: prefs.voiceVolume },
+    });
+    if (result.played) {
+      if (result.voice) setVoiceName(String(result.voice.name ?? ''));
+      setVoiceState('ready');
+      setVoiceProblem('none');
+      return;
+    }
+    const list = voice.localVoices().map((one) => ({ key: voiceKey(one), name: String(one.name ?? ''), lang: String(one.lang ?? '') }));
+    setLocalVoices(list);
+    setVoiceName('');
+    setVoiceState('unavailable');
+    setVoiceProblem(result.reason === 'no-voice' && list.length ? 'language' : 'noVoice');
+  }
   useEffect(() => () => breaths.current.forEach((id) => window.clearTimeout(id)), []);
   /** One breath where there is no pointer to hover with: the tile plays for the
    *  length of its mood's loop and stops, and a second tap while one runs starts
@@ -186,6 +254,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         breaths.current.delete(figure);
     }, LOOK_MS));
   }
+  const selectedVoice = localVoices.some((one) => one.key === prefs.voiceVoice) ? prefs.voiceVoice : '';
+  const sampleHint = voiceState === 'unavailable'
+    ? voiceProblem === 'language'
+      ? tr('No voice from this computer speaks this language. Pick another voice, or turn on that language in the system settings.')
+      : tr('No voice from this computer is available. Install a speech voice in the system settings, or turn on another language voice.')
+    : voiceState === 'loading'
+      ? tr('Looking for voices on this computer…')
+      : tr('Using {0}.', [voiceName]);
   return <Dialog
     open={open}
     sheet
@@ -213,6 +289,78 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         </div>
         <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
           onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Voice notices')}</div>
+          <p className="field__hint">{tr('Nono says a few short notices out loud, like All done or Waiting for you. It uses only the voices installed on this computer, never the internet or the microphone, and stays quiet in quiet hours and while silenced. Off until you turn it on.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.voice} aria-label={tr('Voice notices')}
+          onClick={() => setNonoPrefs({ voice: !prefs.voice })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Play voice sample')}</div>
+          <p className="field__hint">{sampleHint}</p>
+        </div>
+        <Btn size="sm" onClick={() => void playVoice('done')}>{tr('Play voice sample')}</Btn>
+      </div>
+      <div className="nono-settings__switch nono-settings__switch--voice">
+        <div>
+          <div className="field__label">{tr('Voice')}</div>
+          <p className="field__hint">{tr('Choose a voice installed on this computer, or let Nono pick a light voice for the language.')}</p>
+          <div className="nono-settings__voice-panel">
+            <select className="ns-input" aria-label={tr('Voice')} value={selectedVoice}
+              disabled={!localVoices.length}
+              onChange={(event) => setNonoPrefs({ voiceVoice: event.target.value })}>
+              <option value="">{tr('Automatic')}</option>
+              {localVoices.map((one) => <option key={one.key} value={one.key}>{one.name}{one.lang ? ` (${one.lang})` : ''}</option>)}
+            </select>
+            <div className="nono-settings__voice-samples">
+              {VOICE_NOTICES.map((notice) => <Btn key={notice} size="sm" onClick={() => void playVoice(notice)}>{tr(noticePhrase(notice))}</Btn>)}
+            </div>
+            <div>
+              <div className="field__label">{tr('Voice tune')}</div>
+              <p className="field__hint">{tr('Set how loud, high and fast Nono speaks.')}</p>
+              <div className="nono-settings__tune">
+                <label className="nono-settings__slider">
+                  <span>{tr('Voice volume')}<output>{Math.round(prefs.voiceVolume * 100)}%</output></span>
+                  <input type="range" min={VOICE_LIMITS.volume.min} max={VOICE_LIMITS.volume.max} step={VOICE_LIMITS.volume.step}
+                    value={prefs.voiceVolume} aria-label={tr('Voice volume')}
+                    onChange={(event) => setNonoPrefs({ voiceVolume: Number(event.target.value) })}/>
+                </label>
+                <label className="nono-settings__slider">
+                  <span>{tr('Voice tone')}<output>{prefs.voicePitch.toFixed(2)}</output></span>
+                  <input type="range" min={VOICE_LIMITS.pitch.min} max={VOICE_LIMITS.pitch.max} step={VOICE_LIMITS.pitch.step}
+                    value={prefs.voicePitch} aria-label={tr('Voice tone')}
+                    onChange={(event) => setNonoPrefs({ voicePitch: Number(event.target.value) })}/>
+                </label>
+                <label className="nono-settings__slider">
+                  <span>{tr('Voice speed')}<output>{prefs.voiceRate.toFixed(2)}×</output></span>
+                  <input type="range" min={VOICE_LIMITS.rate.min} max={VOICE_LIMITS.rate.max} step={VOICE_LIMITS.rate.step}
+                    value={prefs.voiceRate} aria-label={tr('Voice speed')}
+                    onChange={(event) => setNonoPrefs({ voiceRate: Number(event.target.value) })}/>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="nono-settings__switch nono-settings__switch--kinds">
+        <div>
+          <div className="field__label">{tr('Spoken notices')}</div>
+          <p className="field__hint">{tr('Choose which moments Nono says out loud. New ones stay off until you turn them on. If a screen reader reads Nono, keep them off so you do not hear things twice.')}</p>
+          <div className="nono-settings__kind-grid">
+            {VOICE_NOTICES.map((notice) => {
+              const on = voiceKinds.includes(notice);
+              return <div className="nono-settings__kind" key={notice}>
+                <span className="small">{tr(noticePhrase(notice))}</span>
+                <button type="button" className="ns-toggle" role="switch" aria-checked={on} aria-label={tr(noticePhrase(notice))}
+                  onClick={() => setNonoPrefs({ voiceKinds: VOICE_NOTICES.filter((kind) => kind === notice ? !on : voiceKinds.includes(kind)) })}/>
+              </div>;
+            })}
+          </div>
+        </div>
       </div>
       <div className="nono-settings__switch">
         <div>

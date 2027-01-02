@@ -112,6 +112,7 @@ shown with the toggles under the list.
 - While a reply loads or streams, the Nono thinking face twists beside **Thinking…** until the reply ends. When the reply ends, the face shows its green check eyes beside **Done** for a moment; when a reply fails, the face with two red crosses sits on the error line.
 - With Android's **Remove animations** accessibility setting on, the Nono face keeps its current pose and stops moving: no twist and no nod. It still shows the state it was drawing.
 - For screen readers, **Thinking…**, **Done** and the error line are live regions: they are announced when they appear. The Nono face has its own spoken name (`Nono, thinking`, `Nono, done`, `Nono, something failed`, `Nono, idle`) wherever no visible text already says the state. The phone has no waiting face, because the phone chat has no approvals or helper questions.
+- **Voice notices** in Settings → Appearance are off by default, with a **Play voice sample** button. They use only a local Android text-to-speech voice, never a network voice or the microphone, and say the phone's notices (**All done** and **That did not work**). They stay quiet in silent or vibrate mode and while TalkBack is on.
 - The **+** menu has two different actions. **Add files** picks files and adds up to 64 text files (256 KB in total) to
   the draft as `Attached <name>` context before sending. **Add project or folder** adds a project instead of pasting
   code: in This phone mode it opens the folder picker, adds the folder to **Workspaces** and moves the open chat to

@@ -453,6 +453,26 @@ private fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val density = LocalDensity.current
+    val nonoSpeaker = rememberNonoSpeaker()
+    var nonoWasGenerating by remember { mutableStateOf(vm.generating) }
+    var nonoSeenError by remember { mutableStateOf(vm.error) }
+    LaunchedEffect(vm.generating) {
+        val before = nonoWasGenerating
+        nonoWasGenerating = vm.generating
+        if (before && !vm.generating && vm.nonoVoice && vm.error == null) {
+            val last = vm.activeChat?.messages?.lastOrNull()
+            if (last != null && last.role == "assistant" && !last.streaming) {
+                nonoSpeaker.speak(context.getString(R.string.nono_voice_done))
+            }
+        }
+    }
+    LaunchedEffect(vm.error) {
+        val current = vm.error
+        if (current != null && current != nonoSeenError && vm.nonoVoice) {
+            nonoSpeaker.speak(context.getString(R.string.nono_voice_failed))
+        }
+        nonoSeenError = current
+    }
     val composerShape = remember(density) {
         GenericShape { size, _ ->
             val cut = 16.dp.value * density.density

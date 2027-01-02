@@ -766,6 +766,7 @@ fun SettingsScreen(
     var confirmUnpair by remember { mutableStateOf(false) }
     var showLocalSettings by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val nonoSpeaker = rememberNonoSpeaker()
     var section by rememberSaveable { mutableStateOf("appearance") }
     val scroll = rememberScrollState()
     LaunchedEffect(section) { scroll.scrollTo(0) }
@@ -827,6 +828,29 @@ fun SettingsScreen(
                         checked = vm.crtEffect,
                         onCheckedChange = { vm.toggleCrtEffect() }
                     )
+                    HorizontalDivider(color = NostromaColors.LineSoft)
+                    SettingsSwitchRow(
+                        label = stringResource(R.string.nono_voice_notices),
+                        checked = vm.nonoVoice,
+                        onCheckedChange = { vm.saveNonoVoice(it) }
+                    )
+                    Text(
+                        stringResource(R.string.nono_voice_notices_hint),
+                        color = NostromaColors.InkMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+                    )
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
+                        OutlinedButton(
+                            onClick = { nonoSpeaker.speak(context.getString(R.string.nono_voice_done)) },
+                            shape = RectangleShape,
+                            border = BorderStroke(1.dp, NostromaColors.Line),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
+                            Text(stringResource(R.string.nono_voice_sample), fontSize = 11.sp, color = NostromaColors.Ink)
+                        }
+                    }
                 }
             }
 

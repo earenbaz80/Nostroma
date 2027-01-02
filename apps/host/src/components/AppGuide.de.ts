@@ -531,6 +531,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Lesen & Fokus: Nono: Die Momente',
         text: 'Die acht Momente, die Nono von selbst macht: Blinzeln, Schlaf, Zwinkern, Lesen, Schreiben, Prüfen, Suche und Helfer.',
       },
+      'Appearance → Reading & focus: Nono: Voice notices': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Sprachhinweise',
+        text: 'Nono sagt kurze Hinweise laut: „Fertig“, „Das hat nicht geklappt“, „Wartet auf Sie“, „Prüfungen fehlgeschlagen“, „Lange Aufgabe fertig“ und „Verbindung verloren“. Er nutzt nur die auf diesem Computer installierten Stimmen, nie das Internet oder das Mikrofon. Aus, bis du ihn einschaltest. Wähle die lokale Stimme, Lautstärke, Ton und Tempo sowie die Momente, die sprechen; die zwei neuen Hinweise bleiben aus, bis du sie einschaltest. Stimmprobe abspielen liest einen Hinweis vor. Während der Stummschaltung und in ruhigen Stunden bleibt er still, und bei einem Screenreader, der Nono vorliest, ist er besser aus. Unter Android haben dieselben Hinweise einen eigenen Schalter in den Einstellungen und schweigen im Stummmodus und bei aktivem TalkBack.',
+      },
       'Models provider': {
         name: 'Modellanbieter',
         text: 'Die Modellverbindungen und ihre Schlüssel. Jede Verbindung fügt ihre Modelle zur Chat-Auswahl hinzu, in der das Modell für einen Chat gewählt wird. Ein Schlüssel wird auf diesem Computer gespeichert und nie wieder vollständig angezeigt; ihn zu ersetzen heißt, über die Maske zu kleben.',

@@ -55,6 +55,10 @@ class Store(context: Context) {
         get() = prefs.getBoolean("compactMode", false)
         set(value) = prefs.edit().putBoolean("compactMode", value).apply()
 
+    var nonoVoice: Boolean
+        get() = prefs.getBoolean("nonoVoice", false)
+        set(value) = prefs.edit().putBoolean("nonoVoice", value).apply()
+
     var workbenchWidth: Int
         get() = prefs.getInt("workbenchWidth", 0)
         set(value) = prefs.edit().putInt("workbenchWidth", value).apply()

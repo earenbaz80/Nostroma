@@ -122,6 +122,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var compactMode by mutableStateOf(store.compactMode)
         private set
+    var nonoVoice by mutableStateOf(store.nonoVoice)
+        private set
     var workbenchWidth by mutableStateOf(store.workbenchWidth)
         private set
     var temperature by mutableStateOf(store.temperature)
@@ -1147,6 +1149,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleCompactMode() {
         compactMode = !compactMode
         store.compactMode = compactMode
+    }
+
+    fun saveNonoVoice(on: Boolean) {
+        nonoVoice = on
+        store.nonoVoice = on
     }
 
     fun saveWorkbenchWidth(width: Int) {

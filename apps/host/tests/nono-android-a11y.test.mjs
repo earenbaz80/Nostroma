@@ -12,6 +12,7 @@ const root = resolve(import.meta.dirname, '..', '..', '..');
 const android = resolve(root, 'apps/android/app/src/main');
 const ui = name => readFileSync(resolve(android, 'java/ai/nostroma/android/ui', name), 'utf8');
 const res = name => readFileSync(resolve(android, 'res', name, 'strings.xml'), 'utf8');
+const kotlin = name => readFileSync(resolve(android, 'java/ai/nostroma/android', name), 'utf8');
 const doc = name => readFileSync(resolve(root, 'docs', name), 'utf8');
 
 const NONO_KEYS = ['nono_done', 'nono_state_idle', 'nono_state_thinking', 'nono_state_done', 'nono_state_oops'];
@@ -81,8 +82,59 @@ test('the guides say what the phone face does, what it does not have and how it 
   assert.match(androidDoc, /live regions/);
   assert.match(androidDoc, /Nono, thinking/);
   assert.match(androidDoc, /no waiting face/);
+  assert.match(androidDoc, /Voice notices/);
+  assert.match(androidDoc, /local Android text-to-speech voice/);
+  assert.match(androidDoc, /silent or vibrate mode[\s\S]*TalkBack/);
   const nonoDoc = doc('NONO.md');
   assert.match(nonoDoc, /## Screen readers/);
   assert.match(nonoDoc, /live region/);
   assert.match(nonoDoc, /Remove animations[\s\S]*TalkBack/);
+  assert.match(nonoDoc, /Voice notices[\s\S]*Settings → Appearance/);
+  assert.match(nonoDoc, /local Android text-to-speech voice/);
+});
+
+test('Nono on Android uses only a local speech engine voice and respects silent mode and TalkBack', () => {
+  const speech = kotlin('ui/NonoSpeech.kt');
+  assert.match(speech, /TextToSpeech\(app\)/, 'the phone\'s own speech engine is used');
+  assert.match(speech, /!it\.isNetworkConnectionRequired/, 'a voice that needs the network is never chosen');
+  assert.match(speech, /pickLocalAndroidVoice\(engine\.voices\?\.toList\(\), Locale\.getDefault\(\)\)/, 'a local voice is picked for the phone language');
+  assert.match(speech, /engine\.setVoice\(voice\)/, 'the local voice is handed to the engine');
+  assert.match(speech, /isTouchExplorationEnabled == true/, 'TalkBack stops the voice so it does not speak over the screen reader');
+  assert.match(speech, /audio\.ringerMode != AudioManager\.RINGER_MODE_NORMAL/, 'silent and vibrate mode stop the voice');
+  assert.match(speech, /KEY_PARAM_VOLUME, NONO_VOICE_VOLUME/, 'speaks at the stored moderate volume');
+  assert.match(speech, /engine\.setPitch\(NONO_VOICE_PITCH\)/, 'uses the childlike pitch');
+  assert.match(speech, /engine\.setSpeechRate\(NONO_VOICE_RATE\)/, 'uses the slightly quick rate');
+  assert.match(speech, /fun shutdown\(\)/, 'releases the speech engine with the screen');
+  const manifest = readFileSync(resolve(android, 'AndroidManifest.xml'), 'utf8');
+  assert.match(manifest, /android\.intent\.action\.TTS_SERVICE/, 'Android 11+ can see the speech engine');
+});
+
+test('Nono on Android keeps the voice switch off by default and speaks done and failed when it is on', () => {
+  const store = kotlin('data/Store.kt');
+  assert.match(store, /getBoolean\("nonoVoice", false\)/, 'off until the person turns it on');
+  const viewModel = kotlin('AppViewModel.kt');
+  assert.match(viewModel, /var nonoVoice by mutableStateOf\(store\.nonoVoice\)/);
+  assert.match(viewModel, /fun saveNonoVoice\(on: Boolean\) \{[\s\S]*?store\.nonoVoice = on/, 'saves the switch on the phone');
+  const chat = ui('ChatScreen.kt');
+  assert.match(chat, /val nonoSpeaker = rememberNonoSpeaker\(\)/, 'the chat holds the speaker');
+  assert.match(chat, /if \(before && !vm\.generating && vm\.nonoVoice && vm\.error == null\)/, 'done only when voice is on and no error came');
+  assert.match(chat, /nonoSpeaker\.speak\(context\.getString\(R\.string\.nono_voice_done\)\)/, 'says All done when a reply ends');
+  assert.match(chat, /if \(current != null && current != nonoSeenError && vm\.nonoVoice\)/, 'a new failure says its notice');
+  assert.match(chat, /nonoSpeaker\.speak\(context\.getString\(R\.string\.nono_voice_failed\)\)/, 'says That did not work');
+  const panels = ui('Panels.kt');
+  assert.match(panels, /label = stringResource\(R\.string\.nono_voice_notices\),\s*checked = vm\.nonoVoice,\s*onCheckedChange = \{ vm\.saveNonoVoice\(it\) \}/, 'Settings → Appearance has the voice switch');
+  assert.match(panels, /nonoSpeaker\.speak\(context\.getString\(R\.string\.nono_voice_done\)\)/, 'and a sample button that uses the same local speaker');
+});
+
+test('the Android voice strings are translated in English and Spanish', () => {
+  const en = res('values');
+  const es = res('values-es');
+  for (const key of ['nono_voice_notices', 'nono_voice_notices_hint', 'nono_voice_sample', 'nono_voice_done', 'nono_voice_failed', 'nono_voice_waiting', 'nono_voice_checkfailed']) {
+    const one = new RegExp(`<string name="${key}">([^<]+)</string>`);
+    const a = one.exec(en);
+    const b = one.exec(es);
+    assert.ok(a, `values/strings.xml has ${key}`);
+    assert.ok(b, `values-es/strings.xml has ${key}`);
+    assert.notEqual(a[1], b[1], `${key} is translated, not copied`);
+  }
 });
