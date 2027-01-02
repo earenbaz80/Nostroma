@@ -517,7 +517,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Appearance → Reading & focus: Nono: Reset Nono': {
         name: '모양 → 읽기와 집중: Nono: Nono 초기화',
-        text: 'Nono가 숨기거나 사용한 팁, 이미 한 말, 제안한 웹 검색, 앉을 위치를 잊고 모든 환경 설정을 처음 상태로 되돌립니다.',
+        text: 'Nono가 숨기거나 사용한 팁, 이미 한 말, 제안한 웹 검색, 모아 둔 프로젝트 기억, 앉을 위치를 잊고 모든 환경 설정을 처음 상태로 되돌립니다.',
       },
       'Appearance → Reading & focus: Nono: Look things up on the web': {
         name: '모양 → 읽기와 집중: Nono: 웹에서 찾아보기',
@@ -525,6 +525,13 @@ export const GUIDE_KO: GuideTranslation = {
       'Appearance → Reading & focus: Nono: Web lookups': {
         name: '모양 → 읽기와 집중: Nono: 웹 검색',
         text: 'Nono가 제안한 검색을 시간, 종류, 보냈는지 여부와 함께 보여 주고, 잊을 수 있는 지우기 버튼을 제공합니다. 이 브라우저에만 보관됩니다.',
+      },
+      "Appearance → Reading & focus: Nono: Remember this project": {
+        name: "모양 → 읽기와 집중: Nono: 이 프로젝트 기억하기",
+      },
+      "Appearance → Reading & focus: Nono: Project memory": {
+        name: "모양 → 읽기와 집중: Nono: 프로젝트 기억",
+        text: "Nono가 각 프로젝트에 대해 기억하는 내용을 보여 줍니다. 사용한 모델, 자주 다룬 파일, 원인이 적힌 마지막 실패, 당신이 내린 결정입니다. 잊기로 한 프로젝트를 지우고 모두 잊기로 전부 지웁니다. 이 브라우저에만 보관됩니다.",
       },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: '모양 → 읽기와 집중: Nono: 모든 팁',

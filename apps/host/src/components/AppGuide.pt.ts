@@ -531,6 +531,13 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Aparência → Leitura e foco: Nono: Pesquisas na web',
         text: 'Lista cada pesquisa que o Nono propôs, com o horário, o tipo e se você a enviou, e oferece Limpar para esquecê-las. Guardado só neste navegador.',
       },
+      'Appearance → Reading & focus: Nono: Remember this project': {
+        name: 'Aparência → Leitura e foco: Nono: Lembrar deste projeto',
+      },
+      'Appearance → Reading & focus: Nono: Project memory': {
+        name: 'Aparência → Leitura e foco: Nono: Memória do projeto',
+        text: 'Lista o que o Nono lembra de cada projeto: o modelo usado, os ficheiros quentes, a última falha com a sua causa e as decisões que tomou. Esquecer remove um projeto e Esquecer tudo remove-os todos. Guardado só neste navegador.',
+      },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: 'Aparência → Leitura e foco: Nono: Todas as dicas',
         text: 'Lista todas as dicas que o Nono pode mostrar, cada uma com seu interruptor Ocultar esta dica ou Mostrar esta dica. Uma dica oculta nunca mais é mostrada.',

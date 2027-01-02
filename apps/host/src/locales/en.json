@@ -4106,5 +4106,22 @@
   "s10016": "No web lookups yet.",
   "s10018": "Sent",
   "s10019": "Proposed",
-  "s10020": "Documentation"
+  "s10020": "Documentation",
+  "s10021": "Remember this project",
+  "s10022": "Keeps the last failure and its cause, the decisions you made, the files you touched most and the model used for this project, in this browser only. Nothing is sent. Nono offers one notice when you open the project with a failure still pending.",
+  "s10023": "Project memory",
+  "s10024": "What Nono remembers about each project, kept in this browser only. Nothing is sent anywhere.",
+  "s10025": "No project memory yet.",
+  "s10026": "Last failure: {0}",
+  "s10027": "Cause: {0}",
+  "s10028": "Hot files: {0}",
+  "s10029": "Decisions: {0}",
+  "s10030": "Model: {0}",
+  "s10031": "Forget",
+  "s10032": "Forget all",
+  "s10033": "Last failure in this project: {0}. Ask about it?",
+  "s10034": "Ask about it",
+  "s10035": "Remembered in this browser only.",
+  "s10036": "Earlier in this project a step failed: {0} The cause was: {1}. Is it still there, and what is the next step?",
+  "s10037": "Earlier in this project a step failed: {0} Is it still there, and what is the next step?"
 }

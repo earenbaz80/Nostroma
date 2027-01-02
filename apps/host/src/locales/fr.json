@@ -4106,5 +4106,22 @@
   "s10016": "Aucune recherche web pour l’instant.",
   "s10018": "Envoyée",
   "s10019": "Proposée",
-  "s10020": "Documentation"
+  "s10020": "Documentation",
+  "s10021": "Mémoriser ce projet",
+  "s10022": "Garde le dernier échec et sa cause, les décisions que vous avez prises, les fichiers que vous avez le plus touchés et le modèle utilisé pour ce projet, dans ce navigateur seulement. Rien n’est envoyé. Nono propose un seul avis à l’ouverture du projet si un échec est encore en attente.",
+  "s10023": "Mémoire du projet",
+  "s10024": "Ce que Nono retient de chaque projet, gardé dans ce navigateur seulement. Rien n’est envoyé nulle part.",
+  "s10025": "Pas encore de mémoire de projet.",
+  "s10026": "Dernier échec : {0}",
+  "s10027": "Cause : {0}",
+  "s10028": "Fichiers chauds : {0}",
+  "s10029": "Décisions : {0}",
+  "s10030": "Modèle : {0}",
+  "s10031": "Oublier",
+  "s10032": "Tout oublier",
+  "s10033": "Dernier échec dans ce projet : {0}. Poser la question ?",
+  "s10034": "Poser la question",
+  "s10035": "Retenu dans ce navigateur seulement.",
+  "s10036": "Plus tôt dans ce projet, une étape a échoué : {0} La cause était : {1}. Est-ce toujours là, et quelle est la prochaine étape ?",
+  "s10037": "Plus tôt dans ce projet, une étape a échoué : {0} Est-ce toujours là, et quelle est la prochaine étape ?"
 }

@@ -526,6 +526,13 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Lecture et concentration : Nono : Recherches web",
         text: "Liste chaque recherche proposée par Nono, avec son heure, son type et si vous l’avez envoyée, et propose Effacer pour les oublier. Conservé uniquement dans ce navigateur.",
       },
+      'Appearance → Reading & focus: Nono: Remember this project': {
+        name: 'Apparence → Lecture et concentration : Nono : Mémoriser ce projet',
+      },
+      'Appearance → Reading & focus: Nono: Project memory': {
+        name: 'Apparence → Lecture et concentration : Nono : Mémoire du projet',
+        text: 'Liste ce que Nono retient de chaque projet : le modèle utilisé, les fichiers chauds, le dernier échec avec sa cause et les décisions que vous avez prises. Oublier retire un projet et Tout oublier les retire tous. Conservé uniquement dans ce navigateur.',
+      },
       'Appearance → Reading & focus: Nono: Every tip': {
         name: "Apparence → Lecture et concentration : Nono : Tous les conseils",
         text: "Liste tous les conseils que Nono peut montrer, chacun avec son interrupteur Masquer ce conseil ou Afficher ce conseil. Un conseil masqué n’est plus jamais montré.",

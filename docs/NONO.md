@@ -162,6 +162,29 @@ Every proposal is written in a local log, shown under **Web lookups** in Nono se
 query and whether you sent it. The list never leaves this browser. **Clear** forgets it for good, and **Reset Nono**
 clears it too.
 
+## Project memory
+
+Nono can remember a project between visits. It is off by default: turn on **Remember this project** in Nono
+settings to use it. While it is on, Nono keeps, per project and in this browser only:
+
+- the last failure and its cause: the error of a reply or of a step, and the engine's own details when it gave them;
+- the decisions the app recorded: a follow-up suggestion you saved or dismissed, and a step you refused;
+- the hot files: the paths the replies changed or read in the last 14 days, most touched first;
+- the model that answered in the project last.
+
+Nothing is sent anywhere. With the switch off, nothing is recorded and no notice comes; what was kept stays until
+you forget it.
+
+When you open a project whose last failure is still pending — no reply has finished cleanly after it — Nono offers
+one notice: **Last failure in this project: … Ask about it?** The notice is said once per failure. Its **Ask about
+it** button writes the remembered failure and its cause as a question into the message box, and the bubble waits for
+**Send it**: you read the question and send it, or close it, and nothing is sent for you. **Hide this tip** stops
+this offer for good.
+
+**Project memory** in Nono settings lists what is kept for every project: the model, the hot files, the last failure
+and its cause, and the decisions. **Forget** removes one project, **Forget all** removes them all, and **Reset Nono**
+forgets the memory too.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -171,22 +194,25 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
   not silence tips.
 - **Look things up on the web**: lets Nono offer one web search for an unknown error, a newer version or a
   documentation question. Off by default; it only proposes, and you send.
+- **Remember this project**: keeps the last failure and its cause, the decisions you made, the hot files and the
+  model used for this project, in this browser only. Off by default; it sends nothing.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
 - **Quiet hours**: no tips between **From** and **To**. Leave both empty to turn it off.
 - **Corner**: **Bottom** or **Top**.
 - **Reset Nono**: forgets the tips you hid or used, what it said, the cues you put off, the web lookups it
-  proposed and where it sits, and puts every preference back.
+  proposed, the project memory it kept and where it sits, and puts every preference back.
 - **Every tip**: each tip with its own **Hide this tip** or **Show this tip** switch. A hidden tip is never shown again.
 - **Web lookups**: every proposed search, with its time, its kind, the query and whether you sent it, and **Clear**
   to forget the list.
+- **Project memory**: what Nono remembers about each project, with **Forget** for one project and **Forget all**.
 - **Expressions** and **The moments**: every face and moment above, with a hint for when it comes. Point at a tile or
   tap it to see the expression.
 
-Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place, web lookups) and its notes
-(what it already said, the tips it hid or used, the cues it put off and the web lookups it proposed) are stored in
-this browser's local storage, not in the profile's app settings.
+Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place, web lookups, project
+memory) and its notes (what it already said, the tips it hid or used, the cues it put off, the web lookups it proposed
+and the project memory it kept) are stored in this browser's local storage, not in the profile's app settings.
 
 ## On Android
 
@@ -198,5 +224,5 @@ The Android app shows the Nono face in the chat while a reply loads or streams: 
 
 Nono is an interface feature, not a model. It does not answer questions and does not call a provider by itself. It
 never searches the web on its own: with the switch on, it only proposes the exact public words, and the person sends
-the request, which runs the chat's own `/research` with its sources. Its tips, its place and its lookup log are local
-to the window. See [SAFETY.md](SAFETY.md) for what the app keeps on this computer.
+the request, which runs the chat's own `/research` with its sources. Its tips, its place, its lookup log and its
+project memory are local to the window. See [SAFETY.md](SAFETY.md) for what the app keeps on this computer.

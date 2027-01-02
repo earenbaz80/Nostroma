@@ -517,7 +517,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       "Appearance → Reading & focus: Nono: Reset Nono": {
         name: "外观 → 阅读与专注：Nono：重置 Nono",
-        text: "忘记 Nono 隐藏或用过的提示、它已说过的话、它提议的网页搜索以及它的位置，并让每项偏好恢复初始状态。",
+        text: "忘记 Nono 隐藏或用过的提示、它已说过的话、它提议的网页搜索、它保存的项目记忆以及它的位置，并让每项偏好恢复初始状态。",
       },
       "Appearance → Reading & focus: Nono: Look things up on the web": {
         name: "外观 → 阅读与专注：Nono：在网上查东西",
@@ -525,6 +525,13 @@ export const GUIDE_ZH: GuideTranslation = {
       "Appearance → Reading & focus: Nono: Web lookups": {
         name: "外观 → 阅读与专注：Nono：网页搜索",
         text: "列出 Nono 提议的每次搜索，以及时间、类型和是否已发送，并提供清除来忘掉它们。只保存在此浏览器中。",
+      },
+      "Appearance → Reading & focus: Nono: Remember this project": {
+        name: "外观 → 阅读与专注：Nono：记住这个项目",
+      },
+      "Appearance → Reading & focus: Nono: Project memory": {
+        name: "外观 → 阅读与专注：Nono：项目记忆",
+        text: "列出 Nono 对每个项目记住的内容：所用模型、热门文件、上次失败及其原因，以及你做出的决定。忘记会移除一个项目，全部忘记会移除所有项目。只保存在此浏览器中。",
       },
       "Appearance → Reading & focus: Nono: Every tip": {
         name: "外观 → 阅读与专注：Nono：全部提示",
