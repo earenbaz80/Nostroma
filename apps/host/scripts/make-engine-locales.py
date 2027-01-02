@@ -80,11 +80,11 @@ add("These models need a newer engine and may not start on it: {0}.",
     "Diese Modelle brauchen eine neuere Engine und starten damit eventuell nicht: {0}.", "Estos modelos necesitan un motor más reciente y puede que no arranquen con este: {0}.",
     "Этим моделям нужен более новый движок, и на этом они могут не запуститься: {0}.", "Estes modelos precisam de um motor mais novo e podem não iniciar com este: {0}.",
     "다음 모델은 더 새로운 엔진이 필요해 이 엔진에서는 시작되지 않을 수 있습니다: {0}.", "Ces modèles demandent un moteur plus récent et pourraient ne pas démarrer avec celui-ci : {0}.")
-add("A model is running. Unload it in Models first, then switch.",
-    "有模型正在运行。请先在“模型”中卸载它，然后再切换。", "モデルが実行中です。先に「モデル」でアンロードしてから切り替えてください。",
-    "Ein Modell läuft. Entlade es zuerst unter „Modelle“ und wechsle dann.", "Hay un modelo en ejecución. Descárgalo primero en «Modelos» y luego cambia.",
-    "Работает модель. Сначала выгрузите её в разделе «Модели», затем переключитесь.", "Há um modelo em execução. Descarregue-o primeiro em «Modelos» e depois troque.",
-    "모델이 실행 중입니다. 먼저 '모델'에서 언로드한 다음 전환하세요.", "Un modèle est en cours d'exécution. Déchargez-le d'abord dans « Modèles », puis changez de moteur.")
+add("A model is running. Unload it in Settings → Models first, then switch.",
+    "有模型正在运行。请先在“设置 → 模型”中卸载它，然后再切换。", "モデルが実行中です。先に「設定 → モデル」でアンロードしてから切り替えてください。",
+    "Ein Modell läuft. Entlade es zuerst unter Einstellungen → Modelle und wechsle dann.", "Hay un modelo en ejecución. Descárgalo primero en Ajustes → Modelos y luego cambia.",
+    "Работает модель. Сначала выгрузите её в разделе «Настройки → Модели», затем переключитесь.", "Há um modelo em execução. Descarregue-o primeiro em Configurações → Modelos e depois troque.",
+    "모델이 실행 중입니다. 먼저 설정 → 모델에서 언로드한 다음 전환하세요.", "Un modèle est en cours d'exécution. Déchargez-le d'abord dans Paramètres → Modèles, puis changez de moteur.")
 add("Delete engine {0}?",
     "删除引擎 {0}？", "エンジン {0} を削除しますか？", "Engine {0} löschen?", "¿Eliminar el motor {0}?", "Удалить движок {0}?", "Excluir o motor {0}?", "엔진 {0}을(를) 삭제할까요?", "Supprimer le moteur {0} ?")
 add("Keep engine", "保留引擎", "エンジンを残す", "Engine behalten", "Conservar motor", "Оставить движок", "Manter motor", "엔진 유지", "Garder le moteur")
@@ -166,11 +166,11 @@ add("Update the engine (Settings → About), then try again.",
     "엔진을 업데이트(설정 → 정보)한 뒤 다시 시도하세요.", "Mettez le moteur à jour (Réglages → À propos), puis réessayez.")
 
 # ---- answers of the host (shown as they are, so each one is a catalog entry)
-add("A model is running, so nothing was changed. Unload the model in Models, then try again.",
-    "有模型正在运行，所以没有做任何更改。请先在“模型”中卸载模型，然后重试。", "モデルが実行中のため、何も変更していません。「モデル」でモデルをアンロードしてから、もう一度お試しください。",
-    "Ein Modell läuft, deshalb wurde nichts geändert. Entlade das Modell unter „Modelle“ und versuche es dann erneut.", "Hay un modelo en ejecución, así que no se cambió nada. Descarga el modelo en «Modelos» y vuelve a intentarlo.",
-    "Работает модель, поэтому ничего не изменено. Выгрузите модель в разделе «Модели» и попробуйте снова.", "Há um modelo em execução, então nada foi alterado. Descarregue o modelo em «Modelos» e tente novamente.",
-    "모델이 실행 중이라 아무것도 바뀌지 않았습니다. '모델'에서 모델을 언로드한 다음 다시 시도하세요.", "Un modèle est en cours d'exécution, rien n'a donc été modifié. Déchargez le modèle dans « Modèles », puis réessayez.")
+add("A model is running, so nothing was changed. Unload the model in Settings → Models, then try again.",
+    "有模型正在运行，所以没有做任何更改。请在“设置 → 模型”中卸载模型，然后重试。", "モデルが実行中のため、何も変更していません。「設定 → モデル」でモデルをアンロードしてから、もう一度お試しください。",
+    "Ein Modell läuft, deshalb wurde nichts geändert. Entlade das Modell unter Einstellungen → Modelle und versuche es dann erneut.", "Hay un modelo en ejecución, así que no se cambió nada. Descarga el modelo en Ajustes → Modelos y vuelve a intentarlo.",
+    "Работает модель, поэтому ничего не изменено. Выгрузите модель в разделе «Настройки → Модели» и попробуйте снова.", "Há um modelo em execução, então nada foi alterado. Descarregue o modelo em Configurações → Modelos e tente novamente.",
+    "모델이 실행 중이라 아무것도 바뀌지 않았습니다. 설정 → 모델에서 모델을 언로드한 다음 다시 시도하세요.", "Un modèle est en cours d'exécution, rien n'a donc été modifié. Déchargez le modèle dans Paramètres → Modèles, puis réessayez.")
 add("This is the engine in use. Switch to another one first, then delete it.",
     "这是正在使用的引擎。请先切换到另一个引擎，再删除它。", "これは使用中のエンジンです。先に別のエンジンに切り替えてから削除してください。",
     "Das ist die verwendete Engine. Wechsle zuerst zu einer anderen und lösche sie dann.", "Este es el motor en uso. Cambia primero a otro y luego elimínalo.",

@@ -93,7 +93,7 @@ add("Starting {0}. Loading can take a few minutes.",
     "Démarrage de {0}. Le chargement peut prendre quelques minutes.")
 add("Starting {0} again", "正在再次启动 {0}", "{0} をもう一度起動しています", "{0} wird wieder gestartet", "Iniciando {0} de nuevo", "Снова запускаем {0}", "A iniciar {0} de novo", "{0}을(를) 다시 시작하는 중", "Redémarrage de {0}")
 add("The model did not start again", "模型没有重新启动", "モデルを再起動できませんでした", "Das Modell wurde nicht wieder gestartet", "El modelo no se inició de nuevo", "Модель не запустилась снова", "O modelo não voltou a iniciar", "모델이 다시 시작되지 않았습니다", "Le modèle n'a pas redémarré")
-add("You can load it again from Models.", "你可以在“模型”中再次加载它。", "「モデル」からもう一度読み込めます。", "Sie können es unter „Modelle“ erneut laden.", "Puedes cargarlo de nuevo desde Modelos.", "Вы можете загрузить её снова в разделе «Модели».", "Pode carregá-lo de novo em Modelos.", "모델 화면에서 다시 불러올 수 있습니다.", "Vous pouvez le recharger depuis Modèles.")
+add("You can load it again from Settings → Models.", "你可以在“设置 → 模型”中再次加载它。", "「設定 → モデル」からもう一度読み込めます。", "Sie können es unter Einstellungen → Modelle erneut laden.", "Puedes cargarlo de nuevo desde Ajustes → Modelos.", "Вы можете загрузить её снова в разделе «Настройки → Модели».", "Pode carregá-lo de novo em Configurações → Modelos.", "설정 → 모델에서 다시 불러올 수 있습니다.", "Vous pouvez le recharger depuis Paramètres → Modèles.")
 add("A model that was not started from this app is running, so nothing was changed. Stop it, then update the engine again.",
     "有一个不是从此应用启动的模型正在运行，因此没有做任何更改。请先停止它，然后再次更新引擎。",
     "このアプリから起動していないモデルが動作しているため、何も変更していません。それを停止してから、もう一度エンジンを更新してください。",
