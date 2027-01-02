@@ -1,6 +1,6 @@
 {
  "fx01": "ne s’exécutera plus et sera retirée.",
- "fx02": "Téléchargé, mais pas chargé. Ouvrez Modèles pour le charger.",
+ "fx02": "Téléchargé, mais pas chargé. Ouvrez Paramètres → Modèles pour le charger.",
  "fx03": "{0} lignes ajoutées, {1} supprimées",
  "fx04": "{0} fichiers modifiés",
  "fx05": "Déposez des fichiers pour les ajouter",

@@ -3,7 +3,7 @@ import { bindingFor, bindingEqual, eventBinding, type Binding } from './shortcut
 import type { IconName } from '../components/ui';
 import type { Route } from './router';
 import {
-  exportConversation, getState, go, newSession, openServerSettings, pushToast,
+  exportConversation, getState, go, newSession, openModelsSettings, openServerSettings, pushToast,
   selectSession,
   restartEngine, setFocus, setNavOpen, setPalette, setShortcuts, setTheme, themeScheme,
   toggleFocus, toggleRail, unloadModel,
@@ -33,7 +33,6 @@ interface AppCommand {
 export const DESTINATIONS: { route: Route; label: string; icon: IconName; keywords: string; key: string; slash?: string }[] = [
   { route: 'chat', label: 'Chat', icon: 'chat', keywords: 'conversation prompt ask', key: '1' },
   { route: 'monitor', label: 'Monitor', icon: 'activity', keywords: 'stats performance speed hardware', key: '2', slash: 'monitor' },
-  { route: 'models', label: 'Models', icon: 'models', keywords: 'download weights gguf choose tune engine parameters context sampling', key: '4', slash: 'model' },
   { route: 'tasks', label: 'Tasks', icon: 'clock', keywords: 'schedule recurring loop automation', key: '6', slash: 'tasks' },
   { route: 'settings', label: 'Settings', icon: 'settings', keywords: 'preferences theme appearance text size', key: '8' },
 ];
@@ -47,7 +46,8 @@ export const APP_COMMANDS: AppCommand[] = [
   { id: 'dictation', label: 'Start or stop dictation', hint: 'Speak into the message box without sending', keywords: 'speech microphone voice transcribe', group: 'Session', key: 'd', shift: true, icon: 'mic', available: () => window.location.hash.startsWith('#/chat') && !getState().streaming, unavailable: 'Open a chat and wait for the current response to finish.', run: () => window.dispatchEvent(new Event('nostroma:dictation')) },
   { id: 'restart', label: 'Restart engine', hint: 'Reloads the model into memory', keywords: 'reboot refresh', group: 'Engine', key: 'r', shift: true, icon: 'refresh', danger: true, run: () => void restartEngine() },
   { id: 'unload', label: 'Unload model', hint: 'Frees model memory', keywords: 'eject stop vram', group: 'Engine', key: 'u', shift: true, icon: 'stop', danger: true, available: () => !!getState().library?.loaded, unavailable: 'No model is loaded.', run: () => void unloadModel() },
-  { id: 'go:tuning', label: 'Model settings', group: 'Navigation', icon: 'engine', key: '5', alt: true, palette: false, slash: ['tune'], run: () => go('models') },
+  { id: 'go:models', label: 'Models', keywords: 'download weights gguf choose tune engine parameters context sampling', group: 'Navigation', icon: 'models', key: '4', alt: true, slash: ['model'], run: () => openModelsSettings('computer') },
+  { id: 'go:tuning', label: 'Model settings', group: 'Navigation', icon: 'engine', key: '5', alt: true, palette: false, slash: ['tune'], run: () => openModelsSettings('computer') },
   { id: 'monitor', label: 'Open Monitor', group: 'Engine', key: 'm', shift: true, icon: 'activity', palette: false, run: () => go('monitor') },
   { id: 'focus', label: 'Focus on the conversation', group: 'Session', key: 'f', shift: true, icon: 'chat', run: () => { go('chat', getState().activeSession ?? undefined); toggleFocus(); } },
   { id: 'export', label: 'Export conversation', hint: 'Download the active conversation as Markdown', keywords: 'save download markdown', group: 'Session', icon: 'download', slash: ['export'], available: () => getState().sessions.some(s => s.id === getState().activeSession && s.messages.length > 0), unavailable: 'Open a conversation with messages first.', run: () => exportConversation() },
@@ -56,7 +56,7 @@ export const APP_COMMANDS: AppCommand[] = [
   { id: 'setup', label: 'Run setup', hint: 'Check computer, pick a version and load', keywords: 'wizard onboarding install resume', group: 'Engine', icon: 'bolt', slash: ['setup'], run: () => go('setup') },
 ];
 
-/** All model version changes happen on the Model screen. */
+/** All model version changes happen in Settings → Models. */
 export function getCommands(): AppCommand[] {
   const state = getState();
   const dark = themeScheme(state.theme, matchMedia('(prefers-color-scheme: dark)').matches) === 'dark';

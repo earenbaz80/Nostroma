@@ -31,11 +31,11 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Feste Ziele',
-        text: 'Monitor, Modelle, Workbench, Verlauf, Einstellungen, das aktuelle Profil und Beenden sitzen am unteren Rand der Seitenleiste und bleiben dort, während die Chats darüber scrollen. Jedes öffnet seinen Bildschirm oder, bei Workbench, das Dock rechts; Verlauf öffnet die Hinweise, die schon verschwunden sind. Skills, Profile und diese Anleitung sind Bereiche in den Einstellungen.',
+        text: 'Monitor, Workbench, Verlauf, Einstellungen, das aktuelle Profil und Beenden sitzen am unteren Rand der Seitenleiste und bleiben dort, während die Chats darüber scrollen. Jedes öffnet seinen Bildschirm oder, bei Workbench, das Dock rechts; Verlauf öffnet die Hinweise, die schon verschwunden sind. Skills, Profile, Modelle und diese Anleitung sind Bereiche in den Einstellungen.',
       },
       'Model chip': {
         name: 'Modell-Chip',
-        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen. Die Auswurftaste neben der Zeile, Modell entladen, entlädt das geladene Modell aus dem Speicher.',
+        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Klicke auf diese Zeile, um eine schnelle Auswahl zu öffnen: Sie listet die lokalen Modelle, die antworten können, die heruntergeladenen, noch nicht geladenen Modelle und die API-Modelle auf und bietet Modelleinstellungen, um Einstellungen → Modelle zu öffnen (oder direkt die API-Anbieter). Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell. Die Auswurftaste neben der Zeile, Modell entladen, entlädt das geladene Modell aus dem Speicher.',
       },
       'Command palette': {
         name: 'Befehlspalette',
@@ -93,11 +93,11 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model picker': {
         name: 'Modellauswahl',
-        text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Hier wird das aktive Modell genannt; der Chip in der Seitenleiste zeigt nur Engine-Zustand und Version. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, ein Weg zu Modelle für die übrigen und, solange ein lokales Modell geladen ist, Modell entladen, um seinen Speicher zu leeren, ohne die Datei zu löschen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren. Jede Antwort des Assistenten zeigt oben das Modell, das sie geschrieben hat.',
+        text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Hier wird das aktive Modell genannt; der Chip in der Seitenleiste zeigt nur Engine-Zustand und Version und öffnet eine schnelle Auswahl. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, ein Weg zu Einstellungen → Modelle für die übrigen und, solange ein lokales Modell geladen ist, Modell entladen, um seinen Speicher zu leeren, ohne die Datei zu löschen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren. Jede Antwort des Assistenten zeigt oben das Modell, das sie geschrieben hat.',
       },
       'Model summary': {
         name: 'Modellübersicht',
-        text: 'Das Feld oben in einem leeren Chat zeigt den Zustand der Engine, die Engine, die das Modell bedient, und sein Kontextfenster; die Modellauswahl im Nachrichtenfeld nennt und wechselt das aktive Modell. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet.',
+        text: 'Das Feld oben in einem leeren Chat zeigt den Zustand der Engine, die Engine, die das Modell bedient, und sein Kontextfenster; die Modellauswahl im Nachrichtenfeld nennt und wechselt das aktive Modell. Ohne geladenes Modell bietet es „Modell auswählen“ an, das Einstellungen → Modelle öffnet.',
       },
       'Nono': {
         name: 'Nono',
@@ -261,7 +261,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'API models': {
         name: 'API-Modelle',
-        text: 'Anbieter, die du unter Modellanbieter hinzugefügt hast, erscheinen hier als Modelle mit einer API-Markierung. Sie antworten, ohne etwas in die Karte zu laden, und rechnen über das Konto des Anbieters ab, nicht über diesen Computer.',
+        text: 'Anbieter, die du unter Einstellungen → Modelle → API-Anbieter hinzugefügt hast, erscheinen hier als Modelle mit einer API-Markierung. Sie antworten, ohne etwas in die Karte zu laden, und rechnen über das Konto des Anbieters ab, nicht über diesen Computer.',
       },
       'Model folder': {
         name: 'Modellordner',
@@ -531,9 +531,9 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Lesen & Fokus: Nono: Die Momente',
         text: 'Die acht Momente, die Nono von selbst macht: Blinzeln, Schlaf, Zwinkern, Lesen, Schreiben, Prüfen, Suche und Helfer.',
       },
-      'Models provider': {
-        name: 'Modellanbieter',
-        text: 'Die Modellverbindungen und ihre Schlüssel. Jede Verbindung fügt ihre Modelle zur Chat-Auswahl hinzu, in der das Modell für einen Chat gewählt wird. Ein Schlüssel wird auf diesem Computer gespeichert und nie wieder vollständig angezeigt; ihn zu ersetzen heißt, über die Maske zu kleben.',
+      'Models': {
+        name: 'Modelle',
+        text: 'Lokale Modelle auf diesem Computer und API-Anbieter liegen hier in zwei Tabs: Dieser Computer, wo ein Modell heruntergeladen, geladen und entladen wird, und API-Anbieter, wo Verbindungen und ihre Schlüssel hinzugefügt werden. Jede API-Verbindung fügt ihre Modelle zur Chat-Auswahl hinzu, in der das Modell für einen Chat gewählt wird. Ein Schlüssel wird auf diesem Computer gespeichert und nie wieder vollständig angezeigt; ihn zu ersetzen heißt, über die Maske zu kleben.',
       },
       Tools: {
         name: 'Tools',

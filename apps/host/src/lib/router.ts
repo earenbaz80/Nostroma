@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 export const ROUTES = [
   'setup',
   'chat',
-  'models',
-  'tuning',
   'monitor',
   'tasks',
   'settings',
@@ -13,20 +11,27 @@ export const ROUTES = [
 
 export type Route = (typeof ROUTES)[number];
 
+export type ModelSettingsTab = 'computer' | 'api' | 'local';
+
 export interface Location {
   route: Route;
   param: string | null;
   query: URLSearchParams;
   /** The Settings section a retired route opens, when that route opens Settings at all. */
   settingsSection?: string;
+  /** The Models tab a retired route opens, when that section holds several. */
+  settingsTab?: ModelSettingsTab;
 }
 
 /** Screens that are gone but old bookmarks and links still reach, and the screen that holds each one now. */
-const RETIRED: Record<string, { route: Route; settingsSection?: string }> = {
+const RETIRED: Record<string, { route: Route; settingsSection?: string; settingsTab?: ModelSettingsTab }> = {
   // Serving moved into Settings → Server; the old bookmark used to land in Chat without saying so.
   serving: { route: 'chat', settingsSection: 'Server' },
   // Skills moved into Settings → Skills.
   skills: { route: 'chat', settingsSection: 'Skills' },
+  // Models and tuning moved into Settings → Models; #/models/local still opens the local GGUF tab.
+  models: { route: 'chat', settingsSection: 'Models', settingsTab: 'computer' },
+  tuning: { route: 'chat', settingsSection: 'Models', settingsTab: 'computer' },
 };
 
 export function parseLocation(hash: string): Location {
@@ -41,11 +46,15 @@ export function parseLocation(hash: string): Location {
   const route: Route = retired ? retired.route : first && (ROUTES as readonly string[]).includes(first) ? first : 'chat';
   const query = new URLSearchParams(queryPart ?? '');
   if (route === 'settings' || retired) query.set('settings', '1');
+  const settingsTab = retired?.settingsSection === 'Models'
+    ? (segments[1] === 'local' ? 'local' : retired.settingsTab ?? 'computer')
+    : retired?.settingsTab;
   return {
     route: route === 'settings' ? 'chat' : route,
-    param: segments[1] ?? null,
+    param: retired ? null : segments[1] ?? null,
     query,
     ...(retired?.settingsSection ? { settingsSection: retired.settingsSection } : {}),
+    ...(settingsTab ? { settingsTab } : {}),
   };
 }
 

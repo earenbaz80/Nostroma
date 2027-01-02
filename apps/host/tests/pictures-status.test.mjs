@@ -21,7 +21,7 @@ test('a local model that was loaded with picture reading takes pictures', () => 
 
 test('a local model that could read pictures but was loaded without says what to do (the stale-flag case of imageissue2)', () => {
   const r = pictureStatus(native(false), null, null);
-  assert.equal(r.ok, false); assert.equal(r.why, 'local-off'); assert.match(r.message, /Open Models, turn on Read pictures and load it again/);
+  assert.equal(r.ok, false); assert.equal(r.why, 'local-off'); assert.match(r.message, /Open Settings → Models, turn on Read pictures and load it again/);
 });
 
 test('a local model that cannot read pictures, and no model at all, say so plainly', () => {

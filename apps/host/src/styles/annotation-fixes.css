@@ -536,6 +536,9 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 }
 
 .settings-models__intro { margin-top: 8px; }
+.settings-models-tabs { gap: 8px; flex-wrap: wrap; }
+.native-model-toolbar { align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.native-model-toolbar .row { flex-wrap: wrap; gap: 8px; }
 .settings-skills__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .settings-skills__actions .skills-header-search.ns-input { flex: 1 1 180px; width: auto; max-width: 280px; }
 .settings-skills .skills-page { gap: 24px; margin-top: 12px; }

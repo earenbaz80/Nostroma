@@ -1,6 +1,6 @@
 {
  "fx01": "will stop running and be removed.",
- "fx02": "Downloaded, not loaded. Open Models to load it.",
+ "fx02": "Downloaded, not loaded. Open Settings → Models to load it.",
  "fx03": "{0} lines added, {1} removed",
  "fx04": "Edited {0} files",
  "fx05": "Drop files to add them",

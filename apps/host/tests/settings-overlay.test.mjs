@@ -17,7 +17,8 @@ test('Settings retains the page, chat id and existing query, and reopening is id
   const opened = router.settingsHref('#/chat/chat-a?preview=project-brief');
   assert.equal(opened, '#/chat/chat-a?preview=project-brief&settings=1');
   assert.equal(router.settingsHref(opened), opened);
-  assert.equal(router.settingsHref('#/tuning'), '#/tuning?settings=1');
+  assert.equal(router.settingsHref('#/monitor'), '#/monitor?settings=1');
+  assert.equal(router.settingsHref('#/tuning'), '#/chat?settings=1', 'tuning is a retired route into Settings → Models');
   const location = router.parseLocation(opened);
   assert.equal(location.route, 'chat');
   assert.equal(location.param, 'chat-a');
@@ -51,8 +52,24 @@ test('a retired Serving bookmark opens Settings on the Server section, not Chat'
 
 test('the app applies the section a retired route names when Settings opens', () => {
   const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /const settingsSection = location\.settingsSection;/);
+  assert.match(app, /const settingsSection = location\.settingsSection, settingsTab = location\.settingsTab;/);
   assert.match(app, /if \(settingsSection\) setSettingsSection\(settingsSection as Parameters<typeof setSettingsSection>\[0\]\);/);
+  assert.match(app, /if \(settingsSection === 'Models'\) setModelsSettingsTab\(settingsTab \?\? 'computer'\);/);
+});
+
+test('models and tuning bookmarks open Settings → Models, and #/models/local opens the local GGUF tab', () => {
+  for (const hash of ['#/models', '#/tuning', '#/models/local']) {
+    const retired = router.parseLocation(hash);
+    assert.equal(retired.route, 'chat', hash);
+    assert.equal(retired.query.get('settings'), '1', hash);
+    assert.equal(retired.settingsSection, 'Models', hash);
+    assert.equal(retired.param, null, `${hash} does not become a chat id`);
+  }
+  assert.equal(router.parseLocation('#/models').settingsTab, 'computer');
+  assert.equal(router.parseLocation('#/tuning').settingsTab, 'computer');
+  const local = router.parseLocation('#/models/local?path=C:/models');
+  assert.equal(local.settingsTab, 'local');
+  assert.equal(local.query.get('path'), 'C:/models', 'a local GGUF deep link keeps its path');
 });
 
 test('Settings opens and closes immediately without snapshotting the background page', () => {
@@ -62,6 +79,6 @@ test('Settings opens and closes immediately without snapshotting the background 
   router.closeSettings();
   assert.equal(browserWindow.location.hash, '#/chat/a');
   assert.equal(transitions, 0);
-  router.navigate('models');
+  router.navigate('monitor');
   assert.equal(transitions, 1, 'ordinary screen navigation still uses its view transition');
 });

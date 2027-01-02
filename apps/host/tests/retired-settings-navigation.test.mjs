@@ -1,7 +1,7 @@
-// Navigating inside the app to a retired route (#/skills or #/serving) must open
-// Settings on the section that now holds it, even when several components watch
-// the hash. The shell registers its useLocation listener after the child screens'
-// effects, so a URL rewrite during hashchange must not eat that section.
+// Navigating inside the app to a retired route (#/skills, #/serving, #/models or
+// #/tuning) must open Settings on the section that now holds it, even when several
+// components watch the hash. The shell registers its useLocation listener after the
+// child screens' effects, so a URL rewrite during hashchange must not eat that section.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -62,7 +62,7 @@ test.after(() => {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
 });
 
-test('an in-app jump to #/skills or #/serving keeps its Settings section for every location consumer', async () => {
+test('an in-app jump to a retired route keeps its Settings section for every location consumer', async () => {
   const host = w.document.getElementById('root');
   const rootNode = mount(host);
   const read = () => host.querySelector('#read')?.textContent ?? '';
@@ -83,8 +83,12 @@ test('an in-app jump to #/skills or #/serving keeps its Settings section for eve
     assert.equal(w.location.hash, '#/chat?settings=1', 'the retired route settles to the Settings URL');
 
     await navigate('#/models');
-    assert.equal(read(), 'models||;models||', 'an ordinary route keeps its page and names no section');
-    assert.equal(w.location.hash, '#/models');
+    assert.equal(read(), 'chat|Models|1;chat|Models|1', 'parent and child both see Settings → Models');
+    assert.equal(w.location.hash, '#/chat?settings=1', 'the old Models page settles to the Settings URL');
+
+    await navigate('#/tuning');
+    assert.equal(read(), 'chat|Models|1;chat|Models|1', 'the old tuning page opens Settings → Models too');
+    assert.equal(w.location.hash, '#/chat?settings=1', 'the retired tuning route settles to the Settings URL');
   } finally {
     await flush(async () => { rootNode.unmount(); });
   }
