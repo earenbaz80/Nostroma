@@ -537,6 +537,9 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Lecture et concentration : Nono : Tous les conseils",
         text: "Liste tous les conseils que Nono peut montrer, chacun avec son interrupteur Masquer ce conseil ou Afficher ce conseil. Un conseil masqué n’est plus jamais montré.",
       },
+      'Appearance → Reading & focus: Nono: Explain failures from history': {
+        name: 'Expliquer les échecs avec l’historique',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: "Apparence → Lecture et concentration : Nono : Expressions",
         text: "Toutes les expressions que Nono peut faire : Inactif, Curieux, Réflexion, En attente, Terminé, Joyeux, Oups, Triste, Agacé et A quelque chose à dire pour le halo et l’ampoule quand il a un conseil ou une question.",

@@ -4122,5 +4122,20 @@
   "s10034": "Preguntar por él",
   "s10035": "Recordado solo en este navegador.",
   "s10036": "Antes en este proyecto falló un paso: {0} La causa fue: {1}. ¿Sigue ahí y cuál es el siguiente paso?",
-  "s10037": "Antes en este proyecto falló un paso: {0} ¿Sigue ahí y cuál es el siguiente paso?"
+  "s10037": "Antes en este proyecto falló un paso: {0} ¿Sigue ahí y cuál es el siguiente paso?",
+  "s10038": "Cuando una respuesta vuelve a fallar, Nono compara los chats anteriores de este proyecto, la última ejecución de comprobaciones y tus búsquedas web locales para decir qué pasó antes, la causa y qué funcionó, con sus fuentes. Solo local, y apagado hasta que lo actives.",
+  "s10039": "Explicar fallos con el historial",
+  "s10040": "Esto ya pasó ({0} veces). La causa fue: {1}.",
+  "s10041": "Aquí no hay arreglo registrado aún.",
+  "s10042": "Lo que funcionó entonces: las comprobaciones pasaron ({0}).",
+  "s10043": "Lo que funcionó entonces: una respuesta posterior terminó sin errores.",
+  "s10044": "Fuentes: {0}",
+  "s10045": "historial ({0} veces)",
+  "s10046": "historial ({0}, {1} veces)",
+  "s10047": "comprobaciones ({0}, pasaron)",
+  "s10048": "comprobaciones ({0}, fallaron)",
+  "s10049": "búsqueda web: {0}",
+  "s10050": "El mismo fallo ya pasó en este proyecto.",
+  "s10051": "Una búsqueda web desde la oferta de búsqueda aún puede ayudar.",
+  "s10052": "¿Qué pruebo ahora?"
 }

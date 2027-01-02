@@ -1252,7 +1252,7 @@ test('a cue for what needs the person comes before being away, and a copy offers
 });
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false };
+  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom', webLookup: false, projectMemory: false, diagnosis: false };
   assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0, ...quiet });
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
@@ -1266,6 +1266,8 @@ test('Nono is visible and moving unless the person said otherwise, and only the 
   assert.equal(readNono({ getItem: () => JSON.stringify({ webLookup: 'yes' }) }).webLookup, false, 'only a real on counts for web lookups');
   assert.equal(readNono({ getItem: () => JSON.stringify({ projectMemory: true }) }).projectMemory, true, 'the project memory switch is kept when the person turned it on');
   assert.equal(readNono({ getItem: () => JSON.stringify({ projectMemory: 'yes' }) }).projectMemory, false, 'only a real on counts for project memory');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ diagnosis: true }) }).diagnosis, true, 'the diagnosis switch is kept when the person turned it on');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ diagnosis: 'yes' }) }).diagnosis, false, 'only a real on counts for diagnosis from history');
   assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
 });
 

@@ -185,6 +185,32 @@ this offer for good.
 and its cause, and the decisions. **Forget** removes one project, **Forget all** removes them all, and **Reset Nono**
 forgets the memory too.
 
+## Diagnosis from history
+
+When a reply fails again, Nono can say whether the same kind of failure happened before in this project, what its
+cause was and what worked then. It is off by default: turn on **Explain failures from history** in Nono settings.
+
+While it is on and a reply fails, Nono compares the failure with:
+
+- the project's own chats: earlier failures with the same short signature, and a later reply that finished cleanly
+  after one of them;
+- the last check run for the folder, with its command and result: a run that passed after an earlier failure is a
+  fix, and any run is named as a source;
+- your local web lookup log: a lookup you sent whose query names the same failure is named as a source with its
+  query. If no lookup matches and **Look things up on the web** is on, the bubble says a lookup may still help,
+  through the same offer.
+
+The failure is matched by its error name and a few ordinary words, never by private text alone. The bubble reads
+**This happened before (Nx). Cause: …. What worked then: …. Sources: …** and names each source with its own data:
+history and how many times, or the chat it came from; the check run with its command and result; or the web lookup
+with its query. When no fix is recorded, it says so instead of guessing. No source is invented and no page address is
+made up: a web source is only a lookup you already sent.
+
+The failure cue stays first in the queue; the diagnosis opens beside it once per failure, and **Next** walks between
+them. **Ask about it** writes the finding and its sources into the message box as a question, and the bubble waits
+for **Send it**: you send it or close it, and nothing is sent for you. With the switch off, the plain failure cue is
+exactly as before.
+
 ## Settings
 
 Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
@@ -196,6 +222,9 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
   documentation question. Off by default; it only proposes, and you send.
 - **Remember this project**: keeps the last failure and its cause, the decisions you made, the hot files and the
   model used for this project, in this browser only. Off by default; it sends nothing.
+- **Explain failures from history**: when a reply fails again, compares this project's past chats, the last check
+  run and the local web lookup log to say what happened before, the cause and what worked, with its sources. Off by
+  default; it reads only what is already on this computer.
 - **Put Nono back**: sends a dragged Nono back to the edge.
 - **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
   **Resume Nono** and the hint shows the time it comes back.
@@ -211,8 +240,9 @@ Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** 
   tap it to see the expression.
 
 Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place, web lookups, project
-memory) and its notes (what it already said, the tips it hid or used, the cues it put off, the web lookups it proposed
-and the project memory it kept) are stored in this browser's local storage, not in the profile's app settings.
+memory, failure explanations) and its notes (what it already said, the tips it hid or used, the cues it put off, the
+web lookups it proposed and the project memory it kept) are stored in this browser's local storage, not in the
+profile's app settings.
 
 ## On Android
 

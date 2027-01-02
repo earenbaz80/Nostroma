@@ -542,6 +542,9 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Aparência → Leitura e foco: Nono: Todas as dicas',
         text: 'Lista todas as dicas que o Nono pode mostrar, cada uma com seu interruptor Ocultar esta dica ou Mostrar esta dica. Uma dica oculta nunca mais é mostrada.',
       },
+      'Appearance → Reading & focus: Nono: Explain failures from history': {
+        name: 'Explicar falhas pelo histórico',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Aparência → Leitura e foco: Nono: Expressões',
         text: 'Todas as expressões que o Nono pode fazer: Ocioso, Curioso, Raciocinando, Aguardando, Concluído, Contente, Ops, Triste, Irritado e Tem algo a dizer para o halo e a lâmpada quando ele tem uma dica ou uma pergunta.',

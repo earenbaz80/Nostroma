@@ -464,6 +464,15 @@ export function ChatScreen() {
             updateDraft(detail);
             requestAnimationFrame(() => textarea.current?.focus());
         }
+        else if (action === 'diagnose' && detail) {
+            // Nono's diagnosis with context: the finding and its sources become a question in the box, and the person still sends it.
+            if (draft.trim()) {
+                pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.'));
+                return;
+            }
+            updateDraft(detail);
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
         else if (action === 'send') {
             // The command is in the box and the person asked for the click that sends it: the composer's own send runs it, with every check it already makes.
             if (!streaming)

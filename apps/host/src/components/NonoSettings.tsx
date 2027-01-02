@@ -248,6 +248,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </div>
       <div className="nono-settings__switch">
         <div>
+          <div className="field__label">{tr('Explain failures from history')}</div>
+          <p className="field__hint">{tr('When a reply fails again, Nono compares this project’s past chats, the last check run and your local web lookups to say what happened before, the cause and what worked, with its sources. Local only, and off until you turn it on.')}</p>
+        </div>
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.diagnosis} aria-label={tr('Explain failures from history')}
+          onClick={() => setNonoPrefs({ diagnosis: !prefs.diagnosis })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
           <div className="field__label">{tr('Put Nono back')}</div>
           <p className="field__hint">{tr('Sends Nono back to the edge of the chat when it has been dragged somewhere else.')}</p>
         </div>

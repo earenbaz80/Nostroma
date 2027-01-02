@@ -537,6 +537,9 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Lesen & Fokus: Nono: Jeder Tipp',
         text: 'Listet jeden Tipp, den Nono zeigen kann, mit eigenem Schalter Diesen Tipp ausblenden oder Diesen Tipp zeigen. Ein ausgeblendeter Tipp wird nie wieder gezeigt.',
       },
+      'Appearance → Reading & focus: Nono: Explain failures from history': {
+        name: 'Fehler mit der Historie erklären',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Darstellung → Lesen & Fokus: Nono: Ausdrücke',
         text: 'Jeder Ausdruck, den Nono machen kann: Leerlauf, Neugierig, Denkt nach, Wartet, Fertig, Freudig, Hoppla, Traurig, Verärgert und Hat etwas zu sagen für den Heiligenschein und die Glühbirne, wenn es einen Tipp oder eine Frage hat.',

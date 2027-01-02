@@ -542,6 +542,9 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → Lectura y concentración: Nono: Todos los consejos',
         text: 'Muestra todos los consejos que puede enseñar Nono, cada uno con su interruptor Ocultar este consejo o Mostrar este consejo. Un consejo oculto no se vuelve a mostrar.',
       },
+      'Appearance → Reading & focus: Nono: Explain failures from history': {
+        name: 'Explicar fallos con el historial',
+      },
       'Appearance → Reading & focus: Nono: Expressions': {
         name: 'Apariencia → Lectura y concentración: Nono: Expresiones',
         text: 'Todas las expresiones que puede hacer Nono: Inactivo, Curioso, Pensando, En espera, Hecho, Contento, Ups, Triste, Molesto y Tiene algo que decir, el halo y la bombilla cuando tiene un consejo o una pregunta.',

@@ -4122,5 +4122,20 @@
   "s10034": "Danach fragen",
   "s10035": "Nur in diesem Browser gemerkt.",
   "s10036": "Früher ist in diesem Projekt ein Schritt gescheitert: {0} Die Ursache war: {1}. Ist das noch da, und was ist der nächste Schritt?",
-  "s10037": "Früher ist in diesem Projekt ein Schritt gescheitert: {0} Ist das noch da, und was ist der nächste Schritt?"
+  "s10037": "Früher ist in diesem Projekt ein Schritt gescheitert: {0} Ist das noch da, und was ist der nächste Schritt?",
+  "s10038": "Wenn eine Antwort erneut fehlschlägt, vergleicht Nono die bisherigen Chats dieses Projekts, den letzten Prüflauf und deine lokalen Websuchen, um zu sagen, was zuvor passiert ist, die Ursache und was geholfen hat – mit seinen Quellen. Nur lokal, und aus, bis du es einschaltest.",
+  "s10039": "Fehler mit der Historie erklären",
+  "s10040": "Das ist schon einmal passiert ({0}x). Die Ursache war: {1}.",
+  "s10041": "Hier ist noch keine Lösung vermerkt.",
+  "s10042": "Was damals geholfen hat: Die Prüfungen sind bestanden ({0}).",
+  "s10043": "Was damals geholfen hat: Eine spätere Antwort endete ohne Fehler.",
+  "s10044": "Quellen: {0}",
+  "s10045": "Historie ({0}x)",
+  "s10046": "Historie ({0}, {1}x)",
+  "s10047": "Prüfungen ({0}, bestanden)",
+  "s10048": "Prüfungen ({0}, fehlgeschlagen)",
+  "s10049": "Websuche: {0}",
+  "s10050": "Derselbe Fehler ist in diesem Projekt schon passiert.",
+  "s10051": "Eine Websuche über das Suchangebot kann noch helfen.",
+  "s10052": "Was sollte ich als Nächstes versuchen?"
 }

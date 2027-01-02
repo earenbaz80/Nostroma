@@ -4122,5 +4122,20 @@
   "s10034": "Ask about it",
   "s10035": "Remembered in this browser only.",
   "s10036": "Earlier in this project a step failed: {0} The cause was: {1}. Is it still there, and what is the next step?",
-  "s10037": "Earlier in this project a step failed: {0} Is it still there, and what is the next step?"
+  "s10037": "Earlier in this project a step failed: {0} Is it still there, and what is the next step?",
+  "s10038": "When a reply fails again, Nono compares this project’s past chats, the last check run and your local web lookups to say what happened before, the cause and what worked, with its sources. Local only, and off until you turn it on.",
+  "s10039": "Explain failures from history",
+  "s10040": "This happened before ({0}x). Cause: {1}.",
+  "s10041": "No fix recorded here yet.",
+  "s10042": "What worked then: the checks passed ({0}).",
+  "s10043": "What worked then: a later reply finished without errors.",
+  "s10044": "Sources: {0}",
+  "s10045": "history ({0}x)",
+  "s10046": "history ({0}, {1}x)",
+  "s10047": "checks ({0}, passed)",
+  "s10048": "checks ({0}, failed)",
+  "s10049": "web lookup: {0}",
+  "s10050": "The same failure happened before in this project.",
+  "s10051": "A web lookup from the lookup offer may still help.",
+  "s10052": "What should I try next?"
 }
